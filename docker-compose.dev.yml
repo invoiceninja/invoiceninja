@@ -1,0 +1,35 @@
+services:
+  db:
+    image: mariadb:11.4
+    container_name: ninja-dev-db
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: ninja
+      MARIADB_USER: ninja
+      MARIADB_PASSWORD: ninja
+    ports:
+      - "3306:3306"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - ninja-dev-db:/var/lib/mysql
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: ninja-dev-app
+    working_dir: /app
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    depends_on:
+      - db
+    environment:
+      DB_HOST: db
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ninja-dev-vendor:/app/vendor
+
+volumes:
+  ninja-dev-db:
+  ninja-dev-vendor:
