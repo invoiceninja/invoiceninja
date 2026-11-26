@@ -1,0 +1,12 @@
+FROM php:8.3-cli
+
+ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+RUN chmod +x /usr/local/bin/install-php-extensions \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends git unzip mariadb-client \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions bcmath gd intl mbstring pdo_mysql zip soap sodium pcntl exif opcache
+
+WORKDIR /app
