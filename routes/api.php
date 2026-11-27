@@ -26,6 +26,7 @@ use App\Http\Controllers\BrevoController;
 use App\Http\Controllers\ChartController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGatewayTokenController;
+use App\Http\Controllers\ClientProductController;
 use App\Http\Controllers\ClientStatementController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CompanyGatewayController;
@@ -209,6 +210,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('clients/{client}/{mergeable_client}/merge', [ClientController::class, 'merge'])->name('clients.merge')->middleware('password_protected');
     Route::post('clients/bulk', [ClientController::class, 'bulk'])->name('clients.bulk');
     Route::post('clients/{client}/documents', [ClientController::class, 'documents'])->name('clients.documents');
+    Route::get('clients/{client}/products', [ClientProductController::class, 'index'])->name('clients.products');
     Route::post('clients/{client}/show_settings', [ClientController::class, 'showSettings'])->name('clients.show_settings');
     Route::post('clients/{client}/peppol_discovery', [ClientController::class, 'peppolDiscovery'])->name('clients.peppol_discovery');
     Route::post('clients/{client}/check_vat', [ClientController::class, 'checkVat'])->name('clients.check_vat');
