@@ -86,12 +86,12 @@ class VendorExpenseNotify implements ShouldQueue
         $mo->email_template_subject = 'vendor_notification_body';
         $mo->vendor_id = $contact->vendor_id ?? null;
         $mo->variables = [
-            'amount' => Number::formatMoney($this->expense->amount, $contact->vendor),
-            'contact' => $contact->present()->name(),
-            'vendor' => $contact->vendor->present()->name(),
-            'payment_date' => $this->translateDate($this->expense->payment_date, $this->expense->company->date_format(), $this->expense->vendor->locale()),
-            'transaction_reference' => $this->expense->transaction_reference ?? '',
-            'number' => $this->expense->number,
+            ':amount' => Number::formatMoney($this->expense->amount, $contact->vendor),
+            ':contact' => $contact->present()->name(),
+            ':vendor' => $contact->vendor->present()->name(),
+            ':payment_date' => $this->translateDate($this->expense->payment_date, $this->expense->company->date_format(), $this->expense->vendor->locale()),
+            ':transaction_reference' => $this->expense->transaction_reference ?? '',
+            ':number' => $this->expense->number,
         ];
 
         if ($this->expense->company->settings->document_email_attachment && $this->expense->company->account->hasFeature(Account::FEATURE_DOCUMENTS)) {
