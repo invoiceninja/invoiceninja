@@ -16,6 +16,7 @@ use App\Libraries\MultiDB;
 use App\Models\Account;
 use App\Models\Activity;
 use App\Models\Expense;
+use App\Models\PaymentType;
 use App\Models\VendorContact;
 use App\Repositories\ActivityRepository;
 use App\Services\Email\Email;
@@ -64,35 +65,42 @@ class VendorExpenseNotify implements ShouldQueue
         $t->replace(\App\Utils\Ninja::transformTranslations($this->expense->company->settings));
         \Illuminate\Support\Facades\App::setLocale($this->expense->vendor->locale());
 
+        $payment_type = $this->expense->payment_type_id ? (new PaymentType())->name($this->expense->payment_type_id) : '';
+
+        $variables = [
+            ':amount' => Number::formatMoney($this->expense->amount, $contact->vendor),
+            ':contact' => $contact->present()->name(),
+            ':vendor' => $contact->vendor->present()->name(),
+            ':payment_date' => $this->translateDate($this->expense->payment_date, $this->expense->company->date_format(), $this->expense->vendor->locale()),
+            ':transaction_reference' => $this->expense->transaction_reference ?? '',
+            ':payment_type' => $payment_type,
+            ':number' => $this->expense->number,
+        ];
+
+        $body = ctrans('texts.vendor_notification_body');
+
+        // Leave out the bracketed line of a blank value, whatever the locale's wording around it.
+        foreach ([':payment_type', ':transaction_reference'] as $key) {
+            if (strlen($variables[$key]) == 0) {
+                $body = preg_replace('/\s*<br\s*\/?>\s*\[[^\]]*' . $key . '\s*\]/', '', $body);
+            }
+        }
+
         $mo = new EmailObject();
         $mo->contact = $contact;
         $mo->vendor_contact_id = $contact->id;
         $mo->user_id = $this->expense->user_id;
         $mo->company_key = $this->expense->company->company_key;
         $mo->subject = ctrans('texts.vendor_notification_subject', [
-            'amount' => Number::formatMoney($this->expense->amount, $contact->vendor),
-            'vendor' => $contact->vendor->present()->name(),
+            'amount' => $variables[':amount'],
+            'vendor' => $variables[':vendor'],
         ]);
-        $mo->body = ctrans('texts.vendor_notification_body', [
-            'vendor' => $this->expense->vendor->present()->name(),
-            'amount' => Number::formatMoney($this->expense->amount, $contact->vendor),
-            'contact' => $contact->present()->name(),
-            'payment_date' => $this->translateDate($this->expense->payment_date, $this->expense->company->date_format(), $this->expense->vendor->locale()),
-            'transaction_reference' => $this->expense->transaction_reference ?? '',
-            'number' => $this->expense->number,
-        ]);
+        $mo->body = strtr($body, $variables);
         $mo->template = '';
         $mo->email_template_body = 'vendor_notification_subject';
         $mo->email_template_subject = 'vendor_notification_body';
         $mo->vendor_id = $contact->vendor_id ?? null;
-        $mo->variables = [
-            ':amount' => Number::formatMoney($this->expense->amount, $contact->vendor),
-            ':contact' => $contact->present()->name(),
-            ':vendor' => $contact->vendor->present()->name(),
-            ':payment_date' => $this->translateDate($this->expense->payment_date, $this->expense->company->date_format(), $this->expense->vendor->locale()),
-            ':transaction_reference' => $this->expense->transaction_reference ?? '',
-            ':number' => $this->expense->number,
-        ];
+        $mo->variables = $variables;
 
         if ($this->expense->company->settings->document_email_attachment && $this->expense->company->account->hasFeature(Account::FEATURE_DOCUMENTS)) {
             $mo->documents = $this->expense->documents()->where('is_public', true)->pluck('id')->toArray();
