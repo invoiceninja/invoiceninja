@@ -110,6 +110,25 @@ class VendorExpenseNotifyTest extends TestCase
         });
     }
 
+    public function testVendorNotificationEscapesTransactionReference()
+    {
+        Queue::fake();
+
+        $this->expense->vendor_id = $this->vendor->id;
+        $this->expense->payment_date = now()->format('Y-m-d');
+        $this->expense->transaction_reference = '<img src=x onerror=alert(1)>';
+        $this->expense->save();
+
+        (new VendorExpenseNotify($this->expense->fresh(), $this->company->db))->handle();
+
+        Queue::assertPushed(Email::class, function (Email $job) {
+            $job->initModels()->setDefaults();
+
+            return str_contains($job->email_object->body, '[Transaction Reference: &lt;img src=x onerror=alert(1)&gt;]')
+                && ! str_contains($job->email_object->body, '<img');
+        });
+    }
+
     public function testVendorNotificationVariablesOnlyReplacePlaceholders()
     {
         Queue::fake();

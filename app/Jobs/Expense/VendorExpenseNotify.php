@@ -72,7 +72,7 @@ class VendorExpenseNotify implements ShouldQueue
             ':contact' => $contact->present()->name(),
             ':vendor' => $contact->vendor->present()->name(),
             ':payment_date' => $this->translateDate($this->expense->payment_date, $this->expense->company->date_format(), $this->expense->vendor->locale()),
-            ':transaction_reference' => $this->expense->transaction_reference ?? '',
+            ':transaction_reference' => e($this->expense->transaction_reference ?? ''),
             ':payment_type' => $payment_type,
             ':number' => $this->expense->number,
         ];
@@ -95,6 +95,7 @@ class VendorExpenseNotify implements ShouldQueue
             'amount' => $variables[':amount'],
             'vendor' => $variables[':vendor'],
         ]);
+        // strtr, not ctrans(): ctrans() decodes HTML entities, which would undo the escaped reference.
         $mo->body = strtr($body, $variables);
         $mo->template = '';
         $mo->email_template_body = 'vendor_notification_subject';
