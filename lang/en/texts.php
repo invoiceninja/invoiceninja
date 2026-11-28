@@ -6607,6 +6607,8 @@ $lang = array(
     'create_document' => 'Create Document',
     'create_document_description' => 'Create a new document using our built in wysiwyg editor',
     'no_templates_yet_description' => 'No templates yet. Create a new document to get started.',
+    'default_task_description' => 'Default Task Description',
+    'default_task_description_help' => 'New tasks start with this description',
 );
 
 return $lang;

@@ -73,6 +73,8 @@ class CompanySettings extends BaseSettings
 
     public $default_task_rate = 0; // @TODO Where do we inject this?
 
+    public $default_task_description = '';
+
     public $payment_terms = ''; //@implemented
 
     public $send_reminders = true; //@TODO
@@ -741,6 +743,7 @@ class CompanySettings extends BaseSettings
         'custom_message_paid_invoice' => 'string',
         'custom_message_unapproved_quote' => 'string',
         'default_task_rate' => 'float',
+        'default_task_description' => 'string',
         'email_signature' => 'string',
         'email_subject_invoice' => 'string',
         'email_subject_quote' => 'string',
@@ -860,6 +863,7 @@ class CompanySettings extends BaseSettings
         'show_currency_code' => 'bool',
         'website' => 'string',
         'default_task_rate' => 'float',
+        'default_task_description' => 'string',
 
         // Basic settings available to free hosted accounts.
         'qr_iban' => 'string',

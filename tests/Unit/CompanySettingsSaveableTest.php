@@ -85,6 +85,16 @@ class CompanySettingsSaveableTest extends TestCase
         $this->assertSame('3,25', $filtered->hidden_payment_types);
     }
 
+    public function testFreePlanKeepsDefaultTaskDescription(): void
+    {
+        $settings = CompanySettings::defaults();
+        $settings->default_task_description = 'Steps taken:';
+
+        $filtered = $this->filterSaver($settings);
+
+        $this->assertSame('Steps taken:', $filtered->default_task_description);
+    }
+
     private function filterSaver($settings)
     {
         $saveable_cast = CompanySettings::$free_plan_casts;
