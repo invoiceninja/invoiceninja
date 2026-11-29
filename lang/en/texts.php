@@ -2230,6 +2230,7 @@ $lang = array(
     'quote_options_confirmed' => 'Your selections are confirmed. Continue below to complete approval.',
     'quote_options_restart' => 'Restart selections',
     'quote_options_restart_confirmation' => 'Restart your selections? This will restore the original quote and clear your confirmed choices.',
+    'cancel_signing_description' => 'Restart your selections? This will restore the original quote and clear your confirmed choices.',
     'review_quote' => 'Review quote',
     'remaining_after_deposit' => 'Remaining after deposit',
     'credit_number_help' => 'Specify a prefix or use a custom pattern to dynamically set the credit number for negative invoices.',
