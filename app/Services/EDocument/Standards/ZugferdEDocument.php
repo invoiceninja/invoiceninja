@@ -1033,6 +1033,26 @@ class ZugferdEDocument extends AbstractService
         }
 
         $tax_id = (string) ($item->tax_id ?? '');
+
+        if ((float) $item->tax_rate1 === 0.0
+            && $this->client->vat_number
+            && $this->client->has_valid_vat_number
+            && in_array((int) $tax_id, [
+                Product::PRODUCT_TYPE_PHYSICAL,
+                Product::PRODUCT_TYPE_SERVICE,
+                Product::PRODUCT_TYPE_DIGITAL,
+            ], true)
+            && !in_array($this->company->country()->iso_3166_2, ['ES-CN', 'ES-CE', 'ES-ML'], true)
+            && !in_array($this->client->country->iso_3166_2, ['ES-CN', 'ES-CE', 'ES-ML'], true)
+            && $this->getTaxType('') === ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES) {
+            return [
+                (int) $tax_id === Product::PRODUCT_TYPE_PHYSICAL
+                    ? ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES
+                    : ZugferdDutyTaxFeeCategories::VAT_REVERSE_CHARGE,
+                0.0,
+            ];
+        }
+
         $has_explicit_tax_category = in_array($tax_id, [
             (string) Product::PRODUCT_TYPE_EXEMPT,
             (string) Product::PRODUCT_TYPE_ZERO_RATED,
