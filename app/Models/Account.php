@@ -245,7 +245,7 @@ class Account extends BaseModel
 
     public function getPlan()
     {
-        if (Carbon::parse($this->plan_expires)->lt(now())) {
+        if (!$this->plan_expires || Carbon::parse($this->plan_expires)->lt(now())) {
             return '';
         }
 
@@ -342,7 +342,7 @@ class Account extends BaseModel
             return false;
         }
 
-        if ($this->plan_expires && Carbon::parse($this->plan_expires)->lt(now()->subHours(12))) {
+        if (!$this->plan_expires || Carbon::parse($this->plan_expires)->lt(now()->subHours(12))) {
             return true;
         }
 
@@ -446,7 +446,7 @@ class Account extends BaseModel
 
         if ($plan) {
             if ($this->plan_expires == null) {
-                $plan_active = true;
+                $plan_active = false;
             } else {
                 $plan_expires = Carbon::parse($this->plan_expires);
                 if ($plan_expires->greaterThan(now())) {

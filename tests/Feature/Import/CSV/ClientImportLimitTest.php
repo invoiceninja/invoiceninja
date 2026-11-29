@@ -156,6 +156,7 @@ class ClientImportLimitTest extends TestCase
     {
         config(['ninja.environment' => $environment, 'ninja.production' => $production]);
         $this->account->plan = $plan;
+        $this->account->plan_expires = $plan === 'free' ? null : now()->addMonth();
         $this->existing_clients = 5;
 
         $this->submitImport('cached', "Name,Email\nAnother Client,one@example.com\n")->assertOk();
