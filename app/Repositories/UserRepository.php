@@ -40,6 +40,7 @@ use App\Events\User\UserWasRestored;
 use App\Repositories\BaseRepository;
 use Illuminate\Support\Facades\Hash;
 use App\Jobs\Company\CreateCompanyToken;
+use App\Http\Controllers\Traits\VerifiesUserEmail;
 
 /**
  * UserRepository.
@@ -47,15 +48,14 @@ use App\Jobs\Company\CreateCompanyToken;
 class UserRepository extends BaseRepository
 {
     use MakesHash;
+    use VerifiesUserEmail;
 
     /**
      * Saves the user and its contacts.
      *
      * @param array $data The data
      * @param \App\Models\User $user The user
-     *
-     * @param bool $unset_company_user
-     * @return \App\Models\User user Object
+     * @return \App\Models\User The updated user object
      */
     public function save(array $data, User $user, $unset_company_user = false, $is_migrating = false)
     {
@@ -84,10 +84,6 @@ class UserRepository extends BaseRepository
         //allow users to change only their passwords - not others!
         if (auth()->user()->id == $user->id && array_key_exists('password', $data) && isset($data['password'])) {
             $user->password = Hash::make($data['password']);
-        }
-
-        if (! $user->confirmation_code && !$is_migrating) {
-            $user->confirmation_code = $this->createDbHash($company->db);
         }
 
         //@18-10-2024 - ensure no cross account linkage.

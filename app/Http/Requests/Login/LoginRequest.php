@@ -45,7 +45,7 @@ class LoginRequest extends Request
 
         return [
             'email' => $email_rules,
-            'password' => 'required_without:passkey_challenge_token|string|max:1000',
+            'password' => 'required_without:passkey_challenge_token|string|nullable|max:1000',
             'passkey_challenge_token' => 'nullable|string|max:255',
             'passkey_authentication' => 'nullable|array',
             'passkey_authentication.id' => 'required_with:passkey_challenge_token|string',

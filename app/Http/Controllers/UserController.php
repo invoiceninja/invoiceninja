@@ -190,9 +190,10 @@ class UserController extends BaseController
             $user->oauth_provider_id = null;
             $user->oauth_user_refresh_token = null;
             $user->oauth_user_token = null;
+            $user->confirmation_code = $this->createDbHash($logged_in_user->company()->db);
             $user->save();
 
-            UserEmailChanged::dispatch($new_user, json_decode($old_user), $logged_in_user->company(), $request->hasHeader('X-React'));
+            UserEmailChanged::dispatch($user->fresh(), json_decode($old_user), $logged_in_user->company(), $request->hasHeader('X-React'));
         }
 
         event(new UserWasUpdated($user, $logged_in_user, $logged_in_user->company(), Ninja::eventVars($logged_in_user->id)));

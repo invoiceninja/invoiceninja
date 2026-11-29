@@ -105,7 +105,7 @@ return [
     'testvars' => [
         'username' => 'user@example.com',
         'clientname' => 'client@example.com',
-        'password' => 'password',
+        'password' => env('DEFAULT_USER_PASSWORD', 'password'),
         'gocardless' => env('GOCARDLESS_KEYS', ''),
         'square' => env('SQUARE_KEYS', ''),
         'eway' => env('EWAY_KEYS', ''),
