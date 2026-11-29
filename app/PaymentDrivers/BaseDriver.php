@@ -423,28 +423,44 @@ class BaseDriver extends AbstractPaymentDriver
      */
     public function storeGatewayToken(array $data, array $additional = []): ?ClientGatewayToken
     {
-        $cgt = new ClientGatewayToken();
-        $cgt->company_id = $this->client->company->id;
-        $cgt->client_id = $this->client->id;
-        $cgt->token = $data['token'];
-        $cgt->company_gateway_id = $this->company_gateway->id;
-        $cgt->gateway_type_id = $data['payment_method_id'];
-        $cgt->meta = $data['payment_meta'];
 
-        foreach ($additional as $key => $value) {
-            $cgt->{$key} = $value;
-        }
+        return \DB::transaction(function () use ($data, $additional) {
 
-        $cgt->save();
+            $existing_token = ClientGatewayToken::query()
+                                            ->where('company_id', $this->client->company_id)
+                                            ->where('client_id', $this->client->id)
+                                            ->where('token', $data['token'])
+                                            ->sharedLock()
+                                            ->first();
 
-        if ($this->client->gateway_tokens->count() >= 1) {
-            $this->client->gateway_tokens()->update(['is_default' => 0]);
-        }
+            if ($existing_token) {
+                return $existing_token;
+            }
 
-        $cgt->is_default = true;
-        $cgt->save();
+            $cgt = new ClientGatewayToken();
+            $cgt->company_id = $this->client->company->id;
+            $cgt->client_id = $this->client->id;
+            $cgt->token = $data['token'];
+            $cgt->company_gateway_id = $this->company_gateway->id;
+            $cgt->gateway_type_id = $data['payment_method_id'];
+            $cgt->meta = $data['payment_meta'];
 
-        return $cgt;
+            foreach ($additional as $key => $value) {
+                $cgt->{$key} = $value;
+            }
+
+            $cgt->save();
+
+            if ($this->client->gateway_tokens->count() >= 1) {
+                $this->client->gateway_tokens()->update(['is_default' => 0]);
+            }
+
+            $cgt->is_default = true;
+            $cgt->save();
+
+            return $cgt;
+        });
+
     }
 
     public function processInternallyFailedPayment($gateway, $e)
