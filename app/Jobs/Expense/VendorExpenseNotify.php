@@ -101,7 +101,6 @@ class VendorExpenseNotify implements ShouldQueue
         $mo->email_template_body = 'vendor_notification_subject';
         $mo->email_template_subject = 'vendor_notification_body';
         $mo->vendor_id = $contact->vendor_id ?? null;
-        $mo->variables = $variables;
 
         if ($this->expense->company->settings->document_email_attachment && $this->expense->company->account->hasFeature(Account::FEATURE_DOCUMENTS)) {
             $mo->documents = $this->expense->documents()->where('is_public', true)->pluck('id')->toArray();

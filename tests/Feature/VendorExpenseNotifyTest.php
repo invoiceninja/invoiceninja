@@ -148,4 +148,22 @@ class VendorExpenseNotifyTest extends TestCase
             return str_ends_with($job->email_object->subject, 'sent to the vendor co');
         });
     }
+
+    public function testVendorNotificationReplacesPlaceholdersOnce()
+    {
+        Queue::fake();
+
+        $this->expense->vendor_id = $this->vendor->id;
+        $this->expense->payment_date = now()->format('Y-m-d');
+        $this->expense->transaction_reference = 'Ref :number';
+        $this->expense->save();
+
+        (new VendorExpenseNotify($this->expense->fresh(), $this->company->db))->handle();
+
+        Queue::assertPushed(Email::class, function (Email $job) {
+            $job->initModels()->setDefaults();
+
+            return str_contains($job->email_object->body, '[Transaction Reference: Ref :number]');
+        });
+    }
 }
