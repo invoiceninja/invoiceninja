@@ -424,8 +424,15 @@ class BaseDriver extends AbstractPaymentDriver
     public function storeGatewayToken(array $data, array $additional = []): ?ClientGatewayToken
     {
 
+        /** Ensure no duplicate tokens are created inadvertently */
         return \DB::transaction(function () use ($data, $additional) {
 
+            Client::query()->withoutEagerLoads()->withTrashed()
+                            ->where('company_id', $this->client->company_id)
+                            ->whereKey($this->client->id)
+                            ->lockForUpdate()
+                            ->firstOrFail();
+                            
             $existing_token = ClientGatewayToken::query()
                                             ->where('company_id', $this->client->company_id)
                                             ->where('client_id', $this->client->id)
