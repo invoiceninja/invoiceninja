@@ -4870,12 +4870,12 @@ $lang = array(
     'vendors' => 'Vendors',
     'product_sales' => 'Product Sales',
     'user_sales_report_header' => 'User sales report for client/s :client from :start_date to :end_date',
-    'client_balance_report' => 'Customer balance report',
-    'client_sales_report' => 'Customer sales report',
+    'client_balance_report' => 'Customer Balance Report',
+    'client_sales_report' => 'Customer Sales Report',
     'invoices_by_month' => 'Invoices by month',
     'payments_by_month' => 'Payments by month',
     'monthly_breakdown_skipped' => 'Monthly breakdown skipped: date range exceeds 24 months',
-    'user_sales_report' => 'User sales report',
+    'user_sales_report' => 'User Sales Report',
     'aged_receivable_detailed_report' => 'Aged Receivable Detailed Report',
     'aged_receivable_summary_report' => 'Aged Receivable Summary Report',
     'taxable_amount' => 'Taxable Amount',
@@ -6595,6 +6595,7 @@ $lang = array(
     'order_reference_help' => 'The buyer\'s reference for this order.',
     'payment_types' => 'Payment Types',
     'payment_types_help' => 'Choose which payment types are selectable in the UI',
+    'renamed_from' => 'Renamed from :name',
 );
 
 return $lang;

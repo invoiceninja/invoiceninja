@@ -16,10 +16,24 @@ class Google implements ProviderInterface
 {
     public function getTokenResponse($token)
     {
-        $client = new Google_Client();
-        $client->setClientId(config('ninja.auth.google.client_id'));
+        // Legacy - only check the server ID token
+        // $client = new Google_Client();
+        // $client->setClientId(config('ninja.auth.google.client_id'));
+        // return $client->verifyIdToken($token);
 
-        return $client->verifyIdToken($token);
+        $payload = (new Google_Client())->verifyIdToken($token);
+        
+        if (!is_array($payload)) {
+            return false;
+        }
+
+        $allowed = $this->allowedClientIds();
+        $aud = $payload['aud'] ?? null;
+        $azp = $payload['azp'] ?? $aud;
+        if ($aud === null || !in_array($aud, $allowed, true) || !in_array($azp, $allowed, true)) {
+            return false;
+        }
+        return $payload;
 
     }
 
@@ -40,6 +54,11 @@ class Google implements ProviderInterface
 
     public function harvestUser($access_token)
     {
+
+        if (!$this->verifyAccessTokenAudience($access_token)) {
+            return false;
+        }
+        
         $client = new Google_Client();
         $client->setClientId(config('ninja.auth.google.client_id'));
         $client->setClientSecret(config('ninja.auth.google.client_secret'));
@@ -59,5 +78,38 @@ class Google implements ProviderInterface
             'name' => $userInfo['name'],
         ];
 
+    }
+
+    public function verifyAccessTokenAudience($access_token): bool
+    {
+        if (!is_string($access_token) || $access_token === '') {
+            return false;
+        }
+
+        try {
+            $info = (new \Google_Service_Oauth2(new Google_Client()))
+                ->tokeninfo(['access_token' => $access_token]);
+        } catch (\Exception $e) {
+            return false;
+        }
+
+        $issuedTo = $info->getIssuedTo();
+
+        // The null check matters: a missing issued_to would otherwise equal a missing audience.
+        return $issuedTo !== null
+            && $issuedTo === $info->getAudience()
+            && in_array($issuedTo, $this->allowedClientIds(), true);
+    }
+
+    /**
+     * Client IDs whose tokens we accept: the web client plus any extra
+     * platform (Android / iOS) client IDs from GOOGLE_ALLOWED_CLIENT_IDS.
+     */
+    private function allowedClientIds(): array
+    {
+        return array_merge(
+            [config('ninja.auth.google.client_id')],
+            config('ninja.auth.google.allowed_client_ids')
+        );
     }
 }
