@@ -2,10 +2,13 @@
 /public/hot
 /public/storage
 /public/react
+/public/flutter
+/resources/views/flutter
 /storage/*.key
 /storage/debugbar
 /storage/*
 /tests/bootstrap/
+/tests/artifacts/
 /vendor
 /app/Console/Commands/vendor/
 /.idea
@@ -52,6 +55,7 @@ _ide_helper.php
 CLAUDE.md
 boost.json
 AGENTS.md
+!/AGENTS.md
 junie/
 .agents/
 .claude/
@@ -64,3 +68,10 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# PHP CS Fixer configuration
+/.php-cs-fixer.cache
+/.php-cs-fixer.php
+
+# Native MCP local credentials and test artifacts
+/.local/

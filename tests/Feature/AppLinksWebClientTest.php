@@ -81,13 +81,95 @@ class AppLinksWebClientTest extends TestCase
             ->assertSee('/#/settings/subscriptions/Wp1/edit?company=VolejRejNm', false);
     }
 
+    public function testSelfHostReactIgnoresAStaleReactUrl()
+    {
+        // The server serves React at its own root, so REACT_URL is not read:
+        // installs keep .env.example's dev-server value, and nothing listens on it.
+        $this->webClientIsFlutter(false);
+        config([
+            'ninja.react_url' => 'http://localhost:3001',
+            'ninja.app_url' => 'https://portal.example.com',
+        ]);
+
+        $webUrl = 'https://portal.example.com/#/invoices/Wp1/edit?company=VolejRejNm';
+
+        $this->get('app/invoices/Wp1?company=VolejRejNm')
+            ->assertSee($webUrl, false)
+            ->assertSee('S.browser_fallback_url='.rawurlencode($webUrl), false)
+            ->assertDontSee('3001', false);
+    }
+
     public function testHostedAlwaysGetsReact()
     {
         // Hosted serves the two from different hosts and never reads the flag.
         $this->webClientIsFlutter(true);
-        config(['ninja.environment' => 'hosted']);
+        config([
+            'ninja.environment' => 'hosted',
+            'ninja.react_url' => 'https://react.example.com',
+            'ninja.app_url' => 'https://api.example.com',
+        ]);
 
         $this->get('app/settings/payment_links/Wp1')
-            ->assertSee('/#/settings/subscriptions/Wp1/edit', false);
+            ->assertSee('https://react.example.com/#/settings/subscriptions/Wp1/edit', false);
+    }
+
+    public function testHostedSendsABrowserThatLastOpenedTheFlutterWebAppThere()
+    {
+        // React stays the default. The page switches only for a browser whose
+        // invoicing.co landing page last opened the Flutter web app.
+        $this->webClientIsFlutter(false);
+        config([
+            'ninja.environment' => 'hosted',
+            'ninja.react_url' => 'https://react.example.com',
+            'ninja.flutter_web_url' => 'https://admin.example.com',
+        ]);
+
+        $this->get('app/invoices/Wp1?company=VolejRejNm')
+            ->assertSee('https://react.example.com/#/invoices/Wp1/edit?company=VolejRejNm', false)
+            // Untranslated, as the apps route it; JSON-escaped in the script.
+            ->assertSee('https:\/\/admin.example.com\/#\/invoices\/Wp1?company=VolejRejNm', false)
+            ->assertSee("localStorage.getItem('invoiceninja.landing.last') === 'app'", false)
+            // The continue-in-browser link reads it again, from its own attribute.
+            ->assertSee('data-flutter="https://admin.example.com/#/invoices/Wp1?company=VolejRejNm"', false);
+    }
+
+    public function testHostedWithoutAFlutterWebUrlOnlyKnowsReact()
+    {
+        $this->webClientIsFlutter(false);
+        config([
+            'ninja.environment' => 'hosted',
+            'ninja.react_url' => 'https://react.example.com',
+            'ninja.flutter_web_url' => '',
+        ]);
+
+        $this->get('app/invoices/Wp1')
+            ->assertSee('https://react.example.com/#/invoices/Wp1/edit', false)
+            ->assertDontSee('invoiceninja.landing.last', false);
+    }
+
+    public function testHostedAndroidFallsBackToTheRememberedFlutterWebApp()
+    {
+        // An intent carries its own fallback, so the page offers one for each web app.
+        $this->webClientIsFlutter(false);
+        config([
+            'ninja.environment' => 'hosted',
+            'ninja.react_url' => 'https://react.example.com',
+            'ninja.flutter_web_url' => 'https://admin.example.com',
+        ]);
+
+        $this->get('app/invoices/Wp1')
+            ->assertSee('S.browser_fallback_url='.rawurlencode('https://react.example.com/#/invoices/Wp1/edit'), false)
+            ->assertSee('S.browser_fallback_url='.rawurlencode('https://admin.example.com/#/invoices/Wp1'), false);
+    }
+
+    public function testSelfHostNeverOffersAFlutterWebUrl()
+    {
+        // Self-host serves its web client at its own root; FLUTTER_WEB_URL is hosted-only.
+        $this->webClientIsFlutter(false);
+        config(['ninja.flutter_web_url' => 'https://admin.example.com']);
+
+        $this->get('app/invoices/Wp1')
+            ->assertDontSee('admin.example.com', false)
+            ->assertDontSee('invoiceninja.landing.last', false);
     }
 }

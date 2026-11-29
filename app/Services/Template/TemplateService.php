@@ -708,7 +708,7 @@ class TemplateService
                         'client' => $this->getClient($invoice),
                         'payments' => $payments,
                         'total_tax_map' => $invoice->calc()->getTotalTaxMap(),
-                        'line_tax_map' => $invoice->calc()->getTaxMap()->toArray(),
+                        'line_tax_map' => $invoice->calc()->getTaxMapForDisplay()->toArray(),
                         'project' => $invoice->project ? $this->transformProject($invoice->project, true) : [],
                         'actual_delivery_date' => $this->translateDate(data_get($invoice, 'e_invoice.Invoice.Delivery.0.ActualDeliveryDate', $invoice->date), $invoice->client->date_format(), $invoice->client->locale()),
                         'invoice_period' => $invoice_period,
@@ -978,7 +978,7 @@ class TemplateService
                 'paid_to_date' => Number::formatMoney($quote->paid_to_date, $quote->client),
                 'client' => $this->getClient($quote),
                 'total_tax_map' => $quote->calc()->getTotalTaxMap(),
-                'line_tax_map' => $quote->calc()->getTaxMap()->toArray(),
+                'line_tax_map' => $quote->calc()->getTaxMapForDisplay()->toArray(),
                 'project' => $quote->project ? $this->transformProject($quote->project, true) : [],
                 'user' => $this->userInfo($quote->user),
                 'assigned_user' => $quote->assigned_user ? $this->userInfo($quote->assigned_user) : [],
@@ -1065,7 +1065,7 @@ class TemplateService
                         'client' => $this->getClient($credit),
                         'payments' => $payments,
                         'total_tax_map' => $credit->calc()->getTotalTaxMap(),
-                        'line_tax_map' => $credit->calc()->getTaxMap()->toArray(),
+                        'line_tax_map' => $credit->calc()->getTaxMapForDisplay()->toArray(),
                         'user' => $this->userInfo($credit->user),
                         'assigned_user' => $credit->assigned_user ? $this->userInfo($credit->assigned_user) : [],
                         'tags' => $credit->tags->pluck('name')->values()->all(),
@@ -1321,7 +1321,7 @@ class TemplateService
             'assigned_user' => $project->assigned_user ? $this->userInfo($project->assigned_user) : [],
             'invoices' => !$nested ? $this->processInvoices($project->invoices) : [],
             'quotes' => !$nested ? $this->processQuotes($project->quotes) : [],
-            'expenses' => ($project->expenses && !$nested) ? $this->processExpenses($project->expenses, true) : [],
+            'expenses' => ($project->expenses && !$nested) ? $this->processExpenses($project->expenses, true) : [], //@phpstan-ignore-line
             'tags' => $project->tags->pluck('name')->values()->all(),
         ];
 
@@ -1339,7 +1339,7 @@ class TemplateService
 
             /** @var PurchaseOrder $purchase_order */
             return [
-                'vendor' => $purchase_order->vendor ? [
+                'vendor' => $purchase_order->vendor ? [ //@phpstan-ignore-line
                     'name' => $purchase_order->vendor->present()->name(),
                     'vat_number' => $purchase_order->vendor->vat_number ?? '',
                     'currency' => $purchase_order->vendor->currency()->code ?? 'USD',
@@ -1397,7 +1397,7 @@ class TemplateService
                 'exchange_rate' => (float) $purchase_order->exchange_rate,
                 'currency_id' => $purchase_order->currency_id ? (string) $purchase_order->currency_id : '',
                 'total_tax_map' => $purchase_order->calc()->getTotalTaxMap(),
-                'line_tax_map' => $purchase_order->calc()->getTaxMap()->toArray(),
+                'line_tax_map' => $purchase_order->calc()->getTaxMapForDisplay()->toArray(),
                 'user' => $this->userInfo($purchase_order->user),
                 'assigned_user' => $purchase_order->assigned_user ? $this->userInfo($purchase_order->assigned_user) : [],
                 'tags' => $purchase_order->tags->pluck('name')->values()->all(),
