@@ -6609,6 +6609,13 @@ $lang = array(
     'no_templates_yet_description' => 'No templates yet. Create a new document to get started.',
     'rename_payment_type' => 'Rename payment type',
     'rename_payment_type_help' => 'Rename the payment type to a new name',
+    'payment_type_name_in_use' => 'This name is already used by another payment type',
+    'reset_to_name' => 'Reset to :name',
+    'wysiwyg_document' => 'WYSIWYG Document',
+    'uploaded_pdf' => 'Uploaded PDF',
+    'take_screenshot' => 'Take Screenshot',
+    'weekly_retry' => 'Retry',
+    'weekly_save_failed' => 'Some changes could not be saved',
 );
 
 return $lang;
