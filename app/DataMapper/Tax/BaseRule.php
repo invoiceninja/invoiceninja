@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\DataProviders\USStates;
 use App\DataMapper\Tax\ZipTax\Response;
 use App\Models\RecurringInvoice;
+use App\Utils\Ninja;
 
 class BaseRule implements RuleInterface
 {
@@ -237,7 +238,7 @@ class BaseRule implements RuleInterface
 
             $this->invoice->tax_data = $tax_data;
 
-            if (\DB::transactionLevel() == 0 && isset($this->invoice->id)) {
+            if (!Ninja::isPdfPreview() && \DB::transactionLevel() == 0 && isset($this->invoice->id)) {
 
                 try {
                     $this->invoice->saveQuietly();
