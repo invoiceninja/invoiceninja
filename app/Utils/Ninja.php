@@ -32,6 +32,11 @@ class Ninja
         return config('ninja.environment') === 'hosted';
     }
 
+    public static function isPdfPreview(): bool
+    {
+        return request()->routeIs('api.preview.*', 'api.preview_purchase_order.*');
+    }
+
     /**
      * The new Flutter web app, unpacked from its release by react_release.yml: its boot page, and the
      * build folder the page names. A git checkout has neither.
