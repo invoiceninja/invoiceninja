@@ -38,11 +38,12 @@ return [
     'require_https' => env('REQUIRE_HTTPS', true),
     'app_url' => rtrim(env('APP_URL', ''), '/'),
     'app_domain' => env('APP_DOMAIN', 'invoicing.co'),
-    'app_version' => env('APP_VERSION', '5.14.0'),
-    'app_tag' => env('APP_TAG', '5.14.0'),
+    'app_version' => env('APP_VERSION', '5.14.1'),
+    'app_tag' => env('APP_TAG', '5.14.1'),
     'minimum_client_version' => '5.0.203',
     'terms_version' => '1.0.1',
     'api_secret' => env('API_SECRET', ''),
+    'webhook_url_allowlist' => preg_split('/\s+/', (string) env('WEBHOOK_URL_ALLOWLIST', ''), -1, PREG_SPLIT_NO_EMPTY),
     'google_maps_api_key' => env('GOOGLE_MAPS_API_KEY'),
     'google_analytics_url' => env('GOOGLE_ANALYTICS_URL', 'https://www.google-analytics.com/collect'),
     'key_length' => 32,
@@ -174,6 +175,10 @@ return [
         'google' => [
             'client_id' => env('GOOGLE_CLIENT_ID', ''),
             'client_secret' => env('GOOGLE_CLIENT_SECRET', ''),
+            'allowed_client_ids' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) env('GOOGLE_ALLOWED_CLIENT_IDS', ''))
+            ))),
         ],
     ],
     'system' => [
