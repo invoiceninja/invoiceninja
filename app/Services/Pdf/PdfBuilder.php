@@ -1125,7 +1125,7 @@ class PdfBuilder
             if (isset($item->tax_rate1)) {
                 $line_tax_label = LineTaxLabelResolver::resolve(
                     $item,
-                    $this->service->company->country()->iso_3166_2,
+                    $this->service->company->country()->iso_3166_2 ?? 'US',
                     fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
                 );
 

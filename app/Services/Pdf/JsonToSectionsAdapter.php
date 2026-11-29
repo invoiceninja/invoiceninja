@@ -1115,7 +1115,7 @@ class JsonToSectionsAdapter
             case 'tax_rate1':
                 $lineTaxLabel = LineTaxLabelResolver::resolve(
                     $item,
-                    $this->service->company->country()->iso_3166_2,
+                    $this->service->company->country()->iso_3166_2 ?? 'US',
                     fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
                 );
 

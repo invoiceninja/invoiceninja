@@ -6596,6 +6596,9 @@ $lang = array(
     'payment_types' => 'Payment Types',
     'payment_types_help' => 'Choose which payment types are selectable in the UI',
     'renamed_from' => 'Renamed from :name',
+    'create_document' => 'Create Document',
+    'create_document_description' => 'Create a new document using our built in wysiwyg editor',
+    'no_templates_yet_description' => 'No templates yet. Create a new document to get started.',
 );
 
 return $lang;
