@@ -54,7 +54,7 @@ class Charge
             return (new ACSS($this->stripe))->tokenBilling($cgt, $payment_hash);
         }
 
-        $amount = array_sum(array_column($payment_hash->invoices(), 'amount')) + $payment_hash->fee_total;
+        $amount = $payment_hash->amount_with_fee();
 
         $description = $this->stripe->getDescription(false);
 
