@@ -324,12 +324,12 @@ class Account extends BaseModel
 
     public function isPaidHostedClient(): bool
     {
-        if (!Ninja::isNinja()) {
+        if (!Ninja::isNinja() || !$this->plan_expires) {
             return false;
         }
 
         // 09-03-2023 - winds forward expiry checks to ensure we don't cut off users prior to billing cycle being commenced
-        if ($this->plan_expires && Carbon::parse($this->plan_expires)->lt(now()->subHours(23))) {
+        if (Carbon::parse($this->plan_expires)->lt(now()->subHours(23))) {
             return false;
         }
 
