@@ -70,11 +70,6 @@ class Piste
     {
         $access_token = $this->getOauthAccessToken();
 
-        nlog($access_token);
-        nlog($this->username);
-        nlog($this->password);
-        nlog(base64_encode($this->username . ':' . $this->password));
-
         $r = Http::withToken($access_token)
                     ->withHeaders([
                         'cpro-account' => base64_encode($this->username . ':' . $this->password),

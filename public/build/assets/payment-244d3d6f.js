@@ -1,4 +1,4 @@
-import{s as y,o as p,c as g}from"./dialog-05be6357.js";import{c as _}from"./signature-e0ddc425.js";/**
+import{s as y,o as p,c as g}from"./dialog-05be6357.js";import{c as _}from"./signature-88288c77.js";/**
  * Invoice Ninja (https://invoiceninja.com)
  *
  * @link https://github.com/invoiceninja/invoiceninja source repository

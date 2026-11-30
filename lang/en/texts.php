@@ -5119,7 +5119,7 @@ $lang = array(
     'add_line' => 'Add Line',
     'activity_139' => 'Expense :expense notification sent to :contact',
     'vendor_notification_subject' => 'Confirmation of payment :amount sent to :vendor',
-    'vendor_notification_body' => 'Payment processed for :amount dated :payment_date. <br>[Transaction Reference: :transaction_reference]',
+    'vendor_notification_body' => 'Payment processed for :amount dated :payment_date. <br>[Payment Type: :payment_type] <br>[Transaction Reference: :transaction_reference]',
     'receipt' => 'Receipt',
     'charges' => 'Charges',
     'email_report' => 'Email Report',
@@ -6616,6 +6616,8 @@ $lang = array(
     'take_screenshot' => 'Take Screenshot',
     'weekly_retry' => 'Retry',
     'weekly_save_failed' => 'Some changes could not be saved',
+    'default_task_description' => 'Default Task Description',
+    'default_task_description_help' => 'New tasks start with this description',
 );
 
 return $lang;
