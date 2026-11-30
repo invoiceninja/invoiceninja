@@ -1,4 +1,4 @@
-import{C as f}from"./index.module-07726c42.js";/**
+import{v as f}from"./index.module-663cac64.js";/**
  * Invoice Ninja (https://invoiceninja.com)
  * Checkout.com Flow SDK — authorize (save card) form.
  *
