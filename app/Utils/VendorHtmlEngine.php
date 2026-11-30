@@ -71,7 +71,10 @@ class VendorHtmlEngine
 
         if (!$this->vendor->currency_id) {
             $this->vendor->currency_id = $this->company->settings->currency_id;
-            $this->vendor->save();
+
+            if (!Ninja::isPdfPreview()) {
+                $this->vendor->save();
+            }
         }
 
         $this->entity->load('vendor');

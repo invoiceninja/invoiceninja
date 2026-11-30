@@ -54,7 +54,7 @@ class Charge
             return (new ACSS($this->stripe))->tokenBilling($cgt, $payment_hash);
         }
 
-        $amount = array_sum(array_column($payment_hash->invoices(), 'amount')) + $payment_hash->fee_total;
+        $amount = $payment_hash->amount_with_fee();
 
         $description = $this->stripe->getDescription(false);
 
@@ -142,13 +142,17 @@ class Charge
             $payment_method_type = PaymentType::BACS;
             $status = Payment::STATUS_PENDING;
         } else {
+            $payment_method_type = PaymentType::CREDIT_CARD_OTHER;
+
             if (isset($response->latest_charge)) {
-                $charge = \Stripe\Charge::retrieve($response->latest_charge, $this->stripe->stripe_connect_auth);
-                $payment_method_type = $charge->payment_method_details->card->brand;
+                try {
+                    $charge = \Stripe\Charge::retrieve($response->latest_charge, $this->stripe->stripe_connect_auth);
+                    $payment_method_type = $charge->payment_method_details->card->brand ?? PaymentType::CREDIT_CARD_OTHER;
+                } catch (ApiErrorException $e) {
+                    report($e);
+                }
             } elseif (isset($response->charges->data[0]->payment_method_details->card->brand)) {
                 $payment_method_type = $response->charges->data[0]->payment_method_details->card->brand;
-            } else {
-                $payment_method_type = 'visa';
             }
 
             $status = Payment::STATUS_COMPLETED;
