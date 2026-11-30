@@ -16,6 +16,8 @@ use DOMDocument;
 use DOMXPath;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionProperty;
+use App\Models\Client;
 use App\Models\Invoice;
 use App\DataMapper\InvoiceItem;
 use PHPUnit\Framework\TestCase;
@@ -39,12 +41,17 @@ class ZugferdLineDiscountBuilderTest extends TestCase
             'line_items' => json_encode([$this->discountedItem()], JSON_THROW_ON_ERROR),
         ]);
 
+        /** @var Client $client */
+        $client = (new ReflectionClass(Client::class))->newInstanceWithoutConstructor();
+        $client->setRawAttributes(['vat_number' => null]);
+
         $exporter = new ZugferdEDocument($invoice);
+        (new ReflectionProperty($exporter, 'client'))->setValue($exporter, $client);
         $exporter->xdocument = $document;
 
-        $setLineItems = new ReflectionMethod(ZugferdEDocument::class, 'setLineItems');
-        $setLineItems->setAccessible(true);
-        $setLineItems->invoke($exporter);
+        $set_line_items = new ReflectionMethod(ZugferdEDocument::class, 'setLineItems');
+        $set_line_items->setAccessible(true);
+        $set_line_items->invoke($exporter);
 
         $xpath = $this->xpath($document);
         $allowancePath = '//ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeAllowanceCharge';
