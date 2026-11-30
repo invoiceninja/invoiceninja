@@ -280,14 +280,55 @@ class FileNamePatternTest extends TestCase
         }
     }
 
-    public function testANameThatWouldLoseItsNumberKeepsTheDefaultName(): void
+    public function testTextTooLongForTheNumberIsShortenedInstead(): void
     {
         $this->setCompanySetting('invoice_filename_pattern', str_repeat('a', 150) . ' $number');
 
+        $this->assertSame(str_repeat('a', 146) . '0042.pdf', $this->invoice()->customFileName());
+    }
+
+    public function testANumberTooLongForAnyNameKeepsTheDefaultName(): void
+    {
+        $this->setCompanySetting('invoice_filename_pattern', '$number');
+
         $invoice = $this->invoice();
+        $invoice->number = str_repeat('9', 151);
 
         $this->assertNull($invoice->customFileName());
         $this->assertSame($invoice->getFileName(), $invoice->getDownloadFileName());
+    }
+
+    public function testTextThatGrowsInAsciiStillKeepsEachNumber(): void
+    {
+        // 85 characters, so it passes validation, but each ß is written ss: 154 bytes.
+        $this->setCompanySetting('invoice_filename_pattern', '1-2-' . str_repeat('ß', 74) . '$number');
+
+        $names = [];
+
+        foreach (['1', '2'] as $number) {
+            $invoice = $this->invoice();
+            $invoice->number = $number;
+            $names[] = $invoice->customFileName();
+        }
+
+        $this->assertSame('1-2-' . str_repeat('s', 145) . '1.pdf', $names[0]);
+        $this->assertSame('1-2-' . str_repeat('s', 145) . '2.pdf', $names[1]);
+    }
+
+    public function testASlugKeepsTheNumbersCharacters(): void
+    {
+        $this->setCompanySetting('invoice_filename_pattern', '$company.name $number');
+        $this->setCompanySetting('filename_slug', true);
+
+        $names = [];
+
+        foreach (['INV_001', 'INV-001', 'INV 001'] as $number) {
+            $invoice = $this->invoice();
+            $invoice->number = $number;
+            $names[] = $invoice->customFileName();
+        }
+
+        $this->assertSame(['widgets-inc-inv_001.pdf', 'widgets-inc-inv-001.pdf', 'widgets-inc-inv 001.pdf'], $names);
     }
 
     public function testEagerLoadedDocumentsNeedNoQueries(): void

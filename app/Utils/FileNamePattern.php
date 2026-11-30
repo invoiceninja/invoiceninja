@@ -32,8 +32,9 @@ use Illuminate\Support\Str;
  *
  * The result is cleaned with the same rules as BaseModel::numberFormatter(),
  * except that spaces are kept, and is at most 150 characters before the
- * extension. Only the variables the pattern uses are resolved, and a name is
- * built once per document and pattern.
+ * extension: the text around the number is shortened, never the number. Only
+ * the variables the pattern uses are resolved, and a name is built once per
+ * document and pattern.
  */
 class FileNamePattern
 {
@@ -101,50 +102,87 @@ class FileNamePattern
         return $names[$key] === null ? null : $names[$key] . '.' . $extension;
     }
 
-    /** The name without its extension, or null when the number would not survive. */
+    /** The name without its extension, or null when the number alone is too long. */
     private function build($owner, string $pattern, bool $slug): ?string
     {
         $locale = $owner->locale();
         $values = $this->values($owner, $locale, $pattern);
 
-        // A long client name or custom value must not push the number out: the values are shortened, never the number.
+        // The number is placed between the cleaned pieces of the pattern, never cleaned
+        // with them, so neither shortening nor a slug can remove or merge it.
+        $number = $this->cleanNumber($values['$number'], $locale, $slug);
+        $pieces = preg_split('/\{\$number\}|\$number/', $pattern);
+        $number_length = strlen($number) * (count($pieces) - 1);
+
+        if (strlen($number) == 0 || $number_length > self::MAX_LENGTH) {
+            return null;
+        }
+
+        unset($values['$number']);
+        $cleaned = [];
+
+        // A long client name or custom value is shortened first, evenly.
         for ($limit = 40; $limit >= 0; $limit--) {
             $map = [];
 
             foreach ($values as $key => $value) {
-                $value = $key == '$number' ? $value : Str::limit($value, $limit, '');
+                $value = Str::limit($value, $limit, '');
 
                 $map[$key] = $value;
                 $map['{' . $key . '}'] = $value;
             }
 
-            $name = $this->clean(strtr($pattern, $map), $locale, $slug);
+            $cleaned = array_map(fn ($piece) => $this->clean(strtr($piece, $map), $locale, $slug), $pieces);
+            $cleaned[0] = ltrim($cleaned[0], ' .-_');
+            $cleaned[count($cleaned) - 1] = rtrim($cleaned[count($cleaned) - 1], ' .-_');
 
-            if (strlen($name) <= self::MAX_LENGTH) {
+            if (strlen(implode('', $cleaned)) + $number_length <= self::MAX_LENGTH) {
                 break;
             }
         }
 
-        $name = trim(mb_strcut($name, 0, self::MAX_LENGTH, 'UTF-8'), ' .-_');
-        $number = trim($this->clean($values['$number'], $locale, $slug), ' .-_');
+        // Then the pattern's own text, which can grow when it is converted to ASCII (ß is ss).
+        $room = self::MAX_LENGTH - $number_length;
 
-        // Two documents must never share a name, so one that lost its number keeps the default name.
-        return strlen($name) && str_contains($name, $number) ? $name : null;
+        foreach ($cleaned as $i => $piece) {
+            $cleaned[$i] = mb_strcut($piece, 0, max($room, 0), 'UTF-8');
+            $room -= strlen($cleaned[$i]);
+        }
+
+        return implode($number, $cleaned);
     }
 
     /** The same characters as numberFormatter(), but spaces are kept. */
     private function clean(string $value, string $locale, bool $slug): string
     {
-        $value = Str::ascii($value, $locale);
-        $value = mb_ereg_replace("([^\w\s\d\-_~,;\[\]\(\).])", '', $value);
-        $value = mb_ereg_replace("([\.]{2,})", '', $value);
-        $value = preg_replace('/\s+/', ' ', $value);
+        $value = $this->strip($value, $locale);
 
         if ($slug) {
             $value = preg_replace('/[^a-z0-9.]+/', '-', strtolower($value));
         }
 
         return $value;
+    }
+
+    /**
+     * The number keeps every character the default name keeps, even with a slug, which only
+     * lowercases it: numbers are unique ignoring case and accents, so INV_001 and INV-001
+     * keep different names.
+     */
+    private function cleanNumber(string $number, string $locale, bool $slug): string
+    {
+        $number = trim($this->strip($number, $locale));
+
+        return $slug ? strtolower($number) : $number;
+    }
+
+    private function strip(string $value, string $locale): string
+    {
+        $value = Str::ascii($value, $locale);
+        $value = mb_ereg_replace("([^\w\s\d\-_~,;\[\]\(\).])", '', $value);
+        $value = mb_ereg_replace("([\.]{2,})", '', $value);
+
+        return preg_replace('/\s+/', ' ', $value);
     }
 
     private function settingKey(): string
