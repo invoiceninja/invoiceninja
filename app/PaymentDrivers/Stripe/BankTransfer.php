@@ -53,7 +53,9 @@ class BankTransfer implements LivewireMethodInterface
     {
         return match ($this->stripe->client->currency()->code) { //@phpstan-ignore-line
             'GBP' =>  ['type' => 'gb_bank_transfer'],
-            'EUR' => ['type' => 'eu_bank_transfer', 'eu_bank_transfer' => ['country' => $this->stripe->client->country->iso_3166_2]],
+            'EUR' => ['type' => 'eu_bank_transfer', 'eu_bank_transfer' => ['country' => $this->stripe->client->country->iso_3166_2 === 'ES'
+                                                                                ? 'IE'
+                                                                                : $this->stripe->client->country->iso_3166_2,]],
             'JPY' => ['type' => 'jp_bank_transfer'],
             'MXN' => ['type' => 'mx_bank_transfer'],
             'USD' => ['type' => 'us_bank_transfer'],
