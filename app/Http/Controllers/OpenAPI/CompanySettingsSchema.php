@@ -17,6 +17,7 @@
  *       @OA\Property(property="custom_value3", type="string", example="Custom Label", description="A Custom Label"),
  *       @OA\Property(property="custom_value4", type="string", example="Custom Label", description="A Custom Label"),
  *       @OA\Property(property="default_task_rate", type="number", format="float", example="10.00", description="The default task rate"),
+ *       @OA\Property(property="default_task_description", type="string", example="Steps taken:", description="The description new tasks start with"),
  *       @OA\Property(property="send_reminders", type="boolean", example=true, description="Toggles whether reminders are sent"),
  *       @OA\Property(property="enable_client_portal_tasks", type="boolean", example=true, description="Show/hide the tasks panel in the client portal"),
  *       @OA\Property(property="email_style", type="string", example="light", description="options include plain,light,dark,custom"),

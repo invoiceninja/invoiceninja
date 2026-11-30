@@ -150,6 +150,41 @@ class CompanySettingsTest extends TestCase
         ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
     }
 
+    public function testCompanyCanSaveDefaultTaskDescription(): void
+    {
+        $settings = $this->company->settings;
+        unset($settings->default_task_description);
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $this->assertSame('', $this->company->fresh()->getSetting('default_task_description'));
+
+        $settings->default_task_description = 'Steps taken:';
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+
+        $response->assertStatus(200);
+
+        $this->assertSame('Steps taken:', $response->json('data.settings.default_task_description'));
+        $this->assertSame('Steps taken:', $this->company->fresh()->settings->default_task_description);
+    }
+
+    public function testDefaultTaskDescriptionMustBeAString(): void
+    {
+        $settings = $this->company->settings;
+        $settings->default_task_description = 25;
+
+        $this->expectException(ValidationException::class);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+    }
+
     public function testIntegerEdgeCases()
     {
         $settings = $this->company->settings;
