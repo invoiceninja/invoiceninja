@@ -118,6 +118,18 @@ class CreditCard implements LivewireMethodInterface
         }
 
         $state['payment_intent'] = PaymentIntent::retrieve($state['server_response']->id, array_merge($this->stripe->stripe_connect_auth, ['idempotency_key' => uniqid("st", true)]));
+        
+        if ($state['server_response']->status == 'succeeded'
+            && ($state['payment_intent']->status !== 'succeeded'
+                || ($state['payment_intent']->metadata->payment_hash ?? null)
+                    !== $this->stripe->payment_hash->hash
+                || ! \App\Utils\BcMath::equal(
+                    $state['server_response']->amount,
+                    $state['payment_intent']->amount
+                ))) {
+            throw new PaymentFailed('Payment could not be verified.', 400);
+        }
+        
         $state['customer'] = $state['payment_intent']->customer;
 
         $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
