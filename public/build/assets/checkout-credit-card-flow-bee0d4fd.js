@@ -1,4 +1,4 @@
-import{i as p,w as g}from"./wait-8f4ae121.js";import{C as h}from"./index.module-07726c42.js";/**
+import{i as p,w as g}from"./wait-8f4ae121.js";import{v as h}from"./index.module-663cac64.js";/**
  * Invoice Ninja (https://invoiceninja.com)
  * Checkout.com Flow SDK — payment form (replaces Frames when processingChannelId is set).
  *
