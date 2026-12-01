@@ -6306,6 +6306,7 @@ $lang = array(
     'save_for_later' => 'រក្សាទុកសម្រាប់ពេលក្រោយ',
     'deletion_violation_regulatory' => 'ឯកសារនេះមិនអាចលុបបានទេ ព្រោះវាត្រូវគោរពតាមតម្រូវការរាយការណ៍បទប្បញ្ញត្តិ។',
     'currency_syrian_pound' => 'ផោនស៊ីរី',
+    'currency_iranian_rial' => 'រៀលអ៊ីរ៉ង់',
     'account_plan_expired' => 'ផែនការគណនីផុតកំណត់',
     'add_files' => 'បន្ថែមឯកសារ',
     'add_reminder_schedule' => 'បន្ថែមកាលវិភាគរំលឹក',

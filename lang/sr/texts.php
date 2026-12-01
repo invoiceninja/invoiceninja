@@ -6326,6 +6326,7 @@ Kada budete imali iznose, vratite se na ovu stranicu sa načinima plaćanja i k
     'save_for_later' => 'Сачувај за касније',
     'deletion_violation_regulatory' => 'Овај документ не може бити обрисан јер подлеже регулаторним захтевима за извештавање.',
     'currency_syrian_pound' => 'Сиријска фунта',
+    'currency_iranian_rial' => 'Ирански ријал',
     'account_plan_expired' => 'План налога је истекао',
     'add_files' => 'Додај датотеке',
     'add_reminder_schedule' => 'Додај распоред подсетника',

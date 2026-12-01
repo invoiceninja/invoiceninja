@@ -168,6 +168,7 @@ class CurrenciesSeeder extends Seeder
             ['id' => 142, 'name' => 'Samoan Tala', 'code' => 'WST', 'symbol' => '$', 'precision' => '2', 'thousand_separator' => ',', 'decimal_separator' => '.'],
             ['id' => 143, 'name' => 'Caribbean guilder', 'code' => 'XCG', 'symbol' => 'Cg', 'precision' => '2', 'thousand_separator' => '.', 'decimal_separator' => ','],
             ['id' => 144, 'name' => 'Syrian Pound', 'code' => 'SYP', 'symbol' => 'ل.س', 'precision' => '2', 'thousand_separator' => ',', 'decimal_separator' => '.'],
+            ['id' => 145, 'name' => 'Iranian Rial', 'code' => 'IRR', 'symbol' => 'ریال', 'precision' => '0', 'thousand_separator' => ',', 'decimal_separator' => '.', 'swap_currency_symbol' => true],
         ];
 
         foreach ($currencies as $currency) {

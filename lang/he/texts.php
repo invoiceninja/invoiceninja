@@ -6324,6 +6324,7 @@ $lang = array(
     'save_for_later' => 'שמור למועד מאוחר יותר',
     'deletion_violation_regulatory' => 'לא ניתן למחוק מסמך זה מכיוון שהוא כפוף לדרישות דיווח רגולטוריות.',
     'currency_syrian_pound' => 'לירה סורית',
+    'currency_iranian_rial' => 'ריאל איראני',
     'account_plan_expired' => 'תוכנית החשבון פגה תוקפה',
     'add_files' => 'הוסף קבצים',
     'add_reminder_schedule' => 'הוסף לוח זמנים לתזכורות',

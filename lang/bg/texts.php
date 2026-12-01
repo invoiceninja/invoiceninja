@@ -6327,6 +6327,7 @@ $lang = array(
     'save_for_later' => 'Запази за по-късно',
     'deletion_violation_regulatory' => 'Този документ не може да бъде изтрит , тъй като е предмет до регулаторни изисквания за отчетност.',
     'currency_syrian_pound' => 'Сирийска лира',
+    'currency_iranian_rial' => 'Ирански риал',
     'account_plan_expired' => 'сметка е изтекъл',
     'add_files' => 'Добавете файлове',
     'add_reminder_schedule' => 'Добавете график за напомняне',

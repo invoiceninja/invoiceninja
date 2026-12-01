@@ -6324,6 +6324,7 @@ $lang = array(
     'save_for_later' => '後で保存する',
     'deletion_violation_regulatory' => 'この文書は規制上の報告義務の対象となるため、削除できません。',
     'currency_syrian_pound' => 'シリアポンド',
+    'currency_iranian_rial' => 'イラン・リアル',
     'account_plan_expired' => 'アカウントプランの有効期限が切れました',
     'add_files' => 'ファイルを追加する',
     'add_reminder_schedule' => 'リマインダースケジュールを追加',

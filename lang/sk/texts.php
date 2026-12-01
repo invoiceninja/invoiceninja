@@ -6313,6 +6313,7 @@ $lang = array(
     'save_for_later' => 'Uložiť na neskôr',
     'deletion_violation_regulatory' => 'Tento dokument nie je možné odstrániť, pretože podlieha regulačným požiadavkám na podávanie správ.',
     'currency_syrian_pound' => 'Sýrska libra',
+    'currency_iranian_rial' => 'Iránsky riál',
     'account_plan_expired' => 'Platnosť účtu vypršala',
     'add_files' => 'Pridať súbory',
     'add_reminder_schedule' => 'Pridať plán pripomienok',
