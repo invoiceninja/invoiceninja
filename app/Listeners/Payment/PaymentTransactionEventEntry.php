@@ -51,7 +51,10 @@ class PaymentTransactionEventEntry implements ShouldQueue
 
     public function handle(InvoiceTransactionEventEntryCash $writer): void
     {
-        MultiDB::setDb($this->db);
+        // Runs via dispatchSync inside the caller's transaction: switching connections there hides its uncommitted rows.
+        if (config('ninja.db.multi_db_enabled')) {
+            MultiDB::setDb($this->db);
+        }
 
         foreach ($this->mutation_snapshots as $snapshot) {
             $source = TransactionEvent::query()->find($snapshot['source_event_id']);
