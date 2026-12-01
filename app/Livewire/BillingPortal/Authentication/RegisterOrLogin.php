@@ -63,21 +63,16 @@ class RegisterOrLogin extends Component
 
         $this->state['initial_completed'] = true;
 
+        if ($this->accountContact()) {
+            return $this->companyContact() && !$this->state['otp']
+                ? $this->withPassword()
+                : $this->withOtp();
+        }
 
         if (!$this->subscription()->registration_required) {
+            $this->loginNewGuest();
 
-            $service = new ClientRegisterService(
-                company: $this->subscription()->company,
-                additional: $this->additional_fields,
-            );
-
-            $client = $service->createClient([]);
-            $contact = $service->createClientContact(['email' => $this->email], $client);
-            auth()->guard('contact')->loginUsingId($contact->id, true);
-            $this->dispatch('update-csrf', token: csrf_token());
-            $this->dispatch('purchase.next');
             return;
-
         }
 
         if ($this->state['otp']) {
@@ -87,11 +82,19 @@ class RegisterOrLogin extends Component
         return $this->withPassword();
     }
 
+    public function updatedEmail(): void
+    {
+        $this->forgetVerifiedEmail();
+
+        $this->state['login_form'] = false;
+        $this->state['otp_form'] = false;
+        $this->state['register_form'] = false;
+        $this->state['initial_completed'] = false;
+    }
+
     public function withPassword()
     {
-        $contact = ClientContact::where('email', $this->email)
-            ->where('company_id', $this->subscription()->company_id)
-            ->first();
+        $contact = $this->companyContact();
 
         if ($contact) {
             return $this->state['login_form'] = true;
@@ -115,8 +118,7 @@ class RegisterOrLogin extends Component
         ]);
 
         if ($attempt) {
-            $this->dispatch('update-csrf', token: csrf_token());
-            $this->dispatch('purchase.next');
+            $this->completeLogin(auth()->guard('contact')->user());
 
             return;
         }
@@ -126,9 +128,7 @@ class RegisterOrLogin extends Component
 
     public function withOtp(): void
     {
-        $contact = ClientContact::where('email', $this->email)
-            ->where('company_id', $this->subscription()->company_id)
-            ->first();
+        $contact = $this->accountContact();
 
         if ($contact === null) {
             $this->registerForm();
@@ -173,21 +173,26 @@ class RegisterOrLogin extends Component
             return;
         }
 
-        $contact = ClientContact::where('email', $this->email)
-            ->where('company_id', $this->subscription()->company_id)
-            ->first();
+        $contact = $this->companyContact();
 
         if ($contact) {
-            auth()->guard('contact')->loginUsingId($contact->id, true);
-            $this->dispatch('update-csrf', token: csrf_token());
-
-            // $this->dispatch('purchase.context', property: 'contact', value: $contact);
-            $this->dispatch('purchase.next');
+            $this->completeLogin($contact);
 
             return;
         }
 
         $this->state['otp_form'] = false;
+
+        if ($this->accountContact()) {
+            $this->rememberVerifiedEmail();
+
+            if (!$this->subscription()->registration_required) {
+                $this->loginNewGuest();
+
+                return;
+            }
+        }
+
         $this->registerForm();
     }
 
@@ -207,35 +212,28 @@ class RegisterOrLogin extends Component
         $rules = $service->rules();
         $data = Validator::make($data, $rules)->validate();
 
+        if (!$this->createAllowed($data['email'] ?? $this->email)) {
+            return;
+        }
+
         $client = $service->createClient($data);
         $contact = $service->createClientContact($data, $client);
 
-        auth()->guard('contact')->loginUsingId($contact->id, true);
-        $this->dispatch('update-csrf', token: csrf_token());
-
-        // $this->dispatch('purchase.context', property: 'contact', value: $contact);
-        $this->dispatch('purchase.next');
+        $this->completeLogin($contact);
     }
 
     public function registerForm()
     {
+        if (!$this->createAllowed()) {
+            return;
+        }
+
         $count = collect($this->subscription()->company->client_registration_fields ?? [])
             ->filter(fn($field) => $field['required'] === true || $field['visible'] === true)
             ->count();
 
         if ($count === 0) {
-            $service = new ClientRegisterService(
-                company: $this->subscription()->company,
-            );
-
-            $client = $service->createClient([]);
-            $contact = $service->createClientContact(['email' => $this->email], $client);
-
-            auth()->guard('contact')->loginUsingId($contact->id, true);
-            $this->dispatch('update-csrf', token: csrf_token());
-
-            // $this->dispatch('purchase.context', property: 'contact', value: $contact);
-            $this->dispatch('purchase.next');
+            $this->loginNewGuest();
 
             return;
         }
@@ -278,6 +276,108 @@ class RegisterOrLogin extends Component
             ->toArray();
 
         return $this->state['register_form'] = true;
+    }
+
+    private function loginNewGuest(): void
+    {
+        if (!$this->createAllowed()) {
+            return;
+        }
+
+        $service = new ClientRegisterService(
+            company: $this->subscription()->company,
+            additional: $this->additional_fields,
+        );
+
+        $client = $service->createClient([]);
+        $contact = $service->createClientContact(['email' => $this->email], $client);
+
+        $this->completeLogin($contact);
+    }
+
+    private function createAllowed(?string $email = null): bool
+    {
+        if ($email !== null && strcasecmp((string) $email, (string) $this->email) !== 0) {
+            $this->email = $email;
+            $this->forgetVerifiedEmail();
+        }
+
+        if ($contact = $this->companyContact()) {
+            if ($this->emailIsVerified()) {
+                $this->completeLogin($contact);
+            } elseif ($this->state['otp']) {
+                $this->withOtp();
+            } else {
+                $this->withPassword();
+            }
+
+            return false;
+        }
+
+        if ($this->accountContact() && !$this->emailIsVerified()) {
+            $this->withOtp();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function companyContact(): ?ClientContact
+    {
+        if ($this->email === null || $this->email === '') {
+            return null;
+        }
+
+        return ClientContact::query()
+            ->where('email', $this->email)
+            ->where('company_id', $this->subscription()->company_id)
+            ->first();
+    }
+
+    private function accountContact(): ?ClientContact
+    {
+        if ($this->email === null || $this->email === '') {
+            return null;
+        }
+
+        return ClientContact::query()
+            ->where('email', $this->email)
+            ->whereHas('company', function ($query) {
+                $query->where('companies.account_id', $this->subscription()->company->account_id);
+            })
+            ->first();
+    }
+
+    private function emailIsVerified(): bool
+    {
+        return session($this->verifiedEmailKey()) === $this->subscription()->company->account_id . '|' . strtolower((string) $this->email);
+    }
+
+    private function rememberVerifiedEmail(): void
+    {
+        session([
+            $this->verifiedEmailKey() => $this->subscription()->company->account_id . '|' . strtolower((string) $this->email),
+        ]);
+    }
+
+    private function forgetVerifiedEmail(): void
+    {
+        session()->forget($this->verifiedEmailKey());
+    }
+
+    private function verifiedEmailKey(): string
+    {
+        return 'billing_portal.verified_email';
+    }
+
+    private function completeLogin(ClientContact $contact): void
+    {
+        $this->forgetVerifiedEmail();
+
+        auth()->guard('contact')->loginUsingId($contact->id, true);
+        $this->dispatch('update-csrf', token: csrf_token());
+        $this->dispatch('purchase.next');
     }
 
     public function mount()

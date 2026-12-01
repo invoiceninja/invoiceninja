@@ -19,18 +19,21 @@ use App\Events\Misc\InvitationWasViewed;
 use App\Events\Quote\QuoteWasViewed;
 use App\Http\Controllers\Controller;
 use App\Jobs\Entity\CreateRawPdf;
+use App\Libraries\MultiDB;
 use App\Models\ClientContact;
 use App\Models\CreditInvitation;
 use App\Models\InvoiceInvitation;
 use App\Models\Payment;
 use App\Models\PurchaseOrderInvitation;
 use App\Models\QuoteInvitation;
+use App\Models\RecurringInvoiceInvitation;
 use App\Services\ClientPortal\InstantPayment;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesDates;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -437,6 +440,33 @@ class InvitationController extends Controller
         $data['logo'] = $invite->company->present()->logo();
 
         return $this->render('generic.unsubscribe', $data);
+    }
+
+    public function signedUrlResover(Request $request, string $hash)
+    {
+        $data = Cache::get($hash);
+
+        $entity_type = $data['entity'];
+        $invitation_key = $data['key'];
+
+        MultiDB::findAndSetDbByInvitation($entity_type, $invitation_key);
+
+        $entity = match($entity_type) {
+            'invoice' => InvoiceInvitation::class,
+            'quote' => QuoteInvitation::class,
+            'credit' => CreditInvitation::class,
+            'recurring_invoice' => RecurringInvoiceInvitation::class,
+            default => null,
+        };
+
+        $invitation = $entity::withTrashed()->with($entity_type)->where('key', $invitation_key)->firstOrFail();
+
+        request()->session()->invalidate();
+        request()->session()->regenerate(true);
+        request()->session()->regenerateToken();
+        auth()->guard('contact')->loginUsingId($invitation->contact->id, true);
+
+        return redirect()->route('client.' . $entity_type . '.show', [$entity_type => $invitation->{$entity_type}->hashed_id]);
     }
 
     private function passwordInvitationKey(Request $request): string

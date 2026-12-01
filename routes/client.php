@@ -157,6 +157,8 @@ Route::group(['middleware' => ['invite_db', 'throttle:30,1'], 'prefix' => 'clien
     Route::get('unsubscribe/{entity}/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'unsubscribe'])->name('unsubscribe');
 });
 
+Route::get('invitation_login/{hash}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'signedUrlResover'])->name('client.invitation_login')->middleware('signed:relative');
+
 Route::get('.env', function () {
 })->middleware('throttle:honeypot');
 

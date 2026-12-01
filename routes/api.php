@@ -331,6 +331,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('logout', [LogoutController::class, 'index'])->name('logout');
 
     Route::post('one_time_token', [OneTimeTokenController::class, 'create']);
+    Route::post('one_time_token/temporary_url', [OneTimeTokenController::class, 'temporaryUrl']);
 
     Route::resource('payments', PaymentController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('payments/refund', [PaymentController::class, 'refund'])->name('payments.refund');
