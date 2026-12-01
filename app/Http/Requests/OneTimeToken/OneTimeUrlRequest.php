@@ -82,6 +82,10 @@ class OneTimeUrlRequest extends Request
                 }
             }
             
+            if($this->input('context') == 'ninja_plan' && !auth()->user()->isAdmin()){
+                $validator->errors()->add('context', 'You are not authorized to view this context');
+            }
+            
         });
     }
 

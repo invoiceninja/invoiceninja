@@ -364,7 +364,12 @@ class ExpenseFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN expenses.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(expenses.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(expenses.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         if (in_array($sort_col[1], ['asc', 'desc']) && in_array($sort_col[0], ['amount', 'public_notes', 'date', 'id_number', 'custom_value1', 'custom_value2', 'custom_value3', 'custom_value4'])) {

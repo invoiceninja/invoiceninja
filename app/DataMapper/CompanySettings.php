@@ -550,9 +550,12 @@ class CompanySettings extends BaseSettings
     public bool $global_tag_inheritance = false;
     public bool $documents_public_by_default = true;
     public string $hidden_payment_types = ''; //comma separated payment type ids
+    public bool $enable_portal_key_login = false;
+    public int $portal_link_otp_after_days = 0;
     
-
     public static $casts = [
+        'portal_link_otp_after_days' => 'int',
+        'enable_portal_key_login' => 'bool',
         'hidden_payment_types' => 'string',
         'documents_public_by_default' => 'bool',
         'global_tag_inheritance' => 'bool',

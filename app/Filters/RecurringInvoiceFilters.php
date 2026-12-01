@@ -214,7 +214,12 @@ class RecurringInvoiceFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN recurring_invoices.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(recurring_invoices.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(recurring_invoices.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         if ($sort_col[0] == 'status_id') {

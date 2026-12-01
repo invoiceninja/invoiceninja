@@ -237,7 +237,12 @@ class CreditFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN credits.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(credits.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(credits.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         return $this->builder->orderBy($sort_col[0], $dir);

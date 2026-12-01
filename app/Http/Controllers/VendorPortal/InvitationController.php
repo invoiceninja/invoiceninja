@@ -62,16 +62,10 @@ class InvitationController extends Controller
             $vendor_contact->email = Str::random(15) . "@example.com";
         } $vendor_contact->save();
 
-        if (request()->has('vendor_hash') && request()->input('vendor_hash') == $invitation->contact->vendor->vendor_hash) {
-            request()->session()->invalidate();
-            request()->session()->regenerateToken();
-            auth()->guard('vendor')->loginUsingId($vendor_contact->id, true);
-        } else {
-            request()->session()->invalidate();
-            request()->session()->regenerateToken();
-            auth()->guard('vendor')->loginUsingId($vendor_contact->id, true);
-        }
-
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
+        auth()->guard('vendor')->loginUsingId($vendor_contact->id, true);
+        
         session()->put('is_silent', request()->has('silent'));
 
         if (auth()->guard('vendor')->user() && ! session()->get('is_silent') && ! $invitation->viewed_date) {
@@ -116,7 +110,7 @@ class InvitationController extends Controller
 
 
     /**
-     * signedUrlResover
+     * SignedUrlResover
      *
      * @param  Request $request
      * @param  string $hash

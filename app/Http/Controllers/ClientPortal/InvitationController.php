@@ -116,15 +116,7 @@ class InvitationController extends Controller
             $client_contact->save();
         }
 
-        $clientHash = request()->input('client_hash');
-
-        if (is_string($clientHash) && is_string($invitation->contact->client->client_hash) && hash_equals($invitation->contact->client->client_hash, $clientHash)) {
-            request()->session()->invalidate();
-            request()->session()->regenerate(true);
-            request()->session()->regenerateToken();
-
-            auth()->guard('contact')->loginUsingId($client_contact->id, true);
-        } elseif ((bool) $invitation->contact->client->getSetting('enable_client_portal_password') !== false) {
+        if ((bool) $invitation->contact->client->getSetting('enable_client_portal_password') !== false) {
             //if no contact password has been set - allow user to set password - then continue to view entity
             if (empty($invitation->contact->password)) {
                 return redirect()->route('client.set_password_form', [
@@ -465,7 +457,7 @@ class InvitationController extends Controller
             request()->session()->regenerate(true);
             request()->session()->regenerateToken();
             auth()->guard('contact')->loginUsingId($contact->id, true);
-            return redirect()->route('client.dashboard');
+            return $data['context'] == 'ninja_plan' ? redirect()->route('client.plan') : redirect()->route('client.dashboard');
         }
 
         $entity_type = $data['entity'] ?? null;
