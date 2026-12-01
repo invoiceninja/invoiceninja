@@ -96,7 +96,11 @@ class ClientProduct extends BaseModel
                 tax_rate2 DECIMAL(20,6) PATH '$.tax_rate2',
                 tax_name3 VARCHAR(255) PATH '$.tax_name3',
                 tax_rate3 DECIMAL(20,6) PATH '$.tax_rate3',
-                type_id VARCHAR(20) PATH '$.type_id'
+                type_id VARCHAR(20) PATH '$.type_id',
+                custom_value1 TEXT PATH '$.custom_value1',
+                custom_value2 TEXT PATH '$.custom_value2',
+                custom_value3 TEXT PATH '$.custom_value3',
+                custom_value4 TEXT PATH '$.custom_value4'
             )) AS jt"))
             ->where('invoices.company_id', $client->company_id)
             ->where('invoices.client_id', $client->id)
@@ -133,6 +137,10 @@ class ClientProduct extends BaseModel
                 'jt.tax_name3',
                 'jt.tax_rate3',
                 'jt.type_id',
+                'jt.custom_value1',
+                'jt.custom_value2',
+                'jt.custom_value3',
+                'jt.custom_value4',
             ]);
 
         return (new static())->newQuery()->fromSub($lines, self::TABLE);
