@@ -97,6 +97,7 @@ class ZugferdEDocument extends AbstractService
             ->setProjectReference()
             ->setRoutingNumber()
             ->setIdNumber()
+            ->setLegalOrganisations()
             ->setDeliveryAddress()
             ->setDocumentServiceDates()
             ->setDocumentTaxes()        // 1. First set taxes
@@ -846,6 +847,48 @@ class ZugferdEDocument extends AbstractService
         }
 
         return $this;
+    }
+
+    /**
+     * BT-30 / BT-47: legal registration identifiers of seller and buyer.
+     *
+     * Mandatory for French invoices (SIREN, scheme 0002) and required by
+     * French Plateformes Agréées. Only emitted for French parties so that
+     * other countries' use of id_number is left unchanged.
+     */
+    private function setLegalOrganisations(): self
+    {
+        if ($this->company->country()->iso_3166_2 === 'FR') {
+            $siren = $this->getFrenchLegalId($this->company->getSetting('id_number'));
+
+            if ($siren !== null) {
+                $this->xdocument->setDocumentSellerLegalOrganisation($siren, '0002', $this->company->getSetting('name'));
+            }
+        }
+
+        if ($this->client->country?->iso_3166_2 === 'FR') {
+            $buyer_siren = $this->getFrenchLegalId($this->client->id_number);
+
+            if ($buyer_siren !== null) {
+                $this->xdocument->setDocumentBuyerLegalOrganisation($buyer_siren, '0002', $this->client->present()->name());
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * Returns the SIREN (9 digits) from a SIREN or SIRET (14 digits) value, or null.
+     */
+    private function getFrenchLegalId(?string $value): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $value);
+
+        return match (strlen($digits)) {
+            9 => $digits,
+            14 => substr($digits, 0, 9),
+            default => null,
+        };
     }
 
     //////////////////Getters//////////////////
