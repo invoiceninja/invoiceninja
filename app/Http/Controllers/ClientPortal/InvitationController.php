@@ -441,15 +441,35 @@ class InvitationController extends Controller
 
         return $this->render('generic.unsubscribe', $data);
     }
-
+    
+    /**
+     * signedUrlResover
+     *
+     * @param  Request $request
+     * @param  string $hash
+     */
     public function signedUrlResover(Request $request, string $hash)
     {
         $data = Cache::get($hash);
 
-        $entity_type = $data['entity'];
-        $invitation_key = $data['key'];
+        if(!$data){
+            return abort(404);
+        }
 
-        MultiDB::findAndSetDbByInvitation($entity_type, $invitation_key);
+        MultiDB::findAndSetDbByCompanyKey($data['company_key']);
+
+        if($data['contact_key'] ?? false){
+            $contact = ClientContact::withTrashed()->where('contact_key', $data['contact_key'])->firstOrFail();
+
+            request()->session()->invalidate();
+            request()->session()->regenerate(true);
+            request()->session()->regenerateToken();
+            auth()->guard('contact')->loginUsingId($contact->id, true);
+            return redirect()->route('client.dashboard');
+        }
+
+        $entity_type = $data['entity'] ?? null;
+        $invitation_key = $data['key'] ?? null;
 
         $entity = match($entity_type) {
             'invoice' => InvoiceInvitation::class,
@@ -464,9 +484,9 @@ class InvitationController extends Controller
         request()->session()->invalidate();
         request()->session()->regenerate(true);
         request()->session()->regenerateToken();
-        auth()->guard('contact')->loginUsingId($invitation->contact->id, true);
+        auth()->guard('contact')->loginUsingId($invitation->client_contact_id, true);
 
-        return redirect()->route('client.' . $entity_type . '.show', [$entity_type => $invitation->{$entity_type}->hashed_id]);
+        return redirect()->route('client.' . $entity_type . '.show', [$entity_type => $invitation->{$entity_type}->hashed_id, 'silent' => 'true']);
     }
 
     private function passwordInvitationKey(Request $request): string

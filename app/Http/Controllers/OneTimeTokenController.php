@@ -107,7 +107,13 @@ class OneTimeTokenController extends BaseController
     {
         return redirect();
     }
-
+    
+    /**
+     * temporaryUrl
+     *
+     * @param  OneTimeUrlRequest $request
+     * @return string
+     */
     public function temporaryUrl(OneTimeUrlRequest $request)
     {
 
@@ -117,10 +123,10 @@ class OneTimeTokenController extends BaseController
 
         Cache::put($hash, $request->all(), 600);
 
-        $signed_path = URL::temporarySignedRoute('client.invitation_login', now()->addMinutes(5), [
+        $signed_path = URL::temporarySignedRoute($request->input('route_context') . '.invitation_login', now()->addMinutes(5), [
             'hash' => $hash
         ],
-            false);
+        false);
 
         return rtrim($company->domain(), '/') . $signed_path;
         

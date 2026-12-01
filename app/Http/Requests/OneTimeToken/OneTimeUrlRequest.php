@@ -13,11 +13,14 @@
 namespace App\Http\Requests\OneTimeToken;
 
 use App\Http\Requests\Request;
+use App\Models\ClientContact;
 use App\Models\CreditInvitation;
 use App\Models\InvoiceInvitation;
+use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderInvitation;
 use App\Models\QuoteInvitation;
 use App\Models\RecurringInvoiceInvitation;
+use App\Models\VendorContact;
 use Illuminate\Validation\Validator;
 
 class OneTimeUrlRequest extends Request
@@ -43,7 +46,8 @@ class OneTimeUrlRequest extends Request
             'context' => 'required|string',
             'entity' => 'sometimes|nullable|string|in:invoice,quote,credit,recurring_invoice,purchase_order',
             'key' => 'required_with:entity',
-            'portal_only' => 'sometimes|nullable|boolean'
+            'contact_key' => 'required_without:entity|nullable|string',
+            'company_key' => 'required|string',
         ];
     }
 
@@ -52,23 +56,42 @@ class OneTimeUrlRequest extends Request
     {
         $validator->after(function ($validator) {
             
-            $entity = $this->resolveEntity();
+            if($this->input('contact_key')) {
+                $contact = $this->resolveContact();
 
-            if(!$entity) {
-                $validator->errors()->add('entity', 'Invalid Entity');
+                $route_context = $contact instanceof VendorContact ? 'vendor' : 'client';
+
+                $this->merge(['route_context' => $route_context]);
+
+                if(!$contact || auth()->user()->cannot('view', $this->input('route_context') === 'client' ? $contact->client : $contact->vendor)) {
+                    $validator->errors()->add('contact_key', 'You are not authorized to view this contact');
+                }
             }
 
-            if(auth()->user()->cannot('view', $entity)) {
-                $validator->errors()->add('entity', 'You are not authorized to view this entity');
-            }
+            if($this->input('entity')) {
+                $entity = $this->resolveEntity();
 
+                if(!$entity) {
+                    $validator->errors()->add('entity', 'Invalid Entity');
+                }
+
+                $this->merge(['route_context' => $entity instanceof PurchaseOrder ? 'vendor' : 'client']);
+
+                if(auth()->user()->cannot('view', $entity)) {
+                    $validator->errors()->add('entity', 'You are not authorized to view this entity');
+                }
+            }
+            
         });
     }
 
     public function prepareForValidation()
     {
-        // $input = $this->all();
-        // $this->replace($input);
+        $input = $this->all();
+
+        $input['company_key'] = auth()->user()->company()->company_key;
+        
+        $this->replace($input);
     }
 
     private function resolveEntity()
@@ -91,5 +114,12 @@ class OneTimeUrlRequest extends Request
         $entity_type = $this->input('entity');
 
         return $invitation->{$entity_type} ?? null;
+    }
+
+    private function resolveContact()
+    {
+        $contact = ClientContact::withTrashed()->where('contact_key', $this->input('contact_key'))->first() ?? VendorContact::withTrashed()->where('contact_key', $this->input('contact_key'))->first();
+
+        return $contact ?? null;
     }
 }

@@ -15,12 +15,16 @@ namespace App\Http\Controllers\VendorPortal;
 use App\Events\Misc\InvitationWasViewed;
 use App\Events\PurchaseOrder\PurchaseOrderWasViewed;
 use App\Http\Controllers\Controller;
+use App\Libraries\MultiDB;
 use App\Models\PurchaseOrderInvitation;
+use App\Models\VendorContact;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesDates;
 use App\Utils\Traits\MakesHash;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -109,4 +113,46 @@ class InvitationController extends Controller
             echo $file;
         }, $file_name, $headers);
     }
+
+
+    /**
+     * signedUrlResover
+     *
+     * @param  Request $request
+     * @param  string $hash
+     */
+    public function signedUrlResover(Request $request, string $hash)
+    {
+        $data = Cache::get($hash);
+
+        if(!$data){
+            return abort(404);
+        }
+
+        MultiDB::findAndSetDbByCompanyKey($data['company_key']);
+
+        if($data['contact_key'] ?? false){
+            $contact = VendorContact::withTrashed()->where('contact_key', $data['contact_key'])->firstOrFail();
+
+            request()->session()->invalidate();
+            request()->session()->regenerate(true);
+            request()->session()->regenerateToken();
+            auth()->guard('vendor')->loginUsingId($contact->id, true);
+            return redirect()->route('vendor.dashboard');
+        }
+
+        $entity_type = $data['entity'] ?? null;
+        $invitation_key = $data['key'] ?? null;
+        
+        $invitation = PurchaseOrderInvitation::withTrashed()->with($entity_type)->where('key', $invitation_key)->firstOrFail();
+
+        request()->session()->invalidate();
+        request()->session()->regenerate(true);
+        request()->session()->regenerateToken();
+        auth()->guard('vendor')->loginUsingId($invitation->vendor_contact_id, true);
+
+        return redirect()->route('vendor.' . $entity_type . '.show', [$entity_type => $invitation->{$entity_type}->hashed_id, 'silent' => 'true']);
+    }
+
+
 }
