@@ -212,7 +212,14 @@ class BaseModel extends Model
      */
     public function getDownloadFileName($extension = 'pdf')
     {
-        return $this->customFileName($extension) ?? $this->getFileName($extension);
+        try {
+            $file_name = $this->customFileName($extension);
+        } catch (\Throwable $th) {
+            nlog("Could not build the file name from the pattern: {$th->getMessage()}");
+            $file_name = null;
+        }
+
+        return $file_name ?? $this->getFileName($extension);
     }
 
     // public function numberFormatter()

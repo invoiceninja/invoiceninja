@@ -298,6 +298,22 @@ class FileNamePatternTest extends TestCase
         $this->assertSame($invoice->getFileName(), $invoice->getDownloadFileName());
     }
 
+    public function testAFailingPatternKeepsTheDefaultName(): void
+    {
+        $invoice = new class () extends Invoice {
+            protected $table = 'invoices';
+
+            public function customFileName($extension = 'pdf'): ?string
+            {
+                throw new \RuntimeException('pattern failed');
+            }
+        };
+
+        $invoice->setRawAttributes($this->invoice()->getAttributes(), true);
+
+        $this->assertSame($invoice->getFileName(), $invoice->getDownloadFileName());
+    }
+
     public function testTextThatGrowsInAsciiStillKeepsEachNumber(): void
     {
         // 85 characters, so it passes validation, but each ß is written ss: 154 bytes.
