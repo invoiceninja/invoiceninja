@@ -118,9 +118,9 @@ class OneTimeTokenController extends BaseController
         Cache::put($hash, $request->all(), 600);
 
         $signed_path = URL::temporarySignedRoute('client.invitation_login', now()->addMinutes(5), [
-            'hash' => $hash,
-            false
-        ]);
+            'hash' => $hash
+        ],
+            false);
 
         return rtrim($company->domain(), '/') . $signed_path;
         

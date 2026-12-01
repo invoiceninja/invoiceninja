@@ -55,11 +55,11 @@ class OneTimeUrlRequest extends Request
             $entity = $this->resolveEntity();
 
             if(!$entity) {
-                $validator->addError('entity', 'Invalid Entity');
+                $validator->errors()->add('entity', 'Invalid Entity');
             }
 
             if(auth()->user()->cannot('view', $entity)) {
-                $validator->addError('entity', 'You are not authorized to view this entity');
+                $validator->errors()->add('entity', 'You are not authorized to view this entity');
             }
 
         });
@@ -83,7 +83,7 @@ class OneTimeUrlRequest extends Request
         };
 
         if (!$entity) {
-            $this->addError('entity', 'Invalid entity');
+            return null;
         }
 
         $invitation = $entity::withTrashed()->where('key', $this->input('key'))->first();
