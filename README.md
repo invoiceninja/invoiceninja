@@ -53,6 +53,7 @@ All Pro and Enterprise features from the hosted app are included in the source-a
 * [Softaculous](https://www.softaculous.com/apps/ecommerce/Invoice_Ninja)
 * [Elestio](https://elest.io/open-source/invoiceninja)
 * [YunoHost](https://apps.yunohost.org/app/invoiceninja5)
+* [![Deploy on NodeRings](https://noderings.com/badges/deploy-on-noderings.svg)](https://noderings.com/deploy/invoice-ninja)
 
 ### Recommended Providers
 * [Stripe](https://stripe.com/)
