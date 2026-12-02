@@ -30,7 +30,6 @@ class UpdateClientRequest extends Request
     {
         return [
             'name' => 'sometimes|required',
-            'file' => 'sometimes|nullable|max:100000|mimes:png,jpeg,gif,jpg,bmp',
         ];
     }
 }

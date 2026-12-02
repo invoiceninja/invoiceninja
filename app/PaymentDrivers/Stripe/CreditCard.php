@@ -22,7 +22,6 @@ use App\Models\SystemLog;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
 use App\PaymentDrivers\Stripe\Jobs\UpdateCustomer;
 use App\PaymentDrivers\StripePaymentDriver;
-use Stripe\PaymentIntent;
 use Stripe\PaymentMethod;
 
 class CreditCard implements LivewireMethodInterface
@@ -103,60 +102,71 @@ class CreditCard implements LivewireMethodInterface
 
     public function paymentResponse(PaymentResponseRequest $request)
     {
+        $request->validate([
+            'gateway_response' => ['required', 'json'],
+        ]);
+
         $this->stripe->init();
 
-        $state = [
-            'server_response' => json_decode($request->gateway_response),
-            'payment_hash' => $request->payment_hash,
-        ];
+        $gateway_response = json_decode($request->gateway_response);
 
-        $state = array_merge($state, $request->all());
-        $state['store_card'] = boolval($state['store_card']);
+        $state = [
+            'payment_hash' => $this->stripe->payment_hash->hash,
+            'payment_method_id' => GatewayType::CREDIT_CARD,
+            'store_card' => $request->shouldStoreToken(),
+        ];
 
         if ($request->has('token') && ! is_null($request->token)) {
             $state['store_card'] = false;
         }
 
-        $state['payment_intent'] = PaymentIntent::retrieve($state['server_response']->id, array_merge($this->stripe->stripe_connect_auth, ['idempotency_key' => uniqid("st", true)]));
-        
-        if ($state['server_response']->status == 'succeeded'
-            && ($state['payment_intent']->status !== 'succeeded'
-                || ($state['payment_intent']->metadata->payment_hash ?? null)
-                    !== $this->stripe->payment_hash->hash
-                || ! \App\Utils\BcMath::equal(
-                    $state['server_response']->amount,
-                    $state['payment_intent']->amount
-                ))) {
-            throw new PaymentFailed('Payment could not be verified.', 400);
+        try {
+            $state['payment_intent'] = $this->stripe->verifyPaymentIntent(
+                data_get($gateway_response, 'id'),
+                ['succeeded'],
+                is_object($gateway_response) ? $gateway_response : null
+            );
+        } catch (PaymentFailed $exception) {
+            return $this->processUnsuccessfulPayment(is_object($gateway_response) ? $gateway_response : (object) []);
         }
-        
-        $state['customer'] = $state['payment_intent']->customer;
+
+        $state['server_response'] = $state['payment_intent'];
+        $state['customer'] = data_get($state['payment_intent'], 'customer');
+        $state['payment_intent_fallback'] = $this->stripe->payment_intent_fallback;
+
+        if ($this->stripe->payment_intent_fallback) {
+            $state['store_card'] = false;
+        }
 
         $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
         $this->stripe->payment_hash->save();
 
         $server_response = $this->stripe->payment_hash->data->server_response; //@phpstan-ignore-line
 
-        if ($server_response->status == 'succeeded') {
-            $this->stripe->logSuccessfulGatewayResponse(['response' => json_decode($request->gateway_response), 'data' => $this->stripe->payment_hash->data], SystemLog::TYPE_STRIPE);
+        $this->stripe->logSuccessfulGatewayResponse(['response' => $server_response, 'data' => $this->stripe->payment_hash->data], SystemLog::TYPE_STRIPE);
 
-            return $this->processSuccessfulPayment();
-        }
-
-        return $this->processUnsuccessfulPayment($server_response);
+        return $this->processSuccessfulPayment();
     }
 
     public function processSuccessfulPayment()
     {
-        UpdateCustomer::dispatch($this->stripe->company_gateway->company->company_key, $this->stripe->company_gateway->id, $this->stripe->client->id);
+        if (! $this->stripe->payment_intent_fallback) {
+            UpdateCustomer::dispatch($this->stripe->company_gateway->company->company_key, $this->stripe->company_gateway->id, $this->stripe->client->id);
+        }
 
-        $stripe_method = $this->stripe->getStripePaymentMethod($this->stripe->payment_hash->data->server_response->payment_method);
+        $stripe_method = $this->stripe->payment_intent_fallback
+            ? null
+            : $this->stripe->getStripePaymentMethod($this->stripe->payment_hash->data->server_response->payment_method);
 
         $data = [
-            'payment_method' => $this->stripe->payment_hash->data->server_response->payment_method,
-            'payment_type' => PaymentType::parseCardType(strtolower($stripe_method->card->brand)) ?: PaymentType::CREDIT_CARD_OTHER,
+            'payment_method' => data_get($this->stripe->payment_hash->data, 'server_response.payment_method'),
+            'payment_type' => $stripe_method
+                ? (PaymentType::parseCardType(strtolower($stripe_method->card->brand)) ?: PaymentType::CREDIT_CARD_OTHER)
+                : PaymentType::CREDIT_CARD_OTHER,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->server_response->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $this->stripe->payment_hash->data->payment_intent->latest_charge ?? optional($this->stripe->payment_hash->data->payment_intent->charges->data[0])->id,
+            'transaction_reference' => $this->stripe->payment_hash->data->payment_intent->latest_charge
+                ?? data_get($this->stripe->payment_hash->data, 'payment_intent.charges.data.0.id')
+                ?? $this->stripe->payment_hash->data->payment_intent->id,
             'gateway_type_id' => GatewayType::CREDIT_CARD,
         ];
 
@@ -198,7 +208,7 @@ class CreditCard implements LivewireMethodInterface
 
     public function processUnsuccessfulPayment($server_response)
     {
-        $this->stripe->sendFailureMail($server_response->cancellation_reason);
+        $this->stripe->sendFailureMail($server_response->cancellation_reason ?? null);
 
         $message = [
             'server_response' => $server_response,

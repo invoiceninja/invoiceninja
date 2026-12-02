@@ -28,10 +28,30 @@ class VerifyHash
         $paymentHash = $request->input('payment_hash');
 
         if (is_string($paymentHash) && $paymentHash !== '') {
-            $ph = PaymentHash::query()->with('fee_invoice')->where('hash', $paymentHash)->first();
+            $ph = PaymentHash::query()->with('fee_invoice')->where('hash', $paymentHash)->firstOrFail();
 
-            if ($ph) {
+            $guard = auth()->guard('contact');
+            $invoice = $ph->fee_invoice;
+
+            if ($guard->check()) {
+                abort_unless(
+                    (int) $guard->user()->client_id === (int) $invoice->client_id
+                    && (int) $guard->user()->company_id === (int) $invoice->company_id,
+                    403
+                );
+            }
+            else {
+                // CHANGES HERE: old hashes cannot establish a new portal login.
+                abort_if(
+                    !$ph->created_at || $ph->created_at->lte(now()->subMinutes(30)),
+                    403,
+                    'Checkout session expired. Please sign in.'
+                );
+            
+
                 auth()->guard('contact')->loginUsingId($ph->fee_invoice->invitations->first()->contact->id, true);
+
+                
             }
 
             return $next($request);

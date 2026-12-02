@@ -28,6 +28,7 @@ use InvoiceNinja\EInvoice\Models\Peppol\InvoiceLineType\InvoiceLine;
 use InvoiceNinja\EInvoice\Models\Peppol\CreditNoteLineType\CreditNoteLine;
 use Illuminate\Validation\ValidationException;
 use horstoeko\zugferd\ZugferdProfiles;
+use horstoeko\zugferd\ZugferdSettings;
 use App\Helpers\Invoice\InvoiceSumInclusive;
 use horstoeko\zugferd\ZugferdDocumentBuilder;
 use horstoeko\zugferd\codelists\ZugferdDocumentType;
@@ -86,6 +87,8 @@ class ZugferdEDocument extends AbstractService
             "XInvoice-Basic" => ZugferdProfiles::PROFILE_BASIC,
             default => ZugferdProfiles::PROFILE_EN16931,
         };
+
+        ZugferdSettings::setQuantityDecimals(6);
 
         $this->xdocument = ZugferdDocumentBuilder::CreateNew($profile);
 
@@ -264,7 +267,7 @@ class ZugferdEDocument extends AbstractService
         foreach ($tax_groups as $group) {
             $base_amount = round($group['base_amount'], 2);
 
-            if ($base_amount < 0 || ($base_amount == 0 && $group['tax_category'] !== ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX)) {
+            if ($base_amount == 0 && $group['tax_category'] !== ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX) {
                 continue;
             }
 
@@ -619,13 +622,23 @@ class ZugferdEDocument extends AbstractService
             ? round($undiscounted_line_total / $quantity, 2)
             : $undiscounted_line_total;
 
+        $cost = round((float) $item->cost, 2);
+
+        if (
+            ! $this->document->uses_inclusive_taxes
+            && $quantity != 0
+            && abs(round($cost * $quantity, 2) - $undiscounted_line_total) < 0.001
+        ) {
+            $price_amount = $cost;
+        }
+
         $price_base_quantity = null;
 
         if (
             $quantity != 0
             && abs(round($price_amount * $quantity, 2) - $undiscounted_line_total) > 0.001
         ) {
-            $price_amount = $undiscounted_line_total;
+            $price_amount = $quantity < 0 ? -$undiscounted_line_total : $undiscounted_line_total;
             $price_base_quantity = abs($quantity);
         }
 

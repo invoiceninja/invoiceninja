@@ -36,6 +36,39 @@ Run the suite with:
 npm run test:e2e
 ```
 
+Portal security and authentication regressions:
+
+```sh
+npm run test:e2e -- tests/e2e/client-portal-security.spec.ts
+npm run test:e2e -- tests/e2e/client-portal-otp-presentation.spec.ts
+```
+
+This suite starts its own loopback PHP server against the local seeded
+`db-ninja-01` database and uses the existing account-lane/API cleanup fixtures.
+It exercises the real routes, middleware, sessions, password forms and OTP UI.
+Mail jobs are captured before delivery, and checkout uses a custom offline
+gateway without submitting a payment. Cache, limiter, session and generated
+storage files live in a temporary directory. No `.env` files or cached routes
+are changed. Company settings and the portal domain are restored after each
+test. No existing server or external gateway credentials are needed.
+
+Coverage includes client/vendor key-login flags in both database modes,
+`client_hash` password bypass regression, signed admin contact/document URLs,
+magic-link expiry, public unsubscribe, invitation age boundaries, CSRF,
+resend/expiry/retry timers, single-use OTPs, replacement across challenges,
+independent mailbox/IP quotas, and intended-URL recovery after password login
+or first password setup. Server time advances through the fixture file and the
+browser clock advances separately, so quota/expiry checks require no minute-long
+sleeps. Security assertions are not skipped when fixtures are unavailable.
+
+The presentation suite checks desktop and mobile layouts, code paste/autofill,
+validation errors and expired-link recovery, and saves screenshots in the test results.
+
+Set `PORTAL_SECURITY_DEBUG=1` to retain the temporary request/error logs and
+captured test OTPs for a failed run; the runner prints the directory. Remove that
+directory when finished. The harness is under `tests/Support/PortalSecurity`,
+outside the public web root, and adds no application routes.
+
 Default payment method authorization regression tests:
 
 ```sh

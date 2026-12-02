@@ -60,22 +60,27 @@ class SEPA implements LivewireMethodInterface
             'gateway_response' => ['required', 'json'],
         ]);
 
-        $payment_intent_id = data_get(
-            json_decode($request->input('gateway_response')),
-            'id'
-        );
+        $gateway_response = json_decode($request->input('gateway_response'));
+        $payment_intent_id = data_get($gateway_response, 'id');
 
-        $payment_intent = $this->stripe->verifyPaymentIntent(
-            $payment_intent_id,
-            ['succeeded', 'processing']
-        );
+        try {
+            $payment_intent = $this->stripe->verifyPaymentIntent(
+                $payment_intent_id,
+                ['succeeded', 'processing'],
+                is_object($gateway_response) ? $gateway_response : null
+            );
+        } catch (PaymentFailed $exception) {
+            return $this->processUnsuccessfulPayment();
+        }
 
         $this->stripe->payment_hash->withData(
             'stripe_amount',
             $payment_intent->amount
         );
 
-        if ($request->shouldStoreToken()) {
+        if ($this->stripe->payment_intent_fallback) {
+            $this->stripe->payment_hash->withData('payment_intent_fallback', true);
+        } elseif ($request->shouldStoreToken()) {
             $this->storePaymentMethod($payment_intent);
         }
 

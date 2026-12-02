@@ -33,6 +33,7 @@ use App\Exceptions\PeppolValidationException;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use PHPUnit\Framework\Attributes\DataProvider;
+use horstoeko\zugferd\ZugferdSettings;
 use App\Services\EDocument\Standards\ZugferdEDocument;
 use App\Services\EDocument\Standards\Validation\XsltDocumentValidator;
 
@@ -49,6 +50,113 @@ class ZugferdOutsideScopeServicesTest extends TestCase
     private const HEADER = '//ram:ApplicableHeaderTradeSettlement';
 
     private const LINE_TAX = '//ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax';
+
+    #[DataProvider('linePricingDocuments')]
+    public function testFractionalLinePricingReconcilesInPublicExport(
+        bool $is_credit,
+        int $quantity_sign,
+        string $profile,
+        bool $is_amount_discount,
+        float $tax_rate = 19,
+    ): void {
+        // quantity, cost, expected price, base quantity, line total, discount, allowance
+        $scenarios = [
+            [0.333333, 100, 100, null, 33.33, 0, 0],
+            [0.166667, 100, 100, null, 16.67, 0, 0],
+            [0.083333, 100, 100, null, 8.33, 0, 0],
+            [0.666667, 100, 100, null, 66.67, 0, 0],
+            [1.5, 100, 100, null, 150.00, 0, 0],
+            [3.326389, 100, 100, null, 332.64, 0, 0],
+            [1000, 0.123456, 123.46, 1000, 123.46, 0, 0],
+            [3.326389, 0.123456, 0.41, 3.326389, 0.41, 0, 0],
+        ];
+
+        if ($quantity_sign > 0) {
+            $scenarios[] = [0.333333, 100, 100, null, 30.00, $is_amount_discount ? 3.33 : 10, 3.33];
+            $scenarios[] = [0.333333, 100, 100, null, 0.00, $is_amount_discount ? 33.33 : 100, 33.33];
+        }
+
+        $line_items = [];
+
+        foreach ($scenarios as [$quantity, $cost, , , , $discount]) {
+            $item = $this->lineItem(tax_name: $tax_rate > 0 ? 'VAT' : '', tax_rate: $tax_rate);
+            $item->type_id = 2;
+            $item->quantity = $quantity * $quantity_sign;
+            $item->cost = $cost;
+            $item->discount = $discount;
+            $item->is_amount_discount = $is_amount_discount;
+            $line_items[] = $item;
+        }
+
+        $document = $this->makeDocument(
+            $line_items,
+            client_country: $tax_rate > 0 ? 'DE' : 'US',
+            is_credit: $is_credit,
+            document_attributes: ['is_amount_discount' => $is_amount_discount],
+            company_settings: ['e_invoice_type' => $profile]
+        );
+        $quantity_decimals = ZugferdSettings::getQuantityDecimals();
+
+        try {
+            ZugferdSettings::setQuantityDecimals(2);
+            $xml = $this->exportXml($document);
+        } finally {
+            ZugferdSettings::setQuantityDecimals($quantity_decimals);
+        }
+
+        $xpath = $this->xpath($xml);
+        $this->assertSame([$is_credit ? '381' : '380'], $this->values($xpath, '//rsm:ExchangedDocument/ram:TypeCode'));
+        $this->assertCount(count($scenarios), $xpath->query('//ram:IncludedSupplyChainTradeLineItem'));
+        $expected_total = number_format(array_sum(array_column($scenarios, 4)) * $quantity_sign, 2, '.', '');
+        $this->assertSame([$expected_total], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:BasisAmount'));
+        $this->assertSame([$expected_total], $this->values($xpath, self::HEADER . '/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:LineTotalAmount'));
+        $this->assertSame([$expected_total], $this->values($xpath, self::HEADER . '/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxBasisTotalAmount'));
+
+        foreach ($scenarios as $index => [$quantity, , $price_amount, $price_base_quantity, $line_total, , $allowance_amount]) {
+            $line = '(//ram:IncludedSupplyChainTradeLineItem)[' . ($index + 1) . ']';
+            $price = $line . '/ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice';
+            $quantity_path = $line . '/ram:SpecifiedLineTradeDelivery/ram:BilledQuantity';
+            $settlement = $line . '/ram:SpecifiedLineTradeSettlement';
+            $allowance_path = $settlement . '/ram:SpecifiedTradeAllowanceCharge/ram:ActualAmount';
+            $line_total_path = $settlement . '/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount';
+
+            $this->assertSame([number_format($quantity * $quantity_sign, 6, '.', '')], $this->values($xpath, $quantity_path));
+            $this->assertSame(['HUR'], $this->values($xpath, $quantity_path . '/@unitCode'));
+            $this->assertSame([number_format($price_amount, 2, '.', '')], $this->values($xpath, $price . '/ram:ChargeAmount'));
+            $this->assertSame($price_base_quantity === null ? [] : [number_format($price_base_quantity, 6, '.', '')], $this->values($xpath, $price . '/ram:BasisQuantity'));
+            $this->assertSame($price_base_quantity === null ? [] : ['HUR'], $this->values($xpath, $price . '/ram:BasisQuantity/@unitCode'));
+            $this->assertSame([number_format($line_total * $quantity_sign, 2, '.', '')], $this->values($xpath, $line_total_path));
+
+            $this->assertSame($allowance_amount > 0 ? [number_format($allowance_amount, 2, '.', '')] : [], $this->values($xpath, $allowance_path));
+            $this->assertGreaterThanOrEqual(0, (float) $xpath->evaluate('string(' . $price . '/ram:ChargeAmount)'));
+            $this->assertEqualsWithDelta(
+                (float) $xpath->evaluate('string(' . $line_total_path . ')'),
+                round(
+                    (float) $xpath->evaluate('string(' . $quantity_path . ')')
+                    * (float) $xpath->evaluate('string(' . $price . '/ram:ChargeAmount)')
+                    / ((float) $xpath->evaluate('string(' . $price . '/ram:BasisQuantity)') ?: 1)
+                    - (float) $xpath->evaluate('string(' . $allowance_path . ')'),
+                    2
+                ),
+                0.001
+            );
+        }
+
+        $this->requireSaxon();
+        $this->assertXmlValid($xml, $profile);
+    }
+
+    public static function linePricingDocuments(): iterable
+    {
+        foreach (['EN16931', 'XInvoice_3_0'] as $profile) {
+            yield "{$profile} fixed discount invoice" => [false, 1, $profile, true];
+            yield "{$profile} percentage discount invoice" => [false, 1, $profile, false];
+            yield "{$profile} negative invoice" => [false, -1, $profile, true];
+            yield "{$profile} credit note" => [true, 1, $profile, true];
+        }
+
+        yield 'EN16931 negative outside-scope invoice' => [false, -1, 'EN16931', true, 0];
+    }
 
     #[DataProvider('outsideScopeServices')]
     public function testNonEuBusinessServicesUseOutsideScopeCategory(

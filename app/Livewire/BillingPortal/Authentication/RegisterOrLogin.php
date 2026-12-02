@@ -64,9 +64,10 @@ class RegisterOrLogin extends Component
         $this->state['initial_completed'] = true;
 
         if ($this->accountContact()) {
-            return $this->companyContact() && !$this->state['otp']
+            $this->companyContact() && !$this->state['otp']
                 ? $this->withPassword()
                 : $this->withOtp();
+            return;
         }
 
         if (!$this->subscription()->registration_required) {
@@ -76,7 +77,8 @@ class RegisterOrLogin extends Component
         }
 
         if ($this->state['otp']) {
-            return $this->withOtp();
+            $this->withOtp();
+            return;
         }
 
         return $this->withPassword();

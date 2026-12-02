@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ClientPortal\EmailPreferencesController;
+use App\Http\Controllers\ClientPortal\InvitationOtpController;
+use App\Http\Middleware\ThrottlePortalOtp;
 use App\Http\Controllers\Auth\ContactForgotPasswordController;
 use App\Http\Controllers\Auth\ContactLoginController;
 use App\Http\Controllers\Auth\ContactRegisterController;
@@ -35,6 +37,12 @@ Route::post('set_password', [App\Http\Controllers\ClientPortal\InvitationControl
 
 Route::get('client/key_login/{contact_key}', [App\Http\Controllers\ClientPortal\ContactHashLoginController::class, 'login'])->name('client.contact_login')->middleware(['domain_db','contact_key_login']);
 Route::get('client/magic_link/{magic_link}', [App\Http\Controllers\ClientPortal\ContactHashLoginController::class, 'magicLink'])->name('client.contact_magic_link')->middleware(['domain_db','contact_key_login']);
+
+Route::prefix('portal/invitation_otp/{challenge}')->where(['challenge' => '[A-Za-z0-9_-]+'])->name('portal.invitation_otp.')->group(function () {
+    Route::get('', [InvitationOtpController::class, 'show'])->middleware(ThrottlePortalOtp::class . ':portal-otp-show')->name('show');
+    Route::post('send', [InvitationOtpController::class, 'send'])->middleware(ThrottlePortalOtp::class . ':portal-otp-send')->name('send');
+    Route::post('verify', [InvitationOtpController::class, 'verify'])->middleware(ThrottlePortalOtp::class . ':portal-otp-verify')->name('verify');
+});
 
 Route::get('documents/{document_hash}', [App\Http\Controllers\ClientPortal\DocumentController::class, 'publicDownload'])->name('documents.public_download')->middleware(['token_auth']);
 Route::get('documents/{hash}/hashed', [App\Http\Controllers\ClientPortal\DocumentController::class, 'hashDownload'])->name('documents.hashed_download');
@@ -149,7 +157,8 @@ Route::group(['middleware' => ['invite_db', 'throttle:30,1'], 'prefix' => 'clien
     Route::get('credit/{invitation_key}/download_pdf', [CreditController::class, 'downloadPdf'])->name('credit.download_invitation_key')->middleware('token_auth');
     Route::get('credit/{invitation_key}/download_e_credit', [CreditController::class, 'downloadECredit'])->name('credit.download_e_credit')->middleware('token_auth');
     Route::get('{entity}/{invitation_key}/download', [App\Http\Controllers\ClientPortal\InvitationController::class, 'routerForDownload'])->middleware('token_auth');
-    Route::get('pay/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'payInvoice'])->name('pay.invoice');
+    Route::get('pay/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'payInvoice'])
+        ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry')->name('pay.invoice');
 
     Route::get('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'index'])->name('email_preferences');
     Route::put('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'update']);

@@ -55,16 +55,32 @@ class FPX implements LivewireMethodInterface
 
     public function paymentResponse($request)
     {
-        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->all());
-        $this->stripe->payment_hash->save();
+        $gateway_response = (object) [
+            'id' => $request->input('payment_intent'),
+            'status' => $request->input('redirect_status') === 'pending'
+                ? 'processing'
+                : $request->input('redirect_status'),
+            'amount' => data_get($this->stripe->payment_hash->data, 'stripe_amount'),
+            'currency' => strtolower($this->stripe->client->currency()->code),
+        ];
 
-        if (in_array($request->redirect_status, ['succeeded','pending'])) {
-            return $this->processSuccessfulPayment($request->payment_intent);
+        try {
+            $payment_intent = $this->stripe->verifyPaymentIntent(
+                $request->input('payment_intent'),
+                ['succeeded', 'processing'],
+                $gateway_response
+            );
+        } catch (PaymentFailed $exception) {
+            return $this->processUnsuccessfulPayment();
         }
 
-        $error = "FPX payment failed with status: {$request->redirect_status}";
+        $this->stripe->payment_hash->withData('stripe_amount', $payment_intent->amount);
 
-        return $this->processUnsuccessfulPayment($error);
+        if ($this->stripe->payment_intent_fallback) {
+            $this->stripe->payment_hash->withData('payment_intent_fallback', true);
+        }
+
+        return $this->processSuccessfulPayment($payment_intent->id);
     }
 
     public function processSuccessfulPayment(string $payment_intent)
