@@ -971,6 +971,185 @@
           $ref: '#/components/responses/429'
         default:
           $ref: '#/components/responses/default'
+  '/api/v1/clients/{id}/products':
+    get:
+      tags:
+        - clients
+      summary: 'List client products'
+      description: |
+        ##  GET /api/v1/clients/{id}/products
+
+        Lists every invoice line item that has a product_key across the invoices of a client, one row per line.
+
+        The rows are read only. The row id is formatted as `{hashed_invoice_id}-{line_number}` and is used to address lines in the bulk endpoint.
+
+        The `status`, `client_status`, `status_id`, `filter` and `sort` query parameters behave as they do on the invoice list, and act on the parent invoice. `filter` searches the product key, notes and invoice number.
+
+        Sortable columns: product_key, notes, cost, quantity, discount, line_total, invoice_number, invoice_date, status_id, created_at, updated_at
+
+        Requires the `JSON_TABLE` function (MariaDB 10.6+ or MySQL 8+).
+      x-codeSamples:
+      - lang: curl
+        label: curl
+        source: |
+          curl -X GET 'https://demo.invoiceninja.com/api/v1/clients/D2J234DFA/products?per_page=20&sort=invoice_date|desc' \
+            -H "X-API-TOKEN: YOUR-TOKEN" \
+            -H "X-Requested-With: XMLHttpRequest"
+      operationId: getClientProducts
+      parameters:
+        - $ref: '#/components/parameters/X-API-TOKEN'
+        - $ref: '#/components/parameters/X-Requested-With'
+        - $ref: '#/components/parameters/per_page_meta'
+        - $ref: '#/components/parameters/page_meta'
+        - $ref: '#/components/parameters/status'
+        - name: id
+          in: path
+          description: 'The Client Hashed ID'
+          required: true
+          schema:
+            type: string
+            format: string
+          example: D2J234DFA
+        - name: filter
+          in: query
+          description: 'Searches the product key, notes and invoice number'
+          required: false
+          schema:
+            type: string
+          example: widget
+        - name: client_status
+          in: query
+          description: 'Filters by the status of the parent invoice: all, paid, unpaid, overdue, draft, cancelled'
+          required: false
+          schema:
+            type: string
+          example: paid
+        - name: sort
+          in: query
+          description: 'Sort column and direction, ie. product_key|asc'
+          required: false
+          schema:
+            type: string
+          example: invoice_date|desc
+      responses:
+        200:
+          description: 'A list of product lines'
+          headers:
+            X-MINIMUM-CLIENT-VERSION:
+              $ref: '#/components/headers/X-MINIMUM-CLIENT-VERSION'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ClientProduct'
+                  meta:
+                    type: object
+                    $ref: '#/components/schemas/Meta'
+        401:
+          $ref: '#/components/responses/401'
+        403:
+          $ref: '#/components/responses/403'
+        422:
+          $ref: '#/components/responses/422'
+        429:
+          $ref: '#/components/responses/429'
+        default:
+          $ref: '#/components/responses/default'
+  '/api/v1/clients/{id}/products/bulk':
+    post:
+      tags:
+        - clients
+      summary: 'Bulk client product actions'
+      description: |
+        ##  POST /api/v1/clients/{id}/products/bulk
+
+        Edits or removes product lines on the invoices of a client. Supported actions:
+
+        - update _requires `fields`_
+        - delete
+
+        Lines are addressed with the `ids` returned by the list, ie. `"ids":["Opnel5aKBz-1","Opnel5aKBz-3"]`
+
+        `update` applies every property in `fields` to all of the selected lines. Editable fields: product_key, notes, cost, quantity, discount, is_amount_discount, tax_name1-3, tax_rate1-3, custom_value1-4
+
+        `delete` removes the selected lines from their invoices.
+
+        Changes are saved through the invoice save path, the request is rejected with a 422 and nothing is changed if any parent invoice is locked, cancelled, reversed or deleted, or does not belong to the client.
+      x-codeSamples:
+      - lang: curl
+        label: curl
+        source: |
+          curl -X POST https://demo.invoiceninja.com/api/v1/clients/D2J234DFA/products/bulk \
+            -H "X-API-TOKEN: YOUR-TOKEN" \
+            -H "Content-Type: application/json" \
+            -H "X-Requested-With: XMLHttpRequest" \
+            -d '{"action": "update", "ids": ["Opnel5aKBz-1"], "fields": {"product_key": "renamed"}}'
+      operationId: bulkClientProducts
+      parameters:
+        - $ref: '#/components/parameters/X-API-TOKEN'
+        - $ref: '#/components/parameters/X-Requested-With'
+        - name: id
+          in: path
+          description: 'The Client Hashed ID'
+          required: true
+          schema:
+            type: string
+            format: string
+          example: D2J234DFA
+      requestBody:
+        description: 'Bulk action'
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientProductBulkAction'
+      responses:
+        200:
+          description: 'The invoices and number of lines that were changed'
+          headers:
+            X-MINIMUM-CLIENT-VERSION:
+              $ref: '#/components/headers/X-MINIMUM-CLIENT-VERSION'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      action:
+                        type: string
+                        example: update
+                      invoice_ids:
+                        type: array
+                        items:
+                          type: string
+                          example: Opnel5aKBz
+                      line_count:
+                        type: integer
+                        example: 1
+        401:
+          $ref: '#/components/responses/401'
+        403:
+          $ref: '#/components/responses/403'
+        422:
+          $ref: '#/components/responses/422'
+        429:
+          $ref: '#/components/responses/429'
+        default:
+          $ref: '#/components/responses/default'
   /api/v1/client_statement:
     post:
       tags:

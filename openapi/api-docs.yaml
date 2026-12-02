@@ -17418,6 +17418,185 @@ paths:
           $ref: '#/components/responses/429'
         default:
           $ref: '#/components/responses/default'
+  '/api/v1/clients/{id}/products':
+    get:
+      tags:
+        - clients
+      summary: 'List client products'
+      description: |
+        ##  GET /api/v1/clients/{id}/products
+
+        Lists every invoice line item that has a product_key across the invoices of a client, one row per line.
+
+        The rows are read only. The row id is formatted as `{hashed_invoice_id}-{line_number}` and is used to address lines in the bulk endpoint.
+
+        The `status`, `client_status`, `status_id`, `filter` and `sort` query parameters behave as they do on the invoice list, and act on the parent invoice. `filter` searches the product key, notes and invoice number.
+
+        Sortable columns: product_key, notes, cost, quantity, discount, line_total, invoice_number, invoice_date, status_id, created_at, updated_at
+
+        Requires the `JSON_TABLE` function (MariaDB 10.6+ or MySQL 8+).
+      x-codeSamples:
+      - lang: curl
+        label: curl
+        source: |
+          curl -X GET 'https://demo.invoiceninja.com/api/v1/clients/D2J234DFA/products?per_page=20&sort=invoice_date|desc' \
+            -H "X-API-TOKEN: YOUR-TOKEN" \
+            -H "X-Requested-With: XMLHttpRequest"
+      operationId: getClientProducts
+      parameters:
+        - $ref: '#/components/parameters/X-API-TOKEN'
+        - $ref: '#/components/parameters/X-Requested-With'
+        - $ref: '#/components/parameters/per_page_meta'
+        - $ref: '#/components/parameters/page_meta'
+        - $ref: '#/components/parameters/status'
+        - name: id
+          in: path
+          description: 'The Client Hashed ID'
+          required: true
+          schema:
+            type: string
+            format: string
+          example: D2J234DFA
+        - name: filter
+          in: query
+          description: 'Searches the product key, notes and invoice number'
+          required: false
+          schema:
+            type: string
+          example: widget
+        - name: client_status
+          in: query
+          description: 'Filters by the status of the parent invoice: all, paid, unpaid, overdue, draft, cancelled'
+          required: false
+          schema:
+            type: string
+          example: paid
+        - name: sort
+          in: query
+          description: 'Sort column and direction, ie. product_key|asc'
+          required: false
+          schema:
+            type: string
+          example: invoice_date|desc
+      responses:
+        200:
+          description: 'A list of product lines'
+          headers:
+            X-MINIMUM-CLIENT-VERSION:
+              $ref: '#/components/headers/X-MINIMUM-CLIENT-VERSION'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ClientProduct'
+                  meta:
+                    type: object
+                    $ref: '#/components/schemas/Meta'
+        401:
+          $ref: '#/components/responses/401'
+        403:
+          $ref: '#/components/responses/403'
+        422:
+          $ref: '#/components/responses/422'
+        429:
+          $ref: '#/components/responses/429'
+        default:
+          $ref: '#/components/responses/default'
+  '/api/v1/clients/{id}/products/bulk':
+    post:
+      tags:
+        - clients
+      summary: 'Bulk client product actions'
+      description: |
+        ##  POST /api/v1/clients/{id}/products/bulk
+
+        Edits or removes product lines on the invoices of a client. Supported actions:
+
+        - update _requires `fields`_
+        - delete
+
+        Lines are addressed with the `ids` returned by the list, ie. `"ids":["Opnel5aKBz-1","Opnel5aKBz-3"]`
+
+        `update` applies every property in `fields` to all of the selected lines. Editable fields: product_key, notes, cost, quantity, discount, is_amount_discount, tax_name1-3, tax_rate1-3, custom_value1-4
+
+        `delete` removes the selected lines from their invoices.
+
+        Changes are saved through the invoice save path, the request is rejected with a 422 and nothing is changed if any parent invoice is locked, cancelled, reversed or deleted, or does not belong to the client.
+      x-codeSamples:
+      - lang: curl
+        label: curl
+        source: |
+          curl -X POST https://demo.invoiceninja.com/api/v1/clients/D2J234DFA/products/bulk \
+            -H "X-API-TOKEN: YOUR-TOKEN" \
+            -H "Content-Type: application/json" \
+            -H "X-Requested-With: XMLHttpRequest" \
+            -d '{"action": "update", "ids": ["Opnel5aKBz-1"], "fields": {"product_key": "renamed"}}'
+      operationId: bulkClientProducts
+      parameters:
+        - $ref: '#/components/parameters/X-API-TOKEN'
+        - $ref: '#/components/parameters/X-Requested-With'
+        - name: id
+          in: path
+          description: 'The Client Hashed ID'
+          required: true
+          schema:
+            type: string
+            format: string
+          example: D2J234DFA
+      requestBody:
+        description: 'Bulk action'
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientProductBulkAction'
+      responses:
+        200:
+          description: 'The invoices and number of lines that were changed'
+          headers:
+            X-MINIMUM-CLIENT-VERSION:
+              $ref: '#/components/headers/X-MINIMUM-CLIENT-VERSION'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      action:
+                        type: string
+                        example: update
+                      invoice_ids:
+                        type: array
+                        items:
+                          type: string
+                          example: Opnel5aKBz
+                      line_count:
+                        type: integer
+                        example: 1
+        401:
+          $ref: '#/components/responses/401'
+        403:
+          $ref: '#/components/responses/403'
+        422:
+          $ref: '#/components/responses/422'
+        429:
+          $ref: '#/components/responses/429'
+        default:
+          $ref: '#/components/responses/default'
   /api/v1/client_statement:
     post:
       tags:
@@ -26618,6 +26797,198 @@ components:
             type: string
             example: 2J234DFA,D2J234DFA,D2J234DFA
             description: string array of client hashed ids
+      type: object
+    ClientProduct:
+      properties:
+        id:
+          description: 'The row id, formatted as {hashed_invoice_id}-{line_number}'
+          type: string
+          example: Opnel5aKBz-1
+          readOnly: true
+        invoice_id:
+          description: 'The hashed id of the invoice'
+          type: string
+          example: Opnel5aKBz
+          readOnly: true
+        client_id:
+          description: 'The hashed id of the client'
+          type: string
+          example: D2J234DFA
+          readOnly: true
+        user_id:
+          description: 'The hashed id of the user who created the invoice'
+          type: string
+          example: D2J234DFA
+          readOnly: true
+        assigned_user_id:
+          description: 'The hashed id of the user the invoice is assigned to'
+          type: string
+          example: D2J234DFA
+          readOnly: true
+        line_number:
+          description: 'The position of the line on the invoice, starting at 1'
+          type: integer
+          example: 1
+          readOnly: true
+        invoice_number:
+          description: 'The invoice number'
+          type: string
+          example: INV-0001
+          readOnly: true
+        invoice_date:
+          description: 'The invoice date'
+          type: string
+          example: '2026-01-31'
+          readOnly: true
+        invoice_status_id:
+          description: 'The status of the parent invoice'
+          type: string
+          example: '2'
+          readOnly: true
+        product_key:
+          description: 'The product key'
+          type: string
+          example: widget
+        notes:
+          description: 'The line item notes'
+          type: string
+          example: 'A blue widget'
+        cost:
+          description: 'The unit cost'
+          type: number
+          format: float
+          example: 10.0
+        quantity:
+          description: 'The quantity'
+          type: number
+          format: float
+          example: 2.0
+        discount:
+          description: 'The line discount'
+          type: number
+          format: float
+          example: 0.0
+        is_amount_discount:
+          description: 'Whether the discount is an amount (true) or a percentage (false)'
+          type: boolean
+          example: false
+        line_total:
+          description: 'The line total'
+          type: number
+          format: float
+          example: 20.0
+          readOnly: true
+        tax_name1:
+          type: string
+          example: GST
+        tax_rate1:
+          type: number
+          format: float
+          example: 10.0
+        tax_name2:
+          type: string
+          example: ''
+        tax_rate2:
+          type: number
+          format: float
+          example: 0.0
+        tax_name3:
+          type: string
+          example: ''
+        tax_rate3:
+          type: number
+          format: float
+          example: 0.0
+        type_id:
+          description: 'The line item type'
+          type: string
+          example: '1'
+          readOnly: true
+        custom_value1:
+          type: string
+          example: ''
+        custom_value2:
+          type: string
+          example: ''
+        custom_value3:
+          type: string
+          example: ''
+        custom_value4:
+          type: string
+          example: ''
+        updated_at:
+          description: 'Timestamp of the parent invoice last update'
+          type: integer
+          example: 1434342123
+          readOnly: true
+        archived_at:
+          description: 'Timestamp of the parent invoice archive date'
+          type: integer
+          example: 1434342123
+          readOnly: true
+        created_at:
+          description: 'Timestamp of the parent invoice creation'
+          type: integer
+          example: 1434342123
+          readOnly: true
+        is_deleted:
+          description: 'Whether the parent invoice is deleted'
+          type: boolean
+          example: false
+          readOnly: true
+      type: object
+    ClientProductBulkAction:
+      required:
+        - action
+        - ids
+      properties:
+        action:
+          type: string
+          enum: [update, delete]
+          example: update
+          description: 'The action to perform'
+        ids:
+          type: array
+          description: 'The row ids returned by the product list'
+          items:
+            type: string
+            example: Opnel5aKBz-1
+        fields:
+          type: object
+          description: 'Required for update. Values applied to every selected line'
+          properties:
+            product_key:
+              type: string
+            notes:
+              type: string
+            cost:
+              type: number
+            quantity:
+              type: number
+            discount:
+              type: number
+            is_amount_discount:
+              type: boolean
+            tax_name1:
+              type: string
+            tax_rate1:
+              type: number
+            tax_name2:
+              type: string
+            tax_rate2:
+              type: number
+            tax_name3:
+              type: string
+            tax_rate3:
+              type: number
+            custom_value1:
+              type: string
+            custom_value2:
+              type: string
+            custom_value3:
+              type: string
+            custom_value4:
+              type: string
       type: object
     BankTransactionRule:
       properties:
