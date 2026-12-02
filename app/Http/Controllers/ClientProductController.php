@@ -51,41 +51,6 @@ class ClientProductController extends BaseController
      * @param Client $client
      * @param ClientProductFilters $filters
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
-     *
-     * @OA\Get(
-     *      path="/api/v1/clients/{id}/products",
-     *      operationId="getClientProducts",
-     *      tags={"clients"},
-     *      summary="Gets a list of product lines for a client",
-     *      description="Lists every invoice line item with a product_key across the invoices of a client. Supports the invoice list status, client_status, filter and sort query parameters.",
-     *      @OA\Parameter(ref="#/components/parameters/X-API-TOKEN"),
-     *      @OA\Parameter(ref="#/components/parameters/X-Requested-With"),
-     *      @OA\Parameter(
-     *          name="id",
-     *          in="path",
-     *          description="The Client Hashed ID",
-     *          example="D2J234DFA",
-     *          required=true,
-     *          @OA\Schema(type="string", format="string"),
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="A list of product lines",
-     *          @OA\Header(header="X-MINIMUM-CLIENT-VERSION", ref="#/components/headers/X-MINIMUM-CLIENT-VERSION"),
-     *          @OA\Header(header="X-RateLimit-Remaining", ref="#/components/headers/X-RateLimit-Remaining"),
-     *          @OA\Header(header="X-RateLimit-Limit", ref="#/components/headers/X-RateLimit-Limit"),
-     *       ),
-     *       @OA\Response(
-     *          response=422,
-     *          description="Validation error",
-     *          @OA\JsonContent(ref="#/components/schemas/ValidationError"),
-     *       ),
-     *       @OA\Response(
-     *           response="default",
-     *           description="Unexpected Error",
-     *           @OA\JsonContent(ref="#/components/schemas/Error"),
-     *       ),
-     *     )
      */
     public function index(ClientProductsRequest $request, Client $client, ClientProductFilters $filters)
     {
