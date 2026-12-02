@@ -75,3 +75,4 @@ node_modules/
 
 # Native MCP local credentials and test artifacts
 /.local/
+/.vs
