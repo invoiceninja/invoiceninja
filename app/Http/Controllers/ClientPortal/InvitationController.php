@@ -50,36 +50,26 @@ class InvitationController extends Controller
 
     public function router(string $entity, string $invitation_key)
     {
-        auth()->guard('contact')->logout();
-
         return $this->genericRouter($entity, $invitation_key);
     }
 
     public function recurringRouter(string $invitation_key)
     {
-        auth()->guard('contact')->logout();
-
         return $this->genericRouter('recurring_invoice', $invitation_key);
     }
 
     public function invoiceRouter(string $invitation_key)
     {
-        auth()->guard('contact')->logout();
-
         return $this->genericRouter('invoice', $invitation_key);
     }
 
     public function quoteRouter(string $invitation_key)
     {
-        auth()->guard('contact')->logout();
-
         return $this->genericRouter('quote', $invitation_key);
     }
 
     public function creditRouter(string $invitation_key)
     {
-        auth()->guard('contact')->logout();
-
         return $this->genericRouter('credit', $invitation_key);
     }
 
@@ -103,8 +93,13 @@ class InvitationController extends Controller
                                     ->firstOrFail();
 
                                     // Ensure the contact/client record is in a good state
-        if ($invitation->trashed() || $invitation->{$entity}->is_deleted || $invitation->{$entity}->client->is_deleted) {
+        if ($invitation->trashed() || $invitation->{$entity}->is_deleted || $invitation->{$entity}->client->is_deleted || $invitation->company->is_disabled) {
             return $this->render('generic.not_available', ['passed_account' => $invitation->company->account, 'passed_company' => $invitation->company]);
+        }
+
+        $return_url = request()->fullUrl();
+        if ($response = app(InvitationOtp::class)->gate($invitation, $return_url)) {
+            return $response;
         }
 
         if ($invitation->contact->trashed()) {
@@ -119,16 +114,21 @@ class InvitationController extends Controller
             $client_contact->save();
         }
 
-        $return_url = route('client.' . $entity . '.show', [$entity => $this->encodePrimaryKey($invitation->{$key}), 'silent' => $is_silent]);
         if ($response = $this->passwordResponse($invitation, $return_url)) {
             return $response;
         }
 
         if (!(bool) $invitation->contact->client->getSetting('enable_client_portal_password')) {
+            $verified_invitations = array_filter(
+                request()->session()->get('portal_invitation_otp_verified', []),
+                static fn ($expires_at) => $expires_at > now()->timestamp
+            );
             request()->session()->invalidate();
             request()->session()->regenerate(true);
             request()->session()->regenerateToken();
+            request()->session()->put('portal_invitation_otp_verified', $verified_invitations);
             auth()->guard('contact')->loginUsingId($client_contact->id, true);
+            request()->session()->put('contact_auth_db', config('database.default'));
         }
 
         if (auth()->guard('contact')->user() && ! request()->has('silent') && ! $invitation->viewed_date) {
@@ -144,11 +144,11 @@ class InvitationController extends Controller
         } else {
             $is_silent = 'true';
 
-            return redirect()->route('client.' . $entity . '.show', [$entity => $this->encodePrimaryKey($invitation->{$key}), 'silent' => $is_silent]);
+            return redirect()->route('client.' . $entity . '.show', array_merge(request()->query(), [$entity => $this->encodePrimaryKey($invitation->{$key}), 'silent' => $is_silent]));
 
         }
 
-        return redirect()->route('client.' . $entity . '.show', [$entity => $this->encodePrimaryKey($invitation->{$key})]);
+        return redirect()->route('client.' . $entity . '.show', array_merge(request()->query(), [$entity => $this->encodePrimaryKey($invitation->{$key})]));
 
     }
 
@@ -261,8 +261,14 @@ class InvitationController extends Controller
                                     ->with('contact')
                                     ->firstOrFail();
 
-        if (!empty($invitation->contact->password)) {
+        if (!empty($invitation->contact->password) || $invitation->company->is_disabled) {
             abort(404);
+        }
+
+        $return_url = $request->session()->get('url.intended')
+            ?: url('/client/' . $request->entity_type . '/' . $invitation->key);
+        if ($response = app(InvitationOtp::class)->gate($invitation, $return_url)) {
+            return $response;
         }
 
         \App::setLocale($invitation->contact->preferredLocale());
@@ -292,8 +298,14 @@ class InvitationController extends Controller
                                     ->with('contact.client')
                                     ->firstOrFail();
 
-        if (!empty($invitation->contact->password)) {
+        if (!empty($invitation->contact->password) || $invitation->company->is_disabled) {
             abort(404);
+        }
+
+        $return_url = $request->session()->get('url.intended')
+            ?: url('/client/' . $request->entity_type . '/' . $invitation->key);
+        if ($response = app(InvitationOtp::class)->gate($invitation, $return_url)) {
+            return $response;
         }
 
         $contact = $invitation->contact;
@@ -382,10 +394,16 @@ class InvitationController extends Controller
         $is_silent = session()->get('is_silent') ?? false;
 
         if (!(bool) $invitation->contact->client->getSetting('enable_client_portal_password')) {
+            $verified_invitations = array_filter(
+                $request->session()->get('portal_invitation_otp_verified', []),
+                static fn ($expires_at) => $expires_at > now()->timestamp
+            );
             request()->session()->invalidate();
             request()->session()->regenerate(true);
             request()->session()->regenerateToken();
+            $request->session()->put('portal_invitation_otp_verified', $verified_invitations);
             auth()->guard('contact')->loginUsingId($invitation->contact->id, true);
+            $request->session()->put('contact_auth_db', config('database.default'));
         }
 
         $invoice = $invitation->invoice;

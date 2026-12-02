@@ -29,6 +29,7 @@ use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
 use Illuminate\Validation\ValidationException;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -90,7 +91,9 @@ class InvitationOtpTest extends TestCase
         $routes = new RouteCollection();
         $routes->add((new Route(['GET'], 'portal/invitation_otp/{challenge}', static fn () => null))->name('portal.invitation_otp.show'));
         $routes->add((new Route(['GET'], 'client/login/{company_key}', static fn () => null))->name('client.login'));
-        $routes->add((new Route(['GET'], 'client/invoices/{invoice}', static fn () => null))->name('client.invoice.show'));
+        foreach (['invoice' => 'invoices', 'quote' => 'quotes', 'credit' => 'credits', 'recurring_invoice' => 'recurring_invoices'] as $entity => $path) {
+            $routes->add((new Route(['GET'], 'client/' . $path . '/{' . $entity . '}', static fn () => null))->name('client.' . $entity . '.show'));
+        }
         $routes->add((new Route(['GET'], 'set_password', static fn () => null))->name('client.set_password_form'));
         $url_generator = new UrlGenerator($routes, $this->request);
         $container->instance('url', $url_generator);
@@ -317,29 +320,262 @@ class InvitationOtpTest extends TestCase
         $this->assertSame($this->request->fullUrl(), session('url.intended'));
     }
 
-    public function testInvoiceInvitationStillReturnsToInvoiceAfterLogin(): void
+    public function testInvoiceInvitationPreservesOriginalDestinationForLogin(): void
     {
         $this->passwordProtectedInvitation();
+        $this->documentRequest('invoice');
         $this->invitation->invoice_id = 1;
         $this->invitation->contact->shouldReceive('trashed')->once()->andReturn(false);
-        auth()->guard('contact')->shouldReceive('logout')->once();
+        auth()->guard('contact')->shouldNotReceive('logout');
         $events = Mockery::mock(\Illuminate\Contracts\Events\Dispatcher::class);
         $events->shouldReceive('dispatch')->once();
         app()->instance('events', $events);
         $response = (new InvitationController())->invoiceRouter('review-key');
         parse_str(parse_url($response->getTargetUrl(), PHP_URL_QUERY), $query);
-        $this->assertStringStartsWith('https://portal.test/client/invoices/', $query['intended']);
+        $this->assertSame($this->request->fullUrl(), $query['intended']);
         $this->assertSame($query['intended'], session('url.intended'));
     }
 
-    public function testAuthenticatedPaymentEntryContinuesToInstantPayment(): void
+    #[DataProvider('documentAgePolicies')]
+    public function testDocumentEntryAppliesExistingAgePolicy(
+        string $entity,
+        string $router,
+        int $days,
+        ?int $age,
+        bool $requires_otp
+    ): void {
+        $this->passwordProtectedInvitation();
+        $this->documentRequest($entity);
+        $invitation = $this->documentInvitation($entity);
+        $invitation->company->settings = (object) ['portal_link_otp_after_days' => $days];
+        $invitation->sent_date = $age === null ? null : now()->subSeconds($age);
+
+        $guard = auth()->guard('contact');
+        $guard->shouldNotReceive('logout');
+        $guard->shouldNotReceive('loginUsingId');
+        $events = Mockery::mock(\Illuminate\Contracts\Events\Dispatcher::class);
+        app()->instance('events', $events);
+        if ($requires_otp) {
+            $invitation->contact->shouldNotReceive('trashed');
+            $events->shouldNotReceive('dispatch');
+        } else {
+            $invitation->contact->shouldReceive('trashed')->once()->andReturn(false);
+            $events->shouldReceive('dispatch')->once();
+        }
+
+        $response = (new InvitationController())->{$router}('review-key');
+        if ($requires_otp) {
+            $this->assertStringContainsString('/portal/invitation_otp/', $response->getTargetUrl());
+            $payload = $this->otp->challengePayload(basename(parse_url($response->getTargetUrl(), PHP_URL_PATH)));
+            $this->assertSame($entity, $payload['entity']);
+            $this->assertSame($this->request->fullUrl(), $payload['return_url']);
+        } else {
+            $this->assertStringStartsWith('https://portal.test/client/login/', $response->getTargetUrl());
+            $this->assertSame($this->request->fullUrl(), session('url.intended'));
+        }
+        $this->assertSame([], $this->queued_codes);
+    }
+
+    public static function documentAgePolicies(): array
+    {
+        $cases = [];
+        foreach (self::documentEntries() as [$entity, $router]) {
+            foreach ([
+                'disabled' => [0, 864000, false],
+                'fresh' => [1, 86399, false],
+                'threshold' => [1, 86400, true],
+                'old' => [1, 172800, true],
+                'undated' => [1, null, true],
+            ] as $policy => [$days, $age, $requires_otp]) {
+                $cases[$entity . ':' . $policy] = [$entity, $router, $days, $age, $requires_otp];
+            }
+        }
+        return $cases;
+    }
+
+    #[DataProvider('documentEntries')]
+    public function testPasswordOffDocumentEntryRetainsProofAndQueryOnReopening(string $entity, string $router): void
+    {
+        $this->passwordProtectedInvitation(false);
+        $this->documentRequest($entity);
+        $invitation = $this->documentInvitation($entity);
+        $invitation->company->settings = (object) ['portal_link_otp_after_days' => 1];
+        $invitation->viewed_date = '2026-12-01';
+        $invitation->contact->shouldReceive('trashed')->twice()->andReturn(false);
+
+        $challenge = basename(parse_url($this->otp->gate($invitation, $this->request->fullUrl())->getTargetUrl(), PHP_URL_PATH));
+        $this->otp->send($challenge);
+        $this->otp->verify($challenge, $this->queued_codes[0]);
+        $verified_invitations = session('portal_invitation_otp_verified');
+        session()->put('portal_invitation_otp_verified.expired', now()->timestamp);
+        $guard = auth()->guard('contact');
+        $guard->shouldNotReceive('logout');
+        $guard->shouldReceive('loginUsingId')->with(7, true)->twice()->andReturn(true);
+        $events = Mockery::mock(\Illuminate\Contracts\Events\Dispatcher::class);
+        $events->shouldReceive('dispatch')->twice();
+        app()->instance('events', $events);
+
+        foreach ([1, 2] as $visit) {
+            $response = (new InvitationController())->{$router}('review-key');
+            parse_str(parse_url($response->getTargetUrl(), PHP_URL_QUERY), $query);
+            $this->assertSame('email', $query['source']);
+            $this->assertSame('fullscreen', $query['mode']);
+            $this->assertSame((new InvitationController())->encodePrimaryKey(1), basename(parse_url($response->getTargetUrl(), PHP_URL_PATH)));
+            $this->assertSame($verified_invitations, session('portal_invitation_otp_verified'));
+            $this->assertSame('tenant-a', session('contact_auth_db'));
+        }
+
+        $this->advance(600);
+        $response = (new InvitationController())->{$router}('review-key');
+        $this->assertStringContainsString('/portal/invitation_otp/', $response->getTargetUrl());
+        $this->assertCount(1, $this->queued_codes);
+    }
+
+    #[DataProvider('documentEntries')]
+    public function testPasswordLoginCanResumeTheDocumentInvitation(string $entity, string $router): void
     {
         $this->passwordProtectedInvitation();
+        $this->documentRequest($entity);
+        $invitation = $this->documentInvitation($entity);
+        $invitation->company->settings = (object) ['portal_link_otp_after_days' => 1];
+        $invitation->viewed_date = '2026-12-01';
+        $invitation->contact->shouldReceive('trashed')->twice()->andReturn(false);
+        $guard = auth()->guard('contact');
+        $guard->shouldNotReceive('logout');
+        $guard->shouldNotReceive('loginUsingId');
+        $events = Mockery::mock(\Illuminate\Contracts\Events\Dispatcher::class);
+        $events->shouldReceive('dispatch')->twice();
+        app()->instance('events', $events);
+
+        $challenge = basename(parse_url($this->otp->gate($invitation, $this->request->fullUrl())->getTargetUrl(), PHP_URL_PATH));
+        $this->otp->send($challenge);
+        $this->otp->verify($challenge, $this->queued_codes[0]);
+        $verified_invitations = session('portal_invitation_otp_verified');
+
+        $controller = new InvitationController();
+        $response = $controller->{$router}('review-key');
+        $this->assertStringContainsString('/client/login/', $response->getTargetUrl());
+        $this->assertSame($this->request->fullUrl(), session('url.intended'));
+
+        $guard->shouldReceive('user')->andReturn($invitation->contact);
+        session()->put(['login_contact_test' => 7, 'contact_auth_db' => 'tenant-a']);
+        config(['ninja.db.multi_db_enabled' => false]);
+        $response = (new SetInviteDb())->handle($this->request, fn () => $controller->{$router}('review-key'));
+        $this->assertSame((new InvitationController())->encodePrimaryKey(1), basename(parse_url($response->getTargetUrl(), PHP_URL_PATH)));
+        parse_str(parse_url($response->getTargetUrl(), PHP_URL_QUERY), $query);
+        $this->assertSame('email', $query['source']);
+        $this->assertSame($verified_invitations, session('portal_invitation_otp_verified'));
+    }
+
+    public static function documentEntries(): array
+    {
+        return [
+            ['invoice', 'invoiceRouter'],
+            ['quote', 'quoteRouter'],
+            ['credit', 'creditRouter'],
+            ['recurring_invoice', 'recurringRouter'],
+        ];
+    }
+
+    #[DataProvider('passwordSetupActions')]
+    public function testPasswordSetupRechecksOtpBeforeRenderingOrAuthenticating(string $method, bool $expired_proof): void
+    {
+        $this->passwordProtectedInvitation();
+        $this->invitation->contact->password = null;
+        $this->invitation->contact->shouldNotReceive('save');
+        $this->invitation->company->settings = (object) ['portal_link_otp_after_days' => 1];
+        auth()->guard('contact')->shouldNotReceive('loginUsingId');
+        if ($expired_proof) {
+            $challenge = $this->challenge();
+            $this->otp->send($challenge);
+            $this->otp->verify($challenge, $this->queued_codes[0]);
+            $this->advance(600);
+        }
+        $this->request->replace([
+            'entity_type' => 'invoice',
+            'invitation_key' => 'review-key',
+            'hash' => hash_hmac('sha256', 'review-key', config('app.key')),
+            'password' => 'new-client-password',
+        ]);
+        $destination = 'https://portal.test/client/invoice/review-key?source=email';
+        session()->put('url.intended', $destination);
+
+        $response = (new InvitationController())->{$method}($this->request);
+        $this->assertStringContainsString('/portal/invitation_otp/', $response->getTargetUrl());
+        $payload = $this->otp->challengePayload(basename(parse_url($response->getTargetUrl(), PHP_URL_PATH)));
+        $this->assertSame($destination, $payload['return_url']);
+        $this->assertCount($expired_proof ? 1 : 0, $this->queued_codes);
+    }
+
+    public static function passwordSetupActions(): array
+    {
+        return [
+            ['setPasswordForm', false],
+            ['setPasswordForm', true],
+            ['handlePasswordSet', false],
+            ['handlePasswordSet', true],
+        ];
+    }
+
+    #[DataProvider('documentEntries')]
+    public function testFirstPasswordSetupResumesTheOriginalDocument(string $entity, string $router): void
+    {
+        $this->passwordProtectedInvitation();
+        $this->documentRequest($entity);
+        $invitation = $this->documentInvitation($entity);
+        $invitation->company->settings = (object) ['portal_link_otp_after_days' => 1];
+        $invitation->contact->password = null;
+        $invitation->contact->shouldReceive('save')->once()->andReturn(true);
+        $invitation->contact->shouldReceive('trashed')->once()->andReturn(false);
+        $invitation->viewed_date = '2026-12-01';
+        $guard = auth()->guard('contact');
+        $guard->shouldNotReceive('logout');
+        $guard->shouldReceive('loginUsingId')->with(7, true)->once()->andReturn(true);
+        $events = Mockery::mock(\Illuminate\Contracts\Events\Dispatcher::class);
+        $events->shouldReceive('dispatch')->once();
+        app()->instance('events', $events);
+
+        $destination = $this->request->fullUrl();
+        $challenge = basename(parse_url($this->otp->gate($invitation, $destination)->getTargetUrl(), PHP_URL_PATH));
+        $this->otp->send($challenge);
+        $this->otp->verify($challenge, $this->queued_codes[0]);
+        $verified_invitations = session('portal_invitation_otp_verified');
+        $this->request->replace([
+            'entity_type' => $entity,
+            'invitation_key' => 'review-key',
+            'hash' => hash_hmac('sha256', 'review-key', config('app.key')),
+            'password' => 'new-client-password',
+        ]);
+        session()->put('url.intended', $destination);
+
+        $controller = new InvitationController();
+        $response = $controller->handlePasswordSet($this->request);
+        $this->assertSame($destination, $response->getTargetUrl());
+        $this->assertSame($verified_invitations, session('portal_invitation_otp_verified'));
+        $this->assertSame('tenant-a', session('contact_auth_db'));
+
+        $guard->shouldReceive('user')->andReturn($invitation->contact);
+        $this->documentRequest($entity);
+        $response = $controller->{$router}('review-key');
+        $this->assertSame((new InvitationController())->encodePrimaryKey(1), basename(parse_url($response->getTargetUrl(), PHP_URL_PATH)));
+        parse_str(parse_url($response->getTargetUrl(), PHP_URL_QUERY), $query);
+        $this->assertSame('email', $query['source']);
+        $this->assertCount(1, $this->queued_codes);
+    }
+
+    #[DataProvider('paymentPasswordModes')]
+    public function testPaymentEntryContinuesToInstantPaymentAndRetainsProof(bool $password_required): void
+    {
+        $this->passwordProtectedInvitation($password_required);
         $contact = $this->invitation->contact;
         $contact->shouldReceive('trashed')->once()->andReturn(false);
         $guard = auth()->guard('contact');
-        $guard->shouldReceive('user')->once()->andReturn($contact);
-        $guard->shouldNotReceive('loginUsingId');
+        if ($password_required) {
+            $guard->shouldReceive('user')->once()->andReturn($contact);
+            $guard->shouldNotReceive('loginUsingId');
+        } else {
+            $guard->shouldReceive('loginUsingId')->with(7, true)->once()->andReturn(true);
+        }
         $client = $contact->client;
         $client->shouldReceive('currency')->andReturn((object) ['precision' => 2]);
         $client->shouldReceive('requiresDocuNinjaSigning')->andReturn(false);
@@ -359,11 +595,25 @@ class InvitationOtpTest extends TestCase
         $payment = Mockery::mock('overload:App\\Services\\ClientPortal\\InstantPayment');
         $payment->shouldReceive('run')->once()->andReturn(new \Illuminate\Http\RedirectResponse('/checkout'));
         session()->put('contact_auth_db', 'tenant-a');
+        $this->invitation->company->settings = (object) ['portal_link_otp_after_days' => 1];
+        $challenge = $this->challenge();
+        $this->otp->send($challenge);
+        $this->otp->verify($challenge, $this->queued_codes[0]);
+        $verified_invitations = session('portal_invitation_otp_verified');
+        if (!$password_required) {
+            session()->put('portal_invitation_otp_verified.expired', now()->timestamp);
+        }
 
         $response = (new InvitationController())->payInvoice($this->request, 'review-key');
         $this->assertSame('/checkout', $response->getTargetUrl());
         $this->assertSame('tenant-a', session('contact_auth_db'));
+        $this->assertSame($verified_invitations, session('portal_invitation_otp_verified'));
         $this->assertSame([['invoice_id' => 'invoice-id', 'amount' => 50.0]], $this->request->input('payable_invoices'));
+    }
+
+    public static function paymentPasswordModes(): array
+    {
+        return [[true], [false]];
     }
 
     public function testDifferentAuthenticatedContactMustLoginForPaymentInvitation(): void
@@ -417,11 +667,11 @@ class InvitationOtpTest extends TestCase
         $this->assertSame('tenant-a', session('contact_auth_db'));
     }
 
-    private function passwordProtectedInvitation(): void
+    private function passwordProtectedInvitation(bool $password_required = true): void
     {
         $client = Mockery::mock();
         $client->is_deleted = false;
-        $client->shouldReceive('getSetting')->with('enable_client_portal_password')->andReturn(true);
+        $client->shouldReceive('getSetting')->with('enable_client_portal_password')->andReturn($password_required);
         $this->invitation->invoice->client = $client;
         $contact = Mockery::mock(\App\Models\ClientContact::class)->makePartial();
         $contact->id = 7;
@@ -433,6 +683,40 @@ class InvitationOtpTest extends TestCase
         $this->invitation->setRelation('contact', $contact);
         $this->invitation->company->settings = (object) ['portal_link_otp_after_days' => 0];
         app()->instance(InvitationOtp::class, $this->otp);
+    }
+
+    private function documentRequest(string $entity): void
+    {
+        $request = Request::create('https://portal.test/client/' . $entity . '/review-key?source=email&mode=fullscreen&' . $entity . '=untrusted');
+        $request->setLaravelSession($this->request->session());
+        $this->request = $request;
+        app()->instance('request', $request);
+        app('url')->setRequest($request);
+    }
+
+    private function documentInvitation(string $entity): Model
+    {
+        if ($entity === 'invoice') {
+            $this->invitation->invoice_id = 1;
+            return $this->invitation;
+        }
+
+        $invitation_class = match ($entity) {
+            'quote' => \App\Models\QuoteInvitation::class,
+            'credit' => \App\Models\CreditInvitation::class,
+            'recurring_invoice' => \App\Models\RecurringInvoiceInvitation::class,
+        };
+        $model = Mockery::mock('alias:' . $invitation_class, Model::class)->makePartial();
+        $invitation = clone $model;
+        $invitation->setRawAttributes(['key' => 'review-key', 'sent_date' => '2020-01-01', $entity . '_id' => 1]);
+        $invitation->shouldReceive('getEntityString')->andReturn($entity);
+        $invitation->shouldReceive('trashed')->andReturn(false);
+        $invitation->setRelation('company', $this->invitation->company);
+        $invitation->setRelation('contact', $this->invitation->contact);
+        $invitation->setRelation($entity, $this->invitation->invoice);
+        $model->shouldReceive('withTrashed', 'with', 'where', 'whereHas')->andReturnSelf();
+        $model->shouldReceive('firstOrFail')->andReturn($invitation);
+        return $invitation;
     }
 
     private function makeInvitation(string $company_key = 'company-a', string $email = 'contact@real.test', int $contact_id = 7): InvoiceInvitation

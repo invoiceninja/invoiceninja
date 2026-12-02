@@ -164,9 +164,11 @@ class CreditCard implements LivewireMethodInterface
                 ? (PaymentType::parseCardType(strtolower($stripe_method->card->brand)) ?: PaymentType::CREDIT_CARD_OTHER)
                 : PaymentType::CREDIT_CARD_OTHER,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->server_response->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $this->stripe->payment_hash->data->payment_intent->latest_charge
-                ?? data_get($this->stripe->payment_hash->data, 'payment_intent.charges.data.0.id')
-                ?? $this->stripe->payment_hash->data->payment_intent->id,
+            'transaction_reference' => array_values(array_filter([
+                data_get($this->stripe->payment_hash->data, 'payment_intent.latest_charge'),
+                data_get($this->stripe->payment_hash->data, 'payment_intent.charges.data.0.id'),
+                $this->stripe->payment_hash->data->payment_intent->id,
+            ])),
             'gateway_type_id' => GatewayType::CREDIT_CARD,
         ];
 

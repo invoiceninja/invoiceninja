@@ -77,20 +77,23 @@ class InvitationOtpFlowTest extends TestCase
             ->postJson('/portal/invitation_otp/invalid/send')->assertNotFound();
     }
 
-    public function testPaymentIngressRunsBeforeSessionAndTenantMiddleware(): void
+    public function testDocumentAndPaymentIngressShareTheEarlyRequestBudget(): void
     {
-        $route = Route::getRoutes()->getByName('client.pay.invoice');
-        $middleware = app('router')->gatherRouteMiddleware($route);
-        $throttle_index = array_search(ThrottlePortalOtp::class . ':portal-otp-entry', $middleware);
-        $this->assertNotFalse($throttle_index);
-        $this->assertLessThan(array_search(StartSession::class, $middleware), $throttle_index);
-        $this->assertLessThan(array_search(SetInviteDb::class, $middleware), $throttle_index);
+        $entries = ['invoice', 'quote', 'credit', 'recurring_invoice', 'pay'];
+        foreach ($entries as $entity) {
+            $route = Route::getRoutes()->match(Request::create('/client/' . $entity . '/probe'));
+            $middleware = app('router')->gatherRouteMiddleware($route);
+            $throttle_index = array_search(ThrottlePortalOtp::class . ':portal-otp-entry', $middleware);
+            $this->assertNotFalse($throttle_index);
+            $this->assertLessThan(array_search(StartSession::class, $middleware), $throttle_index);
+            $this->assertLessThan(array_search(SetInviteDb::class, $middleware), $throttle_index);
+        }
 
         $tenant_middleware = Mockery::mock(SetInviteDb::class);
         $tenant_middleware->shouldReceive('handle')->times(30)->andReturn(response('admitted'));
         $this->app->instance(SetInviteDb::class, $tenant_middleware);
         for ($index = 0; $index < 30; $index++) {
-            $this->get('/client/pay/invitation-' . $index)->assertOk();
+            $this->get('/client/' . $entries[$index % count($entries)] . '/invitation-' . $index)->assertOk();
         }
         $this->get('/client/pay/another-invitation')->assertStatus(429);
     }
