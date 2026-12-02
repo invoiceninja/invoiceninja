@@ -6325,6 +6325,7 @@ $lang = array(
     'save_for_later' => 'Gem til senere',
     'deletion_violation_regulatory' => 'Dette dokument kan ikke slettet , da det er underlagt lovgivningsmæssige rapporteringskrav.',
     'currency_syrian_pound' => 'Syrisk pund',
+    'currency_iranian_rial' => 'Iransk rial',
     'account_plan_expired' => 'konto Plan udløbet',
     'add_files' => 'Tilføj filer',
     'add_reminder_schedule' => 'Tilføj Påmindelsesplan',

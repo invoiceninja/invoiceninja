@@ -6319,6 +6319,7 @@ $lang = array(
     'save_for_later' => 'Simpan untuk Nanti',
     'deletion_violation_regulatory' => 'Dokumen ini tidak dapat dihapus karena tunduk pada persyaratan pelaporan peraturan.',
     'currency_syrian_pound' => 'Pound Suriah',
+    'currency_iranian_rial' => 'Rial Iran',
     'account_plan_expired' => 'Paket Akun Telah Kedaluwarsa',
     'add_files' => 'Tambah file',
     'add_reminder_schedule' => 'Tambah Jadwal Pengingat',
