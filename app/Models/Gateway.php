@@ -116,6 +116,8 @@ class Gateway extends StaticModel
             $link = 'https://notes.chip-in.asia/s/faq/p/Qwsatm6PeN';
         } elseif ($this->id == 69) {
             $link = 'https://www.helcim.com/';
+        } elseif ($this->id == 70) {
+            $link = 'https://developer.vippsmobilepay.com/docs/APIs/epayment-api/';
         }
 
         return $link;
@@ -284,6 +286,10 @@ class Gateway extends StaticModel
                     GatewayType::CREDIT_CARD => ['refund' => true, 'token_billing' => true, 'webhooks' => ['all']],
                     GatewayType::BANK_TRANSFER => ['refund' => true, 'token_billing' => true, 'webhooks' => ['all']],
                 ]; //Helcim
+            case 70:
+                return [
+                    GatewayType::MOBILE_PAYMENT => ['refund' => true, 'token_billing' => false, 'webhooks' => ['epayments.payment.authorized.v1', 'epayments.payment.aborted.v1', 'epayments.payment.expired.v1', 'epayments.payment.terminated.v1']],
+                ]; //Vipps MobilePay
             default:
                 return [];
         }
