@@ -162,7 +162,8 @@
         },
         "merge-plugin": {
             "include": [
-                "Modules/*/composer.json"
+                "Modules/*/composer.json",
+                "packages/*/composer.json"
             ],
             "recurse": true,
             "replace": false,
