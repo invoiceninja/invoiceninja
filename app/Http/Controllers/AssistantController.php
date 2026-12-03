@@ -617,11 +617,15 @@ class AssistantController extends BaseController
     {
         foreach ($locks as $name => $lock) {
             try {
-                // Only an owner clears the heartbeat: a lock taken over (or
-                // emptied by a cache:clear) may beat for another stream now.
-                if ($lock->release()) {
+                // Only an owner clears the heartbeat, and before letting go:
+                // a waiting request can take the lock the moment it is free
+                // and write its own beat, which a later forget would erase.
+                // A lock taken over (or emptied by a cache:clear) may beat
+                // for another stream now, so it is left alone.
+                if ($lock->isOwnedByCurrentProcess()) {
                     Cache::forget("{$name}:beat");
                 }
+                $lock->release();
             } catch (\Throwable $e) {
                 // It expires on its own.
             }
