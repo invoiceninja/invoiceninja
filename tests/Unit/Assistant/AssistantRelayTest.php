@@ -1,0 +1,182 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ *
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ *
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+namespace Tests\Unit\Assistant;
+
+use App\Services\Assistant\AssistantRelay;
+use App\Services\Assistant\UpstreamResponse;
+use Tests\TestCase;
+
+/**
+ * App\Services\Assistant\AssistantRelay
+ */
+class AssistantRelayTest extends TestCase
+{
+    /**
+     * An upstream that says nothing until $quiet_for seconds have passed,
+     * then sends $data and ends.
+     */
+    private function upstream(float $quiet_for, string $data): UpstreamResponse
+    {
+        $start = microtime(true);
+        $sent = false;
+
+        return $this->scripted(function () use ($start, $quiet_for, $data, &$sent) {
+            if ($sent) {
+                return null;
+            }
+
+            if (microtime(true) - $start < $quiet_for) {
+                return '';
+            }
+
+            $sent = true;
+
+            return $data;
+        });
+    }
+
+    /**
+     * A body read the way AnthropicResponse::pump() reads one: a chunk, ''
+     * after a wait with nothing, null at the end.
+     */
+    private function scripted(\Closure $script): UpstreamResponse
+    {
+        return new class ($script) implements UpstreamResponse {
+            public bool $closed = false;
+
+            public function __construct(private \Closure $script)
+            {
+            }
+
+            public function status(): int
+            {
+                return 200;
+            }
+
+            public function header(string $name): string
+            {
+                return '';
+            }
+
+            public function body(): string
+            {
+                return '';
+            }
+
+            public function pump(float $wait): ?string
+            {
+                $chunk = ($this->script)();
+
+                if ($chunk === '') {
+                    usleep(20000);
+                }
+
+                return $chunk;
+            }
+
+            public function error(): ?string
+            {
+                return null;
+            }
+
+            public function close(): void
+            {
+                $this->closed = true;
+            }
+        };
+    }
+
+    private function relay(UpstreamResponse $upstream, float $seconds, ?\Closure $cancelled = null): array
+    {
+        $written = '';
+        $summary = (new AssistantRelay(
+            $upstream,
+            microtime(true) + $seconds,
+            $cancelled ?? fn () => false,
+            fn () => false,
+        ))->run(function (string $bytes) use (&$written) {
+            $written .= $bytes;
+        });
+
+        return [$written, $summary];
+    }
+
+    public function testWritesKeepalivesWhileTheUpstreamIsQuiet()
+    {
+        config(['assistant.keepalive_seconds' => 1]);
+        $data = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+
+        [$written, $summary] = $this->relay($this->upstream(2.3, $data), 10);
+
+        $this->assertSame(2, substr_count($written, ": ping\n\n"));
+        $this->assertStringEndsWith($data, $written);
+        $this->assertTrue($summary['completed']);
+        $this->assertSame('upstream', $summary['ended_by']);
+    }
+
+    public function testStopsAtTheDeadlineWithAnErrorEvent()
+    {
+        config(['assistant.keepalive_seconds' => 15]);
+        $upstream = $this->upstream(60, 'never');
+
+        [$written, $summary] = $this->relay($upstream, 0.3);
+
+        $this->assertStringContainsString('"type":"stream_timeout"', $written);
+        $this->assertFalse($summary['completed']);
+        $this->assertSame('deadline', $summary['ended_by']);
+        $this->assertTrue($upstream->closed);
+    }
+
+    public function testStopsWhenANewerStreamReplacesIt()
+    {
+        [$written, $summary] = $this->relay($this->upstream(60, 'never'), 10, fn () => true);
+
+        $this->assertSame('', $written);
+        $this->assertSame('replaced', $summary['ended_by']);
+    }
+
+    public function testACutOffStreamEndsWithAnErrorEvent()
+    {
+        $partial = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":3}}}\n\n";
+
+        [$written, $summary] = $this->relay($this->upstream(0, $partial), 10);
+
+        $this->assertStringStartsWith($partial, $written);
+        $this->assertStringContainsString("event: error\n", $written);
+        $this->assertSame('upstream_error', $summary['ended_by']);
+        $this->assertSame(['input_tokens' => 3], $summary['usage']);
+    }
+
+    public function testReadsUsageAcrossChunksAndCountsProposedWrites()
+    {
+        $stream = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":7,\"output_tokens\":1}}}\n\n"
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"name\":\"create_invoice\"}}\n\n"
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"name\":\"find_invoices\"}}\n\n"
+            ."event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":42}}\n\n"
+            ."event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+
+        // Split mid-line, so the parser has to join chunks.
+        $chunks = str_split($stream, 17);
+        $upstream = $this->scripted(function () use (&$chunks) {
+            return array_shift($chunks);
+        });
+
+        [$written, $summary] = $this->relay($upstream, 10);
+
+        $this->assertSame($stream, $written);
+        $this->assertSame('claude-opus-5-5', $summary['model']);
+        $this->assertSame(['input_tokens' => 7, 'output_tokens' => 42], $summary['usage']);
+        $this->assertSame('tool_use', $summary['stop_reason']);
+        $this->assertSame(1, $summary['writes_proposed']);
+    }
+}

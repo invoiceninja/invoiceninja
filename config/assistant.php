@@ -1,0 +1,77 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+/*
+ * The in-app AI assistant. The server only relays model turns to Anthropic
+ * and meters them: the client runs every tool call itself, through the MCP
+ * endpoint with the user's own token, and asks the user before any change.
+ *
+ * Values here are defaults. The runtime switches (off, per tool, per account,
+ * the beta allowlist, blocked client versions) are changed without a deploy
+ * by `php artisan ninja:assistant`.
+ */
+return [
+    'api_key' => env('ANTHROPIC_API_KEY', ''),
+    'base_url' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
+    'anthropic_version' => '2026-10-21',
+    'betas' => ['thinking-binding-controls-2026-08-01', 'server-side-fallback-2026-07-01'],
+
+    'model' => env('ASSISTANT_MODEL', 'claude-opus-5-5'),
+    'effort' => env('ASSISTANT_EFFORT', 'low'),
+    // Thinking counts against this, so it is well above any reply.
+    'max_tokens' => 32000,
+    // `error` makes a replayed conversation that no longer matches its
+    // thinking blocks fail loudly in CI; production drops the stale block.
+    'prefix_mismatch_behavior' => env('ASSISTANT_PREFIX_MISMATCH', 'drop_block'),
+
+    // Off, the model is offered only the read tools (the read-only beta).
+    'offer_writes' => (bool) env('ASSISTANT_OFFER_WRITES', false),
+
+    // The consent text the clients show. Raise it with a client release that
+    // carries the new text: a user agrees again before the next message.
+    'consent_version' => 1,
+
+    // US dollars per million tokens, per model. A fallback attempt is billed
+    // at the rate of the model that ran it.
+    'pricing' => [
+        'claude-opus-5-5' => ['input' => 4, 'output' => 20, 'cache_read' => 0.2, 'cache_write_5m' => 5, 'cache_write_1h' => 8],
+        'claude-opus-5' => ['input' => 5, 'output' => 25, 'cache_read' => 0.5, 'cache_write_5m' => 6.25, 'cache_write_1h' => 10],
+        'claude-opus-4-8' => ['input' => 5, 'output' => 25, 'cache_read' => 0.5, 'cache_write_5m' => 6.25, 'cache_write_1h' => 10],
+    ],
+
+    // Daily allowance per account in US cents, by plan. One user may spend at
+    // most `user_share` of it.
+    'daily_budget_cents' => [
+        'trial' => 50,
+        'pro' => 300,
+        'enterprise' => 600,
+        'self_host' => 0, // 0 = unlimited: the key is the owner's own.
+    ],
+    'user_share' => 0.5,
+
+    // Requests per minute per account, and the global hourly / daily spend in
+    // US cents after which every new turn is refused (0 = no limit).
+    'requests_per_minute' => 20,
+    'global_hourly_cents' => (int) env('ASSISTANT_GLOBAL_HOURLY_CENTS', 0),
+    'global_daily_cents' => (int) env('ASSISTANT_GLOBAL_DAILY_CENTS', 0),
+
+    // Open streams: across the server, and per account. A stream is cut off
+    // after `stream_seconds`.
+    'max_streams' => (int) env('ASSISTANT_MAX_STREAMS', 20),
+    'max_streams_per_account' => 2,
+    'stream_seconds' => 180,
+    // The relay writes an SSE comment at least this often, whatever the
+    // upstream does, so no proxy closes an idle connection.
+    'keepalive_seconds' => 15,
+
+    // A conversation larger than this (estimated at 4 characters a token) is
+    // refused with `too_long` before it costs anything.
+    'max_input_tokens' => 150000,
+];

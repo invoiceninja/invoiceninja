@@ -1,0 +1,547 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ *
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ *
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\Assistant\SendAssistantMessageRequest;
+use App\Http\Requests\Assistant\StoreAssistantConsentRequest;
+use App\Http\Requests\Assistant\StoreAssistantWriteRequest;
+use App\Http\Requests\Assistant\UpdateAssistantWriteRequest;
+use App\Models\AssistantWrite;
+use App\Models\CompanyUser;
+use App\Services\Assistant\AnthropicClient;
+use App\Services\Assistant\AssistantConversation;
+use App\Services\Assistant\AssistantGate;
+use App\Services\Assistant\AssistantMeter;
+use App\Services\Assistant\AssistantPrompt;
+use App\Services\Assistant\AssistantRelay;
+use App\Services\Assistant\AssistantTools;
+use App\Utils\Traits\MakesHash;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+
+/**
+ * The in-app AI assistant.
+ *
+ * `messages` relays one model turn to Anthropic as a stream; the client runs
+ * the tool calls itself, through the MCP endpoint with the user's own token,
+ * and asks the user before every change. `consent` records the user's
+ * agreement, and `writes` logs each change the user approved.
+ */
+class AssistantController extends BaseController
+{
+    use MakesHash;
+
+    /**
+     * Relays one model turn.
+     *
+     * The body is `{messages, tools_hash}`: the conversation so far, replayed
+     * exactly as the model produced it, and the tool set it started with. The
+     * server adds the model, system prompt and tools, so a client can not
+     * change them.
+     */
+    public function messages(SendAssistantMessageRequest $request)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+
+        if ($refusal = $this->gate($company_user)) {
+            return $refusal;
+        }
+
+        // Objects, never arrays: `{}` must replay as `{}`.
+        $body = json_decode($request->getContent());
+
+        if (! $body instanceof \stdClass) {
+            return $this->refuse(422, 'invalid_request', 'The body must be a JSON object.');
+        }
+
+        $names = AssistantTools::namesFor(is_string($body->tools_hash ?? null) ? $body->tools_hash : '');
+        $tools = AssistantTools::definitions($names === null ? AssistantGate::offersWrites() : in_array('create_invoice', $names, true));
+
+        try {
+            $messages = AssistantConversation::validate($body->messages ?? null, array_column($tools, 'name'));
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['messages' => [$e->getMessage()]]], 422);
+        }
+
+        $input_tokens = (int) ceil(strlen($request->getContent()) / 4);
+
+        if ($input_tokens > (int) config('assistant.max_input_tokens')) {
+            return $this->refuse(413, 'too_long', 'This conversation is too long. Start a new one.');
+        }
+
+        $rate_key = 'assistant:'.$company_user->account->key;
+
+        if (RateLimiter::tooManyAttempts($rate_key, (int) config('assistant.requests_per_minute'))) {
+            return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($rate_key));
+        }
+
+        RateLimiter::hit($rate_key, 60);
+
+        $meter = new AssistantMeter($company_user);
+        $reserve = AssistantMeter::estimateMicros($input_tokens);
+
+        if ($reason = $meter->refusal($reserve)) {
+            return $reason === 'budget_exhausted'
+                ? $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay()))
+                : $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60);
+        }
+
+        $locks = $this->acquireStreamLocks($company_user, (string) $request->header('X-Assistant-Session', ''));
+
+        if ($locks instanceof JsonResponse) {
+            return $locks;
+        }
+
+        try {
+            $reservation = $meter->reserve($reserve);
+        } catch (\Throwable $e) {
+            $this->releaseLocks($locks);
+
+            return $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10);
+        }
+
+        $model = (string) config('assistant.model');
+        $started = microtime(true);
+
+        try {
+            $upstream = app(AnthropicClient::class)->send($this->upstreamBody($messages, $tools));
+        } catch (\Throwable $e) {
+            $this->releaseStream($meter, $reservation, $locks);
+            $this->logTurn($company_user, $request, ['status' => 503, 'error_type' => 'upstream_unavailable', 'seconds' => microtime(true) - $started]);
+
+            return $this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30);
+        }
+
+        if ($upstream->status() !== 200) {
+            $error = json_decode($upstream->body(), true)['error'] ?? [];
+            $upstream->close();
+            $this->releaseStream($meter, $reservation, $locks);
+            [$status, $error_type, $retry_after] = $this->upstreamRefusal($upstream->status(), is_array($error) ? $error : []);
+            $this->logTurn($company_user, $request, [
+                'status' => $status,
+                'error_type' => $error_type,
+                'upstream_status' => $upstream->status(),
+                'upstream_error' => $error['type'] ?? null,
+                'request_id' => $upstream->header('request-id'),
+                'seconds' => microtime(true) - $started,
+            ]);
+
+            return $this->refuse($status, $error_type, 'The assistant could not answer.', $retry_after);
+        }
+
+        $user_key = $this->userStreamKey($company_user);
+        $deadline = $started + (int) config('assistant.stream_seconds');
+        $request_id = $upstream->header('request-id');
+
+        return response()->stream(function () use ($upstream, $meter, $input_tokens, $reservation, $locks, $user_key, $company_user, $request, $model, $started, $deadline, $request_id) {
+            ignore_user_abort(true);
+
+            $summary = null;
+            $checked_at = 0.0;
+            $cancelled = false;
+            $write = function (string $bytes) {
+                echo $bytes;
+
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+
+                flush();
+            };
+
+            try {
+                $relay = new AssistantRelay(
+                    $upstream,
+                    $deadline,
+                    function () use ($user_key, &$checked_at, &$cancelled) {
+                        if (! $cancelled && microtime(true) - $checked_at >= 1) {
+                            $checked_at = microtime(true);
+                            $cancelled = Cache::get("{$user_key}:cancel") === true;
+                        }
+
+                        return $cancelled;
+                    },
+                    fn () => connection_aborted() === 1,
+                );
+
+                $summary = $relay->run($write);
+            } catch (\Throwable $e) {
+                $write(AssistantRelay::errorEvent('api_error', 'The reply was cut off.'));
+            } finally {
+                // Locks first: nothing below may keep them held. The
+                // reservation goes only once the cost is recorded, so the
+                // turn is never counted as neither.
+                $this->releaseLocks($locks);
+                $cost = 0;
+
+                try {
+                    $cost = $meter->record(
+                        $summary['usage'] ?? [],
+                        $summary['model'] ?? $model,
+                        $summary['writes_proposed'] ?? 0,
+                        AssistantMeter::cutOffMicros($summary, $model, $input_tokens),
+                    );
+                } catch (\Throwable $e) {
+                    nlog('assistant usage not recorded: '.$e->getMessage());
+                }
+
+                $meter->release($reservation);
+
+                $this->logTurn($company_user, $request, [
+                    'status' => 200,
+                    'stop_reason' => $summary['stop_reason'] ?? null,
+                    'ended_by' => $summary['ended_by'] ?? 'error',
+                    'model' => $summary['model'] ?? null,
+                    'cost_micros' => $cost,
+                    'input_tokens' => $summary['usage']['input_tokens'] ?? null,
+                    'cache_read_tokens' => $summary['usage']['cache_read_input_tokens'] ?? null,
+                    'output_tokens' => $summary['usage']['output_tokens'] ?? null,
+                    'writes_proposed' => $summary['writes_proposed'] ?? 0,
+                    'request_id' => $request_id,
+                    'seconds' => microtime(true) - $started,
+                ]);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache, no-transform',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    /**
+     * Records that the user agreed to the current consent text.
+     */
+    public function consent(StoreAssistantConsentRequest $request)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+        $current = (int) config('assistant.consent_version');
+
+        if ($request->integer('version') < $current) {
+            return $this->refuse(426, 'client_too_old', 'Update the app to see the current terms.');
+        }
+
+        if ($request->integer('version') > $current) {
+            return response()->json(['message' => 'Unknown consent version.', 'errors' => ['version' => ['Unknown consent version.']]], 422);
+        }
+
+        $reason = AssistantGate::unavailableReason($company_user);
+
+        if ($reason !== null) {
+            return $this->refuse(403, $reason === 'plan' ? 'plan_required' : 'assistant_disabled', 'The assistant is not available.');
+        }
+
+        $company_user->assistant_consent = (object) [
+            'version' => $current,
+            'at' => now()->toIso8601String(),
+            'locale' => app()->getLocale(),
+            'platform' => (string) $request->header('X-CLIENT-PLATFORM', ''),
+            'client_version' => (string) $request->header('X-CLIENT-VERSION', ''),
+        ];
+        $company_user->save();
+
+        return response()->json(['assistant' => AssistantGate::availability($company_user)]);
+    }
+
+    /**
+     * Withdraws the user's consent ("Turn off for me").
+     */
+    public function withdrawConsent(Request $request)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+
+        $company_user->assistant_consent = null;
+        $company_user->save();
+
+        return response()->json(['assistant' => AssistantGate::availability($company_user)]);
+    }
+
+    /**
+     * Logs a change the user just approved, before the client runs it, and
+     * checks the switches that can stop it. No `write_id`, no change.
+     */
+    public function storeWrite(StoreAssistantWriteRequest $request)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+
+        if ($refusal = $this->gate($company_user)) {
+            return $refusal;
+        }
+
+        $tool = $request->input('tool');
+        $switches = AssistantGate::switches();
+
+        if (! AssistantGate::offersWrites() || in_array($tool, $switches['tools_off'], true)) {
+            return $this->refuse(403, 'write_disabled', 'This action is turned off.');
+        }
+
+        $client_version = (string) $request->header('X-CLIENT-VERSION', '');
+
+        if (in_array($client_version, $switches['blocked_versions'][$tool] ?? [], true)) {
+            return $this->refuse(426, 'client_too_old', 'Update the app to do this.');
+        }
+
+        $write = AssistantWrite::query()->create([
+            'account_id' => $company_user->account_id,
+            'company_id' => $company_user->company_id,
+            'user_id' => $company_user->user_id,
+            'token_id' => $user->token()?->id,
+            'tool' => $tool,
+            'ids' => array_values($request->input('ids', [])),
+            'tool_use_id' => $request->input('tool_use_id'),
+            'args_hash' => $request->input('args_hash'),
+            'client_version' => $client_version ?: null,
+            'client_platform' => $request->header('X-CLIENT-PLATFORM') ?: null,
+        ]);
+
+        return response()->json(['write_id' => $write->hashed_id]);
+    }
+
+    /**
+     * Records how a logged change ended.
+     */
+    public function updateWrite(UpdateAssistantWriteRequest $request, string $write_id)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+
+        $id = $this->decodePrimaryKey($write_id);
+
+        if (! is_numeric($id)) {
+            throw new ModelNotFoundException();
+        }
+
+        $write = AssistantWrite::query()
+            ->where('id', $id)
+            ->where('company_id', $company_user->company_id)
+            ->where('user_id', $company_user->user_id)
+            ->firstOrFail();
+
+        $write->status = $request->input('outcome');
+        $write->executed_ids = $request->input('executed_ids', []);
+        $write->skipped_ids = $request->input('skipped_ids', []);
+        $write->save();
+
+        return response()->json(['write_id' => $write->hashed_id, 'status' => $write->status]);
+    }
+
+    /**
+     * The refusal for a user who may not use the assistant right now, or null.
+     */
+    private function gate(CompanyUser $company_user): ?JsonResponse
+    {
+        if (AssistantGate::switches()['off']) {
+            return $this->refuse(403, 'assistant_disabled', 'The assistant is turned off.');
+        }
+
+        $reason = AssistantGate::unavailableReason($company_user);
+
+        if ($reason === 'plan') {
+            return $this->refuse(403, 'plan_required', 'The assistant needs a Pro or Enterprise plan.');
+        }
+
+        if ($reason !== null) {
+            return $this->refuse(403, 'assistant_disabled', 'The assistant is not available.');
+        }
+
+        if (! AssistantGate::hasConsent($company_user)) {
+            return $this->refuse(403, 'consent_required', 'Agree to the assistant\'s terms first.');
+        }
+
+        return null;
+    }
+
+    /**
+     * The JSON body for Anthropic. The conversation's blocks are the client's
+     * own objects, encoded back unchanged.
+     *
+     * @param  array<int, \stdClass> $messages
+     * @param  array<int, array<string, mixed>> $tools
+     */
+    private function upstreamBody(array $messages, array $tools): string
+    {
+        return json_encode([
+            'model' => config('assistant.model'),
+            'max_tokens' => (int) config('assistant.max_tokens'),
+            'stream' => true,
+            // Tools, then the system prompt: both fixed, so one cached prefix
+            // serves every account. The top-level marker caches the history.
+            'tools' => $tools,
+            'tool_choice' => ['type' => 'auto'],
+            'system' => [[
+                'type' => 'text',
+                'text' => AssistantPrompt::text(),
+                'cache_control' => ['type' => 'ephemeral', 'ttl' => '1h'],
+            ]],
+            'cache_control' => ['type' => 'ephemeral'],
+            'thinking' => [
+                'type' => 'adaptive',
+                'block_binding' => ['prefix_mismatch_behavior' => config('assistant.prefix_mismatch_behavior')],
+            ],
+            'output_config' => ['effort' => config('assistant.effort')],
+            'fallbacks' => 'default',
+            'messages' => $messages,
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Takes the stream locks: one stream per user and company (a newer
+     * stream from the same install replaces an older one), a few per
+     * account, and a share of the server.
+     *
+     * @return array<int, Lock>|JsonResponse
+     */
+    private function acquireStreamLocks(CompanyUser $company_user, string $session): array|JsonResponse
+    {
+        $seconds = (int) config('assistant.stream_seconds') + 10;
+        $user_key = $this->userStreamKey($company_user);
+        $user_lock = Cache::lock($user_key, $seconds);
+
+        if (! $user_lock->get()) {
+            // The same install asking again: the app restarted, or the user
+            // sent a new message. Ask the old stream to stop and take over.
+            if ($session === '' || Cache::get("{$user_key}:session") !== $session) {
+                return $this->refuse(409, 'stream_in_progress', 'Another reply is in progress.', 10);
+            }
+
+            Cache::put("{$user_key}:cancel", true, 30);
+
+            try {
+                $user_lock->block(8);
+            } catch (LockTimeoutException $e) {
+                return $this->refuse(409, 'stream_in_progress', 'Another reply is in progress.', 10);
+            }
+        }
+
+        Cache::put("{$user_key}:session", $session, $seconds);
+        Cache::forget("{$user_key}:cancel");
+
+        $account_lock = $this->firstFreeLock("assistant:account:{$company_user->account->key}", (int) config('assistant.max_streams_per_account'), $seconds);
+
+        if (! $account_lock) {
+            $user_lock->release();
+
+            return $this->refuse(409, 'stream_in_progress', 'Other replies are in progress on this account.', 10);
+        }
+
+        $server_lock = $this->firstFreeLock('assistant:server', (int) config('assistant.max_streams'), $seconds);
+
+        if (! $server_lock) {
+            $account_lock->release();
+            $user_lock->release();
+
+            return $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10);
+        }
+
+        return [$user_lock, $account_lock, $server_lock];
+    }
+
+    private function firstFreeLock(string $prefix, int $slots, int $seconds): ?Lock
+    {
+        for ($slot = 0; $slot < $slots; $slot++) {
+            $lock = Cache::lock("{$prefix}:{$slot}", $seconds);
+
+            if ($lock->get()) {
+                return $lock;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<int, Lock> $locks
+     */
+    private function releaseStream(AssistantMeter $meter, string $reservation, array $locks): void
+    {
+        $this->releaseLocks($locks);
+        $meter->release($reservation);
+    }
+
+    /**
+     * @param  array<int, Lock> $locks
+     */
+    private function releaseLocks(array $locks): void
+    {
+        foreach ($locks as $lock) {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Keyed by the company key: numeric ids repeat across hosted databases,
+     * and a user id is unique within a company.
+     */
+    private function userStreamKey(CompanyUser $company_user): string
+    {
+        return "assistant:user:{$company_user->company->company_key}:{$company_user->user_id}";
+    }
+
+    /**
+     * Maps an upstream refusal to the status and `error_type` the client
+     * reads.
+     *
+     * @return array{0: int, 1: string, 2: int|null}
+     */
+    private function upstreamRefusal(int $status, array $error): array
+    {
+        $type = $error['type'] ?? '';
+
+        if (in_array($status, [429, 529], true) || in_array($type, ['rate_limit_error', 'overloaded_error'], true)) {
+            return [503, 'upstream_busy', 30];
+        }
+
+        if ($status === 400 && str_contains(strtolower((string) ($error['message'] ?? '')), 'too long')) {
+            return [413, 'too_long', null];
+        }
+
+        return [502, 'upstream_unavailable', 30];
+    }
+
+    private function refuse(int $status, string $error_type, string $message, ?int $retry_after = null): JsonResponse
+    {
+        return response()->json(
+            ['message' => $message, 'error_type' => $error_type],
+            $status,
+            $retry_after === null ? [] : ['Retry-After' => (string) max(1, $retry_after)],
+        );
+    }
+
+    /**
+     * One line per turn, with no content: who (hashed), how it ended, what
+     * it cost and how long it took.
+     */
+    private function logTurn(CompanyUser $company_user, Request $request, array $fields): void
+    {
+        Log::info('assistant turn', array_merge([
+            'account_id' => $company_user->account_id,
+            'user' => substr(hash_hmac('sha256', (string) $company_user->user_id, (string) config('app.key')), 0, 12),
+            'client_version' => (string) $request->header('X-CLIENT-VERSION', ''),
+            'client_platform' => (string) $request->header('X-CLIENT-PLATFORM', ''),
+        ], $fields));
+    }
+}

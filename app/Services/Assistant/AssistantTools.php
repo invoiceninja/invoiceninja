@@ -1,0 +1,201 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+namespace App\Services\Assistant;
+
+/**
+ * The tools the assistant's model is offered.
+ *
+ * Each tool stands for exactly one MCP call, which the client maps, checks
+ * and runs with the user's own token; the server never runs a tool. The
+ * schemas carry the descriptions and enums the generic MCP tool schemas do
+ * not, so the model fills real filter values. Numeric and length limits are
+ * enforced by the client, because strict tool schemas cannot express them.
+ */
+class AssistantTools
+{
+    /** Tools that change data. The client asks the user before each one. */
+    public const WRITE_TOOLS = ['create_invoice', 'mark_invoices_paid', 'email_invoices'];
+
+    /**
+     * The tool definitions sent to the model, in a fixed order so their hash
+     * is stable.
+     *
+     * @param  bool $include_writes
+     * @return array<int, array<string, mixed>>
+     */
+    public static function definitions(bool $include_writes = true): array
+    {
+        $tools = [
+            self::tool('find_invoices', 'Search invoices. Use for any question about invoices: what is overdue, unpaid or paid, what a client owes, invoices in a date range. Returns up to 25 rows per page and meta.total. Status: draft = not yet sent; unpaid = sent with a balance (includes partially paid); overdue = past due with a balance; paid; cancelled. Numbers can carry a prefix (INV-): if `number` matches nothing, retry once with `search`. Example: {"status": "overdue", "sort": "balance_desc"}.', [
+                'status' => self::enum(['draft', 'unpaid', 'overdue', 'paid', 'cancelled'], 'Invoice status.'),
+                'client_id' => self::string('Only this client\'s invoices; the id from find_clients.'),
+                'number' => self::string('Exact invoice number.'),
+                'search' => self::string('Free text matched against number, PO number, notes and the client.'),
+                'date_field' => self::enum(['date', 'due_date'], 'Which date date_from and date_to apply to. Defaults to the invoice date.'),
+                'date_from' => self::date('First day of the range, inclusive.'),
+                'date_to' => self::date('Last day of the range, inclusive. Required with date_from.'),
+                'sort' => self::enum(['date_desc', 'due_date_asc', 'balance_desc'], 'Order of the rows. Overdue invoices default to due_date_asc, others to date_desc.'),
+                'page' => self::integer('Page number, from 1. Ask for the next page only if meta says there are more rows.'),
+            ]),
+            self::tool('get_invoice', 'Read one invoice in full, including its line items. Use when the user asks what an invoice contains.', [
+                'id' => self::string('The invoice id from find_invoices.'),
+            ], ['id']),
+            self::tool('find_clients', 'Search clients, with their balance and paid to date. Use to find a client by name before acting for them, or to rank clients by what they owe. Example: {"search": "acme"}.', [
+                'search' => self::string('Free text matched against name, number and contacts.'),
+                'number' => self::string('Exact client number.'),
+                'sort' => self::enum(['balance_desc', 'name_asc', 'paid_to_date_desc'], 'Order of the rows. Defaults to name_asc.'),
+                'page' => self::integer('Page number, from 1.'),
+            ]),
+            self::tool('get_client', 'Read one client in full.', [
+                'id' => self::string('The client id from find_clients.'),
+            ], ['id']),
+            self::tool('find_payments', 'Search payments received, newest first. Use for questions about money that came in. Example: {"date_from": "2026-11-01", "date_to": "2026-11-30"}.', [
+                'client_id' => self::string('Only this client\'s payments.'),
+                'date_from' => self::date('First payment date, inclusive.'),
+                'date_to' => self::date('Last payment date, inclusive. Required with date_from.'),
+                'page' => self::integer('Page number, from 1.'),
+            ]),
+            self::tool('find_products', 'Search the product list for line items: the product_key, notes and price to put on an invoice. A product\'s price is `price`.', [
+                'search' => self::string('Free text matched against product key and notes.'),
+                'product_key' => self::string('Exact product key.'),
+                'page' => self::integer('Page number, from 1.'),
+            ]),
+            self::tool('list_tax_rates', 'List the company\'s tax rates, to put a tax on a line item by name and rate.', [
+                'page' => self::integer('Page number, from 1.'),
+            ]),
+            self::tool('list_payment_terms', 'List the company\'s payment terms (net days).', [
+                'page' => self::integer('Page number, from 1.'),
+            ]),
+            self::tool('get_aging_totals', 'What is owed in total, per currency, and how much of it is overdue, by age (0-30, 31-60, 61-90, 91-120, 120+ days). Use for "how much am I owed" or "how much is overdue" instead of adding up invoices.', []),
+        ];
+
+        if ($include_writes) {
+            $tools[] = self::tool('create_invoice', 'Create a draft invoice. The user sees a card with every line and the total and approves it before anything is saved. Take the client id from find_clients, and product keys and prices from find_products or the user\'s words; never invent a price. Example: {"client_id": "Wpmbk5ezJn", "line_items": [{"product_key": "Consulting", "notes": "October", "cost": 150, "quantity": 10}]}.', [
+                'client_id' => self::string('The client id from find_clients.'),
+                'line_items' => [
+                    'type' => 'array',
+                    'description' => 'One to 50 lines.',
+                    'items' => self::object([
+                        'product_key' => self::string('The product or service name.'),
+                        'notes' => self::string('The line description.'),
+                        'cost' => self::number('Unit price.'),
+                        'quantity' => self::number('Quantity; not zero.'),
+                        'discount' => self::number('Discount on this line: a percentage (0-100), or an amount when the invoice\'s is_amount_discount is true.'),
+                        'type_id' => self::enum(['1', '2'], '1 = product, 2 = service (task time). Defaults to 1.'),
+                        'tax_name1' => self::string('Tax name, with tax_rate1.'),
+                        'tax_rate1' => self::number('Tax rate in percent, with tax_name1.'),
+                        'tax_name2' => self::string('Second tax name.'),
+                        'tax_rate2' => self::number('Second tax rate.'),
+                        'tax_name3' => self::string('Third tax name.'),
+                        'tax_rate3' => self::number('Third tax rate.'),
+                    ], ['cost', 'quantity']),
+                ],
+                'date' => self::date('Invoice date. Defaults to today.'),
+                'due_date' => self::date('Due date. Defaults to the client\'s payment terms.'),
+                'po_number' => self::string('Purchase order number.'),
+                'public_notes' => self::string('Notes printed on the invoice.'),
+                'discount' => self::number('Discount on the whole invoice: a percentage (0-100), or an amount when is_amount_discount is true.'),
+                'is_amount_discount' => self::boolean('Whether every discount on this invoice, on the lines too, is an amount rather than a percentage.'),
+            ], ['client_id', 'line_items']);
+            $tools[] = self::tool('mark_invoices_paid', 'Mark invoices paid in full. Records a payment for each balance; a draft is marked sent first. The user sees a card with every invoice and approves it first. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
+                'invoice_ids' => self::ids('The invoice ids, from find_invoices; 1 to 25.'),
+            ], ['invoice_ids']);
+            $tools[] = self::tool('email_invoices', 'Email invoices to the client\'s contacts with the invoice email template. A draft is marked sent first. The user sees the recipients and approves it first; an email cannot be unsent. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
+                'invoice_ids' => self::ids('The invoice ids, from find_invoices; 1 to 25.'),
+            ], ['invoice_ids']);
+        }
+
+        return $tools;
+    }
+
+    /**
+     * Identifies a tool set: a conversation keeps the set it started with.
+     *
+     * @param  bool $include_writes
+     * @return string
+     */
+    public static function hash(bool $include_writes = true): string
+    {
+        return substr(hash('sha256', json_encode(self::definitions($include_writes))), 0, 16);
+    }
+
+    /**
+     * The tool names of the set with this hash, or null for an unknown hash.
+     *
+     * @param  string $hash
+     * @return array<int, string>|null
+     */
+    public static function namesFor(string $hash): ?array
+    {
+        foreach ([true, false] as $include_writes) {
+            if (hash_equals(self::hash($include_writes), $hash)) {
+                return array_column(self::definitions($include_writes), 'name');
+            }
+        }
+
+        return null;
+    }
+
+    private static function tool(string $name, string $description, array $properties, array $required = []): array
+    {
+        return [
+            'name' => $name,
+            'description' => $description,
+            'strict' => true,
+            'input_schema' => self::object($properties, $required),
+        ];
+    }
+
+    private static function object(array $properties, array $required = []): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => (object) $properties,
+            'required' => $required,
+            'additionalProperties' => false,
+        ];
+    }
+
+    private static function string(string $description): array
+    {
+        return ['type' => 'string', 'description' => $description];
+    }
+
+    private static function number(string $description): array
+    {
+        return ['type' => 'number', 'description' => $description];
+    }
+
+    private static function integer(string $description): array
+    {
+        return ['type' => 'integer', 'description' => $description];
+    }
+
+    private static function boolean(string $description): array
+    {
+        return ['type' => 'boolean', 'description' => $description];
+    }
+
+    private static function date(string $description): array
+    {
+        return ['type' => 'string', 'format' => 'date', 'description' => $description.' YYYY-MM-DD.'];
+    }
+
+    private static function enum(array $values, string $description): array
+    {
+        return ['type' => 'string', 'enum' => $values, 'description' => $description];
+    }
+
+    private static function ids(string $description): array
+    {
+        return ['type' => 'array', 'items' => ['type' => 'string'], 'description' => $description];
+    }
+}

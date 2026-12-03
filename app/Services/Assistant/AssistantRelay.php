@@ -1,0 +1,192 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+namespace App\Services\Assistant;
+
+/**
+ * Relays an upstream event stream to the client unchanged, and reads a copy
+ * of it for metering.
+ *
+ * The relay writes an SSE comment whenever it has written nothing for
+ * `keepalive_seconds`, whatever the upstream is doing, so no proxy between
+ * the server and the client closes the connection. It stops at the end of
+ * the upstream, when the client goes away, when the stream is cancelled (a
+ * newer stream of the same session replaced it), or at the deadline. A
+ * stream that ends without the model's `message_stop` gets an `error` event,
+ * so the client never takes a cut-off reply for a whole one.
+ */
+class AssistantRelay
+{
+    /** Seconds one wait for the upstream may take. */
+    private const WAIT_SECONDS = 0.5;
+
+    private string $buffer = '';
+
+    private array $usage = [];
+
+    private ?string $model = null;
+
+    private ?string $stop_reason = null;
+
+    private int $writes_proposed = 0;
+
+    private bool $completed = false;
+
+    private bool $upstream_error = false;
+
+    private int $relayed_chars = 0;
+
+    /**
+     * @param  UpstreamResponse $upstream
+     * @param  float $deadline A microtime(true) after which the relay stops.
+     * @param  \Closure(): bool $cancelled
+     * @param  \Closure(): bool $client_gone
+     */
+    public function __construct(
+        private UpstreamResponse $upstream,
+        private float $deadline,
+        private \Closure $cancelled,
+        private \Closure $client_gone,
+    ) {
+    }
+
+    /**
+     * @param  \Closure(string): void $write
+     * @return array{usage: array<string, mixed>, model: ?string, stop_reason: ?string, writes_proposed: int, completed: bool, ended_by: string, relayed_chars: int}
+     */
+    public function run(\Closure $write): array
+    {
+        $keepalive = (float) config('assistant.keepalive_seconds');
+        $last_write = microtime(true);
+        $ended_by = 'upstream';
+
+        try {
+            while (true) {
+                if (microtime(true) >= $this->deadline) {
+                    $write(self::errorEvent('stream_timeout', 'The reply took too long.'));
+                    $ended_by = 'deadline';
+                    break;
+                }
+
+                if (($this->cancelled)()) {
+                    $ended_by = 'replaced';
+                    break;
+                }
+
+                if (($this->client_gone)()) {
+                    $ended_by = 'client';
+                    break;
+                }
+
+                $chunk = $this->upstream->pump(self::WAIT_SECONDS);
+
+                if ($chunk === null) {
+                    if (! $this->completed && ! $this->upstream_error) {
+                        $write(self::errorEvent('api_error', 'The reply was cut off.'));
+                        $ended_by = 'upstream_error';
+                    }
+                    break;
+                }
+
+                if ($chunk === '') {
+                    if (microtime(true) - $last_write >= $keepalive) {
+                        $write(": ping\n\n");
+                        $last_write = microtime(true);
+                    }
+
+                    continue;
+                }
+
+                $write($chunk);
+                $last_write = microtime(true);
+                $this->parse($chunk);
+            }
+        } finally {
+            $this->upstream->close();
+        }
+
+        return [
+            'usage' => $this->usage,
+            'model' => $this->model,
+            'stop_reason' => $this->stop_reason,
+            'writes_proposed' => $this->writes_proposed,
+            'completed' => $this->completed,
+            'ended_by' => $this->completed ? 'upstream' : ($this->upstream_error ? 'upstream_error' : $ended_by),
+            'relayed_chars' => $this->relayed_chars,
+        ];
+    }
+
+    /**
+     * An SSE `error` event in the shape the Messages API streams its own.
+     */
+    public static function errorEvent(string $type, string $message): string
+    {
+        return 'event: error'."\n".'data: '.json_encode(['type' => 'error', 'error' => ['type' => $type, 'message' => $message]])."\n\n";
+    }
+
+    private function parse(string $chunk): void
+    {
+        $this->buffer .= $chunk;
+
+        while (($end = strpos($this->buffer, "\n")) !== false) {
+            $line = rtrim(substr($this->buffer, 0, $end), "\r");
+            $this->buffer = substr($this->buffer, $end + 1);
+
+            if (! str_starts_with($line, 'data:')) {
+                continue;
+            }
+
+            $event = json_decode(ltrim(substr($line, 5)), true);
+
+            if (is_array($event)) {
+                $this->read($event);
+            }
+        }
+    }
+
+    private function read(array $event): void
+    {
+        switch ($event['type'] ?? null) {
+            case 'message_start':
+                $this->model = $event['message']['model'] ?? null;
+                $this->usage = is_array($event['message']['usage'] ?? null) ? $event['message']['usage'] : [];
+                break;
+
+            case 'content_block_start':
+                $block = $event['content_block'] ?? [];
+
+                if (($block['type'] ?? null) === 'tool_use' && in_array($block['name'] ?? null, AssistantTools::WRITE_TOOLS, true)) {
+                    $this->writes_proposed++;
+                }
+                break;
+
+            case 'content_block_delta':
+                $delta = $event['delta'] ?? [];
+                $this->relayed_chars += strlen((string) ($delta['text'] ?? $delta['thinking'] ?? $delta['partial_json'] ?? ''));
+                break;
+
+            case 'error':
+                $this->upstream_error = true;
+                break;
+
+            case 'message_delta':
+                $this->stop_reason = $event['delta']['stop_reason'] ?? $this->stop_reason;
+
+                if (is_array($event['usage'] ?? null)) {
+                    $this->usage = array_merge($this->usage, array_filter($event['usage'], fn ($value) => $value !== null));
+                }
+                break;
+
+            case 'message_stop':
+                $this->completed = true;
+                break;
+        }
+    }
+}
