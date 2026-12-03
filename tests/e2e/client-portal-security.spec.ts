@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createPortalClient, portalContact, type PortalClient } from './client-portal-helpers';
-import { createSentInvoice, createSentQuote, createSentCredit, createRecurringInvoice, invitationKey, type PortalEntity } from './portal-entity-helpers';
+import { createSentInvoice, createSentQuote, createSentCredit, createRecurringInvoice, createPortalPayment, invitationKey, type PortalEntity } from './portal-entity-helpers';
 import { type ApiFixture, uniqueName } from './fixtures';
 import { bulkAction, getEntity } from './api-helpers';
 import { test, expect, csrfToken, submitCode, type PortalSecurity } from './portal-security-fixtures';
@@ -209,6 +209,104 @@ test.describe('Portal security', () => {
         expect(security.outbox()).toHaveLength(0);
         await page.goto(`/client/invoices/${data.invoice.id}`);
         await expect(page.locator('#loginBtn')).toBeVisible();
+    });
+
+    test.describe('Payment receipts', () => {
+        test.setTimeout(120_000);
+
+        for (const multi_db of [false, true]) {
+            test(`signed receipt renders the existing page without persistent login (multi_db=${multi_db})`, async ({ api, page, context, security }) => {
+                await security.settings({ enable_client_portal_password: true, portal_link_otp_after_days: 1 });
+                security.multiDb(multi_db);
+                const client = await createPortalClient(api, { settings: { enable_client_portal_password: true } });
+                const payment = await createPortalPayment(api, client);
+                const url = security.control<string>('payment_link', { payment_id: payment.id });
+                const mail_count = security.control<number>('mail_count');
+                expect(new URL(url).pathname).toBe(`/client/payment/${portalContact(client).contact_key}/${payment.id}`);
+                expect(new URL(url).searchParams.has('signature')).toBe(true);
+                expect(new URL(url).searchParams.has('expires')).toBe(false);
+                expect(new URL(url).searchParams.has('next')).toBe(false);
+
+                expect((await page.goto(url))?.status()).toBe(200);
+                await expect(page).toHaveURL(url);
+                await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Payment');
+                await page.reload();
+                await expect(page).toHaveURL(url);
+                await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Payment');
+                expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+                expect(security.control('mail_count')).toBe(mail_count);
+
+                await page.getByRole('link', { name: 'Payments', exact: true }).click();
+                await expect(page.locator('#loginBtn')).toBeVisible();
+                for (const target of ['/client/dashboard', `/client/payments/${payment.id}`, '/client/payment_methods']) {
+                    await page.goto(target);
+                    await expect(page.locator('#loginBtn')).toBeVisible();
+                }
+            });
+        }
+
+        for (const key_login_enabled of [false, true]) {
+            test(`unsigned or modified receipts cannot authenticate (key login=${key_login_enabled})`, async ({ api, page, context, security }) => {
+                await security.settings({ enable_portal_key_login: key_login_enabled });
+                const client = await createPortalClient(api);
+                const payment = await createPortalPayment(api, client);
+                const other_payment = await createPortalPayment(api, client);
+                const url = security.control<string>('payment_link', { payment_id: payment.id });
+                const unsigned_url = new URL(url);
+                unsigned_url.search = '';
+                const changed_signature = new URL(url);
+                changed_signature.searchParams.set('signature', 'invalid');
+                const changed_payment = new URL(url);
+                changed_payment.pathname = changed_payment.pathname.replace(payment.id, other_payment.id);
+                const changed_contact = new URL(url);
+                changed_contact.pathname = changed_contact.pathname.replace(portalContact(client).contact_key, 'invalid-contact');
+                const extra_query = new URL(url);
+                extra_query.searchParams.set('next', '/client/dashboard');
+
+                for (const invalid_url of [unsigned_url, changed_signature, changed_payment, changed_contact, extra_query]) {
+                    expect((await page.goto(invalid_url.toString()))?.status()).toBe(403);
+                    expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+                }
+                await page.goto('/client/dashboard');
+                await expect(page.locator('#loginBtn')).toBeVisible();
+            });
+        }
+
+        test('receipt access preserves a different existing login and normal payment authorization', async ({ api, page, context, security }) => {
+            const original = await createPortalClient(api, {
+                settings: { enable_client_portal_password: true }, contact: { password },
+            });
+            const target = await createPortalClient(api);
+            const original_payment = await createPortalPayment(api, original);
+            const target_payment = await createPortalPayment(api, target);
+            const url = security.control<string>('payment_link', { payment_id: target_payment.id });
+            await page.goto(`/client/payments/${original_payment.id}`);
+            await logIn(page, original);
+            await expect(page).toHaveURL(new RegExp(`/client/payments/${original_payment.id}$`));
+            await context.clearCookies({ name: /^remember_contact_/ });
+
+            expect((await page.goto(url))?.status()).toBe(200);
+            await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Payment');
+            expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+            expect((await page.goto(`/client/payments/${original_payment.id}`))?.status()).toBe(200);
+            expect((await page.goto(`/client/payments/${target_payment.id}`))?.status()).toBe(403);
+        });
+
+        test('valid signatures cannot mix clients or display a deleted payment', async ({ api, page, context, security }) => {
+            const client = await createPortalClient(api);
+            const other_client = await createPortalClient(api);
+            const payment = await createPortalPayment(api, client);
+            const mismatched_url = security.control<string>('payment_link', {
+                payment_id: payment.id, contact_key: portalContact(other_client).contact_key,
+            });
+            expect((await page.goto(mismatched_url))?.status()).toBe(404);
+            const url = security.control<string>('payment_link', { payment_id: payment.id });
+            await bulkAction(api.context, 'payments', [payment.id], 'delete');
+            expect((await page.goto(url))?.status()).toBe(404);
+            expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+            await page.goto('/client/dashboard');
+            await expect(page.locator('#loginBtn')).toBeVisible();
+        });
     });
 
     test.describe('Email preferences', () => {

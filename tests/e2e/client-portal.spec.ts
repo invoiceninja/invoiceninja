@@ -209,7 +209,7 @@ test.describe('Authenticated client portal pages', () => {
         }
     });
 
-    test('resolves invitation and direct payment links into portal pages', async ({
+    test('resolves invitation links and rejects unsigned payment links', async ({
         api,
         notificationGuard,
         page,
@@ -271,13 +271,7 @@ test.describe('Authenticated client portal pages', () => {
         const paymentResponse = await page.goto(
             `/client/payment/${client.contacts[0].contact_key}/${resources.payment.id}?next=${paymentPath}`,
         );
-        expect(paymentResponse?.ok()).toBe(true);
-        await expect(page).toHaveURL(
-            new RegExp(`${paymentPath}$`),
-        );
-        await expect(page.locator('[data-ref="meta-title"]')).toHaveText(
-            'Payment',
-        );
+        expect(paymentResponse?.status()).toBe(403);
     });
 
     test('renders invitation email preferences and unsubscribe pages', async ({

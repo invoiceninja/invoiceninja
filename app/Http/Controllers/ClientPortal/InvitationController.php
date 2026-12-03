@@ -359,12 +359,9 @@ class InvitationController extends Controller
                             ->where('is_deleted', 0)
                             ->firstOrFail();
 
-        request()->session()->invalidate();
-        request()->session()->regenerate(true);
-        request()->session()->regenerateToken();
-        auth()->guard('contact')->loginUsingId($contact->id, true);
+        abort_unless(auth()->guard('contact')->onceUsingId($contact->id), 404);
 
-        return redirect()->route('client.payments.show', $payment->hashed_id);
+        return app(PaymentController::class)->showPayment($payment);
     }
 
     public function payInvoice(Request $request, string $invitation_key)

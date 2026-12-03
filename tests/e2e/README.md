@@ -93,6 +93,13 @@ a contact ID and verifies that preference access neither replaces the original
 session nor authorizes entry to the other database. Remember cookies are removed
 when testing preservation of an existing session.
 
+Payment receipt cases use the real `Payment::getLink()` producer and relative
+signature validation. They verify the existing payment page renders and refreshes
+without persistent contact authentication in both database modes. They also cover
+protected navigation, preservation of a different existing login, unsigned/tampered
+links with key login on/off, mismatched clients and deleted payments. The local
+`payment_link` control uses the model's existing `MakesHash` helper.
+
 Set `PORTAL_SECURITY_DEBUG=1` to retain the temporary request/error logs and
 captured test OTPs for a failed run; the runner prints the directory. Remove that
 directory when finished. The harness is under `tests/Support/PortalSecurity`,
