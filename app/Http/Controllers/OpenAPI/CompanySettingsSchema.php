@@ -124,6 +124,8 @@
  *       @OA\Property(property="all_pages_footer", type="boolean", example=false, description="The footer for the PDF"),
  *       @OA\Property(property="document_email_attachment", type="boolean", example=false, description="Toggles whether to attach documents in the email"),
  *       @OA\Property(property="enable_client_portal_password", type="boolean", example=false, description="Toggles password protection of the client portal"),
+ *       @OA\Property(property="enable_portal_key_login", type="boolean", example=false, description="Allows permanent client/vendor contact-key links to establish remembered portal access when existing password rules also permit it"),
+ *       @OA\Property(property="portal_link_otp_after_days", type="integer", example=0, minimum=0, description="Days after invitation send date after which email verification is required; zero disables"),
  *       @OA\Property(property="enable_email_markup", type="boolean", example=false, description="Toggles the use of markdown in emails"),
  *       @OA\Property(property="enable_client_portal_dashboard", type="boolean", example=false, description="Toggles whether the client dashboard is shown in the client portal"),
  *       @OA\Property(property="enable_client_portal", type="boolean", example=false, description="Toggles whether the entire client portal is displayed to the client, or only the context"),

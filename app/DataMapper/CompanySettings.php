@@ -911,6 +911,8 @@ class CompanySettings extends BaseSettings
         'lock_invoices' => 'string',
         'auto_convert_quote' => 'bool',
         'auto_archive_quote' => 'bool',
+        'enable_portal_key_login' => 'bool',
+        'portal_link_otp_after_days' => 'int',
     ];
 
     /**
