@@ -45,6 +45,18 @@ class GalleryRulesFixturesTest extends TestCase
         $this->assertSame($fixture['flags'], $result->codes(Finding::FLAG), basename($file) . ' flags');
     }
 
+    public function testCraftedTwigCanNotMakeTheRulesSlow(): void
+    {
+        // An unclosed "{% " repeated took a lazy regex about a minute; the scan is linear.
+        $body = str_repeat('{% ', 60_000) . '}}';
+        $start = microtime(true);
+
+        Validator::validate('email_style', ['email_style_custom' => '<html><body>$body' . $body . '</body></html>']);
+        Validator::validate('template', ['design' => ['includes' => '', 'header' => '', 'body' => $body, 'footer' => ''], 'entities' => 'client']);
+
+        $this->assertLessThan(2.0, microtime(true) - $start);
+    }
+
     public function testTheContentHashIsCanonical(): void
     {
         // Key order doesn't matter, list order does, and slashes and unicode aren't escaped.

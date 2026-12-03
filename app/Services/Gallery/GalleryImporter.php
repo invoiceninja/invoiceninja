@@ -56,11 +56,50 @@ class GalleryImporter
     {
         $results = [];
         $counted = [];
+        $use_for = array_change_key_case($use_for, CASE_LOWER);
+        $wanted = [];
 
-        foreach (array_values(array_unique($ids)) as $id) {
+        foreach ($ids as $raw) {
+            $id = strtolower(trim((string) $raw));
+
+            if (isset($wanted[$id])) {
+                continue; // the same item twice ("ts2", "TS2") is added once
+            }
+
+            $wanted[$id] = preg_match(GalleryClient::ITEM_ID, $id) === 1;
+        }
+
+        // One request for the whole set: a slow or unreachable gallery fails it once, not per item.
+        $valid = array_keys(array_filter($wanted));
+        $found = $valid === [] ? ['items' => [], 'missing' => [], 'withdrawn' => []] : $this->gallery->items($valid);
+        $items = [];
+
+        foreach ($found['items'] as $item) {
+            if (is_array($item) && is_string($item['id'] ?? null)) {
+                $items[strtolower($item['id'])] = $item;
+            }
+        }
+
+        $withdrawn = [];
+
+        foreach ($found['withdrawn'] as $row) {
+            if (is_array($row) && is_string($row['id'] ?? null)) {
+                $withdrawn[strtolower($row['id'])] = $row;
+            }
+        }
+
+        foreach (array_keys($wanted) as $id) {
             try {
-                $item = $this->gallery->item(GalleryClient::itemId($id));
-                $import = $this->add($company, $user, $item, $item['content'] ?? [], GalleryImport::SOURCE_GALLERY, $use_for[$id] ?? [], $level, $set_id, $acknowledged);
+                if (isset($withdrawn[$id])) {
+                    throw GalleryException::withdrawn($withdrawn[$id]);
+                }
+
+                if (! isset($items[$id])) {
+                    throw GalleryException::notFound();
+                }
+
+                $item = self::checkItem($items[$id]);
+                $import = $this->add($company, $user, $item, $item['content'], GalleryImport::SOURCE_GALLERY, $use_for[$id] ?? [], $level, $set_id, $acknowledged);
                 $results[] = $this->added($import);
 
                 if ($this->firstToday($import)) {
@@ -77,6 +116,32 @@ class GalleryImporter
     }
 
     /**
+     * The gallery's item as this server needs it, or an error: never trust its shape.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    public static function checkItem(array $item): array
+    {
+        $valid = is_string($item['id'] ?? null) && preg_match(GalleryClient::ITEM_ID, strtolower($item['id'])) === 1
+            && is_int($item['version'] ?? null) && $item['version'] >= 1
+            && in_array($item['kind'] ?? null, Validator::KINDS, true)
+            && is_string($item['name'] ?? null) && trim($item['name']) !== ''
+            && is_array($item['works_for'] ?? []) && is_array($item['content'] ?? null)
+            && (! isset($item['min_version']) || is_string($item['min_version']))
+            && (! isset($item['creator']['name']) || is_string($item['creator']['name']));
+
+        if (! $valid) {
+            throw new GalleryException('invalid_item', 'The gallery sent something this server doesn\'t understand. You can still add it by hand with Copy design code.', 502);
+        }
+
+        $item['id'] = strtolower($item['id']);
+        $item['works_for'] = array_values(array_filter($item['works_for'] ?? [], 'is_string'));
+
+        return $item;
+    }
+
+    /**
      * Imports pasted data: a gallery envelope (verified against the gallery when it can be
      * reached, then tracked like an ID import) or a design, email style or portal CSS from
      * anywhere, which is unmoderated: the same rules, no updates, never counted.
@@ -86,12 +151,11 @@ class GalleryImporter
      */
     public function importData(Company $company, User $user, mixed $data, ?string $kind, array $use_for, GallerySettings $level, array $acknowledged = []): array
     {
-        [$item, $content, $source] = $this->parse($data, $kind);
-
         try {
+            [$item, $content, $source] = $this->parse($data, $kind);
             $import = $this->add($company, $user, $item, $content, $source, $use_for, $level, null, $acknowledged);
         } catch (GalleryException $e) {
-            return ['id' => $item['id'], 'status' => 'failed', 'code' => $e->error_code, 'message' => $e->getMessage(), ...$e->extra];
+            return ['id' => isset($item) ? $item['id'] : 'pasted', 'status' => 'failed', 'code' => $e->error_code, 'message' => $e->getMessage(), ...$e->extra];
         }
 
         if ($source === GalleryImport::SOURCE_GALLERY && $this->firstToday($import)) {
@@ -129,21 +193,38 @@ class GalleryImporter
      */
     public static function targets(array $item, string $source, array $content = []): array
     {
-        if ($source === GalleryImport::SOURCE_GALLERY) {
-            $targets = array_values(array_intersect((array) ($item['works_for'] ?? []), array_keys(GallerySettings::TARGETS)));
-        } elseif ($item['kind'] === 'template') {
-            $entities = explode(',', (string) ($content['entities'] ?? ''));
-            $targets = array_values(array_filter([
+        $kind = (string) ($item['kind'] ?? '');
+
+        if ($kind === 'template') {
+            // A template can only be used for what its entities give it data for.
+            $entities = array_map('trim', explode(',', (string) ($content['entities'] ?? '')));
+            $possible = array_values(array_filter([
                 in_array('client', $entities, true) ? 'statement' : null,
                 in_array('invoice', $entities, true) ? 'delivery_note' : null,
                 in_array('payment', $entities, true) ? 'payment_receipt' : null,
                 in_array('payment', $entities, true) ? 'refund_receipt' : null,
             ]));
         } else {
-            $targets = self::PASTED_TARGETS[$item['kind']] ?? [];
+            $possible = self::PASTED_TARGETS[$kind] ?? [];
         }
 
-        return $targets;
+        // A gallery item offers what moderation verified, within what its kind can do.
+        return $source === GalleryImport::SOURCE_GALLERY
+            ? array_values(array_intersect((array) ($item['works_for'] ?? []), $possible))
+            : $possible;
+    }
+
+    /**
+     * The first time a portal style is used for a group or a client, the admin confirms that
+     * the sign-in page keeps the company look (PLAN.md 3h); after that it's a normal line.
+     */
+    public static function acknowledgementRequired(GallerySettings $level): bool
+    {
+        return $level->level !== 'company' && ! GalleryImport::query()
+            ->where('company_id', $level->company->id)
+            ->where('kind', 'portal_style')
+            ->where('settings_level', '<>', 'company')
+            ->exists();
     }
 
     /**
@@ -189,7 +270,7 @@ class GalleryImporter
             throw GalleryException::invalid('invalid_use_for', "This template can't be used for " . implode(', ', $unknown) . '.');
         }
 
-        if ($kind === 'portal_style' && $level->level !== 'company' && in_array('portal', $use_for, true) && ! in_array('portal_signin_keeps_company_look', $acknowledged, true)) {
+        if ($kind === 'portal_style' && in_array('portal', $use_for, true) && self::acknowledgementRequired($level) && ! in_array('portal_signin_keeps_company_look', $acknowledged, true)) {
             throw GalleryException::invalid('acknowledgement_required', "Your clients' sign-in page keeps the company look.");
         }
 
@@ -291,7 +372,7 @@ class GalleryImporter
         $design->name = $name;
         $design->design = (object) $body;
         $design->is_template = $kind === 'template';
-        $design->entities = $kind === 'template' ? (string) ($content['entities'] ?? '') : '';
+        $design->entities = $kind === 'template' ? implode(',', array_filter(array_map('trim', explode(',', (string) ($content['entities'] ?? ''))))) : '';
         $design->save();
 
         return $design;
@@ -356,7 +437,7 @@ class GalleryImporter
                 throw GalleryException::invalid('invalid_content', "That isn't a design, template, email style or portal style.");
             }
 
-            $is_template = (bool) ($data['is_template'] ?? false);
+            $is_template = (bool) ($data['is_template'] ?? false) || $kind === 'template';
             $content = ['design' => array_intersect_key($inner, array_flip(['includes', 'header', 'body', 'footer']))];
 
             if (isset($inner['blocks'])) {
@@ -398,7 +479,7 @@ class GalleryImporter
         $kind = (string) $envelope['kind'];
 
         try {
-            $item = $this->gallery->version($id, $version);
+            $item = self::checkItem($this->gallery->version($id, $version));
 
             if (($item['kind'] ?? null) === $kind && ($item['content_hash'] ?? null) === ContentHash::of($content)) {
                 return [$item, $content, GalleryImport::SOURCE_GALLERY];
@@ -409,9 +490,10 @@ class GalleryImporter
             }
         }
 
-        $name = is_string($envelope['name'] ?? null) ? $envelope['name'] : 'Pasted ' . str_replace('_', ' ', $kind);
+        $name = 'Pasted ' . str_replace('_', ' ', $kind);
 
-        return [['id' => preg_match(GalleryClient::ITEM_ID, $id) === 1 ? $id : 'pasted', 'kind' => $kind, 'name' => $name, 'version' => null], $content, GalleryImport::SOURCE_PASTED];
+        // Not the gallery's: don't let it look like the gallery item it claims to be.
+        return [['id' => 'pasted', 'kind' => $kind, 'name' => $name, 'version' => null], $content, GalleryImport::SOURCE_PASTED];
     }
 
     /**
@@ -424,7 +506,7 @@ class GalleryImporter
             'status' => 'added',
             'import_id' => $import->hashed_id,
             'design_id' => $import->design_id ? $this->encodePrimaryKey($import->design_id) : null,
-            'applied' => array_keys($import->applied_settings ?? []),
+            'applied' => GallerySettings::targetsFor(array_keys($import->applied_settings ?? [])),
             'source' => $import->source,
             'can_undo' => true,
         ];

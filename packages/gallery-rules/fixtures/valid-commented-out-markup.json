@@ -1,0 +1,14 @@
+{
+    "kind": "template",
+    "content": {
+        "design": {
+            "includes": "",
+            "header": "",
+            "body": "<!-- <th>Delivered</th> --><ninja>{{ invoices|length }}</ninja>",
+            "footer": ""
+        },
+        "entities": "client"
+    },
+    "errors": [],
+    "flags": []
+}

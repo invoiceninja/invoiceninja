@@ -61,7 +61,7 @@ class GalleryClient
      * and the withdrawn ones with their reason.
      *
      * @param  list<string>  $ids
-     * @return array{items: list<array<string, mixed>>, missing: list<string>, withdrawn: list<array{id: string, withdrawn_reason: ?string}>}
+     * @return array{items: list<mixed>, missing: list<mixed>, withdrawn: list<mixed>} as the gallery sent them: check before use
      * @throws GalleryException
      */
     public function items(array $ids): array

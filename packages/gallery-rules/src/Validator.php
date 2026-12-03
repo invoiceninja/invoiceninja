@@ -20,6 +20,12 @@ final class Validator
 {
     public const KINDS = ['design', 'template', 'email_style', 'portal_style'];
 
+    /**
+     * What Invoice Ninja's UpdateCompanyRequest removes from email_style_custom on every save
+     * (keep in step with the server).
+     */
+    private const SERVER_STRIPPED = ['{!!', '!!}', '{{', '}}', '@checked', '@dd', '@dump', '@if', '@endif', '@isset', '@unless', '@auth', '@empty', '@guest', '@env', '@section', '@switch', '@foreach', '@while', '@include', '@each', '@once', '@push', '@use', '@forelse', '@verbatim', '<?php', '@php', '@for', '@class', '</sc', '<sc', 'html;base64', '@elseif', '@else', '@endunless', '@endisset', '@endempty', '@endauth', '@endguest', '@endproduction', '@endenv', '@hasSection', '@endhasSection', '@sectionMissing', '@endsectionMissing', '@endfor', '@endforeach', '@endforelse', '@endwhile', '@continue', '@break', '@includeIf', '@includeWhen', '@includeUnless', '@includeFirst', '@component', '@endcomponent', '@endsection', '@yield', '@show', '@append', '@overwrite', '@stop', '@extends', '@endpush', '@stack', '@prepend', '@endprepend', '@slot', '@endslot', '@endphp', '@method', '@csrf', '@error', '@enderror', '@json', '@endverbatim', '@inject'];
+
     /** IN's StoreDesignRequest::$valid_entities. */
     public const ENTITIES = ['invoice', 'payment', 'client', 'quote', 'credit', 'purchase_order', 'project', 'task', 'expense'];
 
@@ -117,8 +123,19 @@ final class Validator
         $findings = [];
 
         array_walk_recursive($blocks, function (mixed $value) use (&$findings): void {
-            if (is_string($value) && preg_match('#^\s*((https?:)?//|data:)#i', $value) === 1 && ($code = UrlRule::check($value)) !== null) {
+            if (! is_string($value)) {
+                return;
+            }
+
+            if (preg_match('#^\s*((https?:)?//|data:)#i', $value) === 1 && ($code = UrlRule::check($value)) !== null) {
                 $findings[] = Finding::error($code, UrlRule::message($code), 'blocks');
+            }
+
+            // Text and Twig blocks are rendered as HTML (a twig block inside <ninja>): the same rules.
+            if (str_contains($value, '<') || str_contains($value, '{{') || str_contains($value, '{%')) {
+                foreach (HtmlRules::check(str_contains($value, '{') ? "<ninja>{$value}</ninja>" : $value) as $finding) {
+                    $findings[] = $finding->in('blocks');
+                }
             }
         });
 
@@ -166,6 +183,16 @@ final class Validator
 
         foreach (HtmlRules::check($html) as $finding) {
             $findings[] = $finding->in('email_style_custom');
+        }
+
+        // Invoice Ninja removes these from email_style_custom every time company settings are
+        // saved, so a style containing one would break later ("}}" ending minified CSS too).
+        foreach (self::SERVER_STRIPPED as $token) {
+            if (stripos($html, $token) !== false) {
+                $findings[] = Finding::error('server_stripped', "Invoice Ninja removes \"{$token}\" from email styles when settings are saved. Remove it (for nested CSS, put a space between braces: \"} }\").", 'email_style_custom');
+
+                break;
+            }
         }
 
         return $findings;

@@ -1,0 +1,24 @@
+{
+    "kind": "design",
+    "content": {
+        "design": {
+            "includes": "",
+            "header": "",
+            "body": "",
+            "footer": ""
+        },
+        "blocks": [
+            {
+                "id": "b1",
+                "type": "twig",
+                "properties": {
+                    "content": "<img src=\"https://evil.example/x.png\">"
+                }
+            }
+        ]
+    },
+    "errors": [
+        "remote_url"
+    ],
+    "flags": []
+}

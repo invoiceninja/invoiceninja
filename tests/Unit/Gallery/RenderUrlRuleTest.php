@@ -53,6 +53,11 @@ class RenderUrlRuleTest extends TestCase
             'host with user info' => ['<img src="https://invoicing.co@evil.example/p.png">', 'evil.example'],
             'lookalike host' => ['<img src="https://invoicing.co.evil.example/p.png">', 'evil.example'],
             'svg data uri' => ['<img src="data:image/svg+xml;base64,PHN2Zz4=">', 'svg+xml'],
+            'script' => ['<script>fetch("https://evil.example")</script>', 'evil.example'],
+            'event handler' => ['<img src="data:image/png;base64,iVBORw0KGgo=" onerror="fetch(\'//evil.example\')">', 'evil.example'],
+            'javascript link' => ['<a href="javascript:fetch(\'//evil.example\')">x</a>', 'evil.example'],
+            'iframe' => ['<iframe src="https://invoicing.co/x"></iframe><p>evil.example</p>', '<iframe'],
+            'meta refresh' => ['<meta http-equiv="refresh" content="0;url=https://evil.example">', 'evil.example'],
         ];
     }
 

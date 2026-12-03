@@ -27,6 +27,9 @@ class RenderUrlRule
     /** Attributes that make the renderer fetch something. */
     private const RESOURCE_ATTRIBUTES = ['src', 'srcset', 'poster', 'background', 'data', 'lowsrc', 'dynsrc', 'imagesrcset'];
 
+    /** Removed outright: they run script, embed other documents or redirect. */
+    private const FORBIDDEN_ELEMENTS = ['script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'base', 'portal', 'fencedframe', 'set', 'animate', 'animatemotion', 'animatetransform'];
+
     /** Elements whose href is a clickable link. Every other href loads a resource. */
     private const LINK_ELEMENTS = ['a', 'area'];
 
@@ -76,6 +79,15 @@ class RenderUrlRule
             /** @var \DOMElement $element */
             $tag = strtolower($element->localName ?? $element->nodeName);
 
+            // Purify removes these too, unless a self-hoster turned it off (disable_purify_html):
+            // a gallery design never gets to run script in the PDF renderer.
+            if (in_array($tag, self::FORBIDDEN_ELEMENTS, true) || ($tag === 'meta' && $element->hasAttribute('http-equiv'))) {
+                $element->parentNode?->removeChild($element);
+                $changed = true;
+
+                continue;
+            }
+
             if ($tag === 'style') {
                 $css = $this->css($element->textContent, $changed);
 
@@ -100,7 +112,10 @@ class RenderUrlRule
                 $local = str_contains($name, ':') ? substr($name, strrpos($name, ':') + 1) : $name;
                 $value = (string) $attribute->nodeValue;
 
-                if ($local === 'style') {
+                if (str_starts_with($local, 'on') || ($local === 'href' && preg_match('/^\s*(javascript|vbscript|data):/i', $value) === 1)) {
+                    $element->removeAttribute($attribute->nodeName);
+                    $changed = true;
+                } elseif ($local === 'style') {
                     $css = $this->css($value, $changed);
 
                     if ($css !== $value) {

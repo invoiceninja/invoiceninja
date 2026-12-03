@@ -40,6 +40,9 @@ class GallerySettings
         'portal' => 'portal_custom_css',
     ];
 
+    /** The setting that decides what a target uses (for email, the style; its HTML follows). */
+    public const DECIDING_SETTING = ['email' => 'email_style'];
+
     public string $level = 'company';
 
     public ?GroupSetting $group = null;
@@ -65,7 +68,8 @@ class GallerySettings
         }
 
         [$type, $hashed] = array_pad(explode(':', $level, 2), 2, '');
-        $id = $hashed === '' ? null : $settings->decodePrimaryKey($hashed);
+        $id = $hashed === '' ? null : $settings->decodePrimaryKey($hashed, true);
+        $id = is_int($id) ? $id : null;
 
         if ($type === 'group' && $id) {
             $settings->group = GroupSetting::query()->where('company_id', $company->id)->find($id);
@@ -80,6 +84,19 @@ class GallerySettings
         }
 
         return $settings;
+    }
+
+    /**
+     * The "Use it for" targets a list of settings belongs to.
+     *
+     * @param  list<string>  $settings
+     * @return list<string>
+     */
+    public static function targetsFor(array $settings): array
+    {
+        $targets = array_flip(self::TARGETS) + ['email_style' => 'email'];
+
+        return array_values(array_unique(array_filter(array_map(fn ($setting) => $targets[$setting] ?? null, $settings))));
     }
 
     /**
@@ -109,8 +126,13 @@ class GallerySettings
             return $this->company->settings->{$setting} ?? '';
         }
 
-        $settings = $this->level === 'group' ? $this->group->settings : $this->client->settings;
-        $value = $settings->{$setting} ?? null;
+        // Like Client::getSetting: a client's "" means inherit, but a group's "" is a value
+        // (a cleared portal CSS box), which its clients use.
+        if ($this->level === 'group') {
+            return property_exists($this->group->settings ?? new \stdClass(), $setting) ? ($this->group->settings->{$setting} ?? null) : null;
+        }
+
+        $value = $this->client->settings->{$setting} ?? null;
 
         return $value === null || $value === '' ? null : $value;
     }
@@ -130,10 +152,9 @@ class GallerySettings
 
         if ($this->level === 'client' && $this->client->group_settings_id) {
             $group = GroupSetting::query()->where('company_id', $this->company->id)->find($this->client->group_settings_id);
-            $value = $group->settings->{$setting} ?? null;
 
-            if ($value !== null && $value !== '') {
-                return [$value, 'group'];
+            if ($group && property_exists($group->settings ?? new \stdClass(), $setting) && $group->settings->{$setting} !== null) {
+                return [$group->settings->{$setting}, 'group'];
             }
         }
 
@@ -178,9 +199,13 @@ class GallerySettings
         }
 
         $path = '$.' . $setting;
-        $has_own = fn ($query) => $query
-            ->whereRaw('JSON_UNQUOTE(JSON_EXTRACT(settings, ?)) IS NOT NULL', [$path])
-            ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(settings, ?)) <> ''", [$path]);
+        // JSON_VALID first: MySQL errors on a row that isn't JSON. A JSON null is no value.
+        $has_key = fn ($query) => $query
+            ->whereRaw('JSON_VALID(settings)')
+            ->whereRaw('JSON_TYPE(JSON_EXTRACT(settings, ?)) IS NOT NULL', [$path])
+            ->whereRaw("JSON_TYPE(JSON_EXTRACT(settings, ?)) <> 'NULL'", [$path]);
+        // A client's "" means inherit; a group's "" is a value (Client::getSetting).
+        $has_own = fn ($query) => $has_key($query)->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(settings, ?)) <> ''", [$path]);
 
         $clients = Client::query()->where('company_id', $this->company->id)->where('is_deleted', false)
             ->when($this->level === 'group', fn ($query) => $query->where('group_settings_id', $this->group->id))
@@ -191,7 +216,7 @@ class GallerySettings
             return $clients;
         }
 
-        return $clients + GroupSetting::query()->where('company_id', $this->company->id)->where('is_deleted', false)->where($has_own)->count();
+        return $clients + GroupSetting::query()->where('company_id', $this->company->id)->where('is_deleted', false)->where($has_key)->count();
     }
 
     /**
@@ -202,8 +227,8 @@ class GallerySettings
      */
     public function describe(string $setting, mixed $value): array
     {
-        if ($setting === 'email_style_custom') {
-            $style = $this->effective('email_style')[0];
+        if ($setting === 'email_style' || $setting === 'email_style_custom') {
+            $style = $setting === 'email_style' ? $value : $this->effective('email_style')[0];
 
             return ['type' => $style === 'custom' ? 'custom' : 'built_in', 'id' => null, 'name' => $style === 'custom' ? null : (string) $style];
         }

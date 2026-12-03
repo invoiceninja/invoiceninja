@@ -22,11 +22,13 @@ use App\Services\Gallery\GalleryException;
 use App\Services\Gallery\GalleryImporter;
 use App\Services\Gallery\GallerySettings;
 use App\Services\Gallery\GalleryUndo;
+use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
 use App\Services\Pdf\PdfMock;
 use App\Services\Template\TemplateService;
 use App\Utils\TemplateEngine;
 use Illuminate\Http\JsonResponse;
+use InvoiceNinja\GalleryRules\ContentHash;
 use Illuminate\Http\Response;
 
 /**
@@ -69,23 +71,38 @@ class GalleryController extends Controller
             /** @var \App\Models\User $user */
             $user = auth()->user();
             $company = $user->company();
-            $level = GallerySettings::forLevel($company, $request->input('level'));
-            $ids = array_slice(array_filter(explode(',', (string) $request->input('ids'))), 0, 50);
+            // Only admins see what a group or client uses; everyone else gets the company's.
+            $level = GallerySettings::forLevel($company, $user->isAdmin() ? $request->input('level') : 'company');
+            $ids = array_values(array_unique(array_filter(array_map(fn ($id) => strtolower(trim($id)), explode(',', (string) $request->input('ids'))))));
 
             if ($ids === []) {
                 throw GalleryException::invalid('invalid_request', 'Ask for at least one item ID.');
             }
 
-            $found = $this->gallery->items(array_map(fn ($id) => GalleryClient::itemId($id), $ids));
+            if (count($ids) > 50) {
+                throw GalleryException::invalid('too_many_ids', 'Ask for at most 50 items at a time.');
+            }
+
+            $valid = array_values(array_filter($ids, fn ($id) => preg_match(GalleryClient::ITEM_ID, $id) === 1));
+            $found = $valid === [] ? ['items' => [], 'missing' => [], 'withdrawn' => []] : $this->gallery->items($valid);
             $blocked = GalleryImporter::blockedReason($company, $user);
             $data = [];
+            $missing = array_values(array_diff($ids, $valid));
 
             foreach ($found['items'] as $item) {
+                try {
+                    $item = GalleryImporter::checkItem(is_array($item) ? $item : []);
+                } catch (GalleryException) {
+                    $missing[] = is_array($item) && is_string($item['id'] ?? null) ? $item['id'] : '';
+
+                    continue;
+                }
+
                 unset($item['content']);
                 $data[] = $this->describe($item, $level, $blocked);
             }
 
-            return response()->json(['data' => $data, 'missing' => $found['missing'], 'withdrawn' => $found['withdrawn']]);
+            return response()->json(['data' => $data, 'missing' => array_values(array_filter([...$missing, ...$found['missing']])), 'withdrawn' => $found['withdrawn']]);
         });
     }
 
@@ -111,6 +128,10 @@ class GalleryController extends Controller
             $level = GallerySettings::forLevel($company, $request->input('level'));
             $use_for = array_map(fn ($targets) => array_values(array_filter((array) $targets, 'is_string')), (array) $request->input('use_for', []));
             $acknowledged = (array) $request->input('acknowledged', []);
+
+            if ($request->has('ids') && $request->has('data')) {
+                throw GalleryException::invalid('invalid_request', 'Send either ids or data, not both.');
+            }
 
             if ($request->has('ids')) {
                 $results = $importer->importIds($company, $user, (array) $request->input('ids'), $use_for, $level, $request->input('set_id'), $acknowledged);
@@ -257,11 +278,15 @@ class GalleryController extends Controller
     private function describe(array $item, GallerySettings $level, ?string $blocked): array
     {
         $compatible = GalleryImporter::compatible($item['min_version'] ?? null);
-        $targets = GalleryImporter::targets($item, GalleryImport::SOURCE_GALLERY);
+        // Content isn't fetched here: a template's entities are its runs_on.
+        $targets = GalleryImporter::targets($item, GalleryImport::SOURCE_GALLERY, ['entities' => implode(',', array_filter((array) ($item['runs_on'] ?? []), 'is_string'))]);
         $main = $targets[0] ?? null;
+        $self_hosted_only = ($item['kind'] ?? null) === 'portal_style' && Ninja::isHosted();
+        $reason = $blocked ?? ($self_hosted_only ? 'self_hosted_only' : ($compatible ? null : 'requires_newer_version'));
 
         $use_for = array_map(function ($target) use ($level, $main) {
-            $setting = GallerySettings::TARGETS[$target];
+            // What decides an email's look is email_style; its HTML only counts when it's custom.
+            $setting = GallerySettings::DECIDING_SETTING[$target] ?? GallerySettings::TARGETS[$target];
             [$value, $inherited_from] = $level->effective($setting);
 
             return [
@@ -288,7 +313,8 @@ class GalleryController extends Controller
             'item' => $item,
             'compatible' => $compatible,
             'requires' => $compatible ? null : $item['min_version'],
-            'allowed' => ['ok' => $blocked === null && $compatible, 'reason' => $blocked ?? ($compatible ? null : 'requires_newer_version')],
+            'allowed' => ['ok' => $reason === null, 'reason' => $reason],
+            'acknowledgement_required' => ($item['kind'] ?? null) === 'portal_style' && GalleryImporter::acknowledgementRequired($level),
             'added' => $added,
             'use_for' => $use_for,
             'notes' => $this->notes($item, $level),
@@ -339,6 +365,18 @@ class GalleryController extends Controller
     private function presentImport(GalleryImport $import): array
     {
         $design = $import->design;
+        $active = $import->status === GalleryImport::STATUS_ACTIVE;
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $admin = $user->isAdmin();
+
+        // Changed since adding: a design copy edited in the designer, or (email and portal
+        // styles, which are settings) a value replaced at its level.
+        $changed = match (true) {
+            ! $active => false,
+            $design !== null => ! $design->trashed() && ContentHash::of(GalleryImporter::storedContent($design)) !== $import->content_hash,
+            default => (new GalleryUndo())->changedSince($import) !== [],
+        };
 
         return [
             'import_id' => $import->hashed_id,
@@ -347,26 +385,47 @@ class GalleryController extends Controller
             'kind' => $import->kind,
             'version' => $import->version,
             'source' => $import->source,
-            'status' => $import->status,
+            // "state" is this import (active, undone, restored); PR B's update check adds the
+            // gallery's own status (published, withdrawn).
+            'state' => $import->status,
             'level' => $import->settings_level,
-            'group_settings_id' => $import->group_settings_id ? $this->encodePrimaryKey($import->group_settings_id) : null,
-            'client_id' => $import->client_id ? $this->encodePrimaryKey($import->client_id) : null,
+            'group_settings_id' => $admin && $import->group_settings_id ? $this->encodePrimaryKey($import->group_settings_id) : null,
+            'client_id' => $admin && $import->client_id ? $this->encodePrimaryKey($import->client_id) : null,
             'design_id' => $design ? $design->hashed_id : null,
             'design_name' => $design?->name,
             'design_archived' => $design ? $design->trashed() : null,
-            'applied' => array_keys($import->applied_settings ?? []),
-            'content_changed' => $design && ! $design->trashed() ? $this->changed($import) : false,
+            'applied' => GallerySettings::targetsFor(array_keys($import->applied_settings ?? [])),
+            // What Restore previous would bring back, in words ("light", a design's name, custom CSS).
+            'previous' => $admin && $active ? $this->previous($import) : null,
+            'content_changed' => $changed,
             'can_undo' => GalleryUndo::canUndo($import),
             'created_at' => $import->created_at->timestamp,
         ];
     }
 
     /**
-     * Whether the user edited their copy since adding it.
+     * @return array<string, array{type: string, id: ?string, name: ?string}|null>
      */
-    private function changed(GalleryImport $import): bool
+    private function previous(GalleryImport $import): array
     {
-        return \InvoiceNinja\GalleryRules\ContentHash::of(GalleryImporter::storedContent($import->design)) !== $import->content_hash;
+        try {
+            $level = GallerySettings::forImport($import);
+        } catch (GalleryException) {
+            return [];
+        }
+
+        $previous = [];
+
+        foreach ($import->previous_values ?? [] as $setting => $value) {
+            if ($setting === 'email_style_custom') {
+                continue; // described by email_style
+            }
+
+            // null: the level inherited it.
+            $previous[$setting] = $value === null ? null : $level->describe($setting, $value);
+        }
+
+        return $previous;
     }
 
     private function findImport(string $hashed_id): GalleryImport
@@ -374,7 +433,8 @@ class GalleryController extends Controller
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
-        $import = GalleryImport::query()->where('company_id', $user->company()->id)->find($this->decodePrimaryKey($hashed_id));
+        $id = $this->decodePrimaryKey($hashed_id, true);
+        $import = is_int($id) ? GalleryImport::query()->where('company_id', $user->company()->id)->find($id) : null;
 
         if (! $import) {
             throw new GalleryException('not_found', 'Nothing was added from the gallery with that ID.', 404);

@@ -143,7 +143,7 @@ class GalleryImportTest extends TestCase
 
         $result = $response->json('data.0');
         $this->assertSame('added', $result['status']);
-        $this->assertSame(['statement_design_id'], $result['applied']);
+        $this->assertSame(['statement'], $result['applied']);
 
         $design = Design::find($this->decodePrimaryKey($result['design_id']));
         $this->assertSame('Color statement (Invoice Ninja)', $design->name);
@@ -224,7 +224,7 @@ class GalleryImportTest extends TestCase
         $this->company->settings = $settings;
         $this->company->save();
 
-        $this->api('post', "/api/v1/gallery/imports/{$result['import_id']}/undo")->assertOk()->assertJson(['kept' => ['statement_design_id']]);
+        $this->api('post', "/api/v1/gallery/imports/{$result['import_id']}/undo")->assertOk()->assertJson(['kept' => ['statement']]);
         $this->assertSame('Wpmbk5ezJn', $this->company->fresh()->settings->statement_design_id);
     }
 
@@ -304,12 +304,14 @@ class GalleryImportTest extends TestCase
         $first = $this->import(['data' => $envelope]);
         $this->assertSame('gallery', $first->json('data.0.source'), (string) $first->getContent());
 
-        $envelope['content']['design']['body'] = '<ninja>{{ invoices|length }} invoices</ninja>';
-        $result = $this->import(['data' => $envelope])->json('data.0');
+        // Tampered: added as unmoderated, without the gallery item's ID, and never counted.
+        $em4 = ['gallery' => ['id' => 'em4', 'version' => 3, 'hash' => ContentHash::of(self::EMAIL)], 'kind' => 'email_style', 'content' => ['email_style_custom' => '<html><body><p>Changed</p>$body</body></html>']];
+        $result = $this->import(['data' => $em4])->json('data.0');
 
         $this->assertSame('added', $result['status']);
         $this->assertSame('pasted', $result['source']);
-        $this->assertCount(1, $this->counted); // pasted items are never counted
+        $this->assertSame('pasted', $result['id']);
+        $this->assertSame([['items' => [['id' => 'ts2', 'version' => 3]]]], $this->counted);
     }
 
     public function testPastedContentFromAnywhereFollowsTheSameRules()
@@ -388,6 +390,146 @@ class GalleryImportTest extends TestCase
         $this->api('post', '/api/v1/gallery/preview', ['id' => 'pt1'])->assertOk()->assertJson(['url' => null]);
     }
 
+    public function testUndoingTheOlderOfTwoEmailStylesKeepsTheNewerOne()
+    {
+        $this->setCompanySetting('email_style', 'light');
+        $this->items[] = $this->item('em5', 'email_style', 'Soft', ['email'], ['email_style_custom' => '<html><body><div class="soft">$body</div></body></html>']);
+
+        $older = $this->import(['ids' => ['em4']])->json('data.0');
+        $this->import(['ids' => ['em5']]);
+
+        $this->api('post', "/api/v1/gallery/imports/{$older['import_id']}/undo")->assertOk()->assertJson(['kept' => ['email']]);
+
+        $settings = $this->company->fresh()->settings;
+        $this->assertSame('custom', $settings->email_style);
+        $this->assertStringContainsString('class="soft"', $settings->email_style_custom);
+    }
+
+    public function testRestoreIsRefusedOnceSomethingNewerChangedTheStyle()
+    {
+        $older = $this->import(['ids' => ['em4']])->json('data.0');
+        $this->items[] = $this->item('em5', 'email_style', 'Soft', ['email'], ['email_style_custom' => '<html><body><div class="soft">$body</div></body></html>']);
+        $this->import(['ids' => ['em5']]);
+
+        $this->api('post', "/api/v1/gallery/imports/{$older['import_id']}/restore")->assertStatus(409)->assertJson(['code' => 'changed_since']);
+    }
+
+    public function testRestorePutsBackTheStyleAndItsHtml()
+    {
+        $this->setCompanySetting('email_style', 'custom');
+        $this->setCompanySetting('email_style_custom', '<html><body>Mine $body</body></html>');
+
+        $result = $this->import(['ids' => ['em4']])->json('data.0');
+        $this->api('post', "/api/v1/gallery/imports/{$result['import_id']}/restore")->assertOk();
+
+        $this->assertSame('<html><body>Mine $body</body></html>', $this->company->fresh()->settings->email_style_custom);
+    }
+
+    public function testUndoingBringsBackADesignAnEarlierUndoArchived()
+    {
+        $first = $this->import(['ids' => ['ts2'], 'use_for' => ['ts2' => ['statement']]])->json('data.0');
+        $second = $this->import(['ids' => ['ts2'], 'use_for' => ['ts2' => ['statement']]])->json('data.0');
+
+        $this->api('post', "/api/v1/gallery/imports/{$first['import_id']}/undo")->assertOk();
+        $this->api('post', "/api/v1/gallery/imports/{$second['import_id']}/undo")->assertOk();
+
+        $this->assertSame($first['design_id'], $this->company->fresh()->settings->statement_design_id);
+        $this->assertFalse(Design::withTrashed()->find($this->decodePrimaryKey($first['design_id']))->trashed());
+    }
+
+    public function testUndoIsRefusedOnceTheCopyIsPickedSomewhereElse()
+    {
+        $result = $this->import(['ids' => ['ts2']])->json('data.0');
+
+        $settings = $this->client->settings;
+        $settings->statement_design_id = $result['design_id'];
+        $this->client->settings = $settings;
+        $this->client->save();
+
+        $this->api('post', "/api/v1/gallery/imports/{$result['import_id']}/undo")->assertStatus(409);
+    }
+
+    public function testUndoIsRefusedOncePurchaseOrdersAreMadeWithIt()
+    {
+        $this->items[] = $this->item('po1', 'design', 'Ledger', ['purchase_order'], ['design' => ['includes' => '', 'header' => '', 'body' => '<div>$vendor.name</div>', 'footer' => '']]);
+        $result = $this->import(['ids' => ['po1'], 'use_for' => ['po1' => ['purchase_order']]])->json('data.0');
+
+        \App\Models\PurchaseOrder::where('id', $this->purchase_order->id)->update(['created_at' => now()->addMinute()]);
+
+        $this->api('post', "/api/v1/gallery/imports/{$result['import_id']}/undo")->assertStatus(409);
+    }
+
+    public function testTheSameItemTwiceIsAddedOnce()
+    {
+        $results = $this->import(['ids' => ['ts2', 'TS2', ' ts2 ']])->json('data');
+
+        $this->assertCount(1, $results);
+        $this->assertSame(1, GalleryImport::where('company_id', $this->company->id)->count());
+    }
+
+    public function testAnItemTheServerCantReadFailsOnItsOwn()
+    {
+        $this->items[] = ['id' => 'odd1', 'version' => 1, 'kind' => 'template', 'name' => ['not', 'a', 'string'], 'content' => 'nope'];
+
+        $results = collect($this->import(['ids' => ['odd1', 'ts2']])->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertSame('invalid_item', $results['odd1']['code']);
+        $this->assertSame('added', $results['ts2']['status']);
+    }
+
+    public function testUseForIsLimitedByKindAndEntities()
+    {
+        $this->items[] = $this->item('dz1', 'design', 'Odd design', ['invoice', 'email'], ['design' => ['includes' => '', 'header' => '', 'body' => '<div>$client.name</div>', 'footer' => '']]);
+        $this->items[] = $this->item('tz1', 'template', 'Odd template', ['statement'], ['design' => self::STATEMENT['design'], 'entities' => 'invoice']);
+
+        $this->assertSame('invalid_use_for', $this->import(['ids' => ['dz1'], 'use_for' => ['dz1' => ['email']]])->json('data.0.code'));
+        $this->assertSame('invalid_use_for', $this->import(['ids' => ['tz1'], 'use_for' => ['tz1' => ['statement']]])->json('data.0.code'));
+    }
+
+    public function testAPasteThatIsntATemplateFailsInTheUsualShape()
+    {
+        $this->import(['data' => ['hello' => 'world']])->assertOk()->assertJson(['data' => [['id' => 'pasted', 'status' => 'failed', 'code' => 'invalid_content']]]);
+        $this->import(['ids' => ['ts2'], 'data' => ['x' => 1]])->assertStatus(422);
+    }
+
+    public function testThePortalAcknowledgementIsOnlyNeededTheFirstTime()
+    {
+        config(['ninja.environment' => 'selfhost']);
+        $level = 'client:' . $this->client->hashed_id;
+
+        $this->assertTrue($this->api('get', '/api/v1/gallery/items?ids=pt1&level=' . $level)->json('data.0.acknowledgement_required'));
+        $this->import(['ids' => ['pt1'], 'level' => $level, 'acknowledged' => ['portal_signin_keeps_company_look']])->assertOk();
+
+        $this->assertFalse($this->api('get', '/api/v1/gallery/items?ids=pt1&level=' . $level)->json('data.0.acknowledgement_required'));
+        $this->assertSame('added', $this->import(['ids' => ['pt1'], 'level' => $level])->json('data.0.status'));
+    }
+
+    public function testItemsSayWhyTheyCantBeAddedBeforeTheClick()
+    {
+        config(['ninja.environment' => 'hosted']);
+
+        $response = $this->api('get', '/api/v1/gallery/items?ids=pt1,ts2,bad-id')->assertOk();
+
+        $this->assertSame(['ok' => false, 'reason' => 'self_hosted_only'], collect($response->json('data'))->firstWhere('item.id', 'pt1')['allowed']);
+        $this->assertSame(['bad-id'], $response->json('missing'));
+    }
+
+    public function testEditingAnEmailStyleCountsAsAChange()
+    {
+        $this->import(['ids' => ['em4']]);
+        $this->setCompanySetting('email_style_custom', '<html><body>Edited $body</body></html>');
+
+        $this->assertTrue($this->api('get', '/api/v1/gallery/imports')->json('data.0.content_changed'));
+    }
+
+    private function setCompanySetting(string $key, mixed $value): void
+    {
+        $settings = $this->company->fresh()->settings;
+        $settings->{$key} = $value;
+        $this->company->settings = $settings;
+        $this->company->save();
+    }
+
     private function import(array $data)
     {
         return $this->api('post', '/api/v1/gallery/import', $data);
@@ -413,6 +555,7 @@ class GalleryImportTest extends TestCase
             'name' => $name,
             'creator' => ['name' => 'Invoice Ninja', 'official' => true],
             'works_for' => $works_for,
+            'runs_on' => $kind === 'template' ? array_map('trim', explode(',', $content['entities'] ?? '')) : [],
             'adapts_to' => ['language' => false],
             'min_version' => '5.14.0',
             'status' => 'published',
