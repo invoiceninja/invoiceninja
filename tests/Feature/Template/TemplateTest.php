@@ -21,6 +21,7 @@ use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Quote;
 use App\Models\Task;
+use App\Services\Template\TemplateAction;
 use App\Services\Template\TemplateMock;
 use App\Services\Template\TemplateService;
 use App\Utils\HtmlEngine;
@@ -492,6 +493,64 @@ class TemplateTest extends TestCase
         } finally {
             \Locale::setDefault($default);
         }
+    }
+
+    public function testExpenseReportsGetTheCompanyVariablesOnly()
+    {
+        $settings = $this->company->settings;
+        $settings->name = 'Brightline Studio';
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $html = $this->expenseTemplate()->service()->build(['expenses' => collect([$this->companyExpense()])])->getHtml();
+
+        $this->assertStringContainsString('From Brightline Studio', $html);
+        $this->assertStringContainsString('1 expense', $html);
+        // Client values and labels aren't filled in from some other client's invoice.
+        $this->assertStringContainsString('For $client.name', $html);
+        $this->assertStringContainsString('$client.name_label', $html);
+    }
+
+    public function testRunTemplateWorksOnExpenses()
+    {
+        $design = $this->expenseTemplate();
+
+        $pdf = (new TemplateAction(
+            [$this->companyExpense()->hashed_id],
+            $design->hashed_id,
+            Expense::class,
+            $this->user->id,
+            $this->company,
+            $this->company->db,
+            \Illuminate\Support\Str::random(32),
+        ))->handle();
+
+        $this->assertNotEmpty($pdf);
+    }
+
+    private function companyExpense(): Expense
+    {
+        return Expense::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+            'client_id' => null,
+        ]);
+    }
+
+    private function expenseTemplate(): Design
+    {
+        $design = Design::find(2)->replicate();
+        $design->company_id = $this->company->id;
+        $design->user_id = $this->user->id;
+        $body = $design->design;
+        $body->body = '<p>From $company.name</p><p>For $client.name ($client.name_label)</p><ninja>{{ expenses|length }} expense</ninja>';
+        $design->design = $body;
+        $design->is_custom = true;
+        $design->is_template = true;
+        $design->entities = 'expense';
+        $design->save();
+
+        return $design;
     }
 
     private function moneyTemplate(): TemplateService
