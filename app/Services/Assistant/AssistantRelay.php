@@ -113,11 +113,10 @@ class AssistantRelay
                     continue;
                 }
 
-                $this->parse($chunk);
-
                 // Only whole events go out, so a ping or an error event the
                 // relay adds always falls between two of them, never inside
-                // a half-written `data:` line.
+                // a half-written `data:` line. They are read as they go out:
+                // a `message_stop` the client never got doesn't count.
                 $this->pending .= $chunk;
                 $whole = self::wholeEvents($this->pending);
 
@@ -125,6 +124,7 @@ class AssistantRelay
                     $this->pending = substr($this->pending, strlen($whole));
                     $write($whole);
                     $last_write = microtime(true);
+                    $this->parse($whole);
                 }
             }
         } finally {

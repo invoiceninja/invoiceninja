@@ -10,6 +10,7 @@
 
 namespace App\Services\Assistant;
 
+use App\Libraries\MultiDB;
 use App\Models\Account;
 use App\Models\CompanyUser;
 use App\Utils\Ninja;
@@ -158,7 +159,7 @@ class AssistantGate
         // self-update) must never turn a kill switch back on or empty the
         // beta. The cache only spares each request the query.
         $stored = Cache::remember(self::SWITCHES_KEY, 60, function () {
-            $value = DB::table('assistant_settings')->where('name', 'switches')->value('value');
+            $value = DB::connection(self::settingsConnection())->table('assistant_settings')->where('name', 'switches')->value('value');
             $decoded = is_string($value) ? json_decode($value, true) : null;
 
             return is_array($decoded) ? $decoded : [];
@@ -174,6 +175,16 @@ class AssistantGate
     }
 
     /**
+     * Where the switches live: one database for every shard. A request runs
+     * on its company's shard, and the switches must read the same from all
+     * of them.
+     */
+    public static function settingsConnection(): string
+    {
+        return config('ninja.db.multi_db_enabled') ? MultiDB::$dbs[0] : (string) config('database.default');
+    }
+
+    /**
      * @param  array<string, mixed> $switches
      * @return void
      */
@@ -181,7 +192,7 @@ class AssistantGate
     {
         $now = now();
 
-        DB::table('assistant_settings')->upsert([[
+        DB::connection(self::settingsConnection())->table('assistant_settings')->upsert([[
             'name' => 'switches',
             'value' => json_encode(array_merge(self::switches(), $switches)),
             'created_at' => $now,

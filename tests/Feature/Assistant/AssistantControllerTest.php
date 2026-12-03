@@ -392,7 +392,8 @@ class AssistantControllerTest extends TestCase
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
             ->assertStatus(409)
-            ->assertJsonPath('error_type', 'tools_changed');
+            ->assertJsonPath('error_type', 'tools_changed')
+            ->assertJsonPath('tools_hash', AssistantTools::hash(false));
 
         // The reads-only set is still served.
         $response = $this->withHeaders($this->headers())->postJson(
@@ -429,9 +430,10 @@ class AssistantControllerTest extends TestCase
         ], 120);
 
         try {
+            // Held, not spent: wait for that turn, not for tomorrow.
             $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-                ->assertStatus(429)
-                ->assertJsonPath('error_type', 'budget_exhausted');
+                ->assertStatus(409)
+                ->assertJsonPath('error_type', 'stream_in_progress');
         } finally {
             Cache::forget('assistant:reserved:'.$this->account->key);
         }
@@ -502,6 +504,41 @@ class AssistantControllerTest extends TestCase
         $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$write_id}", [
             'outcome' => 'failed',
         ])->assertStatus(422);
+    }
+
+    public function testACreateReportsTheRecordItMadeAndABulkChangeItsSkips()
+    {
+        $this->consent();
+
+        $create = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', [
+            'tool' => 'create_invoice',
+            'ids' => ['Client1234'],
+            'tool_use_id' => 'tu_1',
+            'args_hash' => 'h',
+        ])->assertStatus(200)->json('write_id');
+
+        $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$create}", [
+            'outcome' => 'done',
+            'executed_ids' => ['NewInvoice'],
+        ])->assertStatus(200);
+
+        $bulk = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', [
+            'tool' => 'mark_invoices_paid',
+            'ids' => ['Inv1'],
+            'tool_use_id' => 'tu_2',
+            'args_hash' => 'h',
+        ])->assertStatus(200)->json('write_id');
+
+        // Skipped before it ran: not among the ids it was logged for.
+        $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$bulk}", [
+            'outcome' => 'done',
+            'executed_ids' => ['Inv1'],
+            'skipped_ids' => ['Inv2'],
+        ])->assertStatus(200);
+
+        $write = AssistantWrite::query()->find($this->decodePrimaryKey($bulk));
+        $this->assertSame(['Inv1'], $write->executed_ids);
+        $this->assertSame(['Inv2'], $write->skipped_ids);
     }
 
     public function testABrowserTheMcpEndpointRefusesIsToldWhy()

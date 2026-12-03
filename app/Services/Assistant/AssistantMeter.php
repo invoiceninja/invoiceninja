@@ -10,6 +10,7 @@
 
 namespace App\Services\Assistant;
 
+use App\Libraries\MultiDB;
 use App\Models\CompanyUser;
 use App\Utils\Ninja;
 use Illuminate\Support\Facades\Cache;
@@ -42,7 +43,7 @@ class AssistantMeter
      * turns can not pass on the same remainder.
      *
      * @param  int $reserve_micros
-     * @return array{0: ?string, 1: ?string} [refusal (budget_exhausted, upstream_busy) or null, reservation id or null]
+     * @return array{0: ?string, 1: ?string} [refusal (budget_exhausted, busy, upstream_busy) or null, reservation id or null]
      *
      * @throws \Illuminate\Contracts\Cache\LockTimeoutException
      */
@@ -66,10 +67,20 @@ class AssistantMeter
                     $reservations,
                 ));
                 $user_budget = (int) ($budget * (float) config('assistant.user_share'));
+                $spent = $this->spentToday(['account_id' => $account_id]);
+                $spent_by_user = $this->spentToday(['account_id' => $account_id, 'user_id' => $user_id]);
 
-                if ($this->spentToday(['account_id' => $account_id]) + $held >= $budget
-                    || $this->spentToday(['account_id' => $account_id, 'user_id' => $user_id]) + $held_by_user >= $user_budget) {
+                // Spent: the day's allowance is gone.
+                if ($spent >= $budget || $spent_by_user >= $user_budget) {
                     $refusal = 'budget_exhausted';
+
+                    return $reservations;
+                }
+
+                // Held by a turn still running: wait for it, not for
+                // tomorrow — it usually costs far less than it holds.
+                if ($spent + $held >= $budget || $spent_by_user + $held_by_user >= $user_budget) {
+                    $refusal = 'busy';
 
                     return $reservations;
                 }
@@ -315,7 +326,13 @@ class AssistantMeter
             return (int) $cached;
         }
 
-        $sum = (int) DB::table('assistant_usages')->where('date', now()->toDateString())->sum('cost_micros');
+        // Every shard's: the breaker is for all of hosted.
+        $sum = 0;
+
+        foreach (config('ninja.db.multi_db_enabled') ? MultiDB::$dbs : [(string) config('database.default')] as $connection) {
+            $sum += (int) DB::connection($connection)->table('assistant_usages')->where('date', now()->toDateString())->sum('cost_micros');
+        }
+
         Cache::add($key, $sum, 90000);
 
         return $sum;

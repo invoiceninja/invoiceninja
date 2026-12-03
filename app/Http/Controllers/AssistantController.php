@@ -79,7 +79,12 @@ class AssistantController extends BaseController
         // served it (its hash is public), nor quietly switched to the read
         // set its history may not fit. The app starts a new conversation.
         if ($pinned_writes && ! AssistantGate::offersWrites()) {
-            return $this->refuse(409, 'tools_changed', 'The assistant changed. Start a new conversation.');
+            return response()->json([
+                'message' => 'The assistant changed. Start a new conversation.',
+                'error_type' => 'tools_changed',
+                'tools_hash' => AssistantTools::hash(false),
+                'tools_hash_read' => AssistantTools::hash(false),
+            ], 409);
         }
 
         $tools = AssistantTools::definitions($pinned_writes);
@@ -124,9 +129,11 @@ class AssistantController extends BaseController
         if ($reason !== null) {
             $this->releaseLocks($locks);
 
-            return $reason === 'budget_exhausted'
-                ? $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay()))
-                : $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60);
+            return match ($reason) {
+                'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay())),
+                'busy' => $this->refuse(409, 'stream_in_progress', 'Another reply on this account is still running.', 10),
+                default => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
+            };
         }
 
         $model = (string) config('assistant.model');
@@ -203,13 +210,14 @@ class AssistantController extends BaseController
 
                 $summary = $relay->run($write);
             } catch (\Throwable $e) {
-                nlog('assistant relay failed: '.$e->getMessage());
+                // The reason only, never content.
+                Log::warning('assistant relay failed: '.$e->getMessage());
                 $write(AssistantRelay::errorEvent('api_error', 'The reply was cut off.'));
             } finally {
-                // Locks first: nothing below may keep them held. The
-                // reservation goes only once the cost is recorded, so the
-                // turn is never counted as neither.
-                $this->releaseLocks($locks);
+                // The cost is recorded and the reservation dropped before the
+                // locks go, so a turn that takes the freed lock never sees
+                // this one's reservation; each step swallows its own failure,
+                // so the locks are always released.
                 $cost = 0;
 
                 try {
@@ -224,6 +232,7 @@ class AssistantController extends BaseController
                 }
 
                 $meter->release($reservation);
+                $this->releaseLocks($locks);
 
                 $this->logTurn($company_user, $request, [
                     'status' => 200,
@@ -361,24 +370,33 @@ class AssistantController extends BaseController
             ->where('user_id', $company_user->user_id)
             ->firstOrFail();
 
-        // One outcome per write, naming only records the write was for: the
-        // log is what support reads when a change is questioned.
-        if ($write->status !== 'pending') {
-            return response()->json(['message' => 'This write already has an outcome.', 'errors' => ['outcome' => ['This write already has an outcome.']]], 422);
-        }
-
-        $ids = (array) $write->ids;
         $executed = array_values((array) $request->input('executed_ids', []));
         $skipped = array_values((array) $request->input('skipped_ids', []));
 
-        if (array_diff($executed, $ids) !== [] || array_diff($skipped, $ids) !== []) {
+        // A bulk change can only have changed the records it was logged for
+        // (a create reports the record it made, and a bulk change also the
+        // ones it skipped before it ran).
+        if ($write->tool !== 'create_invoice' && array_diff($executed, (array) $write->ids) !== []) {
             return response()->json(['message' => 'Those records are not part of this write.', 'errors' => ['executed_ids' => ['Those records are not part of this write.']]], 422);
         }
 
-        $write->status = $request->input('outcome');
-        $write->executed_ids = $executed;
-        $write->skipped_ids = $skipped;
-        $write->save();
+        // One outcome per write, set in one step: the log is what support
+        // reads when a change is questioned.
+        $updated = AssistantWrite::query()
+            ->where('id', $write->id)
+            ->where('status', 'pending')
+            ->update([
+                'status' => $request->input('outcome'),
+                'executed_ids' => json_encode($executed),
+                'skipped_ids' => json_encode($skipped),
+                'updated_at' => now(),
+            ]);
+
+        if ($updated === 0) {
+            return response()->json(['message' => 'This write already has an outcome.', 'errors' => ['outcome' => ['This write already has an outcome.']]], 422);
+        }
+
+        $write->refresh();
 
         return response()->json(['write_id' => $write->hashed_id, 'status' => $write->status]);
     }
@@ -521,12 +539,28 @@ class AssistantController extends BaseController
                 return null;
             }
 
-            // Its holder died without releasing it.
-            Cache::lock($name)->forceRelease();
-            $lock = Cache::lock($name, $seconds);
-
-            if (! $lock->get()) {
+            // Its holder died without releasing it. One request takes it
+            // back at a time, and checks again once it may: two that both
+            // saw no heartbeat must not each release the other's fresh lock.
+            if (! Cache::add("{$name}:steal", 1, 5)) {
                 return null;
+            }
+
+            try {
+                // Another request may have taken it and beaten since.
+                // @phpstan-ignore if.alwaysFalse (the cache changes between the two reads)
+                if (Cache::has("{$name}:beat")) {
+                    return null;
+                }
+
+                Cache::lock($name)->forceRelease();
+                $lock = Cache::lock($name, $seconds);
+
+                if (! $lock->get()) {
+                    return null;
+                }
+            } finally {
+                Cache::forget("{$name}:steal");
             }
         }
 
@@ -558,8 +592,12 @@ class AssistantController extends BaseController
      */
     private function beat(array $locks): void
     {
-        foreach (array_keys($locks) as $name) {
-            Cache::put("{$name}:beat", time(), self::BEAT_SECONDS);
+        foreach ($locks as $name => $lock) {
+            // A lock taken back from this stream (it stalled past the
+            // heartbeat) is another's now: never beat for it.
+            if ($lock->isOwnedByCurrentProcess()) {
+                Cache::put("{$name}:beat", time(), self::BEAT_SECONDS);
+            }
         }
     }
 
@@ -579,8 +617,11 @@ class AssistantController extends BaseController
     {
         foreach ($locks as $name => $lock) {
             try {
-                $lock->release();
-                Cache::forget("{$name}:beat");
+                // Only an owner clears the heartbeat: a lock taken over (or
+                // emptied by a cache:clear) may beat for another stream now.
+                if ($lock->release()) {
+                    Cache::forget("{$name}:beat");
+                }
             } catch (\Throwable $e) {
                 // It expires on its own.
             }
