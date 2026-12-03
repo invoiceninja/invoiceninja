@@ -64,6 +64,23 @@ class GalleryImport extends BaseModel
     ];
 
     /**
+     * Whether a design renders under the gallery's URL rule: it came from the gallery (or was
+     * pasted) and an admin hasn't removed the protection. Edits to the copy don't remove it.
+     */
+    public static function protects(?Design $design): bool
+    {
+        if (! $design || ! $design->id || ! $design->is_custom) {
+            return false;
+        }
+
+        return self::query()
+            ->where('company_id', $design->company_id)
+            ->where('design_id', $design->id)
+            ->whereNull('url_rule_removed_at')
+            ->exists();
+    }
+
+    /**
      * @return BelongsTo<Design, $this>
      */
     public function design(): BelongsTo
