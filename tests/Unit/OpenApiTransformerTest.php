@@ -132,6 +132,9 @@ class OpenApiTransformerTest extends TestCase
         'PaymentableTransformer' => ['invoice_id', 'credit_id'],
     ];
 
+    /** Keys merged via EntityTransformer::transformCustomValues(). */
+    private const TRANSFORM_CUSTOM_VALUE_KEYS = ['custom_value1', 'custom_value2', 'custom_value3', 'custom_value4'];
+
     /** (array) is left out: an associative array is serialized as an object. */
     private const CASTS = [
         Expr\Cast\Int_::class => 'integer',
@@ -295,6 +298,16 @@ class OpenApiTransformerTest extends TestCase
                 foreach ($array->items as $item) {
                     if ($item?->key instanceof Node\Scalar\String_) {
                         $fields[$item->key->value] = $this->type($item->value);
+                        continue;
+                    }
+
+                    if ($item?->unpack
+                        && $item->value instanceof Expr\MethodCall
+                        && $item->value->name instanceof Node\Identifier
+                        && $item->value->name->name === 'transformCustomValues') {
+                        foreach (self::TRANSFORM_CUSTOM_VALUE_KEYS as $custom_value) {
+                            $fields[$custom_value] = 'string';
+                        }
                     }
                 }
             }
