@@ -157,6 +157,23 @@ class VippsApi
     }
 
     /**
+     * Register a webhook. The response contains the secret used to sign deliveries.
+     *
+     * @see https://developer.vippsmobilepay.com/api/webhooks/#tag/Webhook-v1/operation/registerWebhook
+     *
+     * @param  string[]  $events
+     *
+     * @throws \Exception
+     */
+    public function registerWebhook(string $url, array $events): array
+    {
+        return $this->request('post', '/webhooks/v1/webhooks', [
+            'url' => $url,
+            'events' => $events,
+        ], null, false)->json();
+    }
+
+    /**
      * Verify the HMAC authentication of a webhook request.
      *
      * @see https://developer.vippsmobilepay.com/docs/APIs/webhooks-api/request-authentication/
@@ -193,13 +210,13 @@ class VippsApi
     /**
      * @throws \Exception
      */
-    private function request(string $method, string $path, array $payload = [], ?string $idempotency_key = null): Response
+    private function request(string $method, string $path, array $payload = [], ?string $idempotency_key = null, bool $idempotent = true): Response
     {
         $headers = array_merge($this->baseHeaders(), [
             'Authorization' => 'Bearer ' . $this->getAccessToken(),
         ]);
 
-        if ($method === 'post') {
+        if ($method === 'post' && $idempotent) {
             $headers['Idempotency-Key'] = $this->idempotencyKey($idempotency_key ?? Str::uuid()->toString());
         }
 

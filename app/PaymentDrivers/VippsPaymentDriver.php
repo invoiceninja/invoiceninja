@@ -13,7 +13,7 @@
 namespace App\PaymentDrivers;
 
 use App\Exceptions\PaymentFailed;
-use App\Http\Requests\Payments\PaymentNotificationWebhookRequest;
+use App\Http\Requests\Payments\PaymentWebhookRequest;
 use App\Jobs\Util\SystemLogger;
 use App\Models\GatewayType;
 use App\Models\Payment;
@@ -172,12 +172,36 @@ class VippsPaymentDriver extends BaseDriver
     }
 
     /**
+     * Register this gateway's webhook URL with Vipps and store the returned secret.
+     * Skipped when a secret is already stored.
+     */
+    public function createWebhooks(): void
+    {
+        if (! empty($this->company_gateway->getConfigField('webhookSecret'))) {
+            return;
+        }
+
+        $this->init();
+
+        $response = $this->getApi()->registerWebhook($this->company_gateway->webhookUrl(), [
+            'epayments.payment.authorized.v1',
+            'epayments.payment.aborted.v1',
+            'epayments.payment.expired.v1',
+            'epayments.payment.terminated.v1',
+        ]);
+
+        if (! empty($response['secret'])) {
+            $this->company_gateway->setConfigField('webhookSecret', $response['secret']);
+        }
+    }
+
+    /**
      * Webhook entry point. The payload is only used to find the payment; the
      * authoritative state is always fetched from the Vipps API.
      *
      * @see https://developer.vippsmobilepay.com/docs/APIs/webhooks-api/request-authentication/
      */
-    public function processWebhookRequest(PaymentNotificationWebhookRequest $request)
+    public function processWebhookRequest(PaymentWebhookRequest $request)
     {
         $secret = (string) $this->company_gateway->getConfigField('webhookSecret');
 
