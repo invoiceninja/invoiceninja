@@ -71,6 +71,10 @@ class CreateAccount
             $sp794f3f->referral_code = $this->request['rc'];
         }
 
+        if (! $sp794f3f->platform) {
+            $sp794f3f->platform = 'unknown';
+        }
+
         if (! $sp794f3f->key) {
             $sp794f3f->key = Str::random(32);
         }
@@ -147,9 +151,7 @@ class CreateAccount
             $ip = request()->ip();
         }
 
-        $platform = request()->has('platform') ? request()->input('platform') : 'www';
-
-        LightLogs::create(new AccountPlatform($platform, request()->server('HTTP_USER_AGENT'), $ip))
+        LightLogs::create(new AccountPlatform($sp794f3f->platform, request()->server('HTTP_USER_AGENT'), $ip))
                  ->queue();
 
         return $sp794f3f;

@@ -71,6 +71,7 @@ class SignupAttributionTest extends TestCase
 
         $this->assertNull($account->attribution);
         $this->assertNull($account->utm_source);
+        $this->assertSame('unknown', $account->platform);
     }
 
     private function signup(array $overrides = [])
