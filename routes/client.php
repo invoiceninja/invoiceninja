@@ -51,7 +51,6 @@ Route::get('client/payment/{contact_key}/{payment_id}', [App\Http\Controllers\Cl
 Route::get('client/ninja/trial/confirmed', [App\Http\Controllers\ClientPortal\NinjaPlanController::class, 'trialConfirmed'])
     ->name('client.trial.confirmed')
     ->middleware(['auth:contact', 'locale', 'domain_db', 'check_client_existence']);
-Route::get('client/ninja/{contact_key}/{company_key}', [App\Http\Controllers\ClientPortal\NinjaPlanController::class, 'index'])->name('client.ninja_contact_login')->middleware(['domain_db']);
 //Route::post('client/ninja/trial_confirmation', [App\Http\Controllers\ClientPortal\NinjaPlanController::class, 'trial_confirmation'])->name('client.trial.response')->middleware(['domain_db']);
 
 Route::group(['middleware' => ['auth:contact', 'locale', 'domain_db','check_client_existence'], 'prefix' => 'client', 'as' => 'client.'], function () {
