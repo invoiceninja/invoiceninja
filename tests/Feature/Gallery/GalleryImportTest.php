@@ -342,11 +342,50 @@ class GalleryImportTest extends TestCase
         $this->assertTrue($added['can_undo']);
     }
 
+    public function testAnAdminCanRemoveTheProtection()
+    {
+        $result = $this->import(['ids' => ['ts2']])->json('data.0');
+
+        $this->api('post', "/api/v1/gallery/imports/{$result['import_id']}/remove-protection")->assertOk();
+
+        $this->assertFalse(GalleryImport::protects(Design::find($this->decodePrimaryKey($result['design_id']))));
+    }
+
     public function testATurnedOffGalleryRefuses()
     {
         config(['ninja.gallery.enabled' => false]);
 
         $this->import(['ids' => ['ts2']])->assertStatus(503)->assertJson(['code' => 'disabled']);
+    }
+
+    public function testAPreviewRendersWithoutSavingAnything()
+    {
+        $designs = Design::count();
+
+        $html = $this->api('post', '/api/v1/gallery/preview?html=true', ['id' => 'ts2'])->assertOk()->getContent();
+        $this->assertStringContainsString('<table', $html);
+
+        $this->api('post', '/api/v1/gallery/preview', ['id' => 'ts2'])->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $design = ['name' => 'Mine', 'design' => ['includes' => '', 'header' => '', 'body' => '<div class="mine">$client.name</div>', 'footer' => '']];
+        $this->assertStringContainsString('class="mine"', $this->api('post', '/api/v1/gallery/preview?html=true', ['data' => $design])->assertOk()->getContent());
+
+        $this->assertSame($designs, Design::count());
+        $this->assertSame(0, GalleryImport::where('company_id', $this->company->id)->count());
+    }
+
+    public function testAnEmailStylePreviewIsTheStyledEmail()
+    {
+        $html = $this->api('post', '/api/v1/gallery/preview', ['id' => 'em4'])->assertOk()->json('html');
+
+        $this->assertStringContainsString('<div class="wrap">', $html);
+        $this->assertStringNotContainsString('$body', $html);
+    }
+
+    public function testAPreviewFollowsTheRulesToo()
+    {
+        $this->api('post', '/api/v1/gallery/preview', ['id' => 'bad1'])->assertStatus(422)->assertJson(['code' => 'invalid_content']);
+        $this->api('post', '/api/v1/gallery/preview', ['id' => 'pt1'])->assertOk()->assertJson(['url' => null]);
     }
 
     private function import(array $data)

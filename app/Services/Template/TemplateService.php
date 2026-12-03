@@ -303,7 +303,8 @@ class TemplateService
 
         $this->parseNinjaBlocks()
              ->parseGlobalStacks()
-             ->parseVariables();
+             ->parseVariables()
+             ->applyGalleryUrlRule();
 
         return $this;
     }

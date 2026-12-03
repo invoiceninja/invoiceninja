@@ -13,6 +13,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Gallery\ImportGalleryRequest;
+use App\Http\Requests\Gallery\PreviewGalleryRequest;
 use App\Http\Requests\Gallery\ShowGalleryRequest;
 use App\Http\Requests\Gallery\UpdateGalleryImportRequest;
 use App\Models\GalleryImport;
@@ -22,7 +23,11 @@ use App\Services\Gallery\GalleryImporter;
 use App\Services\Gallery\GallerySettings;
 use App\Services\Gallery\GalleryUndo;
 use App\Utils\Traits\MakesHash;
+use App\Services\Pdf\PdfMock;
+use App\Services\Template\TemplateService;
+use App\Utils\TemplateEngine;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 
 /**
  * Adding templates from the gallery at invoiceninja.org (docs/server-gallery-api.md in the
@@ -56,7 +61,7 @@ class GalleryController extends Controller
      * GET /api/v1/gallery/items?ids=ts2,em4&level=company: the gallery's items with what this
      * server knows about them, for the add dialog.
      */
-    public function items(ShowGalleryRequest $request): JsonResponse
+    public function items(ShowGalleryRequest $request): JsonResponse|Response
     {
         return $this->guard(function () use ($request) {
             $this->ensureEnabled();
@@ -87,7 +92,7 @@ class GalleryController extends Controller
     /**
      * POST /api/v1/gallery/import: by ID (several, e.g. a set) or one pasted item.
      */
-    public function import(ImportGalleryRequest $request, GalleryImporter $importer): JsonResponse
+    public function import(ImportGalleryRequest $request, GalleryImporter $importer): JsonResponse|Response
     {
         return $this->guard(function () use ($request, $importer) {
             $this->ensureEnabled();
@@ -122,9 +127,83 @@ class GalleryController extends Controller
     }
 
     /**
+     * POST /api/v1/gallery/preview: renders an item on this company's sample data without
+     * saving anything, under the gallery's URL rule. Designs and templates give a PDF (or HTML
+     * with ?html=true), an email style { html }, a portal style { url: null } for now.
+     */
+    public function preview(PreviewGalleryRequest $request, GalleryImporter $importer): JsonResponse|Response
+    {
+        return $this->guard(function () use ($request, $importer) {
+            $this->ensureEnabled();
+
+            /** @var \App\Models\User $user */
+            $user = auth()->user();
+            $company = $user->company();
+
+            if ($request->has('id')) {
+                $id = GalleryClient::itemId((string) $request->input('id'));
+                $item = $request->has('version') ? $this->gallery->version($id, (int) $request->input('version')) : $this->gallery->item($id);
+                $content = (array) ($item['content'] ?? []);
+            } else {
+                $raw = json_decode($request->getContent(), true);
+                [$item, $content] = $importer->parse(is_array($raw) && array_key_exists('data', $raw) ? $raw['data'] : $request->input('data'), $request->input('kind'));
+            }
+
+            $kind = (string) ($item['kind'] ?? '');
+            GalleryImporter::checkRules($kind, $content);
+
+            if ($kind === 'portal_style') {
+                return response()->json(['url' => null]);
+            }
+
+            if ($kind === 'email_style') {
+                $email = (new TemplateEngine('', '', '', '', 'email_template_invoice'))->withCustomStyle((string) $content['email_style_custom'])->build();
+
+                return response()->json(['html' => str_replace('$body', (string) $email['body'], (string) $email['wrapper']), 'subject' => $email['subject']]);
+            }
+
+            $entity = (string) $request->input('entity', in_array('invoice', (array) ($item['works_for'] ?? ['invoice']), true) ? 'invoice' : 'purchase_order');
+            $renderer = $kind === 'template' ? $this->previewTemplate($company, $content) : $this->previewDesign($company, $content, $entity);
+
+            if ($request->query('html') === 'true') {
+                return response($renderer->getHtml(), 200, ['Content-Type' => 'text/html; charset=utf-8']);
+            }
+
+            return response($renderer->getPdf(), 200, ['Content-Type' => 'application/pdf']);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     */
+    private function previewDesign(\App\Models\Company $company, array $content, string $entity): PdfMock
+    {
+        $design = (array) $content['design'];
+
+        if (array_key_exists('blocks', $content)) {
+            $design['blocks'] = $content['blocks'];
+        }
+
+        return (new PdfMock(['entity_type' => $entity, 'design' => $design], $company))->build()->withGalleryUrlRule();
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     */
+    private function previewTemplate(\App\Models\Company $company, array $content): TemplateService
+    {
+        $service = new TemplateService();
+        $service->gallery_url_rule = true;
+
+        return $service->setCompany($company)
+            ->setTemplate(['design' => array_merge(['includes' => '', 'header' => '', 'body' => '', 'footer' => ''], (array) $content['design'])])
+            ->mock();
+    }
+
+    /**
      * POST /api/v1/gallery/imports/{id}/undo
      */
-    public function undo(UpdateGalleryImportRequest $request, GalleryUndo $undo, string $import): JsonResponse
+    public function undo(UpdateGalleryImportRequest $request, GalleryUndo $undo, string $import): JsonResponse|Response
     {
         return $this->guard(fn () => response()->json($undo->undo($this->findImport($import))));
     }
@@ -132,9 +211,24 @@ class GalleryController extends Controller
     /**
      * POST /api/v1/gallery/imports/{id}/restore
      */
-    public function restore(UpdateGalleryImportRequest $request, GalleryUndo $undo, string $import): JsonResponse
+    public function restore(UpdateGalleryImportRequest $request, GalleryUndo $undo, string $import): JsonResponse|Response
     {
         return $this->guard(fn () => response()->json($undo->restore($this->findImport($import))));
+    }
+
+    /**
+     * POST /api/v1/gallery/imports/{id}/remove-protection: lets the copy load any URL again, like
+     * a design the admin wrote. An explicit admin action, recorded on the import.
+     */
+    public function removeProtection(UpdateGalleryImportRequest $request, string $import): JsonResponse|Response
+    {
+        return $this->guard(function () use ($import) {
+            $row = $this->findImport($import);
+            $row->url_rule_removed_at = $row->url_rule_removed_at ?? now();
+            $row->save();
+
+            return response()->json(['url_rule_removed_at' => $row->url_rule_removed_at->timestamp]);
+        });
     }
 
     /**
@@ -296,7 +390,7 @@ class GalleryController extends Controller
         }
     }
 
-    private function guard(callable $callback): JsonResponse
+    private function guard(callable $callback): JsonResponse|Response
     {
         try {
             return $callback();

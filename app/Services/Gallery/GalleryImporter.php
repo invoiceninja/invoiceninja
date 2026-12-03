@@ -86,7 +86,7 @@ class GalleryImporter
      */
     public function importData(Company $company, User $user, mixed $data, ?string $kind, array $use_for, GallerySettings $level, array $acknowledged = []): array
     {
-        [$item, $content, $source] = $this->fromData($data, $kind);
+        [$item, $content, $source] = $this->parse($data, $kind);
 
         try {
             $import = $this->add($company, $user, $item, $content, $source, $use_for, $level, null, $acknowledged);
@@ -175,7 +175,7 @@ class GalleryImporter
             throw GalleryException::selfHostedOnly();
         }
 
-        $this->checkRules($kind, $content);
+        self::checkRules($kind, $content);
 
         if (in_array($kind, ['email_style', 'portal_style'], true) && $use_for === []) {
             // An email or portal style is a setting, not a record: adding it means using it.
@@ -247,7 +247,7 @@ class GalleryImporter
      *
      * @param  array<string, mixed>  $content
      */
-    private function checkRules(string $kind, array $content): void
+    public static function checkRules(string $kind, array $content): void
     {
         if (! in_array($kind, Validator::KINDS, true)) {
             throw GalleryException::invalid('invalid_content', "That isn't a design, template, email style or portal style.");
@@ -331,9 +331,12 @@ class GalleryImporter
     }
 
     /**
+     * Pasted data as [item, content, source]: a verified gallery envelope (source gallery) or
+     * anything else (source pasted).
+     *
      * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: string}
      */
-    private function fromData(mixed $data, ?string $kind): array
+    public function parse(mixed $data, ?string $kind): array
     {
         if (is_string($data)) {
             $decoded = json_decode($data, true);

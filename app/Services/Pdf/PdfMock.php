@@ -116,6 +116,16 @@ class PdfMock
         return $this;
     }
 
+    /**
+     * Renders under the template gallery's URL rule (previews of gallery items).
+     */
+    public function withGalleryUrlRule(): self
+    {
+        $this->pdf_service->gallery_url_rule = true;
+
+        return $this;
+    }
+
     public function getPdf(): mixed
     {
 

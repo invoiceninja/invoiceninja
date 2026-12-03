@@ -270,10 +270,12 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
 
     Route::get('gallery/status', [GalleryController::class, 'status'])->name('gallery.status');
     Route::get('gallery/items', [GalleryController::class, 'items'])->name('gallery.items');
+    Route::post('gallery/preview', [GalleryController::class, 'preview'])->name('gallery.preview')->middleware('throttle:60,1');
     Route::post('gallery/import', [GalleryController::class, 'import'])->name('gallery.import')->middleware('throttle:30,1');
     Route::get('gallery/imports', [GalleryController::class, 'imports'])->name('gallery.imports');
     Route::post('gallery/imports/{import}/undo', [GalleryController::class, 'undo'])->name('gallery.undo');
     Route::post('gallery/imports/{import}/restore', [GalleryController::class, 'restore'])->name('gallery.restore');
+    Route::post('gallery/imports/{import}/remove-protection', [GalleryController::class, 'removeProtection'])->name('gallery.remove_protection');
 
     Route::resource('documents', DocumentController::class); // name = (documents. index / create / show / update / destroy / edit
     Route::get('documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
