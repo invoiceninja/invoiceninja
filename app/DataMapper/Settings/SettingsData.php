@@ -62,6 +62,8 @@ class SettingsData
 
     public float $default_task_rate = 0; // @TODO Where do we inject this?
 
+    public string $default_task_description = '';
+
     public string $payment_terms = ''; //@implemented
 
     public bool $send_reminders = true; //@TODO

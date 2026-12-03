@@ -29619,6 +29619,10 @@ components:
           type: number
           format: float
           example: 10.00
+        default_task_description:
+          description: "The description new tasks start with"
+          type: string
+          example: "Steps taken:"
         send_reminders:
           description: "Toggles whether reminders are sent"
           type: boolean
@@ -30763,6 +30767,10 @@ components:
           type: number
           format: float
           example: 10.00
+        default_task_description:
+          description: 'The description new tasks start with'
+          type: string
+          example: 'Steps taken:'
         send_reminders:
           description: 'Toggles whether reminders are sent'
           type: boolean

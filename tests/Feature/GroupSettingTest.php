@@ -95,6 +95,49 @@ class GroupSettingTest extends TestCase
         $this->assertFalse($this->client->getSetting('auto_archive_invoice'));
     }
 
+    public function testGroupDefaultTaskDescriptionCascadesToClient(): void
+    {
+        $company_settings = $this->company->settings;
+        $company_settings->default_task_description = 'COMPANY_TASK_DESCRIPTION';
+        $this->company->settings = $company_settings;
+        $this->company->save();
+
+        $this->client->group_settings_id = null;
+        $this->client->save();
+        $this->client->refresh();
+
+        $this->assertSame('COMPANY_TASK_DESCRIPTION', $this->client->getSetting('default_task_description'));
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/group_settings', [
+            'name' => 'Task Description Group',
+            'settings' => [
+                'currency_id' => '1',
+                'default_task_description' => 'GROUP_TASK_DESCRIPTION',
+            ],
+        ]);
+
+        $response->assertStatus(200);
+
+        $this->assertSame('GROUP_TASK_DESCRIPTION', $response->json('data.settings.default_task_description'));
+
+        $this->client->group_settings_id = $this->decodePrimaryKey($response->json('data.id'));
+        $this->client->save();
+        $this->client->refresh();
+
+        $this->assertSame('GROUP_TASK_DESCRIPTION', $this->client->getSetting('default_task_description'));
+
+        $client_settings = $this->client->settings;
+        $client_settings->default_task_description = 'CLIENT_TASK_DESCRIPTION';
+        $this->client->settings = $client_settings;
+        $this->client->save();
+        $this->client->refresh();
+
+        $this->assertSame('CLIENT_TASK_DESCRIPTION', $this->client->getSetting('default_task_description'));
+    }
+
     public function testCreateBlankGroupSetting()
     {
         $response = $this->withHeaders([

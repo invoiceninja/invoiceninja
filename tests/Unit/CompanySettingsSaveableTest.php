@@ -102,6 +102,16 @@ class CompanySettingsSaveableTest extends TestCase
         $this->assertSame('$number', $filtered->purchase_order_filename_pattern);
         $this->assertTrue($filtered->filename_slug);
     }
+  
+    public function testFreePlanKeepsDefaultTaskDescription(): void
+    {
+        $settings = CompanySettings::defaults();
+        $settings->default_task_description = 'Steps taken:';
+
+        $filtered = $this->filterSaver($settings);
+
+        $this->assertSame('Steps taken:', $filtered->default_task_description);
+    }
 
     private function filterSaver($settings)
     {
