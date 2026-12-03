@@ -440,6 +440,74 @@ class TemplateTest extends TestCase
         $this->assertSame($invoice_invitation->id, $invitation->id);
     }
 
+    public function testMoneyIsFormattedInTheDocumentsLanguageNotTheServerDefault()
+    {
+        $default = \Locale::getDefault();
+        \Locale::setDefault('en_US_POSIX'); // the Docker image's default
+
+        try {
+            // No client in the data: the company's language.
+            $this->assertStringContainsString('Total: $31,323.95', $this->moneyTemplate()->build([])->getHtml());
+
+            // One client's records: that client's language (German groups with dots).
+            $settings = $this->client->settings;
+            $settings->language_id = '3';
+            $this->client->settings = $settings;
+            $this->client->save();
+
+            $html = $this->moneyTemplate()->build(['invoices' => collect([$this->invoice->fresh()])])->getHtml();
+            $this->assertStringContainsString('Total: 31.323,95', $html);
+            // Only format_currency changes: dates keep their existing format.
+            $this->assertStringContainsString('Date: Jan 2, 2026', $html);
+        } finally {
+            \Locale::setDefault($default);
+        }
+    }
+
+    public function testMoneyInAnInvoiceDesignsNinjaBlockUsesTheClientsLanguage()
+    {
+        $default = \Locale::getDefault();
+        \Locale::setDefault('en_US_POSIX');
+
+        try {
+            $settings = $this->client->settings;
+            $settings->language_id = '3'; // German
+            $this->client->settings = $settings;
+            $this->client->save();
+
+            $design = $this->moneyTemplate()->template;
+            $design->is_template = false;
+            $design->save();
+
+            $invoice = $this->invoice->fresh();
+            $invoice->design_id = $design->id;
+            $invoice->save();
+
+            $ps = new \App\Services\Pdf\PdfService($invoice->invitations()->first(), 'product', [
+                'client' => $invoice->client,
+                'invoices' => [$invoice],
+            ]);
+
+            $this->assertStringContainsString('Total: 31.323,95', $ps->boot()->getHtml());
+        } finally {
+            \Locale::setDefault($default);
+        }
+    }
+
+    private function moneyTemplate(): TemplateService
+    {
+        $design = Design::find(2)->replicate();
+        $design->company_id = $this->company->id;
+        $design->user_id = $this->user->id;
+        $body = $design->design;
+        $body->body = "<ninja>Total: {{ 31323.95|format_currency('USD') }} Date: {{ '2026-01-02'|format_date('medium') }}</ninja>";
+        $design->design = $body;
+        $design->is_custom = true;
+        $design->save();
+
+        return $design->service();
+    }
+
     private function projectTemplate(): TemplateService
     {
         $design_model = Design::find(2);

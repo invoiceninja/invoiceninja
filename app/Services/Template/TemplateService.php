@@ -84,6 +84,8 @@ class TemplateService
 
     private ?object $settings = null;
 
+    private Client|Vendor|null $document_owner = null;
+
     public function __construct(public ?Design $template = null)
     {
         $this->template = $template;
@@ -111,7 +113,8 @@ class TemplateService
 
         $string_extension = new \Twig\Extension\StringLoaderExtension();
         $this->twig->addExtension($string_extension);
-        $this->twig->addExtension(new IntlExtension());
+        $intl = new IntlExtension();
+        $this->twig->addExtension($intl);
         $this->twig->addExtension(new \Twig\Extension\DebugExtension());
         $this->twig->addExtension(new MarkdownExtension());
 
@@ -138,6 +141,14 @@ class TemplateService
             return ctrans("texts.{$text_key}");
         }));
         $this->twig->addFunction($function);
+
+        // format_currency without a locale fell back to PHP's default locale, the server's
+        // (en_US_POSIX in the Docker image: "$ 31323.95", no grouping). Default it to the
+        // language of the client or vendor the document is for, else the company's.
+        $filter = new \Twig\TwigFilter('format_currency', function ($amount, string $currency, array $attrs = [], ?string $locale = null) use ($intl) {
+            return $intl->formatCurrency($amount, $currency, $attrs, $locale ?? $this->documentLocale());
+        });
+        $this->twig->addFilter($filter);
 
         $filter = new \Twig\TwigFilter('sum', \Closure::fromCallable(function (?array $array, ?string $column) {
             if (!is_array($array)) {
@@ -334,6 +345,7 @@ class TemplateService
      */
     public function processData($data): self
     {
+        $this->document_owner = $this->resolveDocumentOwner($data);
         $this->data = $this->preProcessDataBlocks($data);
 
         return $this;
@@ -563,6 +575,56 @@ class TemplateService
 
         })->toArray();
 
+    }
+
+    /**
+     * The client or vendor every record in $data belongs to, when there is exactly one (a
+     * statement, a client's invoices, a purchase order). Null for mixed or company-wide data.
+     */
+    private function resolveDocumentOwner($data): Client|Vendor|null
+    {
+        $owners = [];
+
+        foreach ($data as $value) {
+            $records = $value instanceof \Illuminate\Support\Collection ? $value->all() : (is_array($value) ? $value : [$value]);
+
+            foreach ($records as $record) {
+                $key = match (true) {
+                    $record instanceof Client => 'client:' . $record->id,
+                    $record instanceof PurchaseOrder => 'vendor:' . $record->vendor_id, // a drop-ship client doesn't make it theirs
+                    $record instanceof Vendor => 'vendor:' . $record->id,
+                    ! $record instanceof \Illuminate\Database\Eloquent\Model => null,
+                    isset($record->getAttributes()['client_id']) => 'client:' . $record->getAttributes()['client_id'],
+                    isset($record->getAttributes()['vendor_id']) => 'vendor:' . $record->getAttributes()['vendor_id'],
+                    default => null,
+                };
+
+                if ($key) {
+                    $owners[$key] = $record;
+                }
+
+                if (count($owners) > 1) {
+                    return null;
+                }
+            }
+        }
+
+        $record = reset($owners);
+
+        return match (true) {
+            ! $record => null,
+            $record instanceof Client, $record instanceof Vendor => $record,
+            ! $record instanceof PurchaseOrder && isset($record->getAttributes()['client_id']) => $record->client, // @phpstan-ignore-line
+            default => $record->vendor, // @phpstan-ignore-line
+        };
+    }
+
+    /**
+     * The language format_currency uses when a template doesn't pass one.
+     */
+    private function documentLocale(): string
+    {
+        return $this->document_owner?->locale() ?? $this->company?->locale() ?? 'en';
     }
 
     /**
