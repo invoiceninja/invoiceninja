@@ -126,6 +126,16 @@ class AssistantControllerTest extends TestCase
         $this->assertTrue($response->json('data.0.assistant.available'));
         $this->assertNull($response->json('data.0.assistant.consented_version'));
         $this->assertSame(AssistantTools::hash(true), $response->json('data.0.assistant.tools_hash'));
+        $this->assertSame(AssistantTools::hash(false), $response->json('data.0.assistant.tools_hash_read'));
+    }
+
+    public function testAReadsOnlyConversationIsOfferedNoChanges()
+    {
+        $this->assertSame(
+            array_column(AssistantTools::definitions(false), 'name'),
+            AssistantTools::namesFor(AssistantTools::hash(false)),
+        );
+        $this->assertNotContains('create_invoice', AssistantTools::namesFor(AssistantTools::hash(false)));
     }
 
     public function testUnavailableReasonsInOrder()

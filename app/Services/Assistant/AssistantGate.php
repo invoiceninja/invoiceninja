@@ -45,6 +45,10 @@ class AssistantGate
             'consent_version' => (int) config('assistant.consent_version'),
             'consented_version' => self::consentedVersion($company_user),
             'tools_hash' => AssistantTools::hash(self::offersWrites()),
+            // The reads-only set, for an app that makes no changes: it pins
+            // this one instead, so the model is never offered a change the
+            // app would refuse.
+            'tools_hash_read' => AssistantTools::hash(false),
         ];
     }
 

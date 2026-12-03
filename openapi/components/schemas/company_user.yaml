@@ -17,7 +17,7 @@
           type: object
           readOnly: true
         assistant:
-          description: 'Whether the in-app AI assistant is available to the user in this company: available, the first reason it is not (reason), the consent text version required (consent_version), the version the user agreed to (consented_version) and the tool set offered (tools_hash). Returned on login and refresh only'
+          description: 'Whether the in-app AI assistant is available to the user in this company: available, the first reason it is not (reason), the consent text version required (consent_version), the version the user agreed to (consented_version), the tool set offered (tools_hash) and its reads-only subset (tools_hash_read). Returned on login and refresh only'
           type: object
           readOnly: true
         is_owner:
