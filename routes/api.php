@@ -34,6 +34,7 @@ use App\Http\Controllers\CompanyUserController;
 use App\Http\Controllers\ConnectedAccountController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EInvoiceController;
 use App\Http\Controllers\EInvoicePeppolController;
@@ -266,6 +267,13 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::resource('designs', DesignController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('designs/bulk', [DesignController::class, 'bulk'])->name('designs.bulk');
     Route::post('designs/set/default', [DesignController::class, 'default'])->name('designs.default');
+
+    Route::get('gallery/status', [GalleryController::class, 'status'])->name('gallery.status');
+    Route::get('gallery/items', [GalleryController::class, 'items'])->name('gallery.items');
+    Route::post('gallery/import', [GalleryController::class, 'import'])->name('gallery.import')->middleware('throttle:30,1');
+    Route::get('gallery/imports', [GalleryController::class, 'imports'])->name('gallery.imports');
+    Route::post('gallery/imports/{import}/undo', [GalleryController::class, 'undo'])->name('gallery.undo');
+    Route::post('gallery/imports/{import}/restore', [GalleryController::class, 'restore'])->name('gallery.restore');
 
     Route::resource('documents', DocumentController::class); // name = (documents. index / create / show / update / destroy / edit
     Route::get('documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
