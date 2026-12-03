@@ -144,9 +144,10 @@ class AnthropicResponse implements UpstreamResponse
         }
 
         $this->closed = true;
+        // The handle is freed with the object; curl_close() has done nothing
+        // since PHP 8.0 and is deprecated in 8.5.
         curl_multi_remove_handle($this->multi, $this->handle);
         curl_multi_close($this->multi);
-        curl_close($this->handle);
     }
 
     public function __destruct()
