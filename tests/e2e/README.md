@@ -99,6 +99,11 @@ without persistent contact authentication in both database modes. They also cove
 protected navigation, preservation of a different existing login, unsigned/tampered
 links with key login on/off, mismatched clients and deleted payments. The local
 `payment_link` control uses the model's existing `MakesHash` helper.
+Two additional receipt cases map a real database-2 tenant to a separate local
+portal host and use the existing domain middleware to select its database.
+They require rejection on the wrong tenant host and preserve an existing
+database-1 login across tenant domains despite matching contact IDs. The isolated
+tenant fixture removes its payment alongside its other records after the case.
 
 Set `PORTAL_SECURITY_DEBUG=1` to retain the temporary request/error logs and
 captured test OTPs for a failed run; the runner prints the directory. Remove that

@@ -162,7 +162,11 @@ class BrowserPay implements MethodInterface, LivewireMethodInterface
             'payment_method' => $gateway_response->payment_method,
             'payment_type' => PaymentType::parseCardType(strtolower($payment_method->card->brand)),
             'amount' => $this->stripe->convertFromStripeAmount($gateway_response->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent->latest_charge ?? $payment_intent->charges->data[0]->id,
+            'transaction_reference' => array_values(array_filter([
+                data_get($payment_intent, 'latest_charge'),
+                data_get($payment_intent, 'charges.data.0.id'),
+                $payment_intent->id,
+            ])),
             'gateway_type_id' => GatewayType::APPLE_PAY,
         ];
 

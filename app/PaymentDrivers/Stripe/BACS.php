@@ -149,7 +149,11 @@ class BACS implements LivewireMethodInterface
             'payment_method' => $payment_intent['id'],
             'payment_type' => PaymentType::BACS,
             'amount' => $this->stripe->convertFromStripeAmount($payment_intent->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent['id'],
+            'transaction_reference' => array_values(array_filter([
+                $payment_intent->id,
+                data_get($payment_intent, 'latest_charge'),
+                data_get($payment_intent, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::BACS,
         ];
 

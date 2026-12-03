@@ -89,8 +89,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
 
     public $stripe_connect_auth = [];
 
-    public bool $payment_intent_fallback = false;
-
     public static $methods = [
         GatewayType::CREDIT_CARD => CreditCard::class,
         GatewayType::BANK_TRANSFER => ACH::class,
@@ -498,31 +496,13 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
 
     public function verifyPaymentIntent(
         mixed $payment_intent_id,
-        array $allowed_statuses = ['succeeded'],
-        ?object $gateway_response = null
+        array $allowed_statuses = ['succeeded']
     ): PaymentIntent {
-        $this->payment_intent_fallback = false;
-
         if (! is_string($payment_intent_id) || $payment_intent_id === '') {
             throw new PaymentFailed('Payment could not be verified.', 400);
         }
 
-        $used_fallback = false;
-
-        try {
-            $payment_intent = $this->getPaymentIntent($payment_intent_id);
-        } catch (ApiErrorException $exception) {
-            if (! $gateway_response
-                || (! $exception instanceof \Stripe\Exception\ApiConnectionException
-                    && ! $exception instanceof \Stripe\Exception\RateLimitException
-                    && ! ($exception->getHttpStatus() >= 500 && $exception->getHttpStatus() < 600))) {
-                throw $exception;
-            }
-
-            // Availability fallback: this payload comes from the browser, not a server verification.
-            $payment_intent = PaymentIntent::constructFrom((array) $gateway_response);
-            $used_fallback = true;
-        }
+        $payment_intent = $this->getPaymentIntent($payment_intent_id);
 
         $currency = $this->client->currency();
 
@@ -534,16 +514,13 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
 
         if (! $payment_intent
             || data_get($payment_intent, 'id') !== $payment_intent_id
-            || ((! $used_fallback || isset($payment_intent->metadata->payment_hash))
-                && ($payment_intent->metadata->payment_hash ?? null) !== $this->payment_hash->hash)
+            || ($payment_intent->metadata->payment_hash ?? null) !== $this->payment_hash->hash
             || ! in_array(data_get($payment_intent, 'status'), $allowed_statuses, true)
             || data_get($payment_intent, 'currency') !== strtolower($currency->code)
             || ! is_numeric(data_get($payment_intent, 'amount'))
             || ! \App\Utils\BcMath::equal($payment_intent->amount, $expected_amount)) {
             throw new PaymentFailed('Payment could not be verified.', 400);
         }
-
-        $this->payment_intent_fallback = $used_fallback;
 
         return $payment_intent;
     }

@@ -363,7 +363,14 @@ class InvitationController extends Controller
 
         return app(PaymentController::class)->showPayment($payment);
     }
-
+    
+    /**
+     * payInvoice
+     *
+     * @param  Request $request
+     * @param  string $invitation_key
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\View\View
+     */
     public function payInvoice(Request $request, string $invitation_key)
     {
         $invitation = InvoiceInvitation::withTrashed()

@@ -166,7 +166,11 @@ class Charge
         $data = [
             'gateway_type_id' => $cgt->gateway_type_id,
             'payment_type' => $this->transformPaymentTypeToConstant($payment_method_type),
-            'transaction_reference' => $response->latest_charge ?? $response->charges->data[0]->id,
+            'transaction_reference' => array_values(array_filter([
+                data_get($response, 'latest_charge'),
+                data_get($response, 'charges.data.0.id'),
+                $response->id,
+            ])),
             'amount' => $amount,
         ];
 

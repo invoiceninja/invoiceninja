@@ -123,8 +123,7 @@ class CreditCard implements LivewireMethodInterface
         try {
             $state['payment_intent'] = $this->stripe->verifyPaymentIntent(
                 data_get($gateway_response, 'id'),
-                ['succeeded'],
-                is_object($gateway_response) ? $gateway_response : null
+                ['succeeded']
             );
         } catch (PaymentFailed $exception) {
             return $this->processUnsuccessfulPayment(is_object($gateway_response) ? $gateway_response : (object) []);
@@ -132,11 +131,6 @@ class CreditCard implements LivewireMethodInterface
 
         $state['server_response'] = $state['payment_intent'];
         $state['customer'] = data_get($state['payment_intent'], 'customer');
-        $state['payment_intent_fallback'] = $this->stripe->payment_intent_fallback;
-
-        if ($this->stripe->payment_intent_fallback) {
-            $state['store_card'] = false;
-        }
 
         $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
         $this->stripe->payment_hash->save();
@@ -150,13 +144,9 @@ class CreditCard implements LivewireMethodInterface
 
     public function processSuccessfulPayment()
     {
-        if (! $this->stripe->payment_intent_fallback) {
-            UpdateCustomer::dispatch($this->stripe->company_gateway->company->company_key, $this->stripe->company_gateway->id, $this->stripe->client->id);
-        }
+        UpdateCustomer::dispatch($this->stripe->company_gateway->company->company_key, $this->stripe->company_gateway->id, $this->stripe->client->id);
 
-        $stripe_method = $this->stripe->payment_intent_fallback
-            ? null
-            : $this->stripe->getStripePaymentMethod($this->stripe->payment_hash->data->server_response->payment_method);
+        $stripe_method = $this->stripe->getStripePaymentMethod($this->stripe->payment_hash->data->server_response->payment_method);
 
         $data = [
             'payment_method' => data_get($this->stripe->payment_hash->data, 'server_response.payment_method'),

@@ -245,6 +245,51 @@ test.describe('Portal security', () => {
             });
         }
 
+        test('a signed receipt uses database 2 selected by domain middleware without granting login', async ({ api, page, context, security }) => {
+            const source = await scenario(api, security, { password_required: true });
+            const tenant = security.control<{ key: string; company_key: string }>('tenant_document', { key: source.key });
+            try {
+                const url = security.control<string>('tenant_payment_link', { key: source.key, tenant_key: tenant.key });
+                security.multiDb(true);
+                const wrong_domain = new URL(url);
+                wrong_domain.hostname = '127.0.0.1';
+                expect((await page.goto(wrong_domain.toString()))?.status()).toBe(404);
+                expect((await page.goto(url))?.status()).toBe(200);
+                await expect(page).toHaveURL(url);
+                await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Payment');
+                await page.reload();
+                await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Payment');
+                expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+                const protected_response = await page.request.get(new URL('/client/payments', url).toString(), { maxRedirects: 0 });
+                expect(protected_response.status()).toBe(302);
+            } finally {
+                security.multiDb(false);
+                security.control('remove_tenant_document', { key: source.key, tenant_key: tenant.key });
+            }
+        });
+
+        test('receipt access on another tenant domain preserves the original login despite a contact ID collision', async ({ api, page, context, security }) => {
+            const source = await scenario(api, security, { password_required: true });
+            const tenant = security.control<{ key: string; company_key: string }>('tenant_document', { key: source.key });
+            try {
+                const url = security.control<string>('tenant_payment_link', { key: source.key, tenant_key: tenant.key });
+                await page.goto(`/client/invoices/${source.invoice.id}?mode=fullscreen`);
+                await logIn(page, source.client);
+                await expect(page).toHaveURL(new RegExp(`/client/invoices/${source.invoice.id}`));
+                await context.clearCookies({ name: /^remember_contact_/ });
+                security.multiDb(true);
+                expect((await page.goto(url))?.status()).toBe(200);
+                await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Payment');
+                expect((await page.goto(`/client/invoices/${source.invoice.id}`))?.status()).toBe(200);
+                const protected_response = await page.request.get(new URL('/client/payments', url).toString(), { maxRedirects: 0 });
+                expect(protected_response.status()).toBe(302);
+                expect((await page.goto(`/client/invoices/${source.invoice.id}`))?.status()).toBe(200);
+            } finally {
+                security.multiDb(false);
+                security.control('remove_tenant_document', { key: source.key, tenant_key: tenant.key });
+            }
+        });
+
         for (const key_login_enabled of [false, true]) {
             test(`unsigned or modified receipts cannot authenticate (key login=${key_login_enabled})`, async ({ api, page, context, security }) => {
                 await security.settings({ enable_portal_key_login: key_login_enabled });

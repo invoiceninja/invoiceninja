@@ -54,20 +54,10 @@ class Klarna implements LivewireMethodInterface
 
     public function paymentResponse($request)
     {
-        $gateway_response = (object) [
-            'id' => $request->input('payment_intent'),
-            'status' => $request->input('redirect_status') === 'pending'
-                ? 'processing'
-                : $request->input('redirect_status'),
-            'amount' => data_get($this->stripe->payment_hash->data, 'stripe_amount'),
-            'currency' => strtolower($this->stripe->client->currency()->code),
-        ];
-
         try {
             $payment_intent = $this->stripe->verifyPaymentIntent(
                 $request->input('payment_intent'),
-                ['succeeded', 'processing'],
-                $gateway_response
+                ['succeeded', 'processing']
             );
         } catch (PaymentFailed $exception) {
             return $this->processUnsuccessfulPayment();
@@ -75,14 +65,13 @@ class Klarna implements LivewireMethodInterface
 
         $this->stripe->payment_hash->withData('stripe_amount', $payment_intent->amount);
 
-        if ($this->stripe->payment_intent_fallback) {
-            $this->stripe->payment_hash->withData('payment_intent_fallback', true);
-        }
-
-        return $this->processSuccessfulPayment($payment_intent->id);
+        return $this->processSuccessfulPayment($payment_intent->id, [
+            data_get($payment_intent, 'latest_charge'),
+            data_get($payment_intent, 'charges.data.0.id'),
+        ]);
     }
 
-    public function processSuccessfulPayment(string $payment_intent)
+    public function processSuccessfulPayment(string $payment_intent, array $transaction_references = [])
     {
         $this->stripe->init();
 
@@ -97,7 +86,7 @@ class Klarna implements LivewireMethodInterface
             'payment_method' => $payment_intent,
             'payment_type' => PaymentType::KLARNA,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->stripe_amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent,
+            'transaction_reference' => array_values(array_filter(array_merge([$payment_intent], $transaction_references))),
             'gateway_type_id' => GatewayType::KLARNA,
         ];
 
