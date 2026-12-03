@@ -54,21 +54,28 @@ class SignupAttributionEndpointTest extends TestCase
     {
         $email = $this->email();
 
-        $this->postJson($this->signupUrl(), $this->payload($email, [
-            'attribution' => [
-                'utm_source'   => 'facebook',
-                'utm_medium'   => 'cpc',
-                'utm_campaign' => 'january_launch',
-            ],
-        ]))->assertSuccessful();
+        $this->withHeaders(['CF-IPCountry' => 'US', 'CF-Connecting-IP' => '203.0.113.9', 'X-React' => 'true'])
+            ->postJson($this->signupUrl(), $this->payload($email, [
+                'attribution' => [
+                    'utm_source'   => 'facebook',
+                    'utm_medium'   => 'cpc',
+                    'utm_campaign' => 'january_launch',
+                ],
+            ]))->assertSuccessful();
 
         $account = User::query()->where('email', $email)->firstOrFail()->account;
 
         $this->assertSame([
-            'utm_source'   => 'facebook',
-            'utm_medium'   => 'cpc',
-            'utm_campaign' => 'january_launch',
-        ], $account->attribution);
+            'utm_source'     => 'facebook',
+            'utm_medium'     => 'cpc',
+            'utm_campaign'   => 'january_launch',
+            'country'        => 'US',
+            'consent_region' => '0',
+            'ip'             => '203.0.113.9',
+            'signup_method'  => 'email',
+        ], array_diff_key($account->attribution, array_flip(['ga_client_id', 'ga_client_id_generated'])));
+        $this->assertMatchesRegularExpression('/^\d{9}\.\d{10}$/', $account->attribution['ga_client_id']);
+        $this->assertSame('react', $account->platform);
 
         $this->assertSame('facebook', $account->utm_source);
         $this->assertSame('cpc', $account->utm_medium);
@@ -79,7 +86,7 @@ class SignupAttributionEndpointTest extends TestCase
     {
         $email = $this->email();
 
-        $this->postJson($this->signupUrl(), $this->payload($email, [
+        $this->withHeader('CF-IPCountry', 'US')->postJson($this->signupUrl(), $this->payload($email, [
             'attribution' => [
                 'utm_source' => 'facebook',
                 'fbclid'     => 'abc123',
@@ -98,6 +105,32 @@ class SignupAttributionEndpointTest extends TestCase
             '/^fb\.1\.\d{13}\.abc123$/',
             $account->attribution['fbc']
         );
+        $this->assertArrayNotHasKey('ref', $account->attribution);
+    }
+
+    public function testClickIdsNeedConsentInTheEu(): void
+    {
+        $attribution = ['utm_source' => 'google', 'lp' => '/lp/ads/', 'gclid' => 'def456', 'fbclid' => 'abc123', 'obref' => 'ob-1'];
+
+        $email = $this->email();
+        $this->withHeader('CF-IPCountry', 'DE')
+            ->postJson($this->signupUrl(), $this->payload($email, ['attribution' => $attribution]))
+            ->assertSuccessful();
+        $account = User::query()->where('email', $email)->firstOrFail()->account;
+
+        $this->assertSame('google', $account->attribution['utm_source']);
+        $this->assertSame('/lp/ads/', $account->attribution['lp']);
+        $this->assertSame('1', $account->attribution['consent_region']);
+        $this->assertEmpty(array_intersect_key($account->attribution, array_flip(['gclid', 'fbclid', 'fbc', 'obref'])));
+
+        $email = $this->email();
+        $this->withHeader('CF-IPCountry', 'DE')
+            ->postJson($this->signupUrl(), $this->payload($email, ['attribution' => $attribution + ['ad_consent' => '1']]))
+            ->assertSuccessful();
+        $account = User::query()->where('email', $email)->firstOrFail()->account;
+
+        $this->assertSame('def456', $account->attribution['gclid']);
+        $this->assertSame('ob-1', $account->attribution['obref']);
     }
 
     public function testOversizedAttributionDoesNotBlockSignup(): void
@@ -106,7 +139,7 @@ class SignupAttributionEndpointTest extends TestCase
 
         $attribution = ['utm_source' => str_repeat('a', 501)];
 
-        for ($i = 0; $i < 25; $i++) {
+        for ($i = 0; $i < 35; $i++) {
             $attribution['utm_key'.$i] = 'value';
         }
 
@@ -116,7 +149,7 @@ class SignupAttributionEndpointTest extends TestCase
 
         $account = User::query()->where('email', $email)->firstOrFail()->account;
 
-        $this->assertCount(20, $account->attribution);
+        $this->assertCount(30, array_filter(array_keys($account->attribution), fn ($key) => str_starts_with($key, 'utm_key')));
         $this->assertArrayNotHasKey('utm_source', $account->attribution);
     }
 
@@ -163,7 +196,7 @@ class SignupAttributionEndpointTest extends TestCase
         $google->shouldReceive('harvestSubField')->andReturn(Str::random(20));
         $google->shouldReceive('harvestName')->andReturn('Attribution Test');
 
-        $this->withHeader('User-Agent', 'Mozilla/5.0')
+        $this->withHeaders(['User-Agent' => 'Mozilla/5.0', 'CF-IPCountry' => 'US'])
             ->postJson('/api/v1/oauth_login?provider=google&id_token=token&create=true', [
                 'attribution' => ['gclid' => 'def456', 'rc' => 'friend'],
             ])
@@ -171,7 +204,11 @@ class SignupAttributionEndpointTest extends TestCase
 
         $account = User::query()->where('email', $email)->firstOrFail()->account;
 
-        $this->assertSame(['gclid' => 'def456'], $account->attribution);
+        $this->assertSame('def456', $account->attribution['gclid']);
+        $this->assertSame('google', $account->attribution['signup_method']);
+        $this->assertArrayNotHasKey('rc', $account->attribution);
+        $this->assertSame('friend', $account->referral_code);
+        $this->assertSame('unknown', $account->platform);
         $this->assertSame('Mozilla/5.0', $account->user_agent);
     }
 

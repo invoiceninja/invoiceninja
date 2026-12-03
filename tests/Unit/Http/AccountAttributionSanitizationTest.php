@@ -13,6 +13,7 @@
 namespace Tests\Unit\Http;
 
 use App\Http\Requests\Account\CreateAccountRequest;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class AccountAttributionSanitizationTest extends TestCase
@@ -91,15 +92,15 @@ class AccountAttributionSanitizationTest extends TestCase
         );
     }
 
-    public function testMoreThanTwentyKeysAreCapped(): void
+    public function testMoreThanThirtyKeysAreCapped(): void
     {
         $keys = [];
 
-        for ($i = 0; $i < 25; $i++) {
+        for ($i = 0; $i < 35; $i++) {
             $keys['utm_key'.$i] = 'value';
         }
 
-        $this->assertCount(20, CreateAccountRequest::sanitizeAttribution($keys));
+        $this->assertCount(30, CreateAccountRequest::sanitizeAttribution($keys));
     }
 
     public function testValueLongerThanFiveHundredCharactersIsDropped(): void
@@ -137,5 +138,69 @@ class AccountAttributionSanitizationTest extends TestCase
             ['gclid' => 'abc'],
             CreateAccountRequest::sanitizeAttribution(['utm_campaign' => "x\xFF", 'gclid' => 'abc'])
         );
+    }
+
+    public function testSignupAttributionAddsServerFields(): void
+    {
+        $this->request(['HTTP_CF_IPCOUNTRY' => 'us', 'HTTP_CF_CONNECTING_IP' => '203.0.113.9']);
+
+        $attribution = CreateAccountRequest::signupAttribution(['gclid' => 'abc', 'ga_client_id' => '123.456', 'ga_session_id' => '789'], 'apple');
+
+        $this->assertSame([
+            'gclid'          => 'abc',
+            'ga_client_id'   => '123.456',
+            'ga_session_id'  => '789',
+            'country'        => 'US',
+            'consent_region' => '0',
+            'ip'             => '203.0.113.9',
+            'signup_method'  => 'apple',
+        ], $attribution);
+    }
+
+    public function testClickIdsAreDroppedWithoutConsentInTheEuOrAnUnknownCountry(): void
+    {
+        $tags = ['utm_source' => 'google', 'lp' => '/lp/', 'gclid' => 'a', 'gbraid' => 'b', 'wbraid' => 'c', 'fbclid' => 'd', 'fbc' => 'e', 'fbp' => 'f', 'twclid' => 'g', 'oppref' => 'h', 'obref' => 'i'];
+
+        foreach (['CH', 'GB', 'NO', 'FR', 'XX', null] as $country) {
+            $this->request($country ? ['HTTP_CF_IPCOUNTRY' => $country] : []);
+
+            $attribution = CreateAccountRequest::signupAttribution($tags, 'email');
+
+            $this->assertSame(['utm_source', 'lp'], array_keys(array_intersect_key($attribution, $tags)), (string) $country);
+            $this->assertSame('1', $attribution['consent_region']);
+            $this->assertSame('1', $attribution['ga_client_id_generated']);
+        }
+
+        $attribution = CreateAccountRequest::signupAttribution($tags + ['ad_consent' => '1'], 'email');
+        $this->assertSame($tags, array_intersect_key($attribution, $tags));
+    }
+
+    public function testPlatformFallsBackFromBodyToHeadersToUnknown(): void
+    {
+        $this->request(['HTTP_X_CLIENT_PLATFORM' => 'ios', 'HTTP_X_REACT' => 'true'], ['platform' => 'flutter']);
+        $this->assertSame('flutter', CreateAccountRequest::resolvePlatform());
+
+        $this->request(['HTTP_X_CLIENT_PLATFORM' => 'ios', 'HTTP_X_REACT' => 'true']);
+        $this->assertSame('ios', CreateAccountRequest::resolvePlatform());
+
+        $this->request(['HTTP_X_REACT' => 'true']);
+        $this->assertSame('react', CreateAccountRequest::resolvePlatform());
+
+        $this->request();
+        $this->assertSame('unknown', CreateAccountRequest::resolvePlatform());
+    }
+
+    public function testReferralCodeIsReadFromTheBodyOrTheAttribution(): void
+    {
+        $this->request([], ['attribution' => ['rc' => 'friend']]);
+        $this->assertSame('friend', CreateAccountRequest::referralCode());
+
+        $this->request([], ['rc' => ['nested']]);
+        $this->assertNull(CreateAccountRequest::referralCode());
+    }
+
+    private function request(array $server = [], array $body = []): void
+    {
+        $this->app->instance('request', Request::create('/api/v1/signup', 'POST', $body, [], [], $server));
     }
 }

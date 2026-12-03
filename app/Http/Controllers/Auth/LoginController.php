@@ -537,8 +537,15 @@ class LoginController extends BaseController
             'oauth_user_id' => $user->id,
             'oauth_provider_id' => $provider,
             'user_agent' => request()->server('HTTP_USER_AGENT'),
-            'attribution' => CreateAccountRequest::sanitizeAttribution(request()->input('attribution')),
+            'platform' => CreateAccountRequest::resolvePlatform(),
+            'attribution' => CreateAccountRequest::signupAttribution(request()->input('attribution'), $provider),
         ];
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         MultiDB::setDefaultDatabase();
 
@@ -814,7 +821,14 @@ class LoginController extends BaseController
         MultiDB::setDefaultDatabase();
 
         $new_account['user_agent'] = request()->server('HTTP_USER_AGENT');
-        $new_account['attribution'] = CreateAccountRequest::sanitizeAttribution(request()->input('attribution'));
+        $new_account['platform'] = CreateAccountRequest::resolvePlatform();
+        $new_account['attribution'] = CreateAccountRequest::signupAttribution(request()->input('attribution'), $new_account['oauth_provider_id']);
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         $account = (new CreateAccount($new_account, request()->getClientIp()))->handle();
         if (!$account instanceof Account) {

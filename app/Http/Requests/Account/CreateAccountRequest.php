@@ -33,6 +33,27 @@ class CreateAccountRequest extends Request
         'oppref',
         'obref',
         'lp',
+        'ad_consent',
+        'ga_client_id',
+        'ga_session_id',
+    ];
+
+    private const CONSENT_KEYS = [
+        'gclid',
+        'gbraid',
+        'wbraid',
+        'fbclid',
+        'fbc',
+        'fbp',
+        'twclid',
+        'oppref',
+        'obref',
+    ];
+
+    private const CONSENT_COUNTRIES = [
+        'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
+        'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+        'IS', 'LI', 'NO', 'GB', 'CH',
     ];
 
     private const MAX_ATTRIBUTION_LENGTH = 500;
@@ -294,7 +315,70 @@ class CreateAccountRequest extends Request
             $attribution[$key] = $item;
         }
 
-        return array_slice($attribution, 0, 20, true) ?: null;
+        return array_slice($attribution, 0, 30, true) ?: null;
+    }
+
+    public static function signupAttribution(mixed $value, string $signupMethod): array
+    {
+        $attribution = self::sanitizeAttribution($value) ?? [];
+
+        $country = strtoupper((string) request()->header('CF-IPCountry'));
+        // An unknown country (no header, XX, or T1 for Tor) counts as a consent region.
+        $consentRegion = in_array($country, [...self::CONSENT_COUNTRIES, '', 'XX', 'T1'], true);
+
+        if ($consentRegion && ($attribution['ad_consent'] ?? null) !== '1') {
+            $attribution = array_diff_key($attribution, array_flip(self::CONSENT_KEYS));
+        }
+
+        if (blank($attribution['ga_client_id'] ?? null)) {
+            $attribution['ga_client_id'] = random_int(100000000, 999999999).'.'.time();
+            $attribution['ga_client_id_generated'] = '1';
+        }
+
+        if ($country !== '') {
+            $attribution['country'] = $country;
+        }
+
+        $attribution['consent_region'] = '0';
+
+        if ($consentRegion) {
+            $attribution['consent_region'] = '1';
+        }
+
+        $attribution['ip'] = request()->header('CF-Connecting-IP', request()->ip());
+        $attribution['signup_method'] = $signupMethod;
+
+        return $attribution;
+    }
+
+    public static function resolvePlatform(): string
+    {
+        $platform = request()->input('platform');
+
+        if (! $platform) {
+            $platform = request()->header('X-CLIENT-PLATFORM');
+        }
+
+        if (! $platform && request()->hasHeader('X-React')) {
+            $platform = 'react';
+        }
+
+        if (! $platform || ! is_string($platform)) {
+            return 'unknown';
+        }
+
+        return mb_substr($platform, 0, 128);
+    }
+
+    public static function referralCode(): ?string
+    {
+        $rc = request()->input('rc', request()->input('attribution.rc'));
+
+        if (! is_string($rc) || $rc === '') {
+            return null;
+        }
+
+        return $rc;
     }
 
     public function prepareForValidation()
@@ -306,7 +390,8 @@ class CreateAccountRequest extends Request
 
         $input['user_agent'] = request()->server('HTTP_USER_AGENT');
 
-        $input['attribution'] = self::sanitizeAttribution($input['attribution'] ?? null);
+        $input['attribution'] = self::signupAttribution($input['attribution'] ?? null, 'email');
+        $input['platform'] = self::resolvePlatform();
 
         // The deployed web app still posts the five utm fields; clamp them so a
         // value the visitor doesn't control can neither 422 nor hit the column.
