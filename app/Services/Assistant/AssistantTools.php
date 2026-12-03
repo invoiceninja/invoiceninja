@@ -26,12 +26,66 @@ class AssistantTools
 
     /**
      * The tool definitions sent to the model, in a fixed order so their hash
-     * is stable.
+     * is stable: the curated set, less any tool newer than the client.
+     *
+     * A tool may carry a `min_client_version` (config `assistant.tools`): a
+     * client older than that can not map its calls, so it is never offered
+     * the tool, and the hash it pins is of the set it can use. A client that
+     * sends no version is taken for the oldest and gets only the tools with
+     * no minimum.
+     *
+     * @param  bool $include_writes
+     * @param  string|null $client_version The request's X-CLIENT-VERSION, or null.
+     * @return array<int, array<string, mixed>>
+     */
+    public static function definitions(bool $include_writes = true, ?string $client_version = null): array
+    {
+        return array_values(array_filter(
+            self::curated($include_writes),
+            fn (array $tool) => self::supports($tool['name'], $client_version),
+        ));
+    }
+
+    /**
+     * The X-CLIENT-VERSION of the current request, or null when it sent none.
+     */
+    public static function clientVersion(): ?string
+    {
+        $version = request()->header('X-CLIENT-VERSION');
+
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /**
+     * Whether [$name] is one of the curated read tools, whatever a client's
+     * version.
+     */
+    public static function isReadTool(string $name): bool
+    {
+        return in_array($name, array_column(self::curated(false), 'name'), true);
+    }
+
+    /**
+     * Whether a client of [$client_version] may be offered [$name].
+     */
+    private static function supports(string $name, ?string $client_version): bool
+    {
+        $minimum = config("assistant.tools.{$name}.min_client_version");
+
+        if (! is_string($minimum) || $minimum === '') {
+            return true;
+        }
+
+        return $client_version !== null && version_compare($client_version, $minimum, '>=');
+    }
+
+    /**
+     * Every curated tool, whatever a client's version.
      *
      * @param  bool $include_writes
      * @return array<int, array<string, mixed>>
      */
-    public static function definitions(bool $include_writes = true): array
+    private static function curated(bool $include_writes): array
     {
         $tools = [
             self::tool('find_invoices', 'Search invoices. Use for any question about invoices: what is overdue, unpaid or paid, what a client owes, invoices in a date range. Returns up to 25 rows per page and meta.total. Status: draft = not yet sent; unpaid = sent with a balance (includes partially paid); overdue = past due with a balance; paid; cancelled. Numbers can carry a prefix (INV-): if `number` matches nothing, retry once with `search`. Example: {"status": "overdue", "sort": "balance_desc"}.', [
@@ -118,26 +172,32 @@ class AssistantTools
 
     /**
      * Identifies a tool set: a conversation keeps the set it started with.
+     * The set is the one a client of [$client_version] is offered, so
+     * `/refresh` (AssistantGate::availability) and `/assistant/messages`
+     * hash the same tools for the same client.
      *
      * @param  bool $include_writes
+     * @param  string|null $client_version
      * @return string
      */
-    public static function hash(bool $include_writes = true): string
+    public static function hash(bool $include_writes = true, ?string $client_version = null): string
     {
-        return substr(hash('sha256', json_encode(self::definitions($include_writes))), 0, 16);
+        return substr(hash('sha256', json_encode(self::definitions($include_writes, $client_version))), 0, 16);
     }
 
     /**
-     * The tool names of the set with this hash, or null for an unknown hash.
+     * The tool names of the set with this hash for a client of
+     * [$client_version], or null for an unknown hash.
      *
      * @param  string $hash
+     * @param  string|null $client_version
      * @return array<int, string>|null
      */
-    public static function namesFor(string $hash): ?array
+    public static function namesFor(string $hash, ?string $client_version = null): ?array
     {
         foreach ([true, false] as $include_writes) {
-            if (hash_equals(self::hash($include_writes), $hash)) {
-                return array_column(self::definitions($include_writes), 'name');
+            if (hash_equals(self::hash($include_writes, $client_version), $hash)) {
+                return array_column(self::definitions($include_writes, $client_version), 'name');
             }
         }
 

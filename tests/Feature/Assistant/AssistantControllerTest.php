@@ -19,9 +19,14 @@ use App\Services\Assistant\AssistantGate;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantTools;
 use App\Utils\Traits\MakesHash;
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -73,6 +78,8 @@ class AssistantControllerTest extends TestCase
     {
         DB::table('assistant_settings')->delete();
         Cache::forget('assistant:switches');
+        RateLimiter::clear('assistant:'.$this->account->key);
+        RateLimiter::clear('assistant:tokens:'.$this->account->key);
 
         parent::tearDown();
     }
@@ -277,7 +284,12 @@ class AssistantControllerTest extends TestCase
 
         $raw = '{"tools_hash":"'.AssistantTools::hash(true).'","messages":['
             .'{"role":"user","content":[{"type":"text","text":"q"}]},'
-            .'{"role":"assistant","content":[{"type":"thinking","thinking":"","signature":"sig"},{"type":"tool_use","id":"tu_1","name":"get_aging_totals","input":{}}]},'
+            .'{"role":"assistant","content":['
+            .'{"type":"thinking","thinking":"","signature":"sig"},'
+            .'{"type":"redacted_thinking","data":"EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB5URj"},'
+            .'{"type":"fallback","from":{"model":"claude-opus-5-5"},"to":{"model":"claude-opus-5"},"extra":{"empty_list":[],"empty_object":{},"zero":0.0}},'
+            .'{"type":"text","text":"Checking 💶 «totals» </p>\\u00e9"},'
+            .'{"type":"tool_use","id":"tu_1","name":"get_aging_totals","input":{}}]},'
             .'{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_1","content":"{}"}]}]}';
 
         $this->withHeaders($this->headers())
@@ -286,8 +298,16 @@ class AssistantControllerTest extends TestCase
             ->streamedContent();
 
         $sent = $this->upstream->sent[0];
-        $this->assertStringContainsString('"input":{}', $sent);
-        $this->assertStringContainsString('"signature":"sig"', $sent);
+
+        // Every block, thinking, redacted_thinking and fallback included,
+        // goes upstream exactly as the model produced it: compared decoded
+        // to objects, so a `{}` turned `[]` (or a lost field) fails.
+        $sent_messages = json_decode($sent)->messages;
+        $this->assertEquals(json_decode($raw)->messages, $sent_messages);
+        $this->assertInstanceOf(\stdClass::class, $sent_messages[1]->content[4]->input);
+        $this->assertInstanceOf(\stdClass::class, $sent_messages[1]->content[2]->extra->empty_object);
+        $this->assertSame([], $sent_messages[1]->content[2]->extra->empty_list);
+        $this->assertSame(['thinking', 'redacted_thinking', 'fallback', 'text', 'tool_use'], array_column($sent_messages[1]->content, 'type'));
 
         $body = json_decode($sent, true);
         $this->assertSame('claude-opus-5-5', $body['model']);
@@ -605,5 +625,390 @@ class AssistantControllerTest extends TestCase
             $this->assertTrue($tool['strict']);
             $this->assertFalse($tool['input_schema']['additionalProperties']);
         }
+    }
+
+    /**
+     * Collects the context of every `assistant turn` log line.
+     */
+    private function turnLog(): \ArrayObject
+    {
+        $lines = new \ArrayObject();
+
+        Log::listen(function (MessageLogged $log) use ($lines) {
+            if ($log->message === 'assistant turn') {
+                $lines[] = $log->context;
+            }
+        });
+
+        return $lines;
+    }
+
+    private function userStreamKey(): string
+    {
+        return "assistant:user:{$this->company->company_key}:{$this->user->id}";
+    }
+
+    public function testEveryRefusalWritesTheTurnLogLine()
+    {
+        $this->fakeUpstream();
+        $lines = $this->turnLog();
+        $headers = $this->headers(['X-CLIENT-VERSION' => '5.2.0', 'X-CLIENT-PLATFORM' => 'ios', 'X-Assistant-Session' => 'install-b']);
+        $send = fn () => $this->withHeaders($headers)->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        // 403, at the gate.
+        $send()->assertStatus(403);
+        $this->consent();
+
+        // 413, before anything is counted.
+        config(['assistant.max_input_tokens' => 1]);
+        $send()->assertStatus(413);
+        config(['assistant.max_input_tokens' => 150000]);
+
+        // 409, another install's stream holds the user's slot.
+        $key = $this->userStreamKey();
+        $lock = Cache::lock($key, 60);
+        $this->assertTrue($lock->get());
+        Cache::put("{$key}:session", 'install-a', 60);
+        Cache::put("{$key}:beat", time(), 30);
+
+        try {
+            $send()->assertStatus(409);
+        } finally {
+            $lock->release();
+            Cache::forget("{$key}:beat");
+        }
+
+        // 503, a spend breaker tripped.
+        $hour = 'assistant:spend:h:'.now()->format('YmdH');
+        config(['assistant.global_hourly_cents' => 1]);
+        Cache::put($hour, 10000, 3700);
+
+        try {
+            $send()->assertStatus(503);
+        } finally {
+            Cache::forget($hour);
+        }
+
+        // 429, past the requests per minute.
+        config(['assistant.requests_per_minute' => 1]);
+        $send()->assertStatus(429);
+
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertSame(
+            [[403, 'consent_required'], [413, 'too_long'], [409, 'stream_in_progress'], [503, 'upstream_busy'], [429, 'rate_limited']],
+            array_map(fn (array $line) => [$line['status'], $line['error_type']], $lines->getArrayCopy()),
+        );
+
+        foreach ($lines as $line) {
+            $this->assertSame($this->account->id, $line['account_id']);
+            $this->assertSame(12, strlen($line['user']));
+            $this->assertSame('5.2.0', $line['client_version']);
+            $this->assertSame('ios', $line['client_platform']);
+        }
+
+        // Content-free: nothing of the conversation.
+        $this->assertStringNotContainsString('overdue', json_encode($lines->getArrayCopy()));
+    }
+
+    public function testTheTurnLogCarriesTimeToFirstByteAndTheCacheReadShare()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM, ['request-id' => 'req_1']]);
+        $lines = $this->turnLog();
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+
+        $this->assertCount(1, $lines);
+        $line = $lines[0];
+        $this->assertSame(200, $line['status']);
+        $this->assertNull($line['error_type']);
+        $this->assertSame('req_1', $line['request_id']);
+        $this->assertIsInt($line['ttfb_ms']);
+        $this->assertGreaterThanOrEqual(0, $line['ttfb_ms']);
+        // 4000 cache reads of 1000 + 4000 input tokens.
+        $this->assertSame(80.0, $line['cache_read_percent']);
+        $this->assertSame(1, $line['writes_proposed']);
+        $this->assertSame(0, $line['reads_proposed']);
+        $this->assertStringNotContainsString('overdue', json_encode($line));
+    }
+
+    public function testTheCacheReadShareCountsEveryKindOfInput()
+    {
+        $this->assertSame(50.0, AssistantMeter::cacheReadPercent(['input_tokens' => 100, 'cache_read_input_tokens' => 200, 'cache_creation_input_tokens' => 100]));
+        // Across a fallback's attempts.
+        $this->assertSame(25.0, AssistantMeter::cacheReadPercent(['iterations' => [
+            ['input_tokens' => 100, 'cache_read_input_tokens' => 100],
+            ['input_tokens' => 200, 'cache_read_input_tokens' => 0],
+        ]]));
+        $this->assertNull(AssistantMeter::cacheReadPercent([]));
+    }
+
+    public function testReadCallsAreMeteredPerDay()
+    {
+        $this->consent();
+        $stream = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\n"
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"find_invoices\",\"input\":{}}}\n\n"
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"tu_2\",\"name\":\"get_client\",\"input\":{}}}\n\n"
+            ."event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":20}}\n\n"
+            ."event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+        $this->fakeUpstream([200, $stream], [200, self::STREAM]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(200)->streamedContent();
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(200)->streamedContent();
+
+        $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
+        $this->assertSame(2, (int) $usage->requests);
+        $this->assertSame(2, (int) $usage->reads_proposed);
+        $this->assertSame(1, (int) $usage->writes_proposed);
+    }
+
+    public function testTheInputTokensPerMinuteAreLimited()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM], [200, self::STREAM]);
+        // Below one turn's estimate: the first turn of a minute still passes.
+        $estimate = (int) ceil(strlen(json_encode($this->conversation())) / 4);
+        config(['assistant.input_tokens_per_minute' => $estimate - 1, 'assistant.requests_per_minute' => 100]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(429)
+            ->assertJsonPath('error_type', 'rate_limited')
+            ->assertHeader('Retry-After');
+
+        $this->assertCount(1, $this->upstream->sent);
+
+        // Off at 0.
+        config(['assistant.input_tokens_per_minute' => 0]);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+    }
+
+    public function testTheRequestsPerMinuteAreLimited()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+        config(['assistant.requests_per_minute' => 1]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(429)
+            ->assertJsonPath('error_type', 'rate_limited')
+            ->assertHeader('Retry-After');
+
+        $this->assertCount(1, $this->upstream->sent);
+    }
+
+    public function testTheSpendBreakersTrip()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        $hour = 'assistant:spend:h:'.now()->format('YmdH');
+        $day = 'assistant:spend:d:'.now()->format('Ymd');
+        $send = fn () => $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        try {
+            config(['assistant.global_hourly_cents' => 1]);
+            Cache::put($hour, 10000, 3700);
+            $send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy')->assertHeader('Retry-After');
+            Cache::forget($hour);
+            config(['assistant.global_hourly_cents' => 0]);
+
+            config(['assistant.global_daily_cents' => 1]);
+            Cache::put($day, 10000, 90000);
+            $send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy');
+
+            // The cache lost the daily counter: it is rebuilt from the usage
+            // table, and still trips.
+            Cache::forget($day);
+            DB::table('assistant_usages')->insert([
+                'account_id' => $this->account->id,
+                'company_id' => $this->company->id,
+                'user_id' => $this->user->id,
+                'date' => now()->toDateString(),
+                'cost_micros' => 10000,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy');
+        } finally {
+            Cache::forget($hour);
+            Cache::forget($day);
+        }
+
+        $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testOneUserMaySpendOnlyTheirShareOfTheAllowance()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        // 10 cents a day for the account, 5 for one user.
+        config(['assistant.daily_budget_cents.pro' => 10, 'assistant.user_share' => 0.5]);
+
+        DB::table('assistant_usages')->insert([
+            'account_id' => $this->account->id,
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'date' => now()->toDateString(),
+            'cost_micros' => 50000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Half the account's allowance is left, none of this user's.
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(429)
+            ->assertJsonPath('error_type', 'budget_exhausted');
+
+        $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testTheSameInstallTakesOverItsOwnStream()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+
+        // The same install's earlier stream is live (it beats), and its lock
+        // frees within a second, as a stream that was asked to stop does.
+        $key = $this->userStreamKey();
+        $this->assertTrue(Cache::lock($key, 1)->get());
+        Cache::put("{$key}:session", 'install-a', 60);
+        Cache::put("{$key}:beat", time(), 30);
+
+        $asked_to_stop = false;
+        Event::listen(KeyWritten::class, function (KeyWritten $event) use ($key, &$asked_to_stop) {
+            if ($event->key === "{$key}:cancel") {
+                $asked_to_stop = true;
+            }
+        });
+
+        $response = $this->withHeaders($this->headers(['X-Assistant-Session' => 'install-a']))
+            ->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        $response->assertStatus(200);
+        $this->assertSame(self::STREAM, $response->streamedContent());
+        $this->assertTrue($asked_to_stop);
+        // The new stream must not stop for its own takeover.
+        $this->assertFalse(Cache::has("{$key}:cancel"));
+    }
+
+    public function testAFlaggedOrUnverifiedAccountIsRefused()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+
+        $this->account->is_flagged = true;
+        $this->account->save();
+
+        $this->assertSame('flagged', AssistantGate::unavailableReason($this->companyUser()));
+        $this->withHeaders($this->headers())->postJson('/api/v1/refresh')
+            ->assertJsonPath('data.0.assistant.available', false)
+            ->assertJsonPath('data.0.assistant.reason', 'flagged');
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'assistant_disabled');
+
+        $this->account->is_flagged = false;
+        $this->account->account_sms_verified = false;
+        $this->account->save();
+
+        $this->assertSame('unverified', AssistantGate::unavailableReason($this->companyUser()));
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'assistant_disabled');
+
+        $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testConsentIsThrottled()
+    {
+        $version = (int) config('assistant.consent_version');
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $version])->assertStatus(200);
+        }
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $version])->assertStatus(429);
+    }
+
+    public function testAToolNewerThanTheAppIsLeftOutOfItsSetAndItsHash()
+    {
+        config(['assistant.tools.get_aging_totals.min_client_version' => '5.3.0']);
+
+        $names = fn (?string $version) => array_column(AssistantTools::definitions(true, $version), 'name');
+
+        $this->assertNotContains('get_aging_totals', $names('5.2.9'));
+        $this->assertContains('get_aging_totals', $names('5.3.0'));
+        $this->assertContains('get_aging_totals', $names('5.10.0'));
+        // No version: the oldest app.
+        $this->assertSame($names('5.2.9'), $names(null));
+        $this->assertSame(AssistantTools::hash(true, null), AssistantTools::hash(true, '5.2.9'));
+        $this->assertNotSame(AssistantTools::hash(true, '5.2.9'), AssistantTools::hash(true, '5.3.0'));
+        $this->assertNotSame(AssistantTools::hash(false, '5.2.9'), AssistantTools::hash(false, '5.3.0'));
+
+        // /refresh hands each app the hashes of its own sets, the ones
+        // /assistant/messages resolves for it.
+        foreach (['5.2.0', '5.3.0'] as $version) {
+            $this->withHeaders($this->headers(['X-CLIENT-VERSION' => $version]))->postJson('/api/v1/refresh')
+                ->assertStatus(200)
+                ->assertJsonPath('data.0.assistant.tools_hash', AssistantTools::hash(true, $version))
+                ->assertJsonPath('data.0.assistant.tools_hash_read', AssistantTools::hash(false, $version));
+
+            $this->assertSame(
+                $names($version),
+                AssistantTools::namesFor(AssistantTools::hash(true, $version), $version),
+            );
+        }
+
+        // withHeaders() keeps the last X-CLIENT-VERSION: drop it.
+        $this->flushHeaders();
+        $this->withHeaders($this->headers())->postJson('/api/v1/refresh')
+            ->assertJsonPath('data.0.assistant.tools_hash', AssistantTools::hash(true, null));
+    }
+
+    public function testAnOldAppIsNotOfferedANewerToolNorMayItCallIt()
+    {
+        config(['assistant.tools.get_aging_totals.min_client_version' => '5.3.0']);
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM], [200, self::STREAM]);
+
+        $calling = fn (string $version) => [
+            'tools_hash' => AssistantTools::hash(true, $version),
+            'messages' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'How much am I owed?']]],
+                ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 'tu_1', 'name' => 'get_aging_totals', 'input' => new \stdClass()]]],
+                ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 'tu_1', 'content' => '{}']]],
+            ],
+        ];
+
+        // An old app's conversation is sent the set without the tool.
+        $this->withHeaders($this->headers(['X-CLIENT-VERSION' => '5.2.0']))
+            ->postJson('/api/v1/assistant/messages', ['tools_hash' => AssistantTools::hash(true, '5.2.0')] + $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+        $this->assertNotContains('get_aging_totals', array_column(json_decode($this->upstream->sent[0], true)['tools'], 'name'));
+
+        // A call to it is refused like a call to an unknown tool.
+        $this->withHeaders($this->headers(['X-CLIENT-VERSION' => '5.2.0']))
+            ->postJson('/api/v1/assistant/messages', $calling('5.2.0'))
+            ->assertStatus(422);
+        $this->assertCount(1, $this->upstream->sent);
+
+        // A new enough app is offered it and may call it.
+        $this->withHeaders($this->headers(['X-CLIENT-VERSION' => '5.3.0']))
+            ->postJson('/api/v1/assistant/messages', $calling('5.3.0'))
+            ->assertStatus(200)
+            ->streamedContent();
+        $this->assertContains('get_aging_totals', array_column(json_decode($this->upstream->sent[1], true)['tools'], 'name'));
     }
 }

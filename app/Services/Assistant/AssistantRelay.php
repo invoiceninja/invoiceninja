@@ -37,6 +37,11 @@ class AssistantRelay
 
     private int $writes_proposed = 0;
 
+    private int $reads_proposed = 0;
+
+    /** When the first upstream bytes went out to the client (microtime). */
+    private ?float $first_byte_at = null;
+
     private bool $completed = false;
 
     private bool $upstream_error = false;
@@ -64,7 +69,7 @@ class AssistantRelay
 
     /**
      * @param  \Closure(string): void $write
-     * @return array{usage: array<string, mixed>, model: ?string, stop_reason: ?string, writes_proposed: int, completed: bool, ended_by: string, relayed_chars: int}
+     * @return array{usage: array<string, mixed>, model: ?string, stop_reason: ?string, writes_proposed: int, reads_proposed: int, completed: bool, ended_by: string, relayed_chars: int, first_byte_at: ?float}
      */
     public function run(\Closure $write): array
     {
@@ -123,6 +128,7 @@ class AssistantRelay
                 if ($whole !== '') {
                     $this->pending = substr($this->pending, strlen($whole));
                     $write($whole);
+                    $this->first_byte_at ??= microtime(true);
                     $last_write = microtime(true);
                     $this->parse($whole);
                 }
@@ -136,9 +142,11 @@ class AssistantRelay
             'model' => $this->model,
             'stop_reason' => $this->stop_reason,
             'writes_proposed' => $this->writes_proposed,
+            'reads_proposed' => $this->reads_proposed,
             'completed' => $this->completed,
             'ended_by' => $this->completed ? 'upstream' : ($this->upstream_error ? 'upstream_error' : $ended_by),
             'relayed_chars' => $this->relayed_chars,
+            'first_byte_at' => $this->first_byte_at,
         ];
     }
 
@@ -195,8 +203,12 @@ class AssistantRelay
             case 'content_block_start':
                 $block = $event['content_block'] ?? [];
 
-                if (($block['type'] ?? null) === 'tool_use' && in_array($block['name'] ?? null, AssistantTools::WRITE_TOOLS, true)) {
-                    $this->writes_proposed++;
+                if (($block['type'] ?? null) === 'tool_use' && is_string($block['name'] ?? null)) {
+                    if (in_array($block['name'], AssistantTools::WRITE_TOOLS, true)) {
+                        $this->writes_proposed++;
+                    } elseif (AssistantTools::isReadTool($block['name'])) {
+                        $this->reads_proposed++;
+                    }
                 }
                 break;
 

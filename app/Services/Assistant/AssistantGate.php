@@ -40,17 +40,21 @@ class AssistantGate
     public static function availability(CompanyUser $company_user): array
     {
         $reason = self::unavailableReason($company_user);
+        // The hashes are of the set this app version is offered (tools with
+        // a newer min_client_version left out), the same set
+        // /assistant/messages resolves them against for the same version.
+        $client_version = AssistantTools::clientVersion();
 
         return [
             'available' => $reason === null,
             'reason' => $reason,
             'consent_version' => (int) config('assistant.consent_version'),
             'consented_version' => self::consentedVersion($company_user),
-            'tools_hash' => AssistantTools::hash(self::offersWrites()),
+            'tools_hash' => AssistantTools::hash(self::offersWrites(), $client_version),
             // The reads-only set, for an app that makes no changes: it pins
             // this one instead, so the model is never offered a change the
             // app would refuse.
-            'tools_hash_read' => AssistantTools::hash(false),
+            'tools_hash_read' => AssistantTools::hash(false, $client_version),
         ];
     }
 

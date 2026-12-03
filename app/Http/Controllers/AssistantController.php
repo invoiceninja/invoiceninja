@@ -60,54 +60,79 @@ class AssistantController extends BaseController
         /** @var \App\Models\User $user */
         $user = auth()->user();
         $company_user = $user->co_user();
+        // Time to first byte is measured from here.
+        $request_started = microtime(true);
+
+        // Every refusal writes the turn's log line too, so a refused turn is
+        // counted like a served one.
+        $refused = fn (JsonResponse $response, array $fields = []) => $this->refuseTurn($company_user, $request, $response, $fields);
 
         if ($refusal = $this->gate($company_user)) {
-            return $refusal;
+            return $refused($refusal);
         }
 
         // Objects, never arrays: `{}` must replay as `{}`.
         $body = json_decode($request->getContent());
 
         if (! $body instanceof \stdClass) {
-            return $this->refuse(422, 'invalid_request', 'The body must be a JSON object.');
+            return $refused($this->refuse(422, 'invalid_request', 'The body must be a JSON object.'));
         }
 
-        $names = AssistantTools::namesFor(is_string($body->tools_hash ?? null) ? $body->tools_hash : '');
+        // The tool sets this app version is offered: a tool newer than the
+        // app is left out, its hash is of the rest, and a call to it is
+        // refused like a call to an unknown tool.
+        $client_version = AssistantTools::clientVersion();
+        $names = AssistantTools::namesFor(is_string($body->tools_hash ?? null) ? $body->tools_hash : '', $client_version);
         $pinned_writes = $names === null ? AssistantGate::offersWrites() : in_array('create_invoice', $names, true);
 
         // Writes switched off: a conversation pinned to the write set is not
         // served it (its hash is public), nor quietly switched to the read
         // set its history may not fit. The app starts a new conversation.
         if ($pinned_writes && ! AssistantGate::offersWrites()) {
-            return response()->json([
+            return $refused(response()->json([
                 'message' => 'The assistant changed. Start a new conversation.',
                 'error_type' => 'tools_changed',
-                'tools_hash' => AssistantTools::hash(false),
-                'tools_hash_read' => AssistantTools::hash(false),
-            ], 409);
+                'tools_hash' => AssistantTools::hash(false, $client_version),
+                'tools_hash_read' => AssistantTools::hash(false, $client_version),
+            ], 409));
         }
 
-        $tools = AssistantTools::definitions($pinned_writes);
+        $tools = AssistantTools::definitions($pinned_writes, $client_version);
 
         try {
             $messages = AssistantConversation::validate($body->messages ?? null, array_column($tools, 'name'));
         } catch (\InvalidArgumentException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => ['messages' => [$e->getMessage()]]], 422);
+            return $refused(response()->json(['message' => $e->getMessage(), 'errors' => ['messages' => [$e->getMessage()]]], 422), ['error_type' => 'invalid_request']);
         }
 
         $input_tokens = (int) ceil(strlen($request->getContent()) / 4);
 
         if ($input_tokens > (int) config('assistant.max_input_tokens')) {
-            return $this->refuse(413, 'too_long', 'This conversation is too long. Start a new one.');
+            return $refused($this->refuse(413, 'too_long', 'This conversation is too long. Start a new one.'), ['input_tokens_estimate' => $input_tokens]);
         }
 
         $rate_key = 'assistant:'.$company_user->account->key;
 
         if (RateLimiter::tooManyAttempts($rate_key, (int) config('assistant.requests_per_minute'))) {
-            return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($rate_key));
+            return $refused($this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($rate_key)));
+        }
+
+        // Estimated input tokens per minute, counted as the turn is admitted.
+        // The first turn of a minute always passes (max_input_tokens bounds
+        // it), so a limit below one turn can not lock an account out.
+        $token_key = 'assistant:tokens:'.$company_user->account->key;
+        $token_limit = (int) config('assistant.input_tokens_per_minute');
+        $tokens_this_minute = $token_limit > 0 ? (int) RateLimiter::attempts($token_key) : 0;
+
+        if ($tokens_this_minute > 0 && $tokens_this_minute + $input_tokens > $token_limit) {
+            return $refused($this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($token_key)), ['input_tokens_estimate' => $input_tokens]);
         }
 
         RateLimiter::hit($rate_key, 60);
+
+        if ($token_limit > 0) {
+            RateLimiter::increment($token_key, 60, $input_tokens);
+        }
 
         $meter = new AssistantMeter($company_user);
         $reserve = AssistantMeter::estimateMicros($input_tokens);
@@ -115,7 +140,7 @@ class AssistantController extends BaseController
         $locks = $this->acquireStreamLocks($company_user, (string) $request->header('X-Assistant-Session', ''));
 
         if ($locks instanceof JsonResponse) {
-            return $locks;
+            return $refused($locks);
         }
 
         try {
@@ -123,17 +148,17 @@ class AssistantController extends BaseController
         } catch (\Throwable $e) {
             $this->releaseLocks($locks);
 
-            return $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10);
+            return $refused($this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10));
         }
 
         if ($reason !== null) {
             $this->releaseLocks($locks);
 
-            return match ($reason) {
+            return $refused(match ($reason) {
                 'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay())),
                 'busy' => $this->refuse(409, 'stream_in_progress', 'Another reply on this account is still running.', 10),
                 default => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
-            };
+            });
         }
 
         $model = (string) config('assistant.model');
@@ -143,10 +168,12 @@ class AssistantController extends BaseController
             $upstream = app(AnthropicClient::class)->send($this->upstreamBody($messages, $tools));
         } catch (\Throwable $e) {
             $this->releaseStream($meter, $reservation, $locks);
-            // The transport's own reason (a curl error), never a body.
-            $this->logTurn($company_user, $request, ['status' => 503, 'error_type' => 'upstream_unavailable', 'upstream_error' => $e->getMessage(), 'seconds' => microtime(true) - $started]);
 
-            return $this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30);
+            // The transport's own reason (a curl error), never a body.
+            return $refused(
+                $this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30),
+                ['upstream_error' => $e->getMessage(), 'seconds' => microtime(true) - $started],
+            );
         }
 
         if ($upstream->status() !== 200) {
@@ -154,23 +181,20 @@ class AssistantController extends BaseController
             $upstream->close();
             $this->releaseStream($meter, $reservation, $locks);
             [$status, $error_type, $retry_after] = $this->upstreamRefusal($upstream->status(), is_array($error) ? $error : []);
-            $this->logTurn($company_user, $request, [
-                'status' => $status,
-                'error_type' => $error_type,
+
+            return $refused($this->refuse($status, $error_type, 'The assistant could not answer.', $retry_after), [
                 'upstream_status' => $upstream->status(),
                 'upstream_error' => $error['type'] ?? null,
                 'request_id' => $upstream->header('request-id'),
                 'seconds' => microtime(true) - $started,
             ]);
-
-            return $this->refuse($status, $error_type, 'The assistant could not answer.', $retry_after);
         }
 
         $user_key = $this->userStreamKey($company_user);
         $deadline = $started + (int) config('assistant.stream_seconds');
         $request_id = $upstream->header('request-id');
 
-        return response()->stream(function () use ($upstream, $meter, $input_tokens, $reservation, $locks, $user_key, $company_user, $request, $model, $started, $deadline, $request_id) {
+        return response()->stream(function () use ($upstream, $meter, $input_tokens, $reservation, $locks, $user_key, $company_user, $request, $model, $started, $request_started, $deadline, $request_id) {
             ignore_user_abort(true);
 
             $summary = null;
@@ -226,6 +250,7 @@ class AssistantController extends BaseController
                         $summary['model'] ?? $model,
                         $summary['writes_proposed'] ?? 0,
                         AssistantMeter::cutOffMicros($summary, $model, $input_tokens),
+                        $summary['reads_proposed'] ?? 0,
                     );
                 } catch (\Throwable $e) {
                     nlog('assistant usage not recorded: '.$e->getMessage());
@@ -236,6 +261,7 @@ class AssistantController extends BaseController
 
                 $this->logTurn($company_user, $request, [
                     'status' => 200,
+                    'error_type' => null,
                     'stop_reason' => $summary['stop_reason'] ?? null,
                     'ended_by' => $summary['ended_by'] ?? 'error',
                     'model' => $summary['model'] ?? null,
@@ -243,7 +269,12 @@ class AssistantController extends BaseController
                     'input_tokens' => $summary['usage']['input_tokens'] ?? null,
                     'cache_read_tokens' => $summary['usage']['cache_read_input_tokens'] ?? null,
                     'output_tokens' => $summary['usage']['output_tokens'] ?? null,
+                    'cache_read_percent' => AssistantMeter::cacheReadPercent($summary['usage'] ?? []),
                     'writes_proposed' => $summary['writes_proposed'] ?? 0,
+                    'reads_proposed' => $summary['reads_proposed'] ?? 0,
+                    // From the request's start to the first upstream bytes
+                    // relayed; null when nothing was.
+                    'ttfb_ms' => isset($summary['first_byte_at']) ? (int) round(($summary['first_byte_at'] - $request_started) * 1000) : null,
                     'request_id' => $request_id,
                     'seconds' => microtime(true) - $started,
                 ]);
@@ -669,6 +700,22 @@ class AssistantController extends BaseController
             $status,
             $retry_after === null ? [] : ['Retry-After' => (string) max(1, $retry_after)],
         );
+    }
+
+    /**
+     * Logs a refused turn (the same line a served one writes, with its
+     * status and `error_type`) and returns the refusal.
+     *
+     * @param  array<string, mixed> $fields More figures for the line; may name the `error_type` of a refusal that carries none.
+     */
+    private function refuseTurn(CompanyUser $company_user, Request $request, JsonResponse $response, array $fields = []): JsonResponse
+    {
+        $this->logTurn($company_user, $request, array_merge([
+            'status' => $response->getStatusCode(),
+            'error_type' => $response->getData(true)['error_type'] ?? null,
+        ], $fields));
+
+        return $response;
     }
 
     /**

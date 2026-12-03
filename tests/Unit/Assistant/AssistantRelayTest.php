@@ -200,5 +200,28 @@ class AssistantRelayTest extends TestCase
         $this->assertSame(['input_tokens' => 7, 'output_tokens' => 42], $summary['usage']);
         $this->assertSame('tool_use', $summary['stop_reason']);
         $this->assertSame(1, $summary['writes_proposed']);
+        $this->assertSame(1, $summary['reads_proposed']);
+        $this->assertIsFloat($summary['first_byte_at']);
+    }
+
+    public function testCountsReadCallsAndNotesWhenTheFirstBytesWentOut()
+    {
+        $stream = "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"name\":\"find_clients\"}}\n\n"
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"name\":\"get_aging_totals\"}}\n\n"
+            // Not a curated tool: neither a read nor a write.
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"name\":\"delete_everything\"}}\n\n"
+            ."event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+
+        $before = microtime(true);
+        [, $summary] = $this->relay($this->upstream(0.2, $stream), 10);
+
+        $this->assertSame(2, $summary['reads_proposed']);
+        $this->assertSame(0, $summary['writes_proposed']);
+        // The quiet start is part of the time to the first byte.
+        $this->assertGreaterThanOrEqual($before + 0.2, $summary['first_byte_at']);
+
+        // Nothing relayed, no first byte.
+        [, $summary] = $this->relay($this->upstream(60, 'never'), 0.1);
+        $this->assertNull($summary['first_byte_at']);
     }
 }

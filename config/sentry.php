@@ -35,6 +35,13 @@ return [
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send-default-pii
     'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
 
+    // The AI assistant's requests carry users' conversations: their bodies
+    // and breadcrumb data never reach Sentry, and their transactions are not
+    // sent (App\Services\Assistant\AssistantSentryScrubber). Callables as
+    // [class, method] arrays, so `config:cache` can still serialize this file.
+    'before_send' => [App\Services\Assistant\AssistantSentryScrubber::class, 'beforeSend'],
+    'before_send_transaction' => [App\Services\Assistant\AssistantSentryScrubber::class, 'beforeSendTransaction'],
+
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore-exceptions
     // 'ignore_exceptions' => [],
 

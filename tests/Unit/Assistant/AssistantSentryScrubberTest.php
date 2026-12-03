@@ -1,0 +1,118 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ *
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ *
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+namespace Tests\Unit\Assistant;
+
+use App\Services\Assistant\AssistantSentryScrubber;
+use Illuminate\Http\Request;
+use Sentry\Breadcrumb;
+use Sentry\Event;
+use Sentry\Options;
+use Tests\TestCase;
+
+/**
+ * App\Services\Assistant\AssistantSentryScrubber
+ */
+class AssistantSentryScrubberTest extends TestCase
+{
+    private const SECRET = 'Which invoices does Acme owe?';
+
+    private function event(string $url): Event
+    {
+        $event = Event::createEvent();
+        $event->setRequest([
+            'url' => $url,
+            'method' => 'POST',
+            'data' => ['messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => self::SECRET]]]]],
+        ]);
+        $event->setBreadcrumb([
+            new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_DEFAULT, 'log', 'assistant turn', ['body' => self::SECRET], 1.5),
+        ]);
+
+        return $event;
+    }
+
+    public function testDropsTheBodyAndBreadcrumbDataOfAnAssistantRequest()
+    {
+        $event = AssistantSentryScrubber::beforeSend($this->event('https://invoicing.co/api/v1/assistant/messages'));
+
+        $this->assertArrayNotHasKey('data', $event->getRequest());
+        $this->assertSame('https://invoicing.co/api/v1/assistant/messages', $event->getRequest()['url']);
+        $this->assertSame('POST', $event->getRequest()['method']);
+
+        $crumb = $event->getBreadcrumbs()[0];
+        $this->assertSame([], $crumb->getMetadata());
+        $this->assertSame('assistant turn', $crumb->getMessage());
+        $this->assertSame('log', $crumb->getCategory());
+        $this->assertSame(1.5, $crumb->getTimestamp());
+
+        $this->assertStringNotContainsString(self::SECRET, print_r($event, true));
+    }
+
+    public function testLeavesEveryOtherRouteUntouched()
+    {
+        $original = $this->event('https://invoicing.co/api/v1/invoices');
+        $event = AssistantSentryScrubber::beforeSend($original);
+
+        $this->assertSame($original, $event);
+        $this->assertSame(self::SECRET, $event->getRequest()['data']['messages'][0]['content'][0]['text']);
+        $this->assertSame(['body' => self::SECRET], $event->getBreadcrumbs()[0]->getMetadata());
+
+        // A path that only mentions the assistant elsewhere.
+        $event = AssistantSentryScrubber::beforeSend($this->event('https://invoicing.co/api/v1/invoices?q=/api/v1/assistant/'));
+        $this->assertArrayHasKey('data', $event->getRequest());
+    }
+
+    public function testFallsBackToTheRequestBeingHandled()
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => self::SECRET]);
+        $this->app->instance('request', Request::create('/api/v1/assistant/messages', 'POST'));
+
+        $this->assertArrayNotHasKey('data', AssistantSentryScrubber::beforeSend($event)->getRequest());
+
+        $event->setRequest(['data' => self::SECRET]);
+        $this->app->instance('request', Request::create('/api/v1/clients', 'POST'));
+
+        $this->assertArrayHasKey('data', AssistantSentryScrubber::beforeSend($event)->getRequest());
+    }
+
+    public function testDropsAnAssistantTransaction()
+    {
+        $transaction = Event::createTransaction();
+        $transaction->setRequest(['url' => 'https://invoicing.co/api/v1/assistant/messages']);
+        $this->assertNull(AssistantSentryScrubber::beforeSendTransaction($transaction));
+
+        $other = Event::createTransaction();
+        $other->setRequest(['url' => 'https://invoicing.co/api/v1/invoices']);
+        $this->assertSame($other, AssistantSentryScrubber::beforeSendTransaction($other));
+    }
+
+    public function testIsTheSentryClientsBeforeSend()
+    {
+        $this->assertSame([AssistantSentryScrubber::class, 'beforeSend'], config('sentry.before_send'));
+        $this->assertSame([AssistantSentryScrubber::class, 'beforeSendTransaction'], config('sentry.before_send_transaction'));
+
+        // The options the SDK builds from the config accept them and run them.
+        $options = new Options([
+            'before_send' => config('sentry.before_send'),
+            'before_send_transaction' => config('sentry.before_send_transaction'),
+        ]);
+
+        $event = ($options->getBeforeSendCallback())($this->event('https://invoicing.co/api/v1/assistant/messages'), null);
+        $this->assertArrayNotHasKey('data', $event->getRequest());
+        $this->assertNull(($options->getBeforeSendTransactionCallback())(
+            Event::createTransaction()->setRequest(['url' => 'https://invoicing.co/api/v1/assistant/consent']),
+            null,
+        ));
+    }
+}

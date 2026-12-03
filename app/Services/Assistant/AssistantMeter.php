@@ -159,9 +159,11 @@ class AssistantMeter
      * @param  array<string, mixed> $usage The final `usage` of the turn.
      * @param  string $model The model the turn was sent to.
      * @param  int $writes_proposed Write tool calls the model made.
+     * @param  int $minimum_micros The least the turn costs (cutOffMicros()).
+     * @param  int $reads_proposed Read tool calls the model made.
      * @return int The turn's cost in micro dollars.
      */
-    public function record(array $usage, string $model, int $writes_proposed, int $minimum_micros = 0): int
+    public function record(array $usage, string $model, int $writes_proposed, int $minimum_micros = 0, int $reads_proposed = 0): int
     {
         // A turn cut short reports little of its output; it costs at least
         // its estimate, so stopping a turn early is never a way around the
@@ -182,6 +184,7 @@ class AssistantMeter
             'cache_write_tokens' => $tokens['cache_write'],
             'cost_micros' => $cost,
             'writes_proposed' => $writes_proposed,
+            'reads_proposed' => $reads_proposed,
             'created_at' => $now,
             'updated_at' => $now,
         ]], ['account_id', 'company_id', 'user_id', 'date'], [
@@ -192,6 +195,7 @@ class AssistantMeter
             'cache_write_tokens' => DB::raw('cache_write_tokens + '.$tokens['cache_write']),
             'cost_micros' => DB::raw('cost_micros + '.$cost),
             'writes_proposed' => DB::raw('writes_proposed + '.$writes_proposed),
+            'reads_proposed' => DB::raw('reads_proposed + '.$reads_proposed),
             'updated_at' => $now,
         ]);
 
@@ -243,6 +247,22 @@ class AssistantMeter
         }
 
         return (int) ceil($cost);
+    }
+
+    /**
+     * The share of a turn's input read from the cache, in percent (one
+     * decimal): cache reads over all input (uncached, cache reads and cache
+     * writes), across its attempts. Null when it reported no input.
+     *
+     * @param  array<string, mixed> $usage
+     * @return float|null
+     */
+    public static function cacheReadPercent(array $usage): ?float
+    {
+        $tokens = self::tokens($usage);
+        $input = $tokens['input'] + $tokens['cache_read'] + $tokens['cache_write'];
+
+        return $input > 0 ? round($tokens['cache_read'] * 100 / $input, 1) : null;
     }
 
     /**

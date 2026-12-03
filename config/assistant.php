@@ -34,6 +34,13 @@ return [
     // Off, the model is offered only the read tools (the read-only beta).
     'offer_writes' => (bool) env('ASSISTANT_OFFER_WRITES', false),
 
+    // Per curated tool (AssistantTools), keyed by name:
+    // `min_client_version` is the first app version that can run it. An
+    // older app (or one that sends no X-CLIENT-VERSION) is not offered the
+    // tool, and its tools_hash is of the set without it. For example:
+    // 'find_expenses' => ['min_client_version' => '5.2.0'].
+    'tools' => [],
+
     // The consent text the clients show. Raise it with a client release that
     // carries the new text: a user agrees again before the next message.
     'consent_version' => 1,
@@ -59,6 +66,11 @@ return [
     // Requests per minute per account, and the global hourly / daily spend in
     // US cents after which every new turn is refused (0 = no limit).
     'requests_per_minute' => 20,
+    // Estimated input tokens per minute per account (the whole conversation
+    // is resent each turn, so a tool loop on a long one adds up fast): about
+    // three turns at max_input_tokens. The first turn of a minute always
+    // passes, max_input_tokens bounding it. 0 = no limit.
+    'input_tokens_per_minute' => 500000,
     'global_hourly_cents' => (int) env('ASSISTANT_GLOBAL_HOURLY_CENTS', 0),
     'global_daily_cents' => (int) env('ASSISTANT_GLOBAL_DAILY_CENTS', 0),
 
