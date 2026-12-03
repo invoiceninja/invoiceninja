@@ -1,8 +1,0 @@
-{
-  "kind": "email_style",
-  "content": {
-    "email_style_custom": "<table><tr><td><img src=\"$company.logo_url\" alt=\"$company.name\"></td></tr><tr><td>$body</td></tr></table>"
-  },
-  "errors": [],
-  "flags": []
-}

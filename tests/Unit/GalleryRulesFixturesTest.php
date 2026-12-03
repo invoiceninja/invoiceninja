@@ -19,30 +19,25 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The gallery's shared fixture corpus (packages/gallery-rules/fixtures): every file's exact
- * error and flag codes. invoiceninja.org runs the same files, so the rules can't drift.
+ * The gallery's shared fixture corpus (packages/gallery-rules/fixtures.json): every fixture's exact
+ * error and flag codes. invoiceninja.org runs the same file, so the rules can't drift.
  */
 class GalleryRulesFixturesTest extends TestCase
 {
     public static function fixtures(): array
     {
-        $fixtures = [];
+        $corpus = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/packages/gallery-rules/fixtures.json'), true, flags: JSON_THROW_ON_ERROR);
 
-        foreach ((array) glob(dirname(__DIR__, 2) . '/packages/gallery-rules/fixtures/*.json') as $file) {
-            $fixtures[basename((string) $file, '.json')] = [(string) $file];
-        }
-
-        return $fixtures;
+        return array_map(fn (array $fixture) => [$fixture], $corpus);
     }
 
     #[DataProvider('fixtures')]
-    public function testFixture(string $file): void
+    public function testFixture(array $fixture): void
     {
-        $fixture = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
         $result = Validator::validate($fixture['kind'], $fixture['content']);
 
-        $this->assertSame($fixture['errors'], $result->codes(Finding::ERROR), basename($file) . ' errors');
-        $this->assertSame($fixture['flags'], $result->codes(Finding::FLAG), basename($file) . ' flags');
+        $this->assertSame($fixture['errors'], $result->codes(Finding::ERROR), 'errors');
+        $this->assertSame($fixture['flags'], $result->codes(Finding::FLAG), 'flags');
     }
 
     public function testCraftedTwigCanNotMakeTheRulesSlow(): void

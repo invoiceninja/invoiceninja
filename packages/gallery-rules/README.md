@@ -11,4 +11,4 @@ $result->flags();    // for moderation
 InvoiceNinja\GalleryRules\ContentHash::of($content);  // "sha256:…", to verify a pasted envelope
 ```
 
-`fixtures/` is the executable spec: each file is `{kind, content, errors, flags}` with the exact sorted error and flag codes. Any rule change updates the fixtures first, then both codebases (the URL rule contract in PLAN.md section 4). Lives in `user-portal/packages/` until it is extracted for the server (question 33).
+`fixtures.json` is the executable spec: each named fixture is `{kind, content, errors, flags}` with the exact sorted error and flag codes. Any rule change updates the fixtures first, then both codebases (the URL rule contract in PLAN.md section 4). Lives in `user-portal/packages/` until it is extracted for the server (question 33).
