@@ -1,0 +1,8 @@
+{
+  "kind": "email_style",
+  "content": {
+    "email_style_custom": "<html><body style=\"background:#f4f4f4\"><div class=\"wrap\">$body</div><img src=\"$company.logo\"></body></html>"
+  },
+  "errors": [],
+  "flags": []
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>@\\69 mport \"https://evil.example/x.css\";</style>",
+      "header": "",
+      "body": "",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "remote_url"
+  ],
+  "flags": []
+}

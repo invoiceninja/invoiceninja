@@ -1,0 +1,19 @@
+{
+  "kind": "template",
+  "content": {
+    "design": {
+      "includes": "<style>table{width:100%}</style>",
+      "header": "",
+      "body": "{{ \"<img src='https://evil.example/p'>\"|raw }}",
+      "footer": ""
+    },
+    "entities": "client"
+  },
+  "errors": [
+    "remote_url",
+    "twig_url"
+  ],
+  "flags": [
+    "twig_raw"
+  ]
+}

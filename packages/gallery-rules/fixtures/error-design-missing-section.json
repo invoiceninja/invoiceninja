@@ -1,0 +1,14 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "",
+      "header": "",
+      "body": ""
+    }
+  },
+  "errors": [
+    "missing_field"
+  ],
+  "flags": []
+}

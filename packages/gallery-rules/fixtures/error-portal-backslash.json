@@ -1,0 +1,12 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": ".x{content:\"\\2022\"}"
+  },
+  "errors": [
+    "css_backslash"
+  ],
+  "flags": [
+    "css_content_string"
+  ]
+}

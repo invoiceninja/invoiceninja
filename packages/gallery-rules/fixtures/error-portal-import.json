@@ -1,0 +1,11 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": "@import url(https://evil.example/x.css);"
+  },
+  "errors": [
+    "css_import",
+    "remote_url"
+  ],
+  "flags": []
+}

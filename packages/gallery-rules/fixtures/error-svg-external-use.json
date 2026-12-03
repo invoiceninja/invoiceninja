@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<svg><use href=\"https://evil.example/s.svg#x\"/></svg>",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "remote_url"
+  ],
+  "flags": []
+}

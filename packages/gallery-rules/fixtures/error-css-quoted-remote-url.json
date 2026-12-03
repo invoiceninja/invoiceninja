@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{background:url(\"https://evil.example/b.png\")}</style>",
+      "header": "",
+      "body": "",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "remote_url"
+  ],
+  "flags": []
+}

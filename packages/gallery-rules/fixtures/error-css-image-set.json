@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{background:image-set(\"a.png\" 1x)}</style>",
+      "header": "",
+      "body": "",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "css_image_set"
+  ],
+  "flags": []
+}

@@ -1,0 +1,23 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<div></div>",
+      "footer": ""
+    },
+    "blocks": [
+      {
+        "type": "logo",
+        "src": "$company.logo"
+      },
+      {
+        "type": "text",
+        "value": "Thanks!"
+      }
+    ]
+  },
+  "errors": [],
+  "flags": []
+}

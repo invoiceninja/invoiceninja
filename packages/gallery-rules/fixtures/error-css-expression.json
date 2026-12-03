@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{width:expression(alert(1))}</style>",
+      "header": "",
+      "body": "",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "css_expression"
+  ],
+  "flags": []
+}

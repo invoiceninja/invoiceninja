@@ -1,0 +1,10 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": "</style><script>alert(1)</script>"
+  },
+  "errors": [
+    "css_markup"
+  ],
+  "flags": []
+}

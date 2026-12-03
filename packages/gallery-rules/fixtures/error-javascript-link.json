@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<a href=\" jav&#x09;ascript:alert(1)\">x</a>",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "dangerous_link"
+  ],
+  "flags": []
+}

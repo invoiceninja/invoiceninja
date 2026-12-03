@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<link rel=\"stylesheet\" href=\"https://cdn.example/x.css\">",
+      "header": "",
+      "body": "",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "remote_url"
+  ],
+  "flags": []
+}

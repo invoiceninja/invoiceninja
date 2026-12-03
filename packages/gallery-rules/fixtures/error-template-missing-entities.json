@@ -1,0 +1,15 @@
+{
+  "kind": "template",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<div></div>",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "missing_field"
+  ],
+  "flags": []
+}

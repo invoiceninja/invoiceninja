@@ -1,0 +1,15 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<base href=\"https://evil.example/\">",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "forbidden_element"
+  ],
+  "flags": []
+}

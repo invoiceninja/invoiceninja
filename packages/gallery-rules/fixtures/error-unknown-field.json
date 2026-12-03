@@ -1,0 +1,16 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<div></div>",
+      "footer": ""
+    },
+    "portal_custom_js": "alert(1)"
+  },
+  "errors": [
+    "unknown_field"
+  ],
+  "flags": []
+}

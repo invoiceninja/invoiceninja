@@ -1,0 +1,12 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": "body::after{content:\"Pay by wire to IBAN XX00\";position:fixed;z-index:99999}"
+  },
+  "errors": [],
+  "flags": [
+    "css_content_string",
+    "css_fixed_position",
+    "css_high_z_index"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": ".x{background:\\75 rl(https://evil.example/b.png)}"
+  },
+  "errors": [
+    "css_backslash",
+    "remote_url"
+  ],
+  "flags": []
+}

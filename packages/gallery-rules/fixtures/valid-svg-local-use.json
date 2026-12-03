@@ -1,0 +1,13 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<svg><defs><path id=\"p\" d=\"M0 0\"/></defs><use href=\"#p\"/></svg>",
+      "footer": ""
+    }
+  },
+  "errors": [],
+  "flags": []
+}

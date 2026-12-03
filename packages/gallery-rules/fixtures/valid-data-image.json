@@ -1,0 +1,13 @@
+{
+  "kind": "design",
+  "content": {
+    "design": {
+      "includes": "<style>body{font-family:Arial}</style>",
+      "header": "",
+      "body": "<img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"\">",
+      "footer": ""
+    }
+  },
+  "errors": [],
+  "flags": []
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "email_style",
+  "content": {
+    "email_style_custom": "<div>$body</div><img src=\"https://tracker.example/open.gif\" width=\"1\" height=\"1\">"
+  },
+  "errors": [
+    "remote_url"
+  ],
+  "flags": []
+}

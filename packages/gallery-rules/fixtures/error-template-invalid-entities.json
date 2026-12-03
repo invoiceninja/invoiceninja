@@ -1,0 +1,16 @@
+{
+  "kind": "template",
+  "content": {
+    "design": {
+      "includes": "<style>table{width:100%}</style>",
+      "header": "",
+      "body": "<div></div>",
+      "footer": ""
+    },
+    "entities": "client,user"
+  },
+  "errors": [
+    "invalid_entities"
+  ],
+  "flags": []
+}

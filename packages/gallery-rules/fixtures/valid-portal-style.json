@@ -1,0 +1,8 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": ":root{--primary:#1863dc}\n.btn-primary{background:var(--primary);border-radius:8px}\n/* comment */"
+  },
+  "errors": [],
+  "flags": []
+}

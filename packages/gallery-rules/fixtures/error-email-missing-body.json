@@ -1,0 +1,10 @@
+{
+  "kind": "email_style",
+  "content": {
+    "email_style_custom": "<html><body><div>Hello</div></body></html>"
+  },
+  "errors": [
+    "email_missing_body"
+  ],
+  "flags": []
+}

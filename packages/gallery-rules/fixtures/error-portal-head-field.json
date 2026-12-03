@@ -1,0 +1,11 @@
+{
+  "kind": "portal_style",
+  "content": {
+    "portal_custom_css": "a{color:red}",
+    "portal_custom_head": "<script></script>"
+  },
+  "errors": [
+    "unknown_field"
+  ],
+  "flags": []
+}

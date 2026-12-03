@@ -1,0 +1,14 @@
+{
+  "kind": "template",
+  "content": {
+    "design": {
+      "includes": "<style>table{width:100%}</style>",
+      "header": "",
+      "body": "<ninja>{% set invoices = invoices|filter(i => i.balance_raw > 0) %}<table>{% for invoice in invoices %}<tr><td>{{ invoice.number }}</td><td>{{ invoice.balance }}</td></tr>{% endfor %}</table></ninja>",
+      "footer": ""
+    },
+    "entities": "client"
+  },
+  "errors": [],
+  "flags": []
+}
