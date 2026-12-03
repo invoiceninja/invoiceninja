@@ -32,17 +32,21 @@ class SetInviteDb
         $guard = auth()->guard('contact');
         $contact_session = $request->session()->only([$guard->getName(), 'contact_auth_db']);
         $guard->forgetUser();
-        $verified_invitations = array_filter(
-            $request->session()->get('portal_invitation_otp_verified', []),
-            static fn ($expires_at) => $expires_at > now()->timestamp
-        );
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        $request->session()->put('portal_invitation_otp_verified', $verified_invitations);
+        // Preferences use request-only authentication and retain independent login/CSRF state.
+        $is_email_preferences = $request->routeIs('client.email_preferences', 'client.email_preferences.update');
+        if (!$is_email_preferences) {
+            $verified_invitations = array_filter(
+                $request->session()->get('portal_invitation_otp_verified', []),
+                static fn ($expires_at) => $expires_at > now()->timestamp
+            );
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put('portal_invitation_otp_verified', $verified_invitations);
+        }
 
-        $continue_request = function () use ($request, $next, $contact_session) {
+        $continue_request = function () use ($request, $next, $contact_session, $is_email_preferences) {
             // Contact IDs are valid only in the database where authentication succeeded.
-            if (($contact_session['contact_auth_db'] ?? null) === config('database.default')) {
+            if (!$is_email_preferences && ($contact_session['contact_auth_db'] ?? null) === config('database.default')) {
                 $request->session()->put($contact_session);
             }
 

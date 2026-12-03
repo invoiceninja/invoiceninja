@@ -43,6 +43,17 @@ npm run test:e2e -- tests/e2e/client-portal-security.spec.ts
 npm run test:e2e -- tests/e2e/client-portal-otp-presentation.spec.ts
 ```
 
+Concurrent test processes must use different seeded account lanes. For example,
+if another run uses the default lane, run this suite with:
+
+```sh
+PLAYWRIGHT_ACCOUNT_OFFSET=1 npm run test:e2e -- tests/e2e/client-portal-security.spec.ts tests/e2e/client-portal-otp-presentation.spec.ts
+```
+
+The offset is zero-based and requires enough seeded accounts. Per-case temporary
+cache/session directories do not isolate shared company database settings. When
+running two processes, also give them separate Playwright output/report locations.
+
 This suite starts its own loopback PHP server against the local seeded
 `db-ninja-01` database and uses the existing account-lane/API cleanup fixtures.
 It exercises the real routes, middleware, sessions, password forms and OTP UI.
@@ -61,13 +72,37 @@ or first password setup. Server time advances through the fixture file and the
 browser clock advances separately, so quota/expiry checks require no minute-long
 sleeps. Security assertions are not skipped when fixtures are unavailable.
 
+The document scenarios cover invoice, quote, credit and recurring-invoice entry
+with disabled/fresh/threshold/old/undated policies, all three password modes,
+query preservation, proof reuse/expiry, deleted targets, disabled companies,
+unsigned `silent` and signed admin inspection. The tenant-isolation scenario
+requires a distinct migrated `db-ninja-02`. It creates and removes an isolated
+account, owner, company, membership, client, contact, invoice and invitation there,
+deliberately reusing the first database's contact ID to detect accidental session
+restoration across
+databases. It never overwrites an existing contact to manufacture that collision.
+
 The presentation suite checks desktop and mobile layouts, code paste/autofill,
 validation errors and expired-link recovery, and saves screenshots in the test results.
+
+Email preference cases exercise the four client document types and purchase orders
+without creating portal authentication. They cover subscription updates, stable
+CSRF tokens, feedback, notification suppression, invalid actions, unavailable targets
+and an existing login belonging to another contact. The second-database case reuses
+a contact ID and verifies that preference access neither replaces the original
+session nor authorizes entry to the other database. Remember cookies are removed
+when testing preservation of an existing session.
 
 Set `PORTAL_SECURITY_DEBUG=1` to retain the temporary request/error logs and
 captured test OTPs for a failed run; the runner prints the directory. Remove that
 directory when finished. The harness is under `tests/Support/PortalSecurity`,
 outside the public web root, and adds no application routes.
+Its `entries.jsonl` diagnostics record policy, dates and proof counts without
+including invitation keys, signatures, addresses or OTPs. The separate outbox is
+still sensitive test data and should remain local.
+The harness also counts captured mail jobs through `mail.jsonl`, recording only
+their mailable class, so preference notification suppression can be checked without
+delivering mail.
 
 Default payment method authorization regression tests:
 

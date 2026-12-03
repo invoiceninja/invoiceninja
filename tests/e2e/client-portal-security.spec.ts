@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createPortalClient, portalContact, type PortalClient } from './client-portal-helpers';
-import { createSentInvoice, invitationKey, type PortalEntity } from './portal-entity-helpers';
+import { createSentInvoice, createSentQuote, createSentCredit, createRecurringInvoice, invitationKey, type PortalEntity } from './portal-entity-helpers';
 import { type ApiFixture, uniqueName } from './fixtures';
 import { bulkAction, getEntity } from './api-helpers';
 import { test, expect, csrfToken, submitCode, type PortalSecurity } from './portal-security-fixtures';
@@ -9,6 +9,12 @@ interface Scenario { client: PortalClient; invoice: PortalEntity; key: string; p
 const password = 'PortalSecurity123!';
 const otp_form = '[data-portal-otp]';
 const checkout_marker = 'Portal security checkout instructions';
+const document_types = [
+    { entity: 'invoice', path: 'invoices', create: createSentInvoice },
+    { entity: 'quote', path: 'quotes', create: createSentQuote },
+    { entity: 'credit', path: 'credits', create: createSentCredit },
+    { entity: 'recurring_invoice', path: 'recurring_invoices', create: createRecurringInvoice },
+];
 
 async function scenario(api: ApiFixture, security: PortalSecurity, options: {
     password_required?: boolean; no_password?: boolean; age_seconds?: number | null;
@@ -203,6 +209,369 @@ test.describe('Portal security', () => {
         expect(security.outbox()).toHaveLength(0);
         await page.goto(`/client/invoices/${data.invoice.id}`);
         await expect(page.locator('#loginBtn')).toBeVisible();
+    });
+
+    test.describe('Email preferences', () => {
+        test.setTimeout(120_000);
+
+        for (const document_type of document_types) {
+            test(`${document_type.entity} preferences remain public without a portal session`, async ({ api, page, context, security }, test_info) => {
+                await security.settings({ portal_link_otp_after_days: 1 });
+                security.multiDb(true);
+                const client = await createPortalClient(api, { settings: { enable_client_portal_password: true } });
+                const document = await document_type.create(api, client);
+                const entity = document_type.entity;
+                const key = invitationKey(document);
+                security.control('invitation_date', { entity, key, age_seconds: 172800 });
+                const url = `/client/email_preferences/${entity}/${key}`;
+                const mail_count = security.control<number>('mail_count');
+
+                expect((await page.goto(url))?.status()).toBe(200);
+                await expect(page.locator('#preferencesForm')).toBeVisible();
+                await expect(page.locator(otp_form)).toHaveCount(0);
+                const token = await csrfToken(page);
+                await page.reload();
+                expect(await csrfToken(page)).toBe(token);
+                expect(security.control('mail_count')).toBe(mail_count);
+                if (entity === 'invoice') {
+                    await page.screenshot({ path: test_info.outputPath('preferences-desktop.png'), fullPage: true });
+                    await page.setViewportSize({ width: 320, height: 720 });
+                    await page.screenshot({ path: test_info.outputPath('preferences-mobile.png'), fullPage: true });
+                    await page.setViewportSize({ width: 1280, height: 720 });
+                }
+
+                await page.getByRole('button', { name: 'Unsubscribe', exact: true }).first().click();
+                await page.locator('button.button-danger').click();
+                await expect(page.getByRole('status')).toBeVisible();
+                await expect(page.getByRole('button', { name: 'Subscribe', exact: true }).first()).toBeVisible();
+                expect(security.control('preference_state', { entity, key })).toEqual({ is_locked: true });
+                expect(security.control('mail_count')).toBe(mail_count + 1);
+                const repeated = await page.request.put(url, {
+                    form: { _token: await csrfToken(page), action: 'unsubscribe' },
+                    headers: { Referer: page.url() }, maxRedirects: 0,
+                });
+                expect(repeated.status()).toBe(302);
+                expect(security.control('mail_count')).toBe(mail_count + 1);
+                await page.reload();
+                await page.getByRole('button', { name: 'Subscribe', exact: true }).first().click();
+                await page.locator('button.button-danger').click();
+                await expect(page.getByRole('status')).toBeVisible();
+                expect(security.control('preference_state', { entity, key })).toEqual({ is_locked: false });
+                expect(security.control('mail_count')).toBe(mail_count + 1);
+                expect((await context.cookies()).filter((cookie) => /^remember_(contact|vendor)_/.test(cookie.name))).toHaveLength(0);
+                expect(security.outbox()).toHaveLength(0);
+                for (const target of ['/client/dashboard', `/client/${document_type.path}/${document.id}`, '/client/payments']) {
+                    await page.goto(target);
+                    await expect(page.locator('#loginBtn')).toBeVisible();
+                }
+            });
+        }
+
+        test('preferences reject invalid actions, missing CSRF and unavailable targets without changes', async ({ api, page, context, security }) => {
+            const data = await scenario(api, security, { password_required: true });
+            const url = `/client/email_preferences/invoice/${data.key}`;
+            await page.goto(url);
+            const mail_count = security.control<number>('mail_count');
+            const token = await csrfToken(page);
+            const invalid = await page.request.put(url, {
+                form: { _token: token, action: 'invalid' }, headers: { Accept: 'application/json' },
+            });
+            expect(invalid.status()).toBe(422);
+            const no_csrf = await page.request.put(url, {
+                form: { action: 'unsubscribe' }, headers: { Referer: page.url() }, maxRedirects: 0,
+            });
+            expect(no_csrf.status()).toBe(302); // Token mismatch uses the application's existing feedback redirect.
+            expect(no_csrf.headers().location).toBe(page.url());
+            for (const target of [`/client/email_preferences/client/${data.key}`, '/client/email_preferences/invoice/not-an-invitation']) {
+                expect((await page.request.get(target)).status()).toBe(404);
+                expect((await page.request.put(target, { form: { _token: token, action: 'unsubscribe' } })).status()).toBe(404);
+            }
+            for (const field of ['invitation_deleted', 'contact_deleted', 'document_deleted', 'client_deleted', 'company_disabled']) {
+                security.control('document_availability', { entity: 'invoice', key: data.key, [field]: true });
+                try {
+                    expect((await page.request.get(url)).status()).toBe(404);
+                    expect((await page.request.put(url, { form: { _token: token, action: 'unsubscribe' } })).status()).toBe(404);
+                } finally {
+                    security.control('document_availability', { entity: 'invoice', key: data.key, [field]: false });
+                }
+            }
+            expect(security.control('preference_state', { key: data.key })).toEqual({ is_locked: false });
+            expect(security.control('mail_count')).toBe(mail_count);
+            expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+            await page.goto('/client/dashboard');
+            await expect(page.locator('#loginBtn')).toBeVisible();
+        });
+
+        test('another contact preferences page preserves the original authenticated identity', async ({ api, page, context, security }) => {
+            const original = await scenario(api, security, { password_required: true });
+            const target = await scenario(api, security, { password_required: true });
+            await page.goto(`/client/invoices/${original.invoice.id}?mode=fullscreen`);
+            await logIn(page, original.client);
+            await expect(page).toHaveURL(new RegExp(`/client/invoices/${original.invoice.id}`));
+            await context.clearCookies({ name: /^remember_contact_/ });
+            const url = `/client/email_preferences/invoice/${target.key}`;
+            await page.goto(url);
+            const response = await page.request.put(url, {
+                form: { _token: await csrfToken(page), action: 'subscribe' }, headers: { Referer: page.url() }, maxRedirects: 0,
+            });
+            expect(response.status()).toBe(302);
+            expect((await page.goto(url))?.status()).toBe(200);
+            expect((await page.goto(`/client/invoices/${original.invoice.id}`))?.status()).toBe(200);
+            expect((await page.goto(`/client/invoices/${target.invoice.id}`))?.status()).toBe(403);
+        });
+
+        test('preferences in another database preserve the original login despite a contact ID collision', async ({ api, page, context, security }) => {
+            const original = await scenario(api, security, { password_required: true });
+            const tenant = security.control<{ key: string; company_key: string }>('tenant_document', { key: original.key });
+            try {
+                await page.goto(`/client/invoices/${original.invoice.id}?mode=fullscreen`);
+                await logIn(page, original.client);
+                await expect(page).toHaveURL(new RegExp(`/client/invoices/${original.invoice.id}`));
+                await context.clearCookies({ name: /^remember_contact_/ });
+                security.multiDb(true);
+                const url = `/client/email_preferences/invoice/${tenant.key}`;
+                expect((await page.goto(url))?.status()).toBe(200);
+                const response = await page.request.put(url, {
+                    form: { _token: await csrfToken(page), action: 'subscribe' }, headers: { Referer: page.url() }, maxRedirects: 0,
+                });
+                expect(response.status()).toBe(302);
+                expect((await page.goto(url))?.status()).toBe(200);
+                security.multiDb(false);
+                expect((await page.goto(`/client/invoices/${original.invoice.id}`))?.status()).toBe(200);
+                security.multiDb(true);
+                await page.goto(`/client/invoice/${tenant.key}`);
+                await expect(page.locator('#loginBtn')).toBeVisible();
+                await expect(page).toHaveURL(new RegExp(`/client/login/${tenant.company_key}`));
+            } finally {
+                security.multiDb(false);
+                security.control('remove_tenant_document', { key: original.key, tenant_key: tenant.key });
+            }
+        });
+
+        test('purchase-order preferences do not create client or vendor portal authentication', async ({ api, page, context, security }) => {
+            security.multiDb(true);
+            const vendor = await api.createEntity('vendors', { name: uniqueName('preferences-vendor'), contacts: [{ first_name: 'Vendor', email: `${uniqueName('preferences')}@example.test` }] });
+            const order = await api.createEntityFromBlank<PortalEntity>('purchase_orders', {
+                vendor_id: vendor.id, date: new Date().toISOString().slice(0, 10),
+                line_items: [{ product_key: uniqueName('preferences-item'), cost: 10, quantity: 1 }],
+            });
+            await bulkAction(api.context, 'purchase_orders', [order.id], 'mark_sent');
+            const key = invitationKey(await getEntity<PortalEntity>(api.context, 'purchase_orders', order.id));
+            const url = `/client/email_preferences/purchase_order/${key}`;
+            const mail_count = security.control<number>('mail_count');
+            expect((await page.goto(url))?.status()).toBe(200);
+            const response = await page.request.put(url, {
+                form: { _token: await csrfToken(page), action: 'unsubscribe' }, headers: { Referer: page.url() }, maxRedirects: 0,
+            });
+            expect(response.status()).toBe(302);
+            expect((await page.goto(url))?.status()).toBe(200);
+            expect(security.control('preference_state', { entity: 'purchase_order', key })).toEqual({ is_locked: true });
+            expect(security.control('mail_count')).toBe(mail_count + 1);
+            expect((await context.cookies()).filter((cookie) => /^remember_(contact|vendor)_/.test(cookie.name))).toHaveLength(0);
+            await page.goto('/client/dashboard');
+            await expect(page.locator('#loginBtn')).toBeVisible();
+            await page.goto(`/vendor/purchase_orders/${order.id}`);
+            await expect(page).not.toHaveURL(new RegExp(`/vendor/purchase_orders/${order.id}`));
+        });
+    });
+
+    test.describe('Document invitations', () => {
+        test.setTimeout(120_000);
+
+        for (const document_type of document_types) {
+            const { entity, path, create } = document_type;
+
+            test(`${entity} applies every age policy before authentication or viewed state`, async ({ api, browser, baseURL: base_url, security }) => {
+                const client = await createPortalClient(api, { settings: { company_gateway_ids: '0' } });
+                const document = await create(api, client);
+                const key = invitationKey(document);
+                const document_url = `/client/${path}/${document.id}`;
+                for (const policy of [
+                    { days: 0, age: 172800, challenge: false },
+                    { days: 1, age: 86399, challenge: false },
+                    { days: 1, age: 86400, challenge: true },
+                    { days: 1, age: 172800, challenge: true },
+                    { days: 1, age: null, challenge: true },
+                ]) {
+                    await test.step(`days=${policy.days}, age=${policy.age}`, async () => {
+                        await security.settings({ portal_link_otp_after_days: policy.days });
+                        security.control('invitation_date', { entity, key, ...(policy.age === null ? {} : { age_seconds: policy.age }) });
+                        const before = security.control('invitation_state', { entity, key });
+                        const policy_context = await browser.newContext({ baseURL: base_url });
+                        try {
+                            const policy_page = await policy_context.newPage();
+                            await policy_page.route('**/client/showBlob/**', (route) => route.abort());
+                            const response = await policy_page.goto(`/client/${entity}/${key}?silent=true`);
+                            if (policy.challenge) {
+                                await expect(policy_page.locator(otp_form)).toBeVisible();
+                                expect(security.control('invitation_state', { entity, key })).toEqual(before);
+                                expect((await policy_context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+                                await policy_page.goto(document_url);
+                                await expect(policy_page.locator('#loginBtn')).toBeVisible();
+                            } else {
+                                // Existing document views can rewrite browser history after the response.
+                                expect(response?.status()).toBe(200);
+                                expect(response?.url()).toMatch(new RegExp(`/client/${path}/${document.id}\\?silent=true$`));
+                            }
+                            expect(security.outbox()).toHaveLength(0);
+                        } finally {
+                            await policy_context.close();
+                        }
+                    });
+                }
+            });
+
+            for (const mode of ['password_off', 'password_login', 'password_setup']) {
+                test(`${entity} ${mode} preserves queries and proof without a remember cookie in multi-db mode`, async ({ api, page, context, security }) => {
+                    await security.settings({ portal_link_otp_after_days: 1 });
+                    security.multiDb(true);
+                    const client = await createPortalClient(api, {
+                        settings: { enable_client_portal_password: mode !== 'password_off', company_gateway_ids: '0' },
+                        contact: { password: mode === 'password_setup' ? null : password },
+                    });
+                    const document = await create(api, client);
+                    const key = invitationKey(document);
+                    const invitation_url = `/client/${entity}/${key}?source=document-security&mode=fullscreen&${entity}=untrusted`;
+                    security.control('invitation_date', { entity, key, age_seconds: 172800 });
+                    await page.goto(invitation_url);
+                    await expect(page.locator(otp_form)).toBeVisible();
+                    expect(security.control<{ viewed_date: unknown }>('invitation_state', { entity, key }).viewed_date).toBeFalsy();
+                    await sendCode(page);
+                    await submitCode(page, security.latestCode(portalContact(client).email));
+
+                    await page.route(`**/client/${entity}/${key}?*`, async (route) => {
+                        const headers = await route.request().allHeaders();
+                        headers.cookie = (headers.cookie ?? '').split(';').filter((cookie) => !cookie.trim().startsWith('remember_contact_')).join(';');
+                        await context.clearCookies({ name: /^remember_contact_/ });
+                        await route.continue({ headers });
+                    });
+                    if (mode !== 'password_off') {
+                        await expect(page.locator('#password')).toBeVisible();
+                        await page.reload();
+                        if (mode === 'password_setup') {
+                            await page.locator('#password').fill(password);
+                            await page.getByRole('button', { name: /Continue/i }).click();
+                        } else {
+                            await logIn(page, client);
+                        }
+                    }
+                    await expect(page).toHaveURL(new RegExp(`/client/${path}/${document.id}\\?`));
+                    expect(new URL(page.url()).searchParams.get('source')).toBe('document-security');
+                    expect(new URL(page.url()).searchParams.get('mode')).toBe('fullscreen');
+                    expect(new URL(page.url()).searchParams.has(entity)).toBe(false);
+                    expect(security.control<{ viewed_date: unknown }>('invitation_state', { entity, key }).viewed_date).toBeTruthy();
+                    expect(security.outbox()).toHaveLength(1);
+                    const reopened_response = await page.goto(invitation_url);
+                    expect(reopened_response?.status()).toBe(200);
+                    await expect(page).toHaveURL(new RegExp(`/client/${path}/${document.id}\\?`));
+                    expect(security.outbox()).toHaveLength(1);
+                    security.advance(600);
+                    await page.goto(invitation_url);
+                    await expect(page.locator(otp_form)).toBeVisible();
+                    expect(security.outbox()).toHaveLength(1);
+                });
+            }
+
+            test(`${entity} signed admin inspection stays silent while unsigned silent still requires a password`, async ({ api, page, context, security }) => {
+                await security.settings({ portal_link_otp_after_days: 1 });
+                const client = await createPortalClient(api, { settings: { enable_client_portal_password: true }, contact: { password } });
+                const document = await create(api, client);
+                const key = invitationKey(document);
+                security.control('invitation_date', { entity, key, age_seconds: 172800 });
+                const response = await page.goto(await signedUrl(api, { entity, key }));
+                expect(response?.status()).toBe(200);
+                expect(response?.url()).toMatch(new RegExp(`/client/${path}/${document.id}.*silent=true`));
+                expect(security.control<{ viewed_date: unknown }>('invitation_state', { entity, key }).viewed_date).toBeFalsy();
+                await context.clearCookies();
+                await page.goto(`/client/${entity}/${key}?silent=true`);
+                await expect(page.locator(otp_form)).toBeVisible();
+                await sendCode(page);
+                await submitCode(page, security.latestCode(portalContact(client).email));
+                await expect(page.locator('#loginBtn')).toBeVisible();
+                expect(security.control<{ viewed_date: unknown }>('invitation_state', { entity, key }).viewed_date).toBeFalsy();
+            });
+
+            test(`${entity} rejects deleted targets and disabled companies before sending OTP or logging in`, async ({ api, page, context, security }) => {
+                await security.settings({ portal_link_otp_after_days: 1 });
+                const client = await createPortalClient(api);
+                const document = await create(api, client);
+                const key = invitationKey(document);
+                security.control('invitation_date', { entity, key, age_seconds: 172800 });
+                for (const field of ['invitation_deleted', 'document_deleted', 'client_deleted', 'company_disabled']) {
+                    security.control('document_availability', { entity, key, [field]: true });
+                    try {
+                        await page.goto(`/client/${entity}/${key}`);
+                        await expect(page.locator(otp_form)).toHaveCount(0);
+                        await expect(page.getByRole('heading', { name: 'Document no longer available' })).toBeVisible();
+                        expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+                        expect(security.outbox()).toHaveLength(0);
+                    } finally {
+                        security.control('document_availability', { entity, key, [field]: false });
+                    }
+                }
+            });
+        }
+
+        test('another invitation needs its own proof and another contact still needs its password', async ({ api, page, security }) => {
+            await security.settings({ portal_link_otp_after_days: 1 });
+            const data = await scenario(api, security);
+            await page.goto(`/client/invoice/${data.key}`);
+            await sendCode(page);
+            await submitCode(page, security.latestCode(portalContact(data.client).email));
+            await expect(page).toHaveURL(new RegExp(`/client/invoices/${data.invoice.id}`));
+            const other_invoice = await createSentInvoice(api, data.client);
+            const other_key = invitationKey(other_invoice);
+            security.control('invitation_date', { key: other_key, age_seconds: 172800 });
+            await page.goto(`/client/invoice/${other_key}`);
+            await expect(page.locator(otp_form)).toBeVisible();
+            const other_contact = await scenario(api, security, { password_required: true });
+            await page.goto(`/client/invoice/${other_contact.key}`);
+            await expect(page.locator(otp_form)).toBeVisible();
+            expect(security.outbox()).toHaveLength(1);
+            await sendCode(page);
+            await submitCode(page, security.latestCode(portalContact(other_contact.client).email));
+            await expect(page.locator('#loginBtn')).toBeVisible();
+            await logIn(page, other_contact.client);
+            await expect(page).toHaveURL(new RegExp(`/client/invoices/${other_contact.invoice.id}`));
+            expect((await page.goto(`/client/invoices/${data.invoice.id}`))?.status()).toBe(403);
+            expect(security.outbox()).toHaveLength(2);
+        });
+
+        test('expired proof on password setup POST cannot save a password or create a login', async ({ api, page, context, security }) => {
+            await security.settings({ portal_link_otp_after_days: 1 });
+            const data = await scenario(api, security, { password_required: true, no_password: true });
+            await page.goto(`/client/invoice/${data.key}?source=expired-setup`);
+            await sendCode(page);
+            await submitCode(page, security.latestCode(portalContact(data.client).email));
+            await expect(page.locator('#password')).toBeVisible();
+            security.advance(600);
+            await page.locator('#password').fill(password);
+            await page.getByRole('button', { name: /Continue/i }).click();
+            await expect(page.locator(otp_form)).toBeVisible();
+            expect(security.control<{ password_set: boolean }>('contact', { contact_key: portalContact(data.client).contact_key }).password_set).toBe(false);
+            expect((await context.cookies()).filter((cookie) => cookie.name.startsWith('remember_contact_'))).toHaveLength(0);
+            await sendCode(page);
+            await submitCode(page, security.latestCode(portalContact(data.client).email));
+            await expect(page.locator('#password')).toBeVisible();
+        });
+
+        test('an authenticated contact ID cannot cross into another database', async ({ api, page, context, security }) => {
+            security.multiDb(true);
+            const data = await scenario(api, security, { password_required: true });
+            await page.goto(`/client/invoice/${data.key}`);
+            await logIn(page, data.client);
+            await expect(page).toHaveURL(new RegExp(`/client/invoices/${data.invoice.id}`));
+            const tenant = security.control<{ key: string; company_key: string }>('tenant_document', { key: data.key });
+            try {
+                await context.clearCookies({ name: /^remember_contact_/ });
+                await page.goto(`/client/invoice/${tenant.key}`);
+                await expect(page.locator('#loginBtn')).toBeVisible();
+                expect(new URL(page.url()).pathname).toBe(`/client/login/${tenant.company_key}`);
+                expect(security.outbox()).toHaveLength(0);
+            } finally {
+                security.control('remove_tenant_document', { key: data.key, tenant_key: tenant.key });
+            }
+        });
     });
 
     for (const policy of [

@@ -179,6 +179,26 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         $xml = $this->exportXml($document);
         $xpath = $this->xpath($xml);
 
+        $this->assertSame(
+            [],
+            $this->values($xpath, self::LINE_TAX . '/ram:RateApplicablePercent'),
+            'Outside-scope lines must omit the VAT rate.'
+        );
+        $this->assertSame(
+            ['0.00'],
+            $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:RateApplicablePercent'),
+            'Retain the zero header rate required by the bundled XRechnung rules.'
+        );
+        $this->assertSame(
+            [],
+            $this->values($xpath, '//ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]'),
+            'Outside-scope documents must omit structured VAT identifiers.'
+        );
+        $this->assertSame(
+            ['HRB 12345'],
+            $this->values($xpath, '//ram:SellerTradeParty/ram:ID'),
+            'The configured seller identifier must remain available when VAT identifiers are omitted.'
+        );
         $this->assertSame(array_fill(0, count($tax_ids), 'O'), $this->values($xpath, self::LINE_TAX . '/ram:CategoryCode'));
         $this->assertSame(['O'], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CategoryCode'));
         $this->assertSame(['VATEX-EU-O'], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:ExemptionReasonCode'));
@@ -198,6 +218,8 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         yield 'service credit' => [[2], '', 'US', true, false, 'EN16931'];
         yield 'inclusive digital credit' => [[3], 'VAT', 'US', true, true, 'EN16931'];
         yield 'XRechnung service' => [[2], '', 'US', false, false, 'XInvoice_3_0'];
+        yield 'XRechnung mixed services and digital products' => [[2, 3], 'VAT', 'US', false, false, 'XInvoice_3_0'];
+        yield 'XRechnung inclusive digital credit' => [[3], 'VAT', 'US', true, true, 'XInvoice_3_0'];
     }
 
     #[DataProvider('euCrossBorderZeroTaxDocuments')]

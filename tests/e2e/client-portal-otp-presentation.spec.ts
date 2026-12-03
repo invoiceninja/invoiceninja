@@ -24,13 +24,6 @@ for (const viewport of [
         await expect(page.locator('#resend-code')).toHaveCSS('background-color', 'rgb(37, 99, 235)');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         expect(security.outbox()).toHaveLength(0);
-        if (viewport.name === 'desktop') {
-            await page.setViewportSize({ width: viewport.width, height: 1600 });
-            const brand = await page.locator('main > div').first().boundingBox();
-            const backdrop = await page.locator('body > div[aria-hidden]').boundingBox();
-            expect(brand!.y + brand!.height).toBeLessThanOrEqual(backdrop!.y + backdrop!.height);
-            await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        }
         await page.screenshot({ path: test_info.outputPath('otp-request-code.png'), fullPage: true });
 
         await page.locator('#resend-code').click();

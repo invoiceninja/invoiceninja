@@ -165,7 +165,7 @@ Route::group(['middleware' => ['invite_db', 'throttle:30,1'], 'prefix' => 'clien
         ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry')->name('pay.invoice');
 
     Route::get('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'index'])->name('email_preferences');
-    Route::put('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'update']);
+    Route::put('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'update'])->name('email_preferences.update');
 
     Route::get('unsubscribe/{entity}/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'unsubscribe'])->name('unsubscribe');
 });

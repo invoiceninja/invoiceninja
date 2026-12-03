@@ -102,7 +102,9 @@ export const test = base.extend<{ security: PortalSecurity }, { security_server:
             company,
             async settings(changes) {
                 settings = { ...settings, ...changes };
-                await company_guard.update({ settings, portal_mode: 'domain', portal_domain: state.origin });
+                const saved_company = await company_guard.update({ settings, portal_mode: 'domain', portal_domain: state.origin });
+                expect(saved_company.settings).toMatchObject(changes);
+                expect(saved_company.portal_domain).toBe(state.origin);
             },
             advance(seconds) { state = { ...state, now: state.now + seconds }; writeState(security_server.state_path, state); },
             multiDb(enabled) { state = { ...state, multi_db: enabled }; writeState(security_server.state_path, state); },
@@ -113,7 +115,14 @@ export const test = base.extend<{ security: PortalSecurity }, { security_server:
                     input: JSON.stringify({ ...data, company_key: company.company_key }),
                     encoding: 'utf8',
                 });
-                return JSON.parse(raw.trim()) as T;
+                try {
+                    return JSON.parse(raw.trim()) as T;
+                } catch {
+                    if (process.env.PORTAL_SECURITY_DEBUG === '1') {
+                        writeFileSync(resolve(directory, 'control-error.txt'), raw);
+                    }
+                    throw new Error(`Portal security fixture ${operation} did not return JSON. Enable PORTAL_SECURITY_DEBUG for its PHP error output.`);
+                }
             },
             outbox,
             latestCode(email) {

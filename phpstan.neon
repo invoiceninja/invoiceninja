@@ -29,8 +29,6 @@ parameters:
         - App\DataMapper\FeesAndLimits
         - \Postmark\Models\DynamicResponseModel
         - \Stripe\Collection
-    scanFiles:
-        - phpstan/stubs/AdminApi.php
     reportUnmatchedIgnoredErrors: false
     ignoreErrors:
         - '#\Saxon\SaxonProcessor#'
