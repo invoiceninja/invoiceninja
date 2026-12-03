@@ -14,6 +14,7 @@ use App\Models\Account;
 use App\Models\CompanyUser;
 use App\Utils\Ninja;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 
 /**
@@ -68,6 +69,14 @@ class AssistantGate
 
         if (! config('mcp.enabled')) {
             return 'mcp_off';
+        }
+
+        // A browser sends an Origin, and the MCP endpoint refuses one not in
+        // MCP_ALLOWED_ORIGINS: an assistant there could look nothing up.
+        $origin = request()->headers->get('Origin');
+
+        if (is_string($origin) && $origin !== '' && ! in_array($origin, config('mcp.allowed_origins', []), true)) {
+            return 'web_origin';
         }
 
         if (! config('assistant.api_key')) {
@@ -145,13 +154,23 @@ class AssistantGate
      */
     public static function switches(): array
     {
+        // Stored in the database: a deploy's cache:clear (PostUpdate,
+        // self-update) must never turn a kill switch back on or empty the
+        // beta. The cache only spares each request the query.
+        $stored = Cache::remember(self::SWITCHES_KEY, 60, function () {
+            $value = DB::table('assistant_settings')->where('name', 'switches')->value('value');
+            $decoded = is_string($value) ? json_decode($value, true) : null;
+
+            return is_array($decoded) ? $decoded : [];
+        });
+
         return array_merge([
             'off' => false,
             'tools_off' => [],
             'accounts' => [],
             'beta' => Ninja::isHosted(),
             'blocked_versions' => [],
-        ], Cache::get(self::SWITCHES_KEY, []));
+        ], $stored);
     }
 
     /**
@@ -160,7 +179,16 @@ class AssistantGate
      */
     public static function saveSwitches(array $switches): void
     {
-        Cache::forever(self::SWITCHES_KEY, array_merge(self::switches(), $switches));
+        $now = now();
+
+        DB::table('assistant_settings')->upsert([[
+            'name' => 'switches',
+            'value' => json_encode(array_merge(self::switches(), $switches)),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]], ['name'], ['value', 'updated_at']);
+
+        Cache::forget(self::SWITCHES_KEY);
 
         // availability() reads them once per request.
         Once::flush();

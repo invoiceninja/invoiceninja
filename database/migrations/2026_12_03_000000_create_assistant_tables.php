@@ -10,8 +10,9 @@ return new class extends Migration
      * Run the migrations.
      *
      * The in-app AI assistant: each user's consent, the daily usage it is
-     * metered by, and a log of the changes users approved (no record
-     * contents), kept for support.
+     * metered by, a log of the changes users approved (no record contents),
+     * kept for support, and its runtime switches (kill switches, beta
+     * allowlist), which must survive a deploy's cache:clear.
      */
     public function up(): void
     {
@@ -39,6 +40,7 @@ return new class extends Migration
 
                 $table->unique(['account_id', 'company_id', 'user_id', 'date']);
                 $table->index(['account_id', 'date']);
+                $table->index('date');
                 $table->foreign('account_id')->references('id')->on('accounts')->onDelete('cascade')->onUpdate('cascade');
                 $table->foreign('company_id')->references('id')->on('companies')->onDelete('cascade')->onUpdate('cascade');
                 $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade')->onUpdate('cascade');
@@ -64,9 +66,19 @@ return new class extends Migration
                 $table->timestamps();
 
                 $table->index(['account_id', 'created_at']);
+                $table->index('created_at');
                 $table->foreign('account_id')->references('id')->on('accounts')->onDelete('cascade')->onUpdate('cascade');
                 $table->foreign('company_id')->references('id')->on('companies')->onDelete('cascade')->onUpdate('cascade');
                 $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade')->onUpdate('cascade');
+            });
+        }
+
+        if (! Schema::hasTable('assistant_settings')) {
+            Schema::create('assistant_settings', function (Blueprint $table) {
+                $table->id();
+                $table->string('name')->unique();
+                $table->longText('value')->nullable();
+                $table->timestamps();
             });
         }
     }

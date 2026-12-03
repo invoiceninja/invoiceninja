@@ -43,17 +43,22 @@ class AssistantRelay
 
     private int $relayed_chars = 0;
 
+    /** Upstream bytes held back until their event is whole. */
+    private string $pending = '';
+
     /**
      * @param  UpstreamResponse $upstream
      * @param  float $deadline A microtime(true) after which the relay stops.
      * @param  \Closure(): bool $cancelled
      * @param  \Closure(): bool $client_gone
+     * @param  \Closure(): void|null $tick Called on every turn of the loop (the stream locks' heartbeat).
      */
     public function __construct(
         private UpstreamResponse $upstream,
         private float $deadline,
         private \Closure $cancelled,
         private \Closure $client_gone,
+        private ?\Closure $tick = null,
     ) {
     }
 
@@ -69,6 +74,10 @@ class AssistantRelay
 
         try {
             while (true) {
+                if ($this->tick !== null) {
+                    ($this->tick)();
+                }
+
                 if (microtime(true) >= $this->deadline) {
                     $write(self::errorEvent('stream_timeout', 'The reply took too long.'));
                     $ended_by = 'deadline';
@@ -104,9 +113,19 @@ class AssistantRelay
                     continue;
                 }
 
-                $write($chunk);
-                $last_write = microtime(true);
                 $this->parse($chunk);
+
+                // Only whole events go out, so a ping or an error event the
+                // relay adds always falls between two of them, never inside
+                // a half-written `data:` line.
+                $this->pending .= $chunk;
+                $whole = self::wholeEvents($this->pending);
+
+                if ($whole !== '') {
+                    $this->pending = substr($this->pending, strlen($whole));
+                    $write($whole);
+                    $last_write = microtime(true);
+                }
             }
         } finally {
             $this->upstream->close();
@@ -121,6 +140,20 @@ class AssistantRelay
             'ended_by' => $this->completed ? 'upstream' : ($this->upstream_error ? 'upstream_error' : $ended_by),
             'relayed_chars' => $this->relayed_chars,
         ];
+    }
+
+    /**
+     * The leading run of [$bytes] that ends at an event boundary (a blank
+     * line), or ''.
+     */
+    public static function wholeEvents(string $bytes): string
+    {
+        $end = max(
+            ($lf = strrpos($bytes, "\n\n")) === false ? -1 : $lf + 2,
+            ($crlf = strrpos($bytes, "\r\n\r\n")) === false ? -1 : $crlf + 4,
+        );
+
+        return $end > 0 ? substr($bytes, 0, $end) : '';
     }
 
     /**

@@ -47,6 +47,7 @@ class AssistantControllerTest extends TestCase
 
         $this->makeTestData();
 
+        DB::table('assistant_settings')->delete();
         Cache::forget('assistant:switches');
 
         // Hosted, past the beta, on a verified Pro account.
@@ -70,6 +71,7 @@ class AssistantControllerTest extends TestCase
 
     protected function tearDown(): void
     {
+        DB::table('assistant_settings')->delete();
         Cache::forget('assistant:switches');
 
         parent::tearDown();
@@ -347,9 +349,12 @@ class AssistantControllerTest extends TestCase
         $this->consent();
         $this->fakeUpstream();
 
-        $lock = Cache::lock("assistant:user:{$this->company->company_key}:{$this->user->id}", 60);
+        $key = "assistant:user:{$this->company->company_key}:{$this->user->id}";
+        $lock = Cache::lock($key, 60);
         $this->assertTrue($lock->get());
-        Cache::put("assistant:user:{$this->company->company_key}:{$this->user->id}:session", 'install-a', 60);
+        Cache::put("{$key}:session", 'install-a', 60);
+        // A live stream keeps its heartbeat.
+        Cache::put("{$key}:beat", time(), 30);
 
         try {
             $this->withHeaders($this->headers(['X-Assistant-Session' => 'install-b']))
@@ -358,6 +363,77 @@ class AssistantControllerTest extends TestCase
                 ->assertJsonPath('error_type', 'stream_in_progress');
         } finally {
             $lock->release();
+            Cache::forget("{$key}:beat");
+        }
+    }
+
+    public function testALockWhoseWorkerDiedIsTakenBack()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+
+        // A stream whose worker was killed: the lock is held, nothing beats.
+        $key = "assistant:user:{$this->company->company_key}:{$this->user->id}";
+        $this->assertTrue(Cache::lock($key, 190)->get());
+        Cache::put("{$key}:session", 'install-a', 190);
+
+        $response = $this->withHeaders($this->headers(['X-Assistant-Session' => 'install-b']))
+            ->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        $response->assertStatus(200);
+        $this->assertSame(self::STREAM, $response->streamedContent());
+    }
+
+    public function testAConversationPinnedToTheWriteToolsIsRefusedOnceWritesAreOff()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+        config(['assistant.offer_writes' => false]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(409)
+            ->assertJsonPath('error_type', 'tools_changed');
+
+        // The reads-only set is still served.
+        $response = $this->withHeaders($this->headers())->postJson(
+            '/api/v1/assistant/messages',
+            ['tools_hash' => AssistantTools::hash(false)] + $this->conversation(),
+        );
+        $response->assertStatus(200);
+        $response->streamedContent();
+    }
+
+    public function testTheKillSwitchSurvivesAClearedCache()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+
+        $this->artisan('ninja:assistant', ['action' => 'off'])->assertExitCode(0);
+        // A deploy's cache:clear.
+        Cache::forget('assistant:switches');
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'assistant_disabled');
+    }
+
+    public function testATurnInFlightHoldsTheAllowanceAgainstAnother()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        config(['assistant.daily_budget_cents.pro' => 10]);
+
+        // Another turn of this account in flight holds the whole allowance.
+        Cache::put('assistant:reserved:'.$this->account->key, [
+            'other' => [100000, time() + 120, 999],
+        ], 120);
+
+        try {
+            $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+                ->assertStatus(429)
+                ->assertJsonPath('error_type', 'budget_exhausted');
+        } finally {
+            Cache::forget('assistant:reserved:'.$this->account->key);
         }
     }
 
@@ -411,10 +487,35 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(['Wpmbk5ezJn'], $write->ids);
         $this->assertSame('5.2.0', $write->client_version);
 
+        // Only records the write was for.
+        $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$write_id}", [
+            'outcome' => 'done',
+            'executed_ids' => ['Other12345'],
+        ])->assertStatus(422);
+
         $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$write_id}", [
             'outcome' => 'done',
             'executed_ids' => ['Wpmbk5ezJn'],
         ])->assertStatus(200)->assertJsonPath('status', 'done');
+
+        // One outcome per write.
+        $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$write_id}", [
+            'outcome' => 'failed',
+        ])->assertStatus(422);
+    }
+
+    public function testABrowserTheMcpEndpointRefusesIsToldWhy()
+    {
+        config(['mcp.allowed_origins' => ['https://admin.example.com']]);
+
+        $this->withHeaders($this->headers(['Origin' => 'https://evil.example.com']))->postJson('/api/v1/refresh')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.assistant.available', false)
+            ->assertJsonPath('data.0.assistant.reason', 'web_origin');
+
+        $this->withHeaders($this->headers(['Origin' => 'https://admin.example.com']))->postJson('/api/v1/refresh')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.assistant.available', true);
     }
 
     public function testASwitchedOffWriteIsRefused()

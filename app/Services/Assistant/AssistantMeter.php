@@ -20,11 +20,14 @@ use Illuminate\Support\Str;
  * Meters the assistant's spend.
  *
  * Costs are kept in micro dollars (a token count times a rate in dollars per
- * million tokens). A turn starts while any of the day's allowance is left;
- * each turn in flight holds a reservation of its estimate, so parallel turns
- * can not all start on the same remainder. After the turn the meter records
- * what the upstream reported and drops the reservation. Each reservation
- * expires on its own, so one a killed worker never dropped frees itself.
+ * million tokens). A turn starts while any of the day's allowance is left,
+ * counting what turns in flight hold: each holds a reservation of its worst
+ * case (its input and `max_tokens`, at the most expensive rate a fallback
+ * can bill), taken in the same lock as the check, so parallel turns can not
+ * all start on the same remainder and at most one turn overshoots. After the
+ * turn the meter records what the upstream reported and drops the
+ * reservation. Each reservation expires on its own, so one a killed worker
+ * never dropped frees itself.
  */
 class AssistantMeter
 {
@@ -34,59 +37,69 @@ class AssistantMeter
     }
 
     /**
-     * Why a new turn can not start now, or null.
+     * Admits a turn: checks the allowance and, when the turn may start,
+     * reserves [$reserve_micros] for it — both in one lock, so two parallel
+     * turns can not pass on the same remainder.
      *
      * @param  int $reserve_micros
-     * @return string|null budget_exhausted, upstream_busy
+     * @return array{0: ?string, 1: ?string} [refusal (budget_exhausted, upstream_busy) or null, reservation id or null]
+     *
+     * @throws \Illuminate\Contracts\Cache\LockTimeoutException
      */
-    public function refusal(int $reserve_micros): ?string
+    public function admit(int $reserve_micros): array
     {
         if ($this->globalSpendExceeded()) {
-            return 'upstream_busy';
+            return ['upstream_busy', null];
         }
 
         $budget = $this->dailyBudgetMicros();
-
-        if ($budget === 0) {
-            return null;
-        }
-
         $account_id = $this->company_user->account_id;
+        $user_id = $this->company_user->user_id;
+        $id = Str::random(16);
+        $refusal = null;
 
-        if ($this->spentToday(['account_id' => $account_id]) + $this->reserved() >= $budget) {
-            return 'budget_exhausted';
-        }
+        $this->changeReservations(function (array $reservations) use ($budget, $account_id, $user_id, $id, $reserve_micros, &$refusal) {
+            if ($budget > 0) {
+                $held = array_sum(array_column($reservations, 0));
+                $held_by_user = array_sum(array_map(
+                    fn (array $r) => ($r[2] ?? null) === $user_id ? $r[0] : 0,
+                    $reservations,
+                ));
+                $user_budget = (int) ($budget * (float) config('assistant.user_share'));
 
-        $user_budget = (int) ($budget * (float) config('assistant.user_share'));
+                if ($this->spentToday(['account_id' => $account_id]) + $held >= $budget
+                    || $this->spentToday(['account_id' => $account_id, 'user_id' => $user_id]) + $held_by_user >= $user_budget) {
+                    $refusal = 'budget_exhausted';
 
-        if ($this->spentToday(['account_id' => $account_id, 'user_id' => $this->company_user->user_id]) >= $user_budget) {
-            return 'budget_exhausted';
-        }
+                    return $reservations;
+                }
+            }
 
-        return null;
+            $reservations[$id] = [$reserve_micros, time() + $this->reservationSeconds(), $user_id];
+
+            return $reservations;
+        });
+
+        return $refusal === null ? [null, $id] : [$refusal, null];
     }
 
     /**
-     * An estimate of a turn's cost: the input as uncached tokens, and a
-     * typical reply. A turn may cost more; it is still recorded in full.
+     * A turn's worst case: its input as uncached tokens and a full
+     * `max_tokens` reply, at the most expensive rate a fallback can bill. A
+     * turn usually costs far less; it is recorded at what it cost.
      *
      * @param  int $input_tokens
      * @return int
      */
     public static function estimateMicros(int $input_tokens): int
     {
-        $rate = self::rate((string) config('assistant.model'));
+        $pricing = collect(config('assistant.pricing'));
+        $input = (float) $pricing->max('input');
+        $output = (float) $pricing->max('output');
 
-        return (int) ceil($input_tokens * $rate['input'] + 8000 * $rate['output']);
+        return (int) ceil($input_tokens * $input + (int) config('assistant.max_tokens') * $output);
     }
 
-    /**
-     * Holds $micros of the allowance for a turn in flight.
-     *
-     * @return string The reservation, for release().
-     *
-     * @throws \Illuminate\Contracts\Cache\LockTimeoutException
-     */
     /**
      * The least a turn that ended early costs: its input as reported by
      * `message_start` (cache figures included), and the output the client
@@ -114,19 +127,6 @@ class AssistantMeter
         $usage['output_tokens'] = max((int) ($usage['output_tokens'] ?? 0), (int) ceil(($summary['relayed_chars'] ?? 0) / 3));
 
         return self::costMicros($usage, $summary['model'] ?? $model);
-    }
-
-    public function reserve(int $micros): string
-    {
-        $id = Str::random(16);
-
-        $this->changeReservations(function (array $reservations) use ($id, $micros) {
-            $reservations[$id] = [$micros, time() + $this->reservationSeconds()];
-
-            return $reservations;
-        });
-
-        return $id;
     }
 
     public function release(string $id): void
@@ -184,10 +184,18 @@ class AssistantMeter
             'updated_at' => $now,
         ]);
 
-        foreach (['h' => $now->format('YmdH'), 'd' => $now->format('Ymd')] as $period => $stamp) {
-            $key = "assistant:spend:{$period}:{$stamp}";
-            Cache::add($key, 0, $period === 'h' ? 3700 : 90000);
-            Cache::increment($key, $cost);
+        $hour = 'assistant:spend:h:'.$now->format('YmdH');
+        Cache::add($hour, 0, 3700);
+        Cache::increment($hour, $cost);
+
+        // The daily counter is rebuilt from the usage table when the cache
+        // lost it (a deploy's cache:clear), and then already holds this turn.
+        $day = 'assistant:spend:d:'.$now->format('Ymd');
+
+        if (Cache::has($day)) {
+            Cache::increment($day, $cost);
+        } else {
+            self::dailySpend();
         }
 
         return $cost;
@@ -288,25 +296,33 @@ class AssistantMeter
         $daily = (int) config('assistant.global_daily_cents') * 10000;
         $now = now();
 
+        // The hourly counter lives in the cache only; a cleared cache re-arms
+        // it for the rest of the hour, while the daily breaker holds.
         return ($hourly > 0 && (int) Cache::get('assistant:spend:h:'.$now->format('YmdH'), 0) >= $hourly)
-            || ($daily > 0 && (int) Cache::get('assistant:spend:d:'.$now->format('Ymd'), 0) >= $daily);
+            || ($daily > 0 && self::dailySpend() >= $daily);
     }
 
     /**
-     * The micro dollars held by turns in flight.
+     * Today's spend across every account: the cached counter, or the usage
+     * table's sum when the cache lost it.
      */
-    private function reserved(): int
+    private static function dailySpend(): int
     {
-        $now = time();
+        $key = 'assistant:spend:d:'.now()->format('Ymd');
+        $cached = Cache::get($key);
 
-        return (int) array_sum(array_map(
-            fn (array $reservation) => $reservation[1] > $now ? $reservation[0] : 0,
-            Cache::get($this->reservationKey(), []),
-        ));
+        if ($cached !== null) {
+            return (int) $cached;
+        }
+
+        $sum = (int) DB::table('assistant_usages')->where('date', now()->toDateString())->sum('cost_micros');
+        Cache::add($key, $sum, 90000);
+
+        return $sum;
     }
 
     /**
-     * @param  \Closure(array<string, array{0: int, 1: int}>): array<string, array{0: int, 1: int}> $change
+     * @param  \Closure(array<string, array{0: int, 1: int, 2?: int}>): array<string, array{0: int, 1: int, 2?: int}> $change
      */
     private function changeReservations(\Closure $change): void
     {

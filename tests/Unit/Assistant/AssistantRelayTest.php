@@ -157,6 +157,28 @@ class AssistantRelayTest extends TestCase
         $this->assertSame(['input_tokens' => 3], $summary['usage']);
     }
 
+    public function testAStreamCutMidEventNeverLeaksHalfAnEvent()
+    {
+        $whole = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":3}}}\n\n";
+        $half = "event: content_block_delta\ndata: {\"type\":\"content_bl";
+        $chunks = [$whole.$half];
+        $upstream = $this->scripted(function () use (&$chunks) {
+            return array_shift($chunks);
+        });
+
+        [$written, $summary] = $this->relay($upstream, 10);
+
+        $this->assertSame($whole.AssistantRelay::errorEvent('api_error', 'The reply was cut off.'), $written);
+        $this->assertSame('upstream_error', $summary['ended_by']);
+    }
+
+    public function testWholeEventsEndAtABlankLine()
+    {
+        $this->assertSame('', AssistantRelay::wholeEvents("data: {\"a\""));
+        $this->assertSame("data: 1\n\n", AssistantRelay::wholeEvents("data: 1\n\ndata: 2"));
+        $this->assertSame("data: 1\r\n\r\n", AssistantRelay::wholeEvents("data: 1\r\n\r\nda"));
+    }
+
     public function testReadsUsageAcrossChunksAndCountsProposedWrites()
     {
         $stream = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":7,\"output_tokens\":1}}}\n\n"
