@@ -852,14 +852,18 @@ class ZugferdEDocument extends AbstractService
     /**
      * BT-30 / BT-47: legal registration identifiers of seller and buyer.
      *
-     * Mandatory for French invoices (SIREN, scheme 0002) and required by
-     * French Plateformes Agréées. Only emitted for French parties so that
-     * other countries' use of id_number is left unchanged.
+     * The SIREN (scheme 0002) is mandatory on French invoices and French
+     * Plateformes Agréées reject documents without it. It is taken from
+     * id_number (SIREN or SIRET) or, when absent, inferred from the French
+     * VAT number, consistent with the Peppol FR routing logic.
+     *
+     * Only emitted for French parties, so other countries' use of
+     * id_number is left unchanged.
      */
     private function setLegalOrganisations(): self
     {
         if ($this->company->country()->iso_3166_2 === 'FR') {
-            $siren = $this->getFrenchLegalId($this->company->getSetting('id_number'));
+            $siren = $this->getFrenchSiren($this->company->getSetting('id_number'), $this->company->getSetting('vat_number'));
 
             if ($siren !== null) {
                 $this->xdocument->setDocumentSellerLegalOrganisation($siren, '0002', $this->company->getSetting('name'));
@@ -867,7 +871,7 @@ class ZugferdEDocument extends AbstractService
         }
 
         if ($this->client->country?->iso_3166_2 === 'FR') {
-            $buyer_siren = $this->getFrenchLegalId($this->client->id_number);
+            $buyer_siren = $this->getFrenchSiren($this->client->id_number, $this->client->vat_number);
 
             if ($buyer_siren !== null) {
                 $this->xdocument->setDocumentBuyerLegalOrganisation($buyer_siren, '0002', $this->client->present()->name());
@@ -878,17 +882,24 @@ class ZugferdEDocument extends AbstractService
     }
 
     /**
-     * Returns the SIREN (9 digits) from a SIREN or SIRET (14 digits) value, or null.
+     * Returns the 9-digit SIREN from a SIREN / SIRET id_number, falling back
+     * to the trailing 9 digits of a French VAT number (FR + 2-char key + SIREN).
      */
-    private function getFrenchLegalId(?string $value): ?string
+    private function getFrenchSiren(?string $id_number, ?string $vat_number): ?string
     {
-        $digits = preg_replace('/\D/', '', (string) $value);
+        $digits = preg_replace('/\D/', '', (string) $id_number);
 
-        return match (strlen($digits)) {
-            9 => $digits,
-            14 => substr($digits, 0, 9),
-            default => null,
-        };
+        if (strlen($digits) === 9 || strlen($digits) === 14) {
+            return substr($digits, 0, 9);
+        }
+
+        $vat = strtoupper(preg_replace('/\s+/', '', (string) $vat_number));
+
+        if (preg_match('/^FR[0-9A-Z]{2}(\d{9})$/', $vat, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
     }
 
     //////////////////Getters//////////////////
