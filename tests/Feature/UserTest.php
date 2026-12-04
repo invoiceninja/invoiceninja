@@ -1100,4 +1100,47 @@ class UserTest extends TestCase
         $this->assertEquals($owner_user->id, $invoice_assigned_only->user_id);
         $this->assertNull($invoice_assigned_only->assigned_user_id);
     }
+
+    public function testAnAdminCanNotRecordAnotherUsersAssistantConsent(): void
+    {
+        $this->withoutMiddleware(PasswordProtection::class);
+
+        $email = 'assistant.consent.'.\Illuminate\Support\Str::random(8).'@gmail.com';
+        $company_token = $this->mockAccount();
+        // As the column stores it: attach() would write it verbatim.
+        $consent = json_encode(['version' => 99, 'at' => '2026-12-01T00:00:00+00:00']);
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $company_token->token,
+            'X-API-PASSWORD' => 'ALongAndBriliantPassword',
+        ])->postJson('/api/v1/users?include=company_user', [
+            'first_name' => 'Assistant',
+            'last_name' => 'Consent',
+            'email' => $email,
+            'company_user' => [
+                'is_admin' => false,
+                'permissions' => '',
+                'assistant_consent' => $consent,
+            ],
+        ]);
+
+        $response->assertStatus(200);
+
+        $user = User::find($this->decodePrimaryKey($response->json('data.id')));
+        $company_user = CompanyUser::query()->where('user_id', $user->id)->where('company_id', $company_token->company_id)->first();
+        $this->assertNull($company_user->assistant_consent);
+
+        // Nor on an update.
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $company_token->token,
+            'X-API-PASSWORD' => 'ALongAndBriliantPassword',
+        ])->putJson('/api/v1/users/'.$user->hashed_id.'?include=company_user', [
+            'email' => $email,
+            'company_user' => ['assistant_consent' => $consent],
+        ])->assertStatus(200);
+
+        $this->assertNull($company_user->fresh()->assistant_consent);
+    }
 }

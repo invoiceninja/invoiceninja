@@ -63,16 +63,20 @@ return [
     ],
     'user_share' => 0.5,
 
-    // Requests per minute per account, and the global hourly / daily spend in
-    // US cents after which every new turn is refused (0 = no limit).
+    // Requests per minute per account.
     'requests_per_minute' => 20,
     // Estimated input tokens per minute per account (the whole conversation
     // is resent each turn, so a tool loop on a long one adds up fast): about
     // three turns at max_input_tokens. The first turn of a minute always
     // passes, max_input_tokens bounding it. 0 = no limit.
     'input_tokens_per_minute' => 500000,
-    'global_hourly_cents' => (int) env('ASSISTANT_GLOBAL_HOURLY_CENTS', 0),
-    'global_daily_cents' => (int) env('ASSISTANT_GLOBAL_DAILY_CENTS', 0),
+    // The global hourly / daily spend in US cents after which every new turn
+    // is refused; 0 = no limit. Unset, hosted fails closed on
+    // `hosted_global_cents` ($50 an hour, $500 a day) and a self-hosted
+    // server (its owner's own key) has no limit.
+    'global_hourly_cents' => env('ASSISTANT_GLOBAL_HOURLY_CENTS'),
+    'global_daily_cents' => env('ASSISTANT_GLOBAL_DAILY_CENTS'),
+    'hosted_global_cents' => ['hourly' => 5000, 'daily' => 50000],
 
     // Open streams: across the server, and per account. A stream is cut off
     // after `stream_seconds`.
@@ -83,7 +87,9 @@ return [
     // upstream does, so no proxy closes an idle connection.
     'keepalive_seconds' => 15,
 
-    // A conversation larger than this (estimated at 4 characters a token) is
-    // refused with `too_long` before it costs anything.
+    // A conversation larger than this is refused with `too_long` before it
+    // costs anything: estimated at 4 bytes a token for ASCII and a token for
+    // each other character (a CJK character is about one), and a body over
+    // 4 bytes a token is refused before it is even validated.
     'max_input_tokens' => 150000,
 ];

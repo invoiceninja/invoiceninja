@@ -108,8 +108,11 @@ class AnthropicResponseTest extends TestCase
         $this->assertLessThan(0.9, $chunks[0][0]);
         $this->assertStringContainsString('message_start', $chunks[0][1]);
         $this->assertStringContainsString('message_stop', $chunks[2][1]);
-        // The two silent seconds read as nothing, several times, not as an error.
+        // The silent seconds read as nothing, several times, not as an error
+        // — and each read waits its half second: a pump that returned at
+        // once would read nothing dozens of times.
         $this->assertGreaterThanOrEqual(3, $quiet);
+        $this->assertLessThanOrEqual(8, $quiet);
         $this->assertNull($response->error());
     }
 

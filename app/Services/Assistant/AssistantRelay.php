@@ -21,6 +21,10 @@ namespace App\Services\Assistant;
  * newer stream of the same session replaced it), or at the deadline. A
  * stream that ends without the model's `message_stop` gets an `error` event,
  * so the client never takes a cut-off reply for a whole one.
+ *
+ * `ended_by` is one of: upstream (finished), upstream_error (the upstream's
+ * own `error` event), upstream_cut (its connection ended mid-reply),
+ * deadline, replaced, client.
  */
 class AssistantRelay
 {
@@ -102,9 +106,14 @@ class AssistantRelay
                 $chunk = $this->upstream->pump(self::WAIT_SECONDS);
 
                 if ($chunk === null) {
+                    // The body ended without the model's message_stop or
+                    // its own error event: the connection was cut (a curl
+                    // timeout or reset). Not `upstream_error`, which is the
+                    // upstream's in-band failure and bills only what it
+                    // reported: a cut turn is billed what was relayed.
                     if (! $this->completed && ! $this->upstream_error) {
                         $write(self::errorEvent('api_error', 'The reply was cut off.'));
-                        $ended_by = 'upstream_error';
+                        $ended_by = 'upstream_cut';
                     }
                     break;
                 }

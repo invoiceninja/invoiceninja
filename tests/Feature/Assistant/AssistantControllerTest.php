@@ -15,6 +15,7 @@ namespace Tests\Feature\Assistant;
 use App\Models\AssistantWrite;
 use App\Models\CompanyUser;
 use App\Services\Assistant\AnthropicClient;
+use App\Services\Assistant\AssistantConversation;
 use App\Services\Assistant\AssistantGate;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantTools;
@@ -80,6 +81,8 @@ class AssistantControllerTest extends TestCase
         Cache::forget('assistant:switches');
         RateLimiter::clear('assistant:'.$this->account->key);
         RateLimiter::clear('assistant:tokens:'.$this->account->key);
+        RateLimiter::clear("assistant:consent:{$this->account->key}:{$this->user->id}");
+        Cache::forget('assistant:reserved:'.$this->account->key);
 
         parent::tearDown();
     }
@@ -236,12 +239,15 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(4000 + 800 + 4000, (int) $usage->cost_micros);
     }
 
-    public function testATurnTheUpstreamCutOffIsChargedWhatItReported()
+    public function testATurnWhoseConnectionWasCutIsChargedWhatWasRelayed()
     {
         $this->consent();
-        // The stream ends before the model's message_stop.
-        $partial = substr(self::STREAM, 0, strpos(self::STREAM, 'event: message_delta'));
+        // The connection ends before the model's message_stop, after 300
+        // characters of text went out.
+        $partial = substr(self::STREAM, 0, strpos(self::STREAM, 'event: message_delta'))
+            ."event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"".str_repeat('a', 300)."\"}}\n\n";
         $this->fakeUpstream([200, $partial]);
+        $lines = $this->turnLog();
 
         $content = $this->withHeaders($this->headers())
             ->postJson('/api/v1/assistant/messages', $this->conversation())
@@ -250,6 +256,30 @@ class AssistantControllerTest extends TestCase
 
         $this->assertStringEndsWith("\n\n", $content);
         $this->assertStringContainsString('event: error', $content);
+        $this->assertSame('upstream_cut', $lines[0]['ended_by']);
+
+        // message_start's input: 1000 at $4 and 4000 cache reads at $0.20;
+        // about 100 output tokens relayed, at $20 per million.
+        $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
+        $this->assertSame(4000 + 800 + 2000, (int) $usage->cost_micros);
+        $this->assertSame(1, (int) $usage->requests);
+    }
+
+    public function testATurnTheUpstreamFailedInBandIsChargedWhatItReported()
+    {
+        $this->consent();
+        // The upstream's own error event, after its message_start.
+        $failed = substr(self::STREAM, 0, strpos(self::STREAM, 'event: content_block_start'))
+            ."event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n";
+        $this->fakeUpstream([200, $failed]);
+        $lines = $this->turnLog();
+
+        $this->withHeaders($this->headers())
+            ->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+
+        $this->assertSame('upstream_error', $lines[0]['ended_by']);
 
         // message_start's usage only: 1000 input at $4, 4000 cache reads at
         // $0.20 and 1 output at $20 per million. No minimum on top.
@@ -272,9 +302,23 @@ class AssistantControllerTest extends TestCase
         // Nothing arrived at all: the input estimate, no output.
         $this->assertSame(500 * 4, AssistantMeter::cutOffMicros(null, 'claude-opus-5-5', 500));
 
-        // A finished turn, or one the upstream failed, adds nothing.
+        // A finished turn, or one the upstream failed in band, adds nothing.
         $this->assertSame(0, AssistantMeter::cutOffMicros(['completed' => true], 'claude-opus-5-5', 500));
         $this->assertSame(0, AssistantMeter::cutOffMicros(['completed' => false, 'ended_by' => 'upstream_error'], 'claude-opus-5-5', 500));
+
+        // A cut connection is billed what was relayed, like a stopped turn.
+        $this->assertSame(4000 + 800 + 2000, AssistantMeter::cutOffMicros(
+            ['completed' => false, 'ended_by' => 'upstream_cut', 'usage' => $start, 'relayed_chars' => 300, 'model' => 'claude-opus-5-5'],
+            'claude-opus-5-5',
+            99999,
+        ));
+    }
+
+    public function testTheWorstCaseIsPricedAtThePriciestInputRate()
+    {
+        // A 1h cache write ($10 on claude-opus-5) costs more than any
+        // uncached input; the reply at the priciest output ($25).
+        $this->assertSame(1000 * 10 + 32000 * 25, AssistantMeter::estimateMicros(1000));
     }
 
     public function testTheUpstreamBodyKeepsTheClientsBlocksAndAddsTheServersSettings()
@@ -337,11 +381,46 @@ class AssistantControllerTest extends TestCase
             ],
         ];
 
+        // Nested where a block-level check would not look.
+        $answered = fn (array $result) => [
+            ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+            ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't', 'name' => 'find_invoices', 'input' => new \stdClass()]]],
+            ['role' => 'user', 'content' => [$result + ['type' => 'tool_result', 'tool_use_id' => 't']]],
+        ];
+        $cases += [
+            'a cache marker in a tool result part' => $answered(['content' => [['type' => 'text', 'text' => 'x', 'cache_control' => ['type' => 'ephemeral']]]]),
+            'an image in a tool result' => $answered(['content' => [['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/png', 'data' => 'AA==']]]]),
+            'citations in a tool result part' => $answered(['content' => [['type' => 'text', 'text' => 'x', 'citations' => [['type' => 'char_location']]]]]),
+            'a key a tool result may not carry' => $answered(['content' => 'x', 'cache_control' => null, 'source' => 'x']),
+            'a document in a tool result' => $answered(['content' => [['type' => 'document', 'source' => ['type' => 'text', 'data' => 'x']]]]),
+            'citations on a text block' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q', 'citations' => [['type' => 'char_location']]]]]],
+            'a cache marker inside a fallback' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+                ['role' => 'assistant', 'content' => [['type' => 'fallback', 'from' => ['model' => 'a', 'cache_control' => ['type' => 'ephemeral']], 'to' => ['model' => 'b']]]],
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+            ],
+            'an image inside a fallback' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+                ['role' => 'assistant', 'content' => [['type' => 'fallback', 'from' => ['model' => 'a'], 'to' => ['model' => 'b'], 'extra' => [['type' => 'image']]]]],
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+            ],
+        ];
+
         foreach ($cases as $name => $messages) {
             $this->withHeaders($this->headers())
                 ->postJson('/api/v1/assistant/messages', ['tools_hash' => AssistantTools::hash(true), 'messages' => $messages])
-                ->assertStatus(422, $name);
+                ->assertStatus(422, $name)
+                ->assertJsonPath('error_type', 'invalid_request');
         }
+
+        // A plain tool result passes the same checks.
+        $this->fakeUpstream([200, self::STREAM]);
+        $this->withHeaders($this->headers())
+            ->postJson('/api/v1/assistant/messages', ['tools_hash' => AssistantTools::hash(true), 'messages' => $answered(['content' => [['type' => 'text', 'text' => 'x']], 'is_error' => false])])
+            ->assertStatus(200)
+            ->streamedContent();
+        $this->assertCount(1, $this->upstream->sent);
+        $this->fakeUpstream();
 
         $this->assertCount(0, $this->upstream->sent);
     }
@@ -938,7 +1017,181 @@ class AssistantControllerTest extends TestCase
             $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $version])->assertStatus(200);
         }
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $version])->assertStatus(429);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $version])
+            ->assertStatus(429)
+            ->assertJsonPath('error_type', 'rate_limited')
+            ->assertHeader('Retry-After');
+        // Withdrawing shares the bucket.
+        $this->withHeaders($this->headers())->deleteJson('/api/v1/assistant/consent')
+            ->assertStatus(429)
+            ->assertJsonPath('error_type', 'rate_limited');
+
+        // The bucket is this user's own: other routes are not counted in it.
+        RateLimiter::clear("assistant:consent:{$this->account->key}:{$this->user->id}");
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $version])->assertStatus(200);
+    }
+
+    public function testAnUnknownToolsHashIsToldTheCurrentOnes()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+
+        // Hashes an app was handed before the tools changed (a tool gained a
+        // minimum version this app meets no longer, so both sets changed).
+        config(['assistant.tools.get_aging_totals.min_client_version' => '5.3.0']);
+        $stale_write = AssistantTools::hash(true, '5.2.0');
+        $stale_read = AssistantTools::hash(false, '5.2.0');
+        config(['assistant.tools' => []]);
+
+        foreach ([$stale_write, $stale_read, 'not-a-hash'] as $hash) {
+            $this->withHeaders($this->headers(['X-CLIENT-VERSION' => '5.2.0']))
+                ->postJson('/api/v1/assistant/messages', ['tools_hash' => $hash] + $this->conversation())
+                ->assertStatus(409)
+                ->assertJsonPath('error_type', 'tools_changed')
+                ->assertJsonPath('tools_hash', AssistantTools::hash(true, '5.2.0'))
+                ->assertJsonPath('tools_hash_read', AssistantTools::hash(false, '5.2.0'));
+        }
+
+        // Never served a tool set in its place.
+        $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testATurnIsBilledItsInputWhenAdmittedAndSettledAfter()
+    {
+        $this->consent();
+        config(['assistant.daily_budget_cents.pro' => 1000]);
+        $meter = new AssistantMeter($this->companyUser());
+        $usage = fn () => DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
+
+        [$reason, $reservation] = $meter->admit(AssistantMeter::estimateMicros(1000), AssistantMeter::provisionalMicros(1000, 'claude-opus-5-5'));
+
+        $this->assertNull($reason);
+        // Billed at once: a worker killed now still bills the input.
+        $this->assertSame(1, (int) $usage()->requests);
+        $this->assertSame(4000, (int) $usage()->cost_micros);
+
+        // The reservation lives as long as the heartbeat, not the stream.
+        $held = Cache::get('assistant:reserved:'.$this->account->key)[$reservation];
+        $this->assertLessThanOrEqual(time() + AssistantMeter::RESERVATION_SECONDS, $held[1]);
+        $this->assertLessThan(time() + (int) config('assistant.stream_seconds'), $held[1]);
+
+        // Extended as the stream beats.
+        Cache::put('assistant:reserved:'.$this->account->key, [$reservation => [$held[0], time() + 5, $held[2]]], 60);
+        $meter->extend($reservation);
+        $this->assertGreaterThanOrEqual(time() + AssistantMeter::RESERVATION_SECONDS - 1, Cache::get('assistant:reserved:'.$this->account->key)[$reservation][1]);
+
+        // Settled with the difference: mostly cache reads, cheaper than the
+        // provisional uncached input. Still one request.
+        $cost = $meter->record(['input_tokens' => 100, 'cache_read_input_tokens' => 900, 'output_tokens' => 10], 'claude-opus-5-5', 0);
+        $meter->release($reservation);
+
+        $this->assertSame(400 + 180 + 200, $cost);
+        $this->assertSame(1, (int) $usage()->requests);
+        $this->assertSame($cost, (int) $usage()->cost_micros);
+        $this->assertSame(100, (int) $usage()->input_tokens);
+        $this->assertSame([], Cache::get('assistant:reserved:'.$this->account->key));
+    }
+
+    public function testATurnTheUpstreamNeverServedIsNotBilled()
+    {
+        $this->consent();
+        $this->fakeUpstream([529, '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}']);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(503);
+
+        $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
+        $this->assertSame(0, (int) ($usage->requests ?? 0));
+        $this->assertSame(0, (int) ($usage->cost_micros ?? 0));
+    }
+
+    public function testHostedSpendBreakersFailClosedWhenUnset()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+        $hour = 'assistant:spend:h:'.now()->format('YmdH');
+        $breaker = fn (string $period) => \Closure::bind(static fn () => self::breakerMicros($period), null, AssistantMeter::class)();
+
+        config(['assistant.global_hourly_cents' => null, 'assistant.global_daily_cents' => null]);
+        $this->assertSame(5000 * 10000, $breaker('hourly'));
+        $this->assertSame(50000 * 10000, $breaker('daily'));
+
+        try {
+            Cache::put($hour, 5000 * 10000, 3700);
+            $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+                ->assertStatus(503)
+                ->assertJsonPath('error_type', 'upstream_busy');
+
+            // Set to 0, there is no limit.
+            config(['assistant.global_hourly_cents' => '0']);
+            $this->assertSame(0, $breaker('hourly'));
+            $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+                ->assertStatus(200)
+                ->streamedContent();
+        } finally {
+            Cache::forget($hour);
+        }
+
+        // A self-hosted server, on its owner's own key, has none unless set.
+        config(['ninja.environment' => 'selfhost', 'assistant.global_hourly_cents' => null]);
+        $this->assertSame(0, $breaker('hourly'));
+        $this->assertSame(0, $breaker('daily'));
+    }
+
+    public function testABodyPastTheByteCapIsRefusedBeforeItIsValidated()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        config(['assistant.max_input_tokens' => 100]);
+
+        // Not even a valid request: the size is all that is read.
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', ['padding' => str_repeat('a', 401)])
+            ->assertStatus(413)
+            ->assertJsonPath('error_type', 'too_long');
+
+        $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testADenseScriptIsNotUndercounted()
+    {
+        // ASCII: four bytes a token.
+        $this->assertSame(3, AssistantConversation::estimateTokens('abcdefghijkl'));
+        // CJK: three bytes, about a token, a character.
+        $this->assertSame(4, AssistantConversation::estimateTokens('请问发票'));
+        $this->assertSame(2 + 4, AssistantConversation::estimateTokens('{"t":"请问发票"}'));
+        // Never below four bytes a token, so the byte cap refuses nothing
+        // the estimate admits.
+        foreach (['abc', '😀😀', 'ünïcödé', "\xff\xfe"] as $text) {
+            $this->assertGreaterThanOrEqual((int) ceil(strlen($text) / 4), AssistantConversation::estimateTokens($text));
+        }
+
+        // A conversation in Chinese reaches the limit at its characters: 400
+        // of them (1200 bytes, 300 tokens at four bytes a token) are past a
+        // limit of 400 tokens with the rest of the body, though well inside
+        // its byte cap.
+        $this->consent();
+        $this->fakeUpstream();
+        $messages = [['role' => 'user', 'content' => [['type' => 'text', 'text' => str_repeat('请', 400)]]]];
+        config(['assistant.max_input_tokens' => 400]);
+
+        $this->withHeaders($this->headers())
+            ->call('POST', '/api/v1/assistant/messages', [], [], [], $this->transformHeadersToServerVars($this->headers(['CONTENT_TYPE' => 'application/json'])), json_encode(['tools_hash' => AssistantTools::hash(true), 'messages' => $messages], JSON_UNESCAPED_UNICODE))
+            ->assertStatus(413)
+            ->assertJsonPath('error_type', 'too_long');
+        $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testALongClientHeaderIsCutToItsColumn()
+    {
+        $this->consent();
+
+        $response = $this->withHeaders($this->headers(['X-CLIENT-VERSION' => str_repeat('5', 1000), 'X-CLIENT-PLATFORM' => str_repeat('p', 1000)]))
+            ->postJson('/api/v1/assistant/writes', ['tool' => 'mark_invoices_paid', 'ids' => ['a'], 'tool_use_id' => 't', 'args_hash' => 'h'])
+            ->assertStatus(200);
+
+        $write = AssistantWrite::query()->find($this->decodePrimaryKey($response->json('write_id')));
+        $this->assertSame(191, strlen($write->client_version));
+        $this->assertSame(191, strlen($write->client_platform));
     }
 
     public function testAToolNewerThanTheAppIsLeftOutOfItsSetAndItsHash()

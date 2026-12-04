@@ -153,7 +153,8 @@ class AssistantRelayTest extends TestCase
 
         $this->assertStringStartsWith($partial, $written);
         $this->assertStringContainsString("event: error\n", $written);
-        $this->assertSame('upstream_error', $summary['ended_by']);
+        // The connection ended mid-reply: a cut, not the upstream's error.
+        $this->assertSame('upstream_cut', $summary['ended_by']);
         $this->assertSame(['input_tokens' => 3], $summary['usage']);
     }
 
@@ -169,6 +170,18 @@ class AssistantRelayTest extends TestCase
         [$written, $summary] = $this->relay($upstream, 10);
 
         $this->assertSame($whole.AssistantRelay::errorEvent('api_error', 'The reply was cut off.'), $written);
+        $this->assertSame('upstream_cut', $summary['ended_by']);
+    }
+
+    public function testTheUpstreamsOwnErrorIsNotACut()
+    {
+        $failed = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":3}}}\n\n"
+            ."event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n";
+
+        [$written, $summary] = $this->relay($this->upstream(0, $failed), 10);
+
+        // Relayed as it came, with no second error event of the relay's own.
+        $this->assertSame($failed, $written);
         $this->assertSame('upstream_error', $summary['ended_by']);
     }
 

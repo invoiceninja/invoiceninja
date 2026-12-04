@@ -18,8 +18,10 @@ use Sentry\EventHint;
  * Keeps the assistant's conversations out of Sentry.
  *
  * A request to /api/v1/assistant/* carries the user's whole conversation
- * (questions, record names, amounts), and its response the model's reply.
- * Registered as `before_send` / `before_send_transaction` in
+ * (questions, record names, amounts), and its response the model's reply;
+ * a request to the MCP endpoint, /api/v1/mcp, the tool calls the model
+ * wrote, and its response whole records. Registered as `before_send` /
+ * `before_send_transaction` in
  * config/sentry.php, so it is scoped to those routes and leaves every other
  * event as it was:
  *
@@ -33,6 +35,8 @@ use Sentry\EventHint;
 class AssistantSentryScrubber
 {
     private const PATH = '/api/v1/assistant/';
+
+    private const MCP_PATH = '/api/v1/mcp';
 
     /**
      * @param  Event $event
@@ -68,18 +72,23 @@ class AssistantSentryScrubber
     }
 
     /**
-     * Whether the event belongs to an assistant request: by the URL the SDK
-     * recorded, or else by the request being handled.
+     * Whether the event belongs to an assistant or MCP request: by the URL
+     * the SDK recorded, or else by the request being handled.
      */
     private static function isAssistantEvent(Event $event): bool
     {
         $url = $event->getRequest()['url'] ?? null;
 
-        if (is_string($url) && str_contains((string) parse_url($url, PHP_URL_PATH), self::PATH)) {
-            return true;
+        if (is_string($url)) {
+            $path = (string) parse_url($url, PHP_URL_PATH);
+
+            if (str_contains($path, self::PATH) || preg_match('#'.preg_quote(self::MCP_PATH, '#').'/?$#', $path) === 1) {
+                return true;
+            }
         }
 
         // A queue job or command has a placeholder request at `/`.
-        return app()->bound('request') && request()->is(trim(self::PATH, '/').'/*');
+        return app()->bound('request')
+            && request()->is(trim(self::PATH, '/').'/*', trim(self::MCP_PATH, '/'));
     }
 }

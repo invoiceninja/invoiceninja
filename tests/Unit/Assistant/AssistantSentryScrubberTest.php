@@ -97,6 +97,33 @@ class AssistantSentryScrubberTest extends TestCase
         $this->assertSame($other, AssistantSentryScrubber::beforeSendTransaction($other));
     }
 
+    public function testScrubsTheMcpEndpointToo()
+    {
+        // The model's queries and whole records travel through it.
+        foreach (['https://invoicing.co/api/v1/mcp', 'https://invoicing.co/api/v1/mcp/'] as $url) {
+            $event = AssistantSentryScrubber::beforeSend($this->event($url));
+
+            $this->assertArrayNotHasKey('data', $event->getRequest(), $url);
+            $this->assertSame([], $event->getBreadcrumbs()[0]->getMetadata());
+            $this->assertStringNotContainsString(self::SECRET, print_r($event, true));
+
+            $transaction = Event::createTransaction();
+            $transaction->setRequest(['url' => $url]);
+            $this->assertNull(AssistantSentryScrubber::beforeSendTransaction($transaction));
+        }
+
+        // By the request being handled.
+        $event = Event::createEvent();
+        $event->setRequest(['data' => self::SECRET]);
+        $this->app->instance('request', Request::create('/api/v1/mcp', 'POST'));
+        $this->assertArrayNotHasKey('data', AssistantSentryScrubber::beforeSend($event)->getRequest());
+
+        // Not a route that only starts the same way.
+        $this->app->instance('request', Request::create('/api/v1/clients', 'POST'));
+        $event = AssistantSentryScrubber::beforeSend($this->event('https://invoicing.co/api/v1/mcp_settings'));
+        $this->assertArrayHasKey('data', $event->getRequest());
+    }
+
     public function testIsTheSentryClientsBeforeSend()
     {
         $this->assertSame([AssistantSentryScrubber::class, 'beforeSend'], config('sentry.before_send'));

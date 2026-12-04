@@ -13,6 +13,7 @@ namespace App\Services\Assistant;
 use App\Libraries\MultiDB;
 use App\Models\CompanyUser;
 use App\Utils\Ninja;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,13 +26,33 @@ use Illuminate\Support\Str;
  * counting what turns in flight hold: each holds a reservation of its worst
  * case (its input and `max_tokens`, at the most expensive rate a fallback
  * can bill), taken in the same lock as the check, so parallel turns can not
- * all start on the same remainder and at most one turn overshoots. After the
- * turn the meter records what the upstream reported and drops the
- * reservation. Each reservation expires on its own, so one a killed worker
- * never dropped frees itself.
+ * all start on the same remainder and at most one turn overshoots.
+ *
+ * An admitted turn is billed its input at once (a provisional charge, the
+ * least it can cost) and settled with the difference when it ends, so the
+ * turn of a worker killed mid-stream (a reload, a timeout, an OOM kill),
+ * which never runs its `finally`, still costs its input. While the turn runs
+ * its provisional charge counts both as spent and inside its reservation,
+ * which errs towards refusing.
+ *
+ * Each reservation lives RESERVATION_SECONDS unless its stream extends it as
+ * it beats (extend()), so one a killed worker left behind frees itself
+ * within that, not after the stream's whole life.
  */
 class AssistantMeter
 {
+    /**
+     * Seconds a reservation lives without a refresh. It outlasts a heartbeat
+     * stalled by a blocked write: nginx's send_timeout (60 s) is the longest
+     * one write to a slow client can block.
+     */
+    public const RESERVATION_SECONDS = 90;
+
+    /** The open provisional charge, in micro dollars. */
+    private int $provisional_micros = 0;
+
+    /** When the open provisional charge was recorded, or null if none is. */
+    private ?Carbon $charged_at = null;
 
     public function __construct(private CompanyUser $company_user)
     {
@@ -40,14 +61,16 @@ class AssistantMeter
     /**
      * Admits a turn: checks the allowance and, when the turn may start,
      * reserves [$reserve_micros] for it — both in one lock, so two parallel
-     * turns can not pass on the same remainder.
+     * turns can not pass on the same remainder — then records the
+     * provisional charge [$provisional_micros], which record() settles.
      *
-     * @param  int $reserve_micros
+     * @param  int $reserve_micros The turn's worst case (estimateMicros()).
+     * @param  int $provisional_micros The least it costs (provisionalMicros()).
      * @return array{0: ?string, 1: ?string} [refusal (budget_exhausted, busy, upstream_busy) or null, reservation id or null]
      *
      * @throws \Illuminate\Contracts\Cache\LockTimeoutException
      */
-    public function admit(int $reserve_micros): array
+    public function admit(int $reserve_micros, int $provisional_micros = 0): array
     {
         if ($this->globalSpendExceeded()) {
             return ['upstream_busy', null];
@@ -59,16 +82,20 @@ class AssistantMeter
         $id = Str::random(16);
         $refusal = null;
 
-        $this->changeReservations(function (array $reservations) use ($budget, $account_id, $user_id, $id, $reserve_micros, &$refusal) {
+        // Summed before the lock, which holds cache work only: a slow
+        // database must not outlast the lock and lose another's update. A
+        // turn admitted in between is still seen, by its reservation.
+        $user_budget = (int) ($budget * (float) config('assistant.user_share'));
+        $spent = $budget > 0 ? $this->spentToday(['account_id' => $account_id]) : 0;
+        $spent_by_user = $budget > 0 ? $this->spentToday(['account_id' => $account_id, 'user_id' => $user_id]) : 0;
+
+        $this->changeReservations(function (array $reservations) use ($budget, $user_budget, $spent, $spent_by_user, $user_id, $id, $reserve_micros, &$refusal) {
             if ($budget > 0) {
                 $held = array_sum(array_column($reservations, 0));
                 $held_by_user = array_sum(array_map(
                     fn (array $r) => ($r[2] ?? null) === $user_id ? $r[0] : 0,
                     $reservations,
                 ));
-                $user_budget = (int) ($budget * (float) config('assistant.user_share'));
-                $spent = $this->spentToday(['account_id' => $account_id]);
-                $spent_by_user = $this->spentToday(['account_id' => $account_id, 'user_id' => $user_id]);
 
                 // Spent: the day's allowance is gone.
                 if ($spent >= $budget || $spent_by_user >= $user_budget) {
@@ -86,18 +113,31 @@ class AssistantMeter
                 }
             }
 
-            $reservations[$id] = [$reserve_micros, time() + $this->reservationSeconds(), $user_id];
+            $reservations[$id] = [$reserve_micros, time() + self::RESERVATION_SECONDS, $user_id];
 
             return $reservations;
         });
 
-        return $refusal === null ? [null, $id] : [$refusal, null];
+        if ($refusal !== null) {
+            return [$refusal, null];
+        }
+
+        try {
+            $this->charge($provisional_micros);
+        } catch (\Throwable $e) {
+            $this->release($id);
+
+            throw $e;
+        }
+
+        return [null, $id];
     }
 
     /**
-     * A turn's worst case: its input as uncached tokens and a full
-     * `max_tokens` reply, at the most expensive rate a fallback can bill. A
-     * turn usually costs far less; it is recorded at what it cost.
+     * A turn's worst case: its input at the priciest input rate a fallback
+     * can bill (a cache write costs more than uncached input) and a full
+     * `max_tokens` reply. A turn usually costs far less; it is recorded at
+     * what it cost.
      *
      * @param  int $input_tokens
      * @return int
@@ -105,17 +145,32 @@ class AssistantMeter
     public static function estimateMicros(int $input_tokens): int
     {
         $pricing = collect(config('assistant.pricing'));
-        $input = (float) $pricing->max('input');
+        $input = (float) $pricing->map(fn (array $rate) => max($rate['input'], $rate['cache_write_5m'], $rate['cache_write_1h']))->max();
         $output = (float) $pricing->max('output');
 
         return (int) ceil($input_tokens * $input + (int) config('assistant.max_tokens') * $output);
     }
 
     /**
+     * The least a turn costs once it is sent: its estimated input, uncached,
+     * at [$model]'s rate. Charged at admission.
+     *
+     * @param  int $input_tokens
+     * @param  string $model
+     * @return int
+     */
+    public static function provisionalMicros(int $input_tokens, string $model): int
+    {
+        return (int) ceil($input_tokens * self::rate($model)['input']);
+    }
+
+    /**
      * The least a turn that ended early costs: its input as reported by
      * `message_start` (cache figures included), and the output the client
      * was sent; without a `message_start`, the input estimate alone. A turn
-     * the upstream itself failed costs only what it reported.
+     * the upstream failed in band (its own `error` event) costs only what it
+     * reported; one whose connection was cut (`upstream_cut`) is billed what
+     * was relayed, like one stopped early.
      *
      * @param  array<string, mixed>|null $summary AssistantRelay::run()'s summary, or null if it never ran.
      * @param  string $model
@@ -131,7 +186,7 @@ class AssistantMeter
         $usage = $summary['usage'] ?? [];
 
         if (! isset($usage['input_tokens'])) {
-            return (int) ceil($input_tokens * self::rate($model)['input']);
+            return self::provisionalMicros($input_tokens, $model);
         }
 
         // About three characters a token for what was relayed.
@@ -154,7 +209,27 @@ class AssistantMeter
     }
 
     /**
-     * Records a finished turn.
+     * Keeps a reservation alive for another RESERVATION_SECONDS: called as
+     * the turn's stream beats.
+     */
+    public function extend(string $id): void
+    {
+        try {
+            $this->changeReservations(function (array $reservations) use ($id) {
+                if (isset($reservations[$id])) {
+                    $reservations[$id][1] = time() + self::RESERVATION_SECONDS;
+                }
+
+                return $reservations;
+            });
+        } catch (\Throwable $e) {
+            // The next beat tries again.
+        }
+    }
+
+    /**
+     * Records a finished turn: settles its provisional charge (on the day it
+     * was made) with the difference to what the turn cost.
      *
      * @param  array<string, mixed> $usage The final `usage` of the turn.
      * @param  string $model The model the turn was sent to.
@@ -170,50 +245,27 @@ class AssistantMeter
         // allowance.
         $cost = max(self::costMicros($usage, $model), $minimum_micros);
         $tokens = self::tokens($usage);
-        $now = now();
 
-        DB::table('assistant_usages')->upsert([[
-            'account_id' => $this->company_user->account_id,
-            'company_id' => $this->company_user->company_id,
-            'user_id' => $this->company_user->user_id,
-            'date' => $now->toDateString(),
-            'requests' => 1,
-            'input_tokens' => $tokens['input'],
-            'output_tokens' => $tokens['output'],
-            'cache_read_tokens' => $tokens['cache_read'],
-            'cache_write_tokens' => $tokens['cache_write'],
-            'cost_micros' => $cost,
-            'writes_proposed' => $writes_proposed,
-            'reads_proposed' => $reads_proposed,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]], ['account_id', 'company_id', 'user_id', 'date'], [
-            'requests' => DB::raw('requests + 1'),
-            'input_tokens' => DB::raw('input_tokens + '.$tokens['input']),
-            'output_tokens' => DB::raw('output_tokens + '.$tokens['output']),
-            'cache_read_tokens' => DB::raw('cache_read_tokens + '.$tokens['cache_read']),
-            'cache_write_tokens' => DB::raw('cache_write_tokens + '.$tokens['cache_write']),
-            'cost_micros' => DB::raw('cost_micros + '.$cost),
-            'writes_proposed' => DB::raw('writes_proposed + '.$writes_proposed),
-            'reads_proposed' => DB::raw('reads_proposed + '.$reads_proposed),
-            'updated_at' => $now,
-        ]);
-
-        $hour = 'assistant:spend:h:'.$now->format('YmdH');
-        Cache::add($hour, 0, 3700);
-        Cache::increment($hour, $cost);
-
-        // The daily counter is rebuilt from the usage table when the cache
-        // lost it (a deploy's cache:clear), and then already holds this turn.
-        $day = 'assistant:spend:d:'.$now->format('Ymd');
-
-        if (Cache::has($day)) {
-            Cache::increment($day, $cost);
-        } else {
-            self::dailySpend();
-        }
+        $this->settle($cost, $this->charged_at === null ? 1 : 0, $tokens, $writes_proposed, $reads_proposed);
 
         return $cost;
+    }
+
+    /**
+     * Takes back the provisional charge of a turn the upstream never served
+     * (refused it, or could not be reached): it is not counted at all.
+     */
+    public function refund(): void
+    {
+        if ($this->charged_at === null) {
+            return;
+        }
+
+        try {
+            $this->settle(0, -1, ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0], 0, 0);
+        } catch (\Throwable $e) {
+            nlog('assistant charge not refunded: '.$e->getMessage());
+        }
     }
 
     /**
@@ -263,6 +315,106 @@ class AssistantMeter
         $input = $tokens['input'] + $tokens['cache_read'] + $tokens['cache_write'];
 
         return $input > 0 ? round($tokens['cache_read'] * 100 / $input, 1) : null;
+    }
+
+    /**
+     * Records the provisional charge of a turn just admitted: one request,
+     * its input cost, no tokens yet.
+     */
+    private function charge(int $micros): void
+    {
+        $now = now();
+        $this->upsertUsage($now, 1, $micros, ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0], 0, 0);
+        $this->charged_at = $now;
+        $this->provisional_micros = $micros;
+        self::bumpSpend($micros, $now, $now);
+    }
+
+    /**
+     * Adds a turn's figures to its usage row: [$cost] less the open
+     * provisional charge, on the provisional charge's day (or today when
+     * none is open), so the row it was added to is the row it is settled on.
+     *
+     * @param  array{input: int, output: int, cache_read: int, cache_write: int} $tokens
+     */
+    private function settle(int $cost, int $requests, array $tokens, int $writes_proposed, int $reads_proposed): void
+    {
+        $at = $this->charged_at ?? now();
+        $delta = $cost - $this->provisional_micros;
+
+        $this->upsertUsage($at, $requests, $delta, $tokens, $writes_proposed, $reads_proposed);
+
+        $this->charged_at = null;
+        $this->provisional_micros = 0;
+        self::bumpSpend($delta, $at, now());
+    }
+
+    /**
+     * @param  array{input: int, output: int, cache_read: int, cache_write: int} $tokens
+     */
+    private function upsertUsage(Carbon $at, int $requests, int $cost_micros, array $tokens, int $writes_proposed, int $reads_proposed): void
+    {
+        $now = now();
+
+        // A negative change (a settled or refunded charge) only ever lands
+        // on the row its charge was added to, so it never goes below zero.
+        DB::table('assistant_usages')->upsert([[
+            'account_id' => $this->company_user->account_id,
+            'company_id' => $this->company_user->company_id,
+            'user_id' => $this->company_user->user_id,
+            'date' => $at->toDateString(),
+            'requests' => max(0, $requests),
+            'input_tokens' => $tokens['input'],
+            'output_tokens' => $tokens['output'],
+            'cache_read_tokens' => $tokens['cache_read'],
+            'cache_write_tokens' => $tokens['cache_write'],
+            'cost_micros' => max(0, $cost_micros),
+            'writes_proposed' => $writes_proposed,
+            'reads_proposed' => $reads_proposed,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]], ['account_id', 'company_id', 'user_id', 'date'], [
+            'requests' => DB::raw('requests + '.$requests),
+            'input_tokens' => DB::raw('input_tokens + '.$tokens['input']),
+            'output_tokens' => DB::raw('output_tokens + '.$tokens['output']),
+            'cache_read_tokens' => DB::raw('cache_read_tokens + '.$tokens['cache_read']),
+            'cache_write_tokens' => DB::raw('cache_write_tokens + '.$tokens['cache_write']),
+            'cost_micros' => DB::raw('cost_micros + '.$cost_micros),
+            'writes_proposed' => DB::raw('writes_proposed + '.$writes_proposed),
+            'reads_proposed' => DB::raw('reads_proposed + '.$reads_proposed),
+            'updated_at' => $now,
+        ]);
+    }
+
+    /**
+     * Moves the global spend counters by [$delta] micro dollars: an increase
+     * counts in the current hour, a decrease (a settled or refunded charge)
+     * in the hour of its charge, [$charged_at], and either on that day.
+     */
+    private static function bumpSpend(int $delta, Carbon $charged_at, Carbon $now): void
+    {
+        if ($delta === 0) {
+            return;
+        }
+
+        $hour = 'assistant:spend:h:'.($delta > 0 ? $now : $charged_at)->format('YmdH');
+
+        if ($delta > 0) {
+            Cache::add($hour, 0, 3700);
+            Cache::increment($hour, $delta);
+        } elseif (Cache::has($hour)) {
+            Cache::decrement($hour, -$delta);
+        }
+
+        // The daily counter is rebuilt from the usage table when the cache
+        // lost it (a deploy's cache:clear), and then already holds this.
+        $day = 'assistant:spend:d:'.$charged_at->format('Ymd');
+
+        if (Cache::has($day)) {
+            $delta > 0 ? Cache::increment($day, $delta) : Cache::decrement($day, -$delta);
+        } elseif ($charged_at->isSameDay($now)) {
+            self::dailySpend();
+        }
     }
 
     /**
@@ -323,14 +475,32 @@ class AssistantMeter
 
     private function globalSpendExceeded(): bool
     {
-        $hourly = (int) config('assistant.global_hourly_cents') * 10000;
-        $daily = (int) config('assistant.global_daily_cents') * 10000;
+        $hourly = self::breakerMicros('hourly');
+        $daily = self::breakerMicros('daily');
         $now = now();
 
         // The hourly counter lives in the cache only; a cleared cache re-arms
         // it for the rest of the hour, while the daily breaker holds.
         return ($hourly > 0 && (int) Cache::get('assistant:spend:h:'.$now->format('YmdH'), 0) >= $hourly)
             || ($daily > 0 && self::dailySpend() >= $daily);
+    }
+
+    /**
+     * A global spend breaker in micro dollars; 0 is no limit. Unset, hosted
+     * takes its default (it fails closed on spend) and a self-hosted server,
+     * spending its owner's own key, has none.
+     *
+     * @param  string $period hourly or daily
+     */
+    private static function breakerMicros(string $period): int
+    {
+        $cents = config("assistant.global_{$period}_cents");
+
+        if ($cents === null || $cents === '') {
+            $cents = Ninja::isHosted() ? config("assistant.hosted_global_cents.{$period}") : 0;
+        }
+
+        return (int) $cents * 10000;
     }
 
     /**
@@ -359,6 +529,9 @@ class AssistantMeter
     }
 
     /**
+     * Changes the account's reservations under a short lock. [$change] must
+     * do cache work only: anything slow could outlast the lock.
+     *
      * @param  \Closure(array<string, array{0: int, 1: int, 2?: int}>): array<string, array{0: int, 1: int, 2?: int}> $change
      */
     private function changeReservations(\Closure $change): void
@@ -369,13 +542,8 @@ class AssistantMeter
             $now = time();
             $live = array_filter(Cache::get($key, []), fn (array $reservation) => $reservation[1] > $now);
 
-            Cache::put($key, $change($live), $this->reservationSeconds());
+            Cache::put($key, $change($live), self::RESERVATION_SECONDS);
         });
-    }
-
-    private function reservationSeconds(): int
-    {
-        return (int) config('assistant.stream_seconds') + 60;
     }
 
     /**

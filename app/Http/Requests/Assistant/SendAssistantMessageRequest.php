@@ -13,9 +13,35 @@
 namespace App\Http\Requests\Assistant;
 
 use App\Http\Requests\Request;
+use App\Services\Assistant\AssistantConversation;
+use App\Services\Assistant\AssistantTurnLog;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 class SendAssistantMessageRequest extends Request
 {
+    /**
+     * A body larger than any conversation the token limit admits is refused
+     * on its byte length, before the validator walks it.
+     */
+    public function prepareForValidation()
+    {
+        $bytes = strlen($this->getContent());
+
+        if ($bytes <= AssistantConversation::maxBodyBytes()) {
+            return;
+        }
+
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+
+        AssistantTurnLog::write($user->co_user(), $this, ['status' => 413, 'error_type' => 'too_long', 'body_bytes' => $bytes]);
+
+        throw new HttpResponseException(response()->json([
+            'message' => 'This conversation is too long. Start a new one.',
+            'error_type' => 'too_long',
+        ], 413));
+    }
+
     /**
      * Whether the assistant is available to the user is checked by the
      * controller, which answers with the reason.
