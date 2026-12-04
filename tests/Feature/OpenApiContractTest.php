@@ -125,6 +125,7 @@ class OpenApiContractTest extends TestCase
         'default company' => ['post', '/api/v1/companies/{company}/default', ['company' => '{company}']],
         'search' => ['post', '/api/v1/search', [], ['search' => 'Contract']],
         'one time token' => ['post', '/api/v1/one_time_token', [], ['context' => 'contract']],
+        'temporary url' => ['post', '/api/v1/one_time_token/temporary_url', [], ['context' => 'portal', 'contact_key' => '{client.contacts.0.contact_key}']],
         'last error' => ['get', '/api/v1/last_error'],
         'chart totals' => ['post', '/api/v1/charts/totals', [], self::RANGE],
         'chart totals v2' => ['post', '/api/v1/charts/totals_v2', [], self::RANGE],

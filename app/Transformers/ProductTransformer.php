@@ -87,6 +87,7 @@ class ProductTransformer extends EntityTransformer
             'archived_at' => (int) $product->deleted_at,
             ...$this->transformCustomValues($product),
             'is_deleted' => (bool) $product->is_deleted,
+            'is_optional' => (bool) $product->is_optional,
             'in_stock_quantity' => (int) $product->in_stock_quantity ?: 0,
             'stock_notification' => (bool) $product->stock_notification,
             'stock_notification_threshold' => (int) $product->stock_notification_threshold,
