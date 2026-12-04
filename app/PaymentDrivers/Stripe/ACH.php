@@ -109,7 +109,11 @@ class ACH implements LivewireMethodInterface
                 throw new PaymentFailed('Unable to retrieve bank account details.');
             }
 
-            if ($payment_method->customer !== $setup_intent->customer) {
+            $pending_microdeposits = $setup_intent->status === 'requires_action'
+            && ($setup_intent->next_action->type ?? null) === 'verify_with_microdeposits';
+        
+            if ($payment_method->customer !== $setup_intent->customer
+                && !($payment_method->customer === null && $pending_microdeposits)) {
                 throw new PaymentFailed('Stripe customer mismatch.');
             }
 
