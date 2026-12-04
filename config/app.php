@@ -201,7 +201,6 @@ return [
         App\Providers\NinjaTranslationServiceProvider::class,
         App\Providers\StaticServiceProvider::class,
         App\Providers\ScoutServiceProvider::class,
-        IpSistemas\BinancePay\BinancePayServiceProvider::class,
     ],
 
     /*
