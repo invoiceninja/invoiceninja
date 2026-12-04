@@ -768,8 +768,10 @@ class AssistantControllerTest extends TestCase
             Cache::forget($hour);
         }
 
-        // 429, past the requests per minute.
+        // 429, past the requests per minute (the refusals above were not
+        // counted: one served turn was).
         config(['assistant.requests_per_minute' => 1]);
+        RateLimiter::hit('assistant:'.$this->account->key, 60);
         $send()->assertStatus(429);
 
         $this->assertCount(0, $this->upstream->sent);
@@ -1263,5 +1265,252 @@ class AssistantControllerTest extends TestCase
             ->assertStatus(200)
             ->streamedContent();
         $this->assertContains('get_aging_totals', array_column(json_decode($this->upstream->sent[1], true)['tools'], 'name'));
+    }
+
+    public function testAReservationOutlivesABlockedWriteAndALapsedOneIsPutBack()
+    {
+        // Between two extensions at worst: the interval, plus one write
+        // blocked for nginx's send_timeout (60 s), with room to spare.
+        $this->assertGreaterThanOrEqual(AssistantMeter::EXTEND_SECONDS + 60 + 30, AssistantMeter::RESERVATION_SECONDS);
+
+        $this->consent();
+        config(['assistant.daily_budget_cents.pro' => 1000]);
+        $key = 'assistant:reserved:'.$this->account->key;
+        $meter = new AssistantMeter($this->companyUser());
+        $reserve = AssistantMeter::estimateMicros(1000);
+
+        [$reason, $reservation] = $meter->admit($reserve, AssistantMeter::provisionalMicros(1000, 'claude-opus-5-5'));
+        $this->assertNull($reason);
+
+        // It lapsed (or the cache lost it) while the stream still ran: the
+        // stream's next extension puts it back, whole.
+        Cache::put($key, [], 60);
+        $meter->extend($reservation);
+        $held = Cache::get($key)[$reservation];
+        $this->assertSame($reserve, $held[0]);
+        $this->assertSame($this->user->id, $held[2]);
+        $this->assertGreaterThanOrEqual(time() + AssistantMeter::RESERVATION_SECONDS - 1, $held[1]);
+
+        // Another meter's reservation is only ever refreshed, never made up.
+        (new AssistantMeter($this->companyUser()))->extend('not-mine');
+        $this->assertArrayNotHasKey('not-mine', Cache::get($key));
+
+        // Released, a late extension does not bring it back.
+        $meter->release($reservation);
+        $meter->extend($reservation);
+        $this->assertSame([], Cache::get($key));
+        $meter->refund();
+    }
+
+    public function testACutTurnIsBilledTheOutputItRanWhileThinkingHidden()
+    {
+        $start = ['input_tokens' => 1000, 'cache_read_input_tokens' => 4000, 'output_tokens' => 1];
+        $cut = fn (array $segments, float $ended_at, int $chars = 0) => AssistantMeter::cutOffMicros(
+            ['completed' => false, 'ended_by' => 'client', 'usage' => $start, 'relayed_chars' => $chars, 'model' => 'claude-opus-5-5', 'segments' => $segments, 'ended_at' => $ended_at],
+            'claude-opus-5-5',
+            99999,
+        );
+
+        // 100 s of hidden thinking relayed nothing: at least 60 tokens a
+        // second, at $20 per million, on top of message_start's input.
+        $this->assertSame(4000 + 800 + 6000 * 20, $cut([['model' => 'claude-opus-5-5', 'started_at' => 1000.0, 'chars' => 0]], 1100.0));
+
+        // Never more than max_tokens.
+        $this->assertSame(4000 + 800 + 32000 * 20, $cut([['model' => 'claude-opus-5-5', 'started_at' => 1000.0, 'chars' => 0]], 3000.0));
+
+        // What was relayed, when that is more.
+        $this->assertSame(4000 + 800 + 10000 * 20, $cut([['model' => 'claude-opus-5-5', 'started_at' => 1000.0, 'chars' => 30000]], 1010.0, 30000));
+
+        foreach (['deadline', 'replaced', 'upstream_cut'] as $ended_by) {
+            $this->assertSame(4000 + 800 + 600 * 20, AssistantMeter::cutOffMicros(
+                ['completed' => false, 'ended_by' => $ended_by, 'usage' => $start, 'relayed_chars' => 0, 'model' => 'claude-opus-5-5', 'segments' => [['model' => 'claude-opus-5-5', 'started_at' => 1000.0, 'chars' => 0]], 'ended_at' => 1010.0],
+                'claude-opus-5-5',
+                99999,
+            ), $ended_by);
+        }
+
+        // The rate is configured.
+        config(['assistant.cut_output_tokens_per_second' => 10]);
+        $this->assertSame(4000 + 800 + 1000 * 20, $cut([['model' => 'claude-opus-5-5', 'started_at' => 1000.0, 'chars' => 0]], 1100.0));
+    }
+
+    public function testACutTurnAfterAFallbackIsBilledEachAttemptAtItsOwnModel()
+    {
+        $start = ['input_tokens' => 1000, 'cache_read_input_tokens' => 4000, 'output_tokens' => 1];
+        $segments = [
+            ['model' => 'claude-opus-5-5', 'started_at' => 1000.0, 'chars' => 300],
+            ['model' => 'claude-opus-5', 'started_at' => 1010.0, 'chars' => 0],
+        ];
+        $summary = ['completed' => false, 'ended_by' => 'client', 'usage' => $start, 'relayed_chars' => 300, 'model' => 'claude-opus-5', 'segments' => $segments, 'ended_at' => 1020.0];
+
+        // The first attempt at message_start's figures and its 10 s; the
+        // fallback at the input estimate uncached and its 10 s, at its own
+        // model's rates ($5 in, $25 out).
+        $this->assertSame(
+            (4000 + 800 + 600 * 20) + (500 * 5 + 600 * 25),
+            AssistantMeter::cutOffMicros($summary, 'claude-opus-5-5', 500),
+        );
+
+        // With the attempts reported, those, and the last one at least what
+        // it ran.
+        $summary['usage'] = $start + ['iterations' => [
+            ['type' => 'message', 'model' => 'claude-opus-5-5', 'input_tokens' => 1000, 'output_tokens' => 50],
+            ['type' => 'fallback_message', 'model' => 'claude-opus-5', 'input_tokens' => 2000, 'output_tokens' => 10],
+        ]];
+        $this->assertSame(
+            (1000 * 4 + 50 * 20) + (2000 * 5 + 600 * 25),
+            AssistantMeter::cutOffMicros($summary, 'claude-opus-5-5', 500),
+        );
+    }
+
+    public function testATurnStoppedBeforeItStartedIsBilledAtACacheWeightedRate()
+    {
+        $this->consent();
+        $unstarted = ['completed' => false, 'ended_by' => 'client', 'usage' => []];
+
+        // The default: 80% cache reads ($0.20) and 20% uncached input ($4),
+        // about a quarter of the uncached provisional charge.
+        $this->assertEqualsWithDelta(1000 * (0.8 * 0.2 + 0.2 * 4), AssistantMeter::cutOffMicros($unstarted, 'claude-opus-5-5', 1000), 1);
+        $this->assertSame(AssistantMeter::unstartedMicros(1000, 'claude-opus-5-5', 0.5), AssistantMeter::cutOffMicros($unstarted, 'claude-opus-5-5', 1000, 0.5));
+
+        // A relay that never returned (and a killed worker's provisional
+        // charge) stays uncached.
+        $this->assertSame(1000 * 4, AssistantMeter::cutOffMicros(null, 'claude-opus-5-5', 1000));
+
+        // The account's own recent share, once it has enough usage.
+        $meter = new AssistantMeter($this->companyUser());
+        $this->assertNull($meter->cacheReadShare());
+        $this->assertSame(AssistantMeter::unstartedMicros(1000, 'claude-opus-5-5'), $meter->cutOff($unstarted, 'claude-opus-5-5', 1000));
+
+        DB::table('assistant_usages')->insert([
+            'account_id' => $this->account->id,
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'date' => now()->subDay()->toDateString(),
+            'input_tokens' => 25000,
+            'cache_read_tokens' => 70000,
+            'cache_write_tokens' => 5000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertEqualsWithDelta(0.7, $meter->cacheReadShare(), 0.0001);
+        $this->assertSame(AssistantMeter::unstartedMicros(1000, 'claude-opus-5-5', $meter->cacheReadShare()), $meter->cutOff($unstarted, 'claude-opus-5-5', 1000));
+    }
+
+    public function testARefusedTurnDoesNotSpendTheMinutesBudgets()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        config(['assistant.daily_budget_cents.pro' => 10]);
+        $send = fn () => $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        // Refused for a turn in flight that holds the allowance.
+        Cache::put('assistant:reserved:'.$this->account->key, ['other' => [100000, time() + 120, 999]], 120);
+        $send()->assertStatus(409)->assertJsonPath('error_type', 'stream_in_progress');
+        Cache::forget('assistant:reserved:'.$this->account->key);
+
+        // Refused for another install's stream.
+        $key = $this->userStreamKey();
+        $lock = Cache::lock($key, 60);
+        $this->assertTrue($lock->get());
+        Cache::put("{$key}:session", 'install-a', 60);
+        Cache::put("{$key}:beat", time(), 30);
+
+        try {
+            $send()->assertStatus(409)->assertJsonPath('error_type', 'stream_in_progress');
+        } finally {
+            $lock->release();
+            Cache::forget("{$key}:beat");
+        }
+
+        $this->assertSame(0, (int) RateLimiter::attempts('assistant:tokens:'.$this->account->key));
+        $this->assertSame(0, (int) RateLimiter::attempts('assistant:'.$this->account->key));
+        $this->assertCount(0, $this->upstream->sent);
+
+        // A served turn is counted.
+        config(['assistant.daily_budget_cents.pro' => 1000]);
+        $this->fakeUpstream([200, self::STREAM]);
+        $send()->assertStatus(200)->streamedContent();
+        $this->assertGreaterThan(0, (int) RateLimiter::attempts('assistant:tokens:'.$this->account->key));
+        $this->assertSame(1, (int) RateLimiter::attempts('assistant:'.$this->account->key));
+    }
+
+    public function testAChargeTheCacheFailedAfterIsTakenBack()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+
+        // The usage row is written, then the spend counter's cache fails.
+        Cache::extend('assistant_failing', fn () => Cache::repository(new class () extends \Illuminate\Cache\ArrayStore {
+            public function increment($key, $value = 1)
+            {
+                if (str_contains($key, 'assistant:spend:')) {
+                    throw new \RuntimeException('The cache went away.');
+                }
+
+                return parent::increment($key, $value);
+            }
+        }));
+        config(['cache.stores.assistant_failing' => ['driver' => 'assistant_failing']]);
+        Cache::setDefaultDriver('assistant_failing');
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(503)
+            ->assertJsonPath('error_type', 'upstream_busy');
+
+        // Never sent, never billed, nothing held.
+        $this->assertCount(0, $this->upstream->sent);
+        $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
+        $this->assertSame(0, (int) ($usage->requests ?? 0));
+        $this->assertSame(0, (int) ($usage->cost_micros ?? 0));
+        $this->assertSame([], Cache::get('assistant:reserved:'.$this->account->key, []));
+    }
+
+    public function testTheLocksAreReleasedInTheReverseOrderTheyWereTaken()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+
+        $released = [];
+        Event::listen(\Illuminate\Cache\Events\ForgettingKey::class, function ($event) use (&$released) {
+            if (str_ends_with($event->key, ':beat')) {
+                $released[] = $event->key;
+            }
+        });
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(200)
+            ->streamedContent();
+
+        // Server, account, then user: a same-session takeover waits on the
+        // user lock alone, and must find the other two free once it has it.
+        $this->assertCount(3, $released);
+        $this->assertStringStartsWith('assistant:server:', $released[0]);
+        $this->assertStringStartsWith('assistant:account:', $released[1]);
+        $this->assertSame($this->userStreamKey().':beat', $released[2]);
+    }
+
+    public function testTheRequestsOwnRuleFailuresAreRefusedLikeTheControllers()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        $lines = $this->turnLog();
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', ['messages' => $this->conversation()['messages']])
+            ->assertStatus(422)
+            ->assertJsonPath('error_type', 'invalid_request')
+            ->assertJsonStructure(['message', 'errors' => ['tools_hash']]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', ['tools_hash' => AssistantTools::hash(true), 'messages' => 'none'])
+            ->assertStatus(422)
+            ->assertJsonPath('error_type', 'invalid_request')
+            ->assertJsonStructure(['errors' => ['messages']]);
+
+        $this->assertSame(
+            [[422, 'invalid_request'], [422, 'invalid_request']],
+            array_map(fn (array $line) => [$line['status'], $line['error_type']], $lines->getArrayCopy()),
+        );
+        $this->assertCount(0, $this->upstream->sent);
     }
 }

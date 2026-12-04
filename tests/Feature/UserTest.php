@@ -1131,7 +1131,11 @@ class UserTest extends TestCase
         $company_user = CompanyUser::query()->where('user_id', $user->id)->where('company_id', $company_token->company_id)->first();
         $this->assertNull($company_user->assistant_consent);
 
-        // Nor on an update.
+        // Nor on an update. This half passes without UserRepository's guard
+        // too: an existing company user is written through fill(), and
+        // assistant_consent is not fillable. Only the create above, whose
+        // attach() writes every pivot key it is handed, pins the guard; this
+        // half keeps the update path from regressing to an unguarded write.
         $this->withHeaders([
             'X-API-SECRET' => config('ninja.api_secret'),
             'X-API-TOKEN' => $company_token->token,

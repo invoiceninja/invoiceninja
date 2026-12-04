@@ -124,6 +124,50 @@ class AssistantSentryScrubberTest extends TestCase
         $this->assertArrayHasKey('data', $event->getRequest());
     }
 
+    public function testFiltersTheCredentialHeadersOnEveryRoute()
+    {
+        $headers = [
+            'x-api-token' => ['a-token'],
+            'X-API-PASSWORD' => ['a-password'],
+            'x-api-password-base64' => 'YS1wYXNzd29yZA==',
+            'x-api-secret' => ['a-secret'],
+            'content-type' => ['application/json'],
+            'x-client-version' => ['5.2.0'],
+        ];
+        $filtered = [
+            'x-api-token' => ['[Filtered]'],
+            'X-API-PASSWORD' => ['[Filtered]'],
+            'x-api-password-base64' => '[Filtered]',
+            'x-api-secret' => ['[Filtered]'],
+            'content-type' => ['application/json'],
+            'x-client-version' => ['5.2.0'],
+        ];
+
+        // Another route's error event: the headers only, nothing else.
+        $event = $this->event('https://invoicing.co/api/v1/invoices');
+        $event->setRequest($event->getRequest() + ['headers' => $headers]);
+        $event = AssistantSentryScrubber::beforeSend($event);
+
+        $this->assertSame($filtered, $event->getRequest()['headers']);
+        $this->assertSame(self::SECRET, $event->getRequest()['data']['messages'][0]['content'][0]['text']);
+        $this->assertSame(['body' => self::SECRET], $event->getBreadcrumbs()[0]->getMetadata());
+
+        // An assistant route's too.
+        $event = $this->event('https://invoicing.co/api/v1/assistant/messages');
+        $event->setRequest($event->getRequest() + ['headers' => $headers]);
+        $this->assertSame($filtered, AssistantSentryScrubber::beforeSend($event)->getRequest()['headers']);
+
+        // And another route's transaction.
+        $transaction = Event::createTransaction();
+        $transaction->setRequest(['url' => 'https://invoicing.co/api/v1/invoices', 'headers' => $headers]);
+        $this->assertSame($filtered, AssistantSentryScrubber::beforeSendTransaction($transaction)->getRequest()['headers']);
+
+        // An event without headers is left as it was.
+        $event = Event::createEvent();
+        $event->setRequest(['url' => 'https://invoicing.co/api/v1/invoices']);
+        $this->assertSame(['url' => 'https://invoicing.co/api/v1/invoices'], AssistantSentryScrubber::beforeSend($event)->getRequest());
+    }
+
     public function testIsTheSentryClientsBeforeSend()
     {
         $this->assertSame([AssistantSentryScrubber::class, 'beforeSend'], config('sentry.before_send'));

@@ -56,6 +56,17 @@ class AssistantRelay
     private string $pending = '';
 
     /**
+     * The attempts relayed, one per model: the first from `message_start`,
+     * one more at each mid-reply server-side fallback (its `fallback`
+     * block). When each started (microtime), the content blocks it began
+     * and the characters it relayed: a cut turn is billed by them
+     * (AssistantMeter::cutOffMicros()).
+     *
+     * @var array<int, array{model: ?string, started_at: float, blocks: int, chars: int}>
+     */
+    private array $segments = [];
+
+    /**
      * @param  UpstreamResponse $upstream
      * @param  float $deadline A microtime(true) after which the relay stops.
      * @param  \Closure(): bool $cancelled
@@ -73,7 +84,9 @@ class AssistantRelay
 
     /**
      * @param  \Closure(string): void $write
-     * @return array{usage: array<string, mixed>, model: ?string, stop_reason: ?string, writes_proposed: int, reads_proposed: int, completed: bool, ended_by: string, relayed_chars: int, first_byte_at: ?float}
+     * `model` is the latest attempt's (a server-side fallback's, after one).
+     *
+     * @return array{usage: array<string, mixed>, model: ?string, stop_reason: ?string, writes_proposed: int, reads_proposed: int, completed: bool, ended_by: string, relayed_chars: int, first_byte_at: ?float, segments: array<int, array{model: ?string, started_at: float, chars: int}>, ended_at: float}
      */
     public function run(\Closure $write): array
     {
@@ -156,6 +169,12 @@ class AssistantRelay
             'ended_by' => $this->completed ? 'upstream' : ($this->upstream_error ? 'upstream_error' : $ended_by),
             'relayed_chars' => $this->relayed_chars,
             'first_byte_at' => $this->first_byte_at,
+            'segments' => array_map(fn (array $segment) => [
+                'model' => $segment['model'],
+                'started_at' => $segment['started_at'],
+                'chars' => $segment['chars'],
+            ], $this->segments),
+            'ended_at' => microtime(true),
         ];
     }
 
@@ -201,16 +220,53 @@ class AssistantRelay
         }
     }
 
+    /**
+     * A server-side fallback's `fallback` block: the model in `to` runs from
+     * here. Before any content (the first attempt declined before output,
+     * and `message_start` already named the fallback model) it is the same
+     * attempt; after some, a new attempt starts, billed at its own model.
+     *
+     * @param  array<string, mixed> $block
+     */
+    private function fallback(array $block): void
+    {
+        $to = is_string($block['to']['model'] ?? null) ? $block['to']['model'] : null;
+        $current = $this->segments === [] ? null : array_key_last($this->segments);
+
+        if ($current !== null && $this->segments[$current]['blocks'] === 0) {
+            $this->segments[$current]['model'] = $to ?? $this->segments[$current]['model'];
+        } else {
+            $this->segments[] = ['model' => $to, 'started_at' => microtime(true), 'blocks' => 0, 'chars' => 0];
+        }
+
+        $this->model = $to ?? $this->model;
+    }
+
     private function read(array $event): void
     {
         switch ($event['type'] ?? null) {
             case 'message_start':
-                $this->model = $event['message']['model'] ?? null;
+                $this->model = is_string($event['message']['model'] ?? null) ? $event['message']['model'] : null;
                 $this->usage = is_array($event['message']['usage'] ?? null) ? $event['message']['usage'] : [];
+
+                if ($this->segments === []) {
+                    $this->segments[] = ['model' => $this->model, 'started_at' => microtime(true), 'blocks' => 0, 'chars' => 0];
+                } else {
+                    $this->segments[array_key_last($this->segments)]['model'] = $this->model;
+                }
                 break;
 
             case 'content_block_start':
-                $block = $event['content_block'] ?? [];
+                $block = is_array($event['content_block'] ?? null) ? $event['content_block'] : [];
+
+                if (($block['type'] ?? null) === 'fallback') {
+                    $this->fallback($block);
+                    break;
+                }
+
+                if ($this->segments !== []) {
+                    $this->segments[array_key_last($this->segments)]['blocks']++;
+                }
 
                 if (($block['type'] ?? null) === 'tool_use' && is_string($block['name'] ?? null)) {
                     if (in_array($block['name'], AssistantTools::WRITE_TOOLS, true)) {
@@ -222,8 +278,13 @@ class AssistantRelay
                 break;
 
             case 'content_block_delta':
-                $delta = $event['delta'] ?? [];
-                $this->relayed_chars += strlen((string) ($delta['text'] ?? $delta['thinking'] ?? $delta['partial_json'] ?? ''));
+                $delta = is_array($event['delta'] ?? null) ? $event['delta'] : [];
+                $chars = strlen((string) ($delta['text'] ?? $delta['thinking'] ?? $delta['partial_json'] ?? ''));
+                $this->relayed_chars += $chars;
+
+                if ($this->segments !== []) {
+                    $this->segments[array_key_last($this->segments)]['chars'] += $chars;
+                }
                 break;
 
             case 'error':

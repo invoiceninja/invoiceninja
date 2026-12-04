@@ -217,6 +217,53 @@ class AssistantRelayTest extends TestCase
         $this->assertIsFloat($summary['first_byte_at']);
     }
 
+    public function testTimesEachAttemptForACutTurnsBill()
+    {
+        $delta = fn (string $type, string $key, int $chars) => "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"{$type}\",\"{$key}\":\"".str_repeat('a', $chars)."\"}}\n\n";
+        $block = fn (string $json) => "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{$json}}\n\n";
+
+        // Hidden thinking (empty deltas), some text, then a mid-reply
+        // fallback to another model, which writes more.
+        $stream = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":7}}}\n\n"
+            .$block('{"type":"thinking","thinking":""}')
+            .$delta('thinking_delta', 'thinking', 0)
+            .$block('{"type":"text","text":""}')
+            .$delta('text_delta', 'text', 30)
+            .$block('{"type":"fallback","from":{"model":"claude-opus-5-5"},"to":{"model":"claude-opus-5"}}')
+            .$block('{"type":"text","text":""}')
+            .$delta('text_delta', 'text', 60);
+
+        $before = microtime(true);
+        [, $summary] = $this->relay($this->upstream(0, $stream), 10);
+
+        $this->assertSame('upstream_cut', $summary['ended_by']);
+        // The latest attempt's model.
+        $this->assertSame('claude-opus-5', $summary['model']);
+        $this->assertSame(90, $summary['relayed_chars']);
+        $this->assertCount(2, $summary['segments']);
+        $this->assertSame(['claude-opus-5-5', 30], [$summary['segments'][0]['model'], $summary['segments'][0]['chars']]);
+        $this->assertSame(['claude-opus-5', 60], [$summary['segments'][1]['model'], $summary['segments'][1]['chars']]);
+        $this->assertGreaterThanOrEqual($before, $summary['segments'][0]['started_at']);
+        $this->assertGreaterThanOrEqual($summary['segments'][0]['started_at'], $summary['segments'][1]['started_at']);
+        $this->assertGreaterThanOrEqual($summary['segments'][1]['started_at'], $summary['ended_at']);
+
+        // A fallback before any content is the same attempt: message_start
+        // already named the model that runs it.
+        $stream = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5\",\"usage\":{\"input_tokens\":7}}}\n\n"
+            .$block('{"type":"fallback","from":{"model":"claude-opus-5-5"},"to":{"model":"claude-opus-5"}}')
+            .$block('{"type":"text","text":""}')
+            .$delta('text_delta', 'text', 30);
+
+        [, $summary] = $this->relay($this->upstream(0, $stream), 10);
+
+        $this->assertCount(1, $summary['segments']);
+        $this->assertSame(['claude-opus-5', 30], [$summary['segments'][0]['model'], $summary['segments'][0]['chars']]);
+
+        // Nothing started, no attempts.
+        [, $summary] = $this->relay($this->upstream(60, 'never'), 0.1);
+        $this->assertSame([], $summary['segments']);
+    }
+
     public function testCountsReadCallsAndNotesWhenTheFirstBytesWentOut()
     {
         $stream = "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"name\":\"find_clients\"}}\n\n"

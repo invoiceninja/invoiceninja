@@ -42,11 +42,35 @@ use Illuminate\Support\Str;
 class AssistantMeter
 {
     /**
-     * Seconds a reservation lives without a refresh. It outlasts a heartbeat
-     * stalled by a blocked write: nginx's send_timeout (60 s) is the longest
-     * one write to a slow client can block.
+     * Seconds between two extensions of a running turn's reservation (the
+     * stream's tick calls extend()).
      */
-    public const RESERVATION_SECONDS = 90;
+    public const EXTEND_SECONDS = 30;
+
+    /**
+     * Seconds a reservation lives without a refresh. A live stream refreshes
+     * it every EXTEND_SECONDS, but its tick can be held up by one write to a
+     * slow client for as long as nginx's send_timeout (60 s): 30 + 60 = 90 s
+     * between two refreshes at worst, so 150 s leaves a minute to spare.
+     * Raise it with a longer send_timeout. extend() also puts back an entry
+     * that lapsed anyway, so a stream that outlived it is held again.
+     */
+    public const RESERVATION_SECONDS = 150;
+
+    /**
+     * Input tokens of recent turns needed before their cache-read share is
+     * trusted (cacheReadShare()); below it, `assumed_cache_read_share`.
+     */
+    private const CACHE_SHARE_SAMPLE_TOKENS = 20000;
+
+    /** Days of usage cacheReadShare() reads. */
+    private const CACHE_SHARE_DAYS = 7;
+
+    /** The reservation this meter admitted, until it is released. */
+    private ?string $reservation_id = null;
+
+    /** What that reservation holds, in micro dollars. */
+    private int $reserve_micros = 0;
 
     /** The open provisional charge, in micro dollars. */
     private int $provisional_micros = 0;
@@ -122,9 +146,15 @@ class AssistantMeter
             return [$refusal, null];
         }
 
+        $this->reservation_id = $id;
+        $this->reserve_micros = $reserve_micros;
+
         try {
             $this->charge($provisional_micros);
         } catch (\Throwable $e) {
+            // The usage row may already hold the charge (the cache failed
+            // after it): a turn that is never sent is never billed.
+            $this->refund();
             $this->release($id);
 
             throw $e;
@@ -153,7 +183,8 @@ class AssistantMeter
 
     /**
      * The least a turn costs once it is sent: its estimated input, uncached,
-     * at [$model]'s rate. Charged at admission.
+     * at [$model]'s rate. Charged at admission, and all a turn is billed
+     * whose worker was killed (it never settles) or whose relay threw.
      *
      * @param  int $input_tokens
      * @param  string $model
@@ -165,38 +196,189 @@ class AssistantMeter
     }
 
     /**
-     * The least a turn that ended early costs: its input as reported by
-     * `message_start` (cache figures included), and the output the client
-     * was sent; without a `message_start`, the input estimate alone. A turn
-     * the upstream failed in band (its own `error` event) costs only what it
-     * reported; one whose connection was cut (`upstream_cut`) is billed what
-     * was relayed, like one stopped early.
+     * The least a turn costs that was stopped before its `message_start`
+     * (the client left, a newer stream replaced it, the connection was cut):
+     * its estimated input at a cache-weighted rate.
      *
-     * @param  array<string, mixed>|null $summary AssistantRelay::run()'s summary, or null if it never ran.
+     * The uncached rate would overbill it: a conversation is replayed whole
+     * every turn, so most of its input is read from the cache at a twentieth
+     * of the price, and billing a stopped turn as uncached could spend a
+     * trial account's day on a few cancelled ones. [$cache_read_share] is
+     * the account's recent share of cache reads (cacheReadShare()); null
+     * takes `assumed_cache_read_share`. The rest is priced as uncached input
+     * (a cache write costs more, so this errs a little low on the first turn
+     * of a conversation, which is short). A worker killed before it settles
+     * keeps the uncached provisional charge.
+     *
+     * @param  int $input_tokens
      * @param  string $model
-     * @param  int $input_tokens The estimate the turn was admitted on.
+     * @param  float|null $cache_read_share
      * @return int
      */
-    public static function cutOffMicros(?array $summary, string $model, int $input_tokens): int
+    public static function unstartedMicros(int $input_tokens, string $model, ?float $cache_read_share = null): int
     {
+        $share = min(1.0, max(0.0, $cache_read_share ?? (float) config('assistant.assumed_cache_read_share')));
+        $rate = self::rate($model);
+
+        return (int) ceil($input_tokens * ($share * $rate['cache_read'] + (1 - $share) * $rate['input']));
+    }
+
+    /**
+     * The least a turn that ended early costs (cutOffMicros()), reading the
+     * account's recent cache-read share only when it is needed.
+     *
+     * @param  array<string, mixed>|null $summary
+     * @param  string $model
+     * @param  int $input_tokens
+     * @return int
+     */
+    public function cutOff(?array $summary, string $model, int $input_tokens): int
+    {
+        $unstarted = $summary !== null
+            && ! ($summary['completed'] ?? false)
+            && ($summary['ended_by'] ?? null) !== 'upstream_error'
+            && ! isset($summary['usage']['input_tokens']);
+
+        return self::cutOffMicros($summary, $model, $input_tokens, $unstarted ? $this->cacheReadShare() : null);
+    }
+
+    /**
+     * The least a turn that ended early costs.
+     *
+     * - Finished, or failed in band by the upstream (its own `error` event):
+     *   nothing beyond what it reported.
+     * - The relay never returned (it threw): the uncached input estimate.
+     * - Stopped before `message_start`: the input estimate at a
+     *   cache-weighted rate (unstartedMicros()).
+     * - Stopped after it (deadline, client, replaced, upstream_cut): the
+     *   input `message_start` reported (cache figures included) and at least
+     *   the output it ran. Hidden thinking streams empty deltas, so what was
+     *   relayed (about three characters a token) says nothing of a long
+     *   think: each attempt's output is also at least the seconds it ran
+     *   times `cut_output_tokens_per_second`, capped at `max_tokens`. After a
+     *   server-side fallback each attempt is billed at its own model:
+     *   `usage.iterations` when the stream reported them, else the first at
+     *   `message_start`'s figures and each fallback at the input estimate
+     *   (uncached: it runs on a model whose cache it does not share).
+     *
+     * @param  array<string, mixed>|null $summary AssistantRelay::run()'s summary, or null if it never returned.
+     * @param  string $model The model the turn was sent to.
+     * @param  int $input_tokens The estimate the turn was admitted on.
+     * @param  float|null $cache_read_share The account's recent cache-read share, for a turn stopped before `message_start`.
+     * @return int
+     */
+    public static function cutOffMicros(?array $summary, string $model, int $input_tokens, ?float $cache_read_share = null): int
+    {
+        if ($summary === null) {
+            return self::provisionalMicros($input_tokens, $model);
+        }
+
         if (($summary['completed'] ?? false) || ($summary['ended_by'] ?? null) === 'upstream_error') {
             return 0;
         }
 
-        $usage = $summary['usage'] ?? [];
+        $usage = is_array($summary['usage'] ?? null) ? $summary['usage'] : [];
+        $latest_model = is_string($summary['model'] ?? null) ? $summary['model'] : $model;
 
         if (! isset($usage['input_tokens'])) {
-            return self::provisionalMicros($input_tokens, $model);
+            return self::unstartedMicros($input_tokens, $latest_model, $cache_read_share);
         }
 
-        // About three characters a token for what was relayed.
-        $usage['output_tokens'] = max((int) ($usage['output_tokens'] ?? 0), (int) ceil(($summary['relayed_chars'] ?? 0) / 3));
+        $segments = array_values(array_filter(is_array($summary['segments'] ?? null) ? $summary['segments'] : [], 'is_array'));
+        $ended_at = is_numeric($summary['ended_at'] ?? null) ? (float) $summary['ended_at'] : null;
+        $iterations = is_array($usage['iterations'] ?? null) ? array_values(array_filter($usage['iterations'], 'is_array')) : [];
 
-        return self::costMicros($usage, $summary['model'] ?? $model);
+        if ($iterations !== []) {
+            // Reported per attempt: only the last can still have been running.
+            $last = array_key_last($iterations);
+            $segment = $segments === [] ? null : $segments[array_key_last($segments)];
+            $iterations[$last]['output_tokens'] = max(
+                (int) ($iterations[$last]['output_tokens'] ?? 0),
+                $segment === null
+                    ? (int) ceil((int) ($summary['relayed_chars'] ?? 0) / 3)
+                    : self::ranOutputTokens((int) ($segment['chars'] ?? 0), $segment['started_at'] ?? null, $ended_at),
+            );
+
+            return self::costMicros(['iterations' => $iterations], $latest_model);
+        }
+
+        unset($usage['iterations']);
+        $first_model = $segments[0]['model'] ?? $latest_model;
+        $attempts = [array_merge($usage, ['model' => is_string($first_model) ? $first_model : $model])];
+
+        foreach (array_slice($segments, 1) as $segment) {
+            $attempts[] = ['model' => is_string($segment['model'] ?? null) ? $segment['model'] : $model, 'input_tokens' => $input_tokens];
+        }
+
+        if ($segments === []) {
+            // No timings: what was relayed.
+            $attempts[0]['output_tokens'] = max((int) ($attempts[0]['output_tokens'] ?? 0), (int) ceil((int) ($summary['relayed_chars'] ?? 0) / 3));
+        }
+
+        foreach ($segments as $i => $segment) {
+            $until = $segments[$i + 1]['started_at'] ?? $ended_at;
+            $attempts[$i]['output_tokens'] = max(
+                (int) ($attempts[$i]['output_tokens'] ?? 0),
+                self::ranOutputTokens((int) ($segment['chars'] ?? 0), $segment['started_at'] ?? null, is_numeric($until) ? (float) $until : null),
+            );
+        }
+
+        return self::costMicros(['iterations' => $attempts], $model);
+    }
+
+    /**
+     * The least output an attempt ran: what it relayed (about three
+     * characters a token), and at least `cut_output_tokens_per_second` for
+     * each second from its start to [$until], up to `max_tokens` (hidden
+     * thinking relays nothing while it is billed).
+     *
+     * @param  int $chars Characters relayed.
+     * @param  mixed $from When the attempt started (microtime), or null.
+     * @param  float|null $until When it ended (microtime), or null.
+     */
+    private static function ranOutputTokens(int $chars, mixed $from, ?float $until): int
+    {
+        $relayed = (int) ceil($chars / 3);
+
+        if (! is_numeric($from) || $until === null) {
+            return $relayed;
+        }
+
+        $by_time = (int) ceil(max(0.0, $until - (float) $from) * (float) config('assistant.cut_output_tokens_per_second'));
+
+        return max($relayed, min($by_time, (int) config('assistant.max_tokens')));
+    }
+
+    /**
+     * The account's share of input read from the cache over the last
+     * CACHE_SHARE_DAYS days (cache reads over all input), or null with too
+     * little usage to tell, or when it can not be read.
+     */
+    public function cacheReadShare(): ?float
+    {
+        try {
+            $row = DB::table('assistant_usages')
+                ->where('account_id', $this->company_user->account_id)
+                ->where('date', '>=', now()->subDays(self::CACHE_SHARE_DAYS)->toDateString())
+                ->selectRaw('COALESCE(SUM(input_tokens), 0) AS input, COALESCE(SUM(cache_read_tokens), 0) AS cache_read, COALESCE(SUM(cache_write_tokens), 0) AS cache_write')
+                ->first();
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        $cache_read = (int) ($row->cache_read ?? 0);
+        $total = (int) ($row->input ?? 0) + $cache_read + (int) ($row->cache_write ?? 0);
+
+        return $total >= self::CACHE_SHARE_SAMPLE_TOKENS ? $cache_read / $total : null;
     }
 
     public function release(string $id): void
     {
+        if ($id === $this->reservation_id) {
+            // Released: a late extend() never puts it back.
+            $this->reservation_id = null;
+        }
+
         try {
             $this->changeReservations(function (array $reservations) use ($id) {
                 unset($reservations[$id]);
@@ -210,14 +392,22 @@ class AssistantMeter
 
     /**
      * Keeps a reservation alive for another RESERVATION_SECONDS: called as
-     * the turn's stream beats.
+     * the turn's stream starts and then as it beats. One that lapsed anyway
+     * (a tick held up past it, a cache that lost it) is put back while it is
+     * this meter's own and not yet released: the turn is still running and
+     * must be counted.
      */
     public function extend(string $id): void
     {
+        $user_id = $this->company_user->user_id;
+        $own = $id === $this->reservation_id ? $this->reserve_micros : null;
+
         try {
-            $this->changeReservations(function (array $reservations) use ($id) {
+            $this->changeReservations(function (array $reservations) use ($id, $own, $user_id) {
                 if (isset($reservations[$id])) {
                     $reservations[$id][1] = time() + self::RESERVATION_SECONDS;
+                } elseif ($own !== null) {
+                    $reservations[$id] = [$own, time() + self::RESERVATION_SECONDS, $user_id];
                 }
 
                 return $reservations;

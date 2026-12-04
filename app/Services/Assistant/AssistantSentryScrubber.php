@@ -11,6 +11,7 @@
 namespace App\Services\Assistant;
 
 use Sentry\Breadcrumb;
+use Sentry\DataCollection\KeyValueDataFilter;
 use Sentry\Event;
 use Sentry\EventHint;
 
@@ -31,6 +32,10 @@ use Sentry\EventHint;
  * - a performance transaction is dropped whole: with the SDK's newer
  *   `data_collection` option its spans can carry request and response
  *   bodies, and nothing on this route needs tracing more than privacy.
+ *
+ * On every route, the app's credential headers (SECRET_HEADERS) are
+ * filtered from the request of every event and transaction; nothing else
+ * of other routes' events is changed.
  */
 class AssistantSentryScrubber
 {
@@ -39,12 +44,23 @@ class AssistantSentryScrubber
     private const MCP_PATH = '/api/v1/mcp';
 
     /**
+     * Headers that carry a credential, lower case. The SDK filters only
+     * its own list (authorization, cookies, forwarded addresses), and its
+     * `pii_sanitize_headers` option belongs to the RequestIntegration the
+     * Laravel SDK constructs itself, so config/sentry.php can not reach it:
+     * they are filtered here instead.
+     */
+    private const SECRET_HEADERS = ['x-api-token', 'x-api-password', 'x-api-password-base64', 'x-api-secret'];
+
+    /**
      * @param  Event $event
      * @param  EventHint|null $hint
      * @return Event|null
      */
     public static function beforeSend(Event $event, ?EventHint $hint = null): ?Event
     {
+        self::filterSecretHeaders($event);
+
         if (! self::isAssistantEvent($event)) {
             return $event;
         }
@@ -68,7 +84,41 @@ class AssistantSentryScrubber
      */
     public static function beforeSendTransaction(Event $transaction, ?EventHint $hint = null): ?Event
     {
-        return self::isAssistantEvent($transaction) ? null : $transaction;
+        if (self::isAssistantEvent($transaction)) {
+            return null;
+        }
+
+        self::filterSecretHeaders($transaction);
+
+        return $transaction;
+    }
+
+    /**
+     * Replaces the value of each credential header in [$event]'s request,
+     * in either shape the SDK stores a header (a list of values, or one).
+     */
+    private static function filterSecretHeaders(Event $event): void
+    {
+        $request = $event->getRequest();
+
+        if (! is_array($request['headers'] ?? null)) {
+            return;
+        }
+
+        $filtered = false;
+
+        foreach ($request['headers'] as $name => $value) {
+            if (in_array(strtolower((string) $name), self::SECRET_HEADERS, true)) {
+                $request['headers'][$name] = is_array($value)
+                    ? array_map(fn () => KeyValueDataFilter::FILTERED_VALUE, $value)
+                    : KeyValueDataFilter::FILTERED_VALUE;
+                $filtered = true;
+            }
+        }
+
+        if ($filtered) {
+            $event->setRequest($request);
+        }
     }
 
     /**

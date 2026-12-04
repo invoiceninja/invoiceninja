@@ -50,17 +50,19 @@ class AssistantController extends BaseController
 
     /**
      * Seconds a stream lock's heartbeat lasts without a refresh; a lock whose
-     * heartbeat lapsed is taken back. A stream beats every few seconds, but a
-     * write to a slow client can block for as long as nginx's send_timeout
-     * (60 s by default) before nginx gives up on the client, and a stream
-     * blocked that long is alive: the heartbeat outlasts it with room to
-     * spare, so its lock is never taken from under it. Raise it with a
-     * longer send_timeout.
+     * heartbeat lapsed is taken back. A stream beats every 5 s, but a write
+     * to a slow client can block for as long as nginx's send_timeout (60 s
+     * by default) before nginx gives up on the client, and a stream blocked
+     * that long is alive: 5 + 60 = 65 s between two beats at worst, so the
+     * heartbeat outlasts it by 25 s and its lock is never taken from under
+     * it. The turn's reservation lives longer still, as it is refreshed less
+     * often (AssistantMeter::RESERVATION_SECONDS). Raise both with a longer
+     * send_timeout.
      */
     private const BEAT_SECONDS = 90;
 
-    /** Seconds between two extensions of a running turn's reservation. */
-    private const EXTEND_SECONDS = 30;
+    /** Seconds between two heartbeats of a running stream's locks. */
+    private const BEAT_EVERY_SECONDS = 5;
 
     /** The longest client header stored (the string columns' length). */
     private const HEADER_LENGTH = 191;
@@ -141,21 +143,16 @@ class AssistantController extends BaseController
             return $refused($this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($rate_key)));
         }
 
-        // Estimated input tokens per minute, counted as the turn is admitted.
-        // The first turn of a minute always passes (max_input_tokens bounds
-        // it), so a limit below one turn can not lock an account out.
+        // Estimated input tokens per minute, counted once the turn is
+        // admitted (below). The first turn of a minute always passes
+        // (max_input_tokens bounds it), so a limit below one turn can not
+        // lock an account out.
         $token_key = 'assistant:tokens:'.$company_user->account->key;
         $token_limit = (int) config('assistant.input_tokens_per_minute');
         $tokens_this_minute = $token_limit > 0 ? (int) RateLimiter::attempts($token_key) : 0;
 
         if ($tokens_this_minute > 0 && $tokens_this_minute + $input_tokens > $token_limit) {
             return $refused($this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($token_key)), ['input_tokens_estimate' => $input_tokens]);
-        }
-
-        RateLimiter::hit($rate_key, 60);
-
-        if ($token_limit > 0) {
-            RateLimiter::increment($token_key, 60, $input_tokens);
         }
 
         $model = (string) config('assistant.model');
@@ -173,6 +170,8 @@ class AssistantController extends BaseController
             // mid-stream never runs the `finally` that settles it.
             [$reason, $reservation] = $meter->admit($reserve, AssistantMeter::provisionalMicros($input_tokens, $model));
         } catch (\Throwable $e) {
+            // Never sent: admit() took back any charge it made.
+            $meter->refund();
             $this->releaseLocks($locks);
 
             return $refused($this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10));
@@ -186,6 +185,14 @@ class AssistantController extends BaseController
                 'busy' => $this->refuse(409, 'stream_in_progress', 'Another reply on this account is still running.', 10),
                 default => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
             });
+        }
+
+        // Counted only now: a turn refused for a held lock or allowance (409,
+        // 503) must not spend the minute's budget it was never served.
+        RateLimiter::hit($rate_key, 60);
+
+        if ($token_limit > 0) {
+            RateLimiter::increment($token_key, 60, $input_tokens);
         }
 
         $started = microtime(true);
@@ -242,6 +249,11 @@ class AssistantController extends BaseController
             };
 
             try {
+                // The upstream's answer may have taken a while: the
+                // reservation starts its life again with the stream.
+                $meter->extend($reservation);
+                $extended_at = microtime(true);
+
                 $relay = new AssistantRelay(
                     $upstream,
                     $deadline,
@@ -255,13 +267,13 @@ class AssistantController extends BaseController
                     },
                     fn () => connection_aborted() === 1,
                     function () use ($locks, $meter, $reservation, &$beat_at, &$extended_at) {
-                        if (microtime(true) - $beat_at >= 5) {
+                        if (microtime(true) - $beat_at >= self::BEAT_EVERY_SECONDS) {
                             $beat_at = microtime(true);
                             $this->beat($locks);
                         }
 
                         // The reservation lives as long as the stream beats.
-                        if (microtime(true) - $extended_at >= self::EXTEND_SECONDS) {
+                        if (microtime(true) - $extended_at >= AssistantMeter::EXTEND_SECONDS) {
                             $extended_at = microtime(true);
                             $meter->extend($reservation);
                         }
@@ -285,7 +297,7 @@ class AssistantController extends BaseController
                         $summary['usage'] ?? [],
                         $summary['model'] ?? $model,
                         $summary['writes_proposed'] ?? 0,
-                        AssistantMeter::cutOffMicros($summary, $model, $input_tokens),
+                        $meter->cutOff($summary, $model, $input_tokens),
                         $summary['reads_proposed'] ?? 0,
                     );
                 } catch (\Throwable $e) {
@@ -739,11 +751,16 @@ class AssistantController extends BaseController
     }
 
     /**
+     * Releases the locks in the reverse of the order they were taken
+     * (server, account, user): a same-session takeover waits only on the
+     * user lock, so by the time it has that the old stream's account and
+     * server slots are free too, and it is not refused for them.
+     *
      * @param  array<string, Lock> $locks
      */
     private function releaseLocks(array $locks): void
     {
-        foreach ($locks as $name => $lock) {
+        foreach (array_reverse($locks, true) as $name => $lock) {
             try {
                 // Only an owner clears the heartbeat, and before letting go:
                 // a waiting request can take the lock the moment it is free

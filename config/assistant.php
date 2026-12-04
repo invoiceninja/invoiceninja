@@ -53,6 +53,17 @@ return [
         'claude-opus-4-8' => ['input' => 5, 'output' => 25, 'cache_read' => 0.5, 'cache_write_5m' => 6.25, 'cache_write_1h' => 10],
     ],
 
+    // A turn cut off mid-reply (deadline, client gone, replaced, connection
+    // cut) reports little of its output, and hidden thinking streams empty
+    // deltas: each attempt is billed at least this many output tokens per
+    // second it ran (capped at max_tokens), or what was relayed if more.
+    'cut_output_tokens_per_second' => 60,
+    // A turn stopped before its message_start is billed its input estimate
+    // with this share read from the cache, unless the account's own recent
+    // turns say otherwise (a conversation is replayed whole each turn, so
+    // most of it is a cache read).
+    'assumed_cache_read_share' => 0.8,
+
     // Daily allowance per account in US cents, by plan. One user may spend at
     // most `user_share` of it.
     'daily_budget_cents' => [

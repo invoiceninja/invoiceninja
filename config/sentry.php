@@ -37,7 +37,11 @@ return [
 
     // The AI assistant's requests carry users' conversations: their bodies
     // and breadcrumb data never reach Sentry, and their transactions are not
-    // sent (App\Services\Assistant\AssistantSentryScrubber). Callables as
+    // sent (App\Services\Assistant\AssistantSentryScrubber). On every route
+    // it also filters the credential headers (X-API-TOKEN, X-API-PASSWORD,
+    // X-API-PASSWORD-BASE64, X-API-SECRET), which the SDK's own list misses:
+    // its `pii_sanitize_headers` is an option of the request integration the
+    // Laravel SDK builds itself, not of this file. Callables as
     // [class, method] arrays, so `config:cache` can still serialize this file.
     'before_send' => [App\Services\Assistant\AssistantSentryScrubber::class, 'beforeSend'],
     'before_send_transaction' => [App\Services\Assistant\AssistantSentryScrubber::class, 'beforeSendTransaction'],
