@@ -1,0 +1,24 @@
+{
+    "name": "ipsistemas/invoiceninja-binance",
+    "description": "Binance Pay Payment Driver for Invoice Ninja v5",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\PaymentDrivers\\": "src/PaymentDrivers/",
+            "IpSistemas\\BinancePay\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "IpSistemas\\BinancePay\\BinancePayServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
