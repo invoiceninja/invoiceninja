@@ -22,7 +22,7 @@ namespace App\Services\Assistant;
 class AssistantTools
 {
     /** Tools that change data. The client asks the user before each one. */
-    public const WRITE_TOOLS = ['create_invoice', 'mark_invoices_paid', 'email_invoices'];
+    public const WRITE_TOOLS = ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent'];
 
     /**
      * The tool definitions sent to the model, in a fixed order so their hash
@@ -162,8 +162,15 @@ class AssistantTools
             $tools[] = self::tool('mark_invoices_paid', 'Mark invoices paid in full. Records a payment for each balance; a draft is marked sent first. The user sees a card with every invoice and approves it first. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
                 'invoice_ids' => self::ids('The invoice ids, from find_invoices; 1 to 25.'),
             ], ['invoice_ids']);
-            $tools[] = self::tool('email_invoices', 'Email invoices to the client\'s contacts with the invoice email template. A draft is marked sent first. The user sees the recipients and approves it first; an email cannot be unsent. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
+            $tools[] = self::tool('email_invoices', 'Email invoices to the client\'s contacts with the invoice email template: to send an invoice for the first time, or again as the invoice itself. A draft is marked sent first. To chase an unpaid invoice, use send_invoice_reminders; to mark one sent without emailing it, mark_invoices_sent. The user sees the recipients and approves it first; an email cannot be unsent. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
                 'invoice_ids' => self::ids('The invoice ids, from find_invoices; 1 to 25.'),
+            ], ['invoice_ids']);
+            $tools[] = self::tool('send_invoice_reminders', 'Send a payment reminder email for invoices that were already sent. Use to chase, remind or nudge a client about invoices they have not paid, usually overdue ones (find_invoices with status overdue); to send an invoice for the first time, use email_invoices. reminder: 1, 2 or 3 if the user names which; omit to send the next one each invoice is due. One change sends one reminder to all its invoices: the lowest any of them is due next. Drafts are left out. The user sees each invoice, the reminder and the recipients and approves it first; an email cannot be unsent. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
+                'invoice_ids' => self::ids('The invoice ids, from find_invoices; 1 to 25.'),
+                'reminder' => ['type' => 'integer', 'enum' => [1, 2, 3], 'description' => 'Which reminder to send (1 = first, 2 = second, 3 = third), only when the user names one.'],
+            ], ['invoice_ids']);
+            $tools[] = self::tool('mark_invoices_sent', 'Mark draft invoices sent without emailing them. Use when the user wants an invoice marked sent but not emailed, for example because they delivered it themselves (printed, by hand, or a PDF they sent); to send an invoice to the client, use email_invoices. Marking sent assigns the invoice number and due date where they are missing and adds the amount to the client\'s balance; it cannot be turned back into a draft. Only drafts change: invoices already sent are left out. The user sees a card with every invoice and approves it first. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
+                'invoice_ids' => self::ids('The draft invoice ids, from find_invoices (status draft); 1 to 25.'),
             ], ['invoice_ids']);
         }
 

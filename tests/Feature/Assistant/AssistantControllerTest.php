@@ -487,7 +487,9 @@ class AssistantControllerTest extends TestCase
         // Refused upstream: the turn ends `refused`, as the HTTP refusal was.
         $messages = $this->turnMessages($this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation()));
         $this->assertSame(['refused', 'upstream_busy', 30], $this->outcome($messages));
-        $this->assertCount(1, $messages);
+        // The job's empty first message (it picked the turn up), then the end.
+        $this->assertCount(2, $messages);
+        $this->assertSame([], $messages[0]['events']);
 
         // The locks were released: the next turn streams.
         $messages = $this->turnMessages($this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation()));
@@ -740,6 +742,90 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('error_type', 'write_disabled');
 
         $this->assertSame(0, AssistantWrite::query()->where('user_id', $this->user->id)->count());
+    }
+
+    public function testAReminderIsAWriteOfItsOwn()
+    {
+        $this->consent();
+        $write = ['tool' => 'send_invoice_reminders', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
+
+        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(200)
+            ->json('write_id');
+        $this->assertSame(
+            'send_invoice_reminders',
+            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
+        );
+
+        // Switched off on its own: emailing invoices still runs.
+        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'send_invoice_reminders'])->assertExitCode(0);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'write_disabled');
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'email_invoices'] + $write)
+            ->assertStatus(200);
+
+        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'send_invoice_reminders'])->assertExitCode(0);
+    }
+
+    public function testTheWriteToolsAreExactlyThoseOfferedOnlyWithWrites()
+    {
+        $all = array_column(AssistantTools::definitions(true), 'name');
+        $read_only = array_column(AssistantTools::definitions(false), 'name');
+
+        $this->assertSame(AssistantTools::WRITE_TOOLS, array_values(array_diff($all, $read_only)));
+        $this->assertSame(
+            ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent'],
+            AssistantTools::WRITE_TOOLS,
+        );
+    }
+
+    public function testAReminderNamesItsLevelOnlyWhenTheUserDid()
+    {
+        $tools = array_column(AssistantTools::definitions(true), null, 'name');
+        $schema = $tools['send_invoice_reminders']['input_schema'];
+
+        // 1 to 3 (never the endless reminder), and optional: the app picks
+        // the next one due when the user names none.
+        $this->assertSame([1, 2, 3], ((array) $schema['properties'])['reminder']['enum']);
+        $this->assertSame(['invoice_ids'], $schema['required']);
+    }
+
+    public function testMarkingSentIsAWriteOfItsOwn()
+    {
+        $this->consent();
+        $write = ['tool' => 'mark_invoices_sent', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
+
+        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(200)
+            ->json('write_id');
+        $this->assertSame(
+            'mark_invoices_sent',
+            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
+        );
+
+        // Switched off on its own: emailing invoices still runs.
+        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'mark_invoices_sent'])->assertExitCode(0);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'write_disabled');
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'email_invoices'] + $write)
+            ->assertStatus(200);
+
+        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'mark_invoices_sent'])->assertExitCode(0);
+    }
+
+    public function testMarkingSentTakesOnlyInvoiceIds()
+    {
+        $tools = array_column(AssistantTools::definitions(true), null, 'name');
+        $schema = $tools['mark_invoices_sent']['input_schema'];
+
+        // The ids alone: the bulk action is the app's to pin (mark_sent),
+        // never the model's to choose.
+        $this->assertSame(['invoice_ids'], array_keys((array) $schema['properties']));
+        $this->assertSame(['invoice_ids'], $schema['required']);
+        $this->assertFalse($schema['additionalProperties']);
+        $this->assertArrayNotHasKey('mark_invoices_sent', array_column(AssistantTools::definitions(false), null, 'name'));
     }
 
     public function testAFallbackAttemptIsPricedAtItsOwnModel()
@@ -1041,7 +1127,7 @@ class AssistantControllerTest extends TestCase
         $this->assertNull(AssistantTurn::cancelReason($response->json('turn_id')));
     }
 
-    public function testAReplacementThatNeverCameLeavesTheOldTurnRunning()
+    public function testAReplacementThatCanNotTakeOverStillStopsTheOldTurn()
     {
         $this->consent();
         $this->fakeUpstream();
@@ -1066,7 +1152,9 @@ class AssistantControllerTest extends TestCase
             Cache::forget("{$key}:beat");
         }
 
-        $this->assertNull(AssistantTurn::cancelReason($old));
+        // The install moved on: the old turn ends `replaced` when its job
+        // looks (one not started yet is never sent; AssistantTurnTest).
+        $this->assertSame('replaced', AssistantTurn::cancelReason($old));
     }
 
     public function testAFlaggedOrUnverifiedAccountIsRefused()
