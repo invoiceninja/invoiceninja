@@ -775,7 +775,7 @@ class AssistantControllerTest extends TestCase
 
         $this->assertSame(AssistantTools::WRITE_TOOLS, array_values(array_diff($all, $read_only)));
         $this->assertSame(
-            ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent'],
+            ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent', 'clone_invoice'],
             AssistantTools::WRITE_TOOLS,
         );
     }
@@ -826,6 +826,62 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(['invoice_ids'], $schema['required']);
         $this->assertFalse($schema['additionalProperties']);
         $this->assertArrayNotHasKey('mark_invoices_sent', array_column(AssistantTools::definitions(false), null, 'name'));
+    }
+
+    public function testCloningIsAWriteOfItsOwn()
+    {
+        $this->consent();
+        $write = ['tool' => 'clone_invoice', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
+
+        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(200)
+            ->json('write_id');
+        $this->assertSame(
+            'clone_invoice',
+            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
+        );
+
+        // Switched off on its own: creating an invoice still runs.
+        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'clone_invoice'])->assertExitCode(0);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'write_disabled');
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'create_invoice'] + $write)
+            ->assertStatus(200);
+
+        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'clone_invoice'])->assertExitCode(0);
+    }
+
+    public function testCloningTakesOneInvoiceId()
+    {
+        $tools = array_column(AssistantTools::definitions(true), null, 'name');
+        $schema = $tools['clone_invoice']['input_schema'];
+
+        // One id, a string: the copy is built by the app from that invoice,
+        // never from anything the model writes.
+        $this->assertSame(['invoice_id'], array_keys((array) $schema['properties']));
+        $this->assertSame('string', ((array) $schema['properties'])['invoice_id']['type']);
+        $this->assertSame(['invoice_id'], $schema['required']);
+        $this->assertFalse($schema['additionalProperties']);
+        $this->assertArrayNotHasKey('clone_invoice', array_column(AssistantTools::definitions(false), null, 'name'));
+    }
+
+    public function testTheBulkCloneSavesNothingSoTheAppStoresTheCopy()
+    {
+        // Why clone_invoice is an invoices.store the app builds from the
+        // invoice it read: the bulk clone_to_invoice replicates without
+        // saving (CloneInvoiceFactory) and answers with the source invoice.
+        // Should this ever save a copy, clone_invoice can move to it.
+        $count = fn () => \App\Models\Invoice::withTrashed()->where('company_id', $this->company->id)->count();
+        $before = $count();
+
+        $response = $this->withHeaders($this->headers())->postJson('/api/v1/invoices/bulk', [
+            'action' => 'clone_to_invoice',
+            'ids' => [$this->invoice->hashed_id],
+        ])->assertStatus(200);
+
+        $this->assertSame([$this->invoice->hashed_id], array_column($response->json('data'), 'id'));
+        $this->assertSame($before, $count());
     }
 
     public function testAFallbackAttemptIsPricedAtItsOwnModel()

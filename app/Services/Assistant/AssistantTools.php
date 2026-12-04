@@ -22,7 +22,7 @@ namespace App\Services\Assistant;
 class AssistantTools
 {
     /** Tools that change data. The client asks the user before each one. */
-    public const WRITE_TOOLS = ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent'];
+    public const WRITE_TOOLS = ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent', 'clone_invoice'];
 
     /**
      * The tool definitions sent to the model, in a fixed order so their hash
@@ -172,6 +172,9 @@ class AssistantTools
             $tools[] = self::tool('mark_invoices_sent', 'Mark draft invoices sent without emailing them. Use when the user wants an invoice marked sent but not emailed, for example because they delivered it themselves (printed, by hand, or a PDF they sent); to send an invoice to the client, use email_invoices. Marking sent assigns the invoice number and due date where they are missing and adds the amount to the client\'s balance; it cannot be turned back into a draft. Only drafts change: invoices already sent are left out. The user sees a card with every invoice and approves it first. Example: {"invoice_ids": ["Wpmbk5ezJn"]}.', [
                 'invoice_ids' => self::ids('The draft invoice ids, from find_invoices (status draft); 1 to 25.'),
             ], ['invoice_ids']);
+            $tools[] = self::tool('clone_invoice', 'Duplicate one invoice as a new draft for the same client: the same lines, notes, terms, PO number, discount and taxes, dated today, with a number of its own and nothing paid; documents and payments are not copied, and the original is not changed. Use when the user wants a copy of an existing invoice, for example "the same as last month\'s invoice for Acme" (find the invoice with find_invoices first). To change the copy, the user edits it on the invoice screen afterwards; to make a new invoice from scratch, use create_invoice. The user sees the invoice to be copied and approves it first. Example: {"invoice_id": "Wpmbk5ezJn"}.', [
+                'invoice_id' => self::string('The id of the invoice to copy, from find_invoices.'),
+            ], ['invoice_id']);
         }
 
         return $tools;
