@@ -11,27 +11,24 @@
 namespace App\Services\Assistant;
 
 /**
- * Relays an upstream event stream to the client unchanged, and reads a copy
- * of it for metering.
+ * Reads an upstream event stream, hands each whole event on unchanged, and
+ * reads a copy of it for metering.
  *
- * The relay writes an SSE comment whenever it has written nothing for
- * `keepalive_seconds`, whatever the upstream is doing, so no proxy between
- * the server and the client closes the connection. It stops at the end of
- * the upstream, when the client goes away, when the stream is cancelled (a
- * newer stream of the same session replaced it), or at the deadline. A
- * stream that ends without the model's `message_stop` gets an `error` event,
- * so the client never takes a cut-off reply for a whole one.
+ * Each event goes to the caller as its name and its data text, byte for
+ * byte as the upstream sent them (thinking signatures and tool input must
+ * reach the client exactly); the upstream's `ping` events are not handed
+ * on. The relay stops at the end of the upstream, when [$stopped] names a
+ * reason (a newer turn of the same session replaced this one, the client
+ * asked to stop, the turn's store is full), or at the deadline.
  *
  * `ended_by` is one of: upstream (finished), upstream_error (the upstream's
  * own `error` event), upstream_cut (its connection ended mid-reply),
- * deadline, replaced, client.
+ * deadline, or the reason [$stopped] gave (replaced, client, too_long).
  */
 class AssistantRelay
 {
     /** Seconds one wait for the upstream may take. */
-    private const WAIT_SECONDS = 0.5;
-
-    private string $buffer = '';
+    private const WAIT_SECONDS = 0.25;
 
     private array $usage = [];
 
@@ -43,7 +40,7 @@ class AssistantRelay
 
     private int $reads_proposed = 0;
 
-    /** When the first upstream bytes went out to the client (microtime). */
+    /** When the first upstream event was handed on (microtime). */
     private ?float $first_byte_at = null;
 
     private bool $completed = false;
@@ -69,29 +66,25 @@ class AssistantRelay
     /**
      * @param  UpstreamResponse $upstream
      * @param  float $deadline A microtime(true) after which the relay stops.
-     * @param  \Closure(): bool $cancelled
-     * @param  \Closure(): bool $client_gone
-     * @param  \Closure(): void|null $tick Called on every turn of the loop (the stream locks' heartbeat).
+     * @param  \Closure(): ?string $stopped Why the relay must stop now (replaced, client, too_long), or null.
+     * @param  \Closure(): void|null $tick Called on every turn of the loop (the locks' heartbeat, the batch flush).
      */
     public function __construct(
         private UpstreamResponse $upstream,
         private float $deadline,
-        private \Closure $cancelled,
-        private \Closure $client_gone,
+        private \Closure $stopped,
         private ?\Closure $tick = null,
     ) {
     }
 
     /**
-     * @param  \Closure(string): void $write
+     * @param  \Closure(string, string): void $emit Takes each event's name and data text.
      * `model` is the latest attempt's (a server-side fallback's, after one).
      *
      * @return array{usage: array<string, mixed>, model: ?string, stop_reason: ?string, writes_proposed: int, reads_proposed: int, completed: bool, ended_by: string, relayed_chars: int, first_byte_at: ?float, segments: array<int, array{model: ?string, started_at: float, chars: int}>, ended_at: float}
      */
-    public function run(\Closure $write): array
+    public function run(\Closure $emit): array
     {
-        $keepalive = (float) config('assistant.keepalive_seconds');
-        $last_write = microtime(true);
         $ended_by = 'upstream';
 
         try {
@@ -101,18 +94,12 @@ class AssistantRelay
                 }
 
                 if (microtime(true) >= $this->deadline) {
-                    $write(self::errorEvent('stream_timeout', 'The reply took too long.'));
                     $ended_by = 'deadline';
                     break;
                 }
 
-                if (($this->cancelled)()) {
-                    $ended_by = 'replaced';
-                    break;
-                }
-
-                if (($this->client_gone)()) {
-                    $ended_by = 'client';
+                if (($reason = ($this->stopped)()) !== null) {
+                    $ended_by = $reason;
                     break;
                 }
 
@@ -125,34 +112,42 @@ class AssistantRelay
                     // upstream's in-band failure and bills only what it
                     // reported: a cut turn is billed what was relayed.
                     if (! $this->completed && ! $this->upstream_error) {
-                        $write(self::errorEvent('api_error', 'The reply was cut off.'));
                         $ended_by = 'upstream_cut';
                     }
                     break;
                 }
 
                 if ($chunk === '') {
-                    if (microtime(true) - $last_write >= $keepalive) {
-                        $write(": ping\n\n");
-                        $last_write = microtime(true);
-                    }
-
                     continue;
                 }
 
-                // Only whole events go out, so a ping or an error event the
-                // relay adds always falls between two of them, never inside
-                // a half-written `data:` line. They are read as they go out:
-                // a `message_stop` the client never got doesn't count.
+                // Only whole events go on, and they are read as they go: a
+                // `message_stop` the client was never handed doesn't count.
                 $this->pending .= $chunk;
                 $whole = self::wholeEvents($this->pending);
 
-                if ($whole !== '') {
-                    $this->pending = substr($this->pending, strlen($whole));
-                    $write($whole);
+                if ($whole === '') {
+                    continue;
+                }
+
+                $this->pending = substr($this->pending, strlen($whole));
+
+                foreach (self::events($whole) as [$event, $data]) {
+                    $decoded = json_decode($data, true);
+                    $type = is_array($decoded) ? ($decoded['type'] ?? null) : null;
+
+                    // The socket keeps itself alive: no upstream keepalive
+                    // is worth a message.
+                    if ($event === 'ping' || $type === 'ping') {
+                        continue;
+                    }
+
+                    $emit($event, $data);
                     $this->first_byte_at ??= microtime(true);
-                    $last_write = microtime(true);
-                    $this->parse($whole);
+
+                    if (is_array($decoded)) {
+                        $this->read($decoded);
+                    }
                 }
             }
         } finally {
@@ -193,31 +188,46 @@ class AssistantRelay
     }
 
     /**
-     * An SSE `error` event in the shape the Messages API streams its own.
+     * The events in [$whole] (whole SSE events), as [name, data] pairs. The
+     * data is the text after `data:` with the one leading space SSE drops,
+     * lines of a multi-line one joined by a newline, never decoded; an event
+     * with no data, and a comment, is skipped; an event with no name is a
+     * `message`, as SSE names it.
+     *
+     * @return array<int, array{0: string, 1: string}>
      */
-    public static function errorEvent(string $type, string $message): string
+    public static function events(string $whole): array
     {
-        return 'event: error'."\n".'data: '.json_encode(['type' => 'error', 'error' => ['type' => $type, 'message' => $message]])."\n\n";
-    }
+        $events = [];
 
-    private function parse(string $chunk): void
-    {
-        $this->buffer .= $chunk;
+        foreach (preg_split('/\r?\n\r?\n/', $whole) ?: [] as $block) {
+            $name = 'message';
+            $data = null;
 
-        while (($end = strpos($this->buffer, "\n")) !== false) {
-            $line = rtrim(substr($this->buffer, 0, $end), "\r");
-            $this->buffer = substr($this->buffer, $end + 1);
+            foreach (preg_split('/\r?\n/', $block) ?: [] as $line) {
+                if ($line === '' || str_starts_with($line, ':')) {
+                    continue;
+                }
 
-            if (! str_starts_with($line, 'data:')) {
-                continue;
+                [$field, $value] = str_contains($line, ':') ? explode(':', $line, 2) : [$line, ''];
+
+                if (str_starts_with($value, ' ')) {
+                    $value = substr($value, 1);
+                }
+
+                if ($field === 'event') {
+                    $name = $value;
+                } elseif ($field === 'data') {
+                    $data = $data === null ? $value : $data."\n".$value;
+                }
             }
 
-            $event = json_decode(ltrim(substr($line, 5)), true);
-
-            if (is_array($event)) {
-                $this->read($event);
+            if ($data !== null) {
+                $events[] = [$name, $data];
             }
         }
+
+        return $events;
     }
 
     /**

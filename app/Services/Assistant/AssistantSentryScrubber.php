@@ -14,6 +14,7 @@ use Sentry\Breadcrumb;
 use Sentry\DataCollection\KeyValueDataFilter;
 use Sentry\Event;
 use Sentry\EventHint;
+use Sentry\State\Scope;
 
 /**
  * Keeps the assistant's conversations out of Sentry.
@@ -21,10 +22,11 @@ use Sentry\EventHint;
  * A request to /api/v1/assistant/* carries the user's whole conversation
  * (questions, record names, amounts), and its response the model's reply;
  * a request to the MCP endpoint, /api/v1/mcp, the tool calls the model
- * wrote, and its response whole records. Registered as `before_send` /
- * `before_send_transaction` in
- * config/sentry.php, so it is scoped to those routes and leaves every other
- * event as it was:
+ * wrote, and its response whole records; the queued job that runs a turn
+ * (StreamAssistantTurn) holds the conversation and the reply in memory,
+ * and marks its scope (markJob()). Registered as `before_send` /
+ * `before_send_transaction` in config/sentry.php, so it is scoped to those
+ * routes and that job, and leaves every other event as it was:
  *
  * - an error event keeps its exception, URL and headers, but loses the
  *   request body the SDK attaches, and the data of its breadcrumbs (a log
@@ -40,6 +42,15 @@ use Sentry\EventHint;
 class AssistantSentryScrubber
 {
     private const PATH = '/api/v1/assistant/';
+
+    /**
+     * The tag markJob() sets on the scope of the job that runs a turn
+     * (StreamAssistantTurn), which has no assistant request to tell it by.
+     */
+    public const JOB_TAG = 'assistant_turn';
+
+    /** The job that runs a turn: its transaction is named for it. */
+    private const JOB_CLASS = 'App\Jobs\Assistant\StreamAssistantTurn';
 
     private const MCP_PATH = '/api/v1/mcp';
 
@@ -122,11 +133,28 @@ class AssistantSentryScrubber
     }
 
     /**
-     * Whether the event belongs to an assistant or MCP request: by the URL
-     * the SDK recorded, or else by the request being handled.
+     * Marks the current scope as the job that runs a turn: every event and
+     * transaction captured in it is scrubbed like an assistant request's.
+     * The queue integration gives each job a scope of its own, so the mark
+     * ends with the job.
+     */
+    public static function markJob(): void
+    {
+        \Sentry\configureScope(fn (Scope $scope) => $scope->setTag(self::JOB_TAG, '1'));
+    }
+
+    /**
+     * Whether the event belongs to an assistant or MCP request, or to the
+     * job that runs a turn: by the tag that job sets or its transaction's
+     * name, by the URL the SDK recorded, or else by the request being
+     * handled.
      */
     private static function isAssistantEvent(Event $event): bool
     {
+        if (isset($event->getTags()[self::JOB_TAG]) || $event->getTransaction() === self::JOB_CLASS) {
+            return true;
+        }
+
         $url = $event->getRequest()['url'] ?? null;
 
         if (is_string($url)) {

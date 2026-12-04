@@ -89,14 +89,31 @@ return [
     'global_daily_cents' => env('ASSISTANT_GLOBAL_DAILY_CENTS'),
     'hosted_global_cents' => ['hourly' => 5000, 'daily' => 50000],
 
-    // Open streams: across the server, and per account. A stream is cut off
-    // after `stream_seconds`.
+    // Turns running at once: across every server (set it to the assistant
+    // queue's worker count — a turn holds its worker for its whole reply),
+    // and per account. A turn is cut off `stream_seconds` after its request.
     'max_streams' => (int) env('ASSISTANT_MAX_STREAMS', 20),
     'max_streams_per_account' => 2,
     'stream_seconds' => 180,
-    // The relay writes an SSE comment at least this often, whatever the
-    // upstream does, so no proxy closes an idle connection.
-    'keepalive_seconds' => 15,
+
+    // A turn runs in a queued job (App\Jobs\Assistant\StreamAssistantTurn)
+    // on this queue (null: the connection's default). Its workers need a
+    // timeout above `stream_seconds` + 30, and the connection's
+    // `retry_after` above that.
+    'queue' => env('ASSISTANT_QUEUE'),
+    // The job delivers the reply as numbered messages on the user's private
+    // channel (`assistant.turn`) and keeps them in the cache this long, for
+    // a client that missed some or has no socket.
+    'turn_cache_seconds' => 900,
+    // The most a turn's messages may take in the cache; past it the turn
+    // ends `failed` (`too_long`).
+    'turn_cache_max_bytes' => 2 * 1024 * 1024,
+    // Events are batched into a message this often...
+    'flush_ms' => 250,
+    // ...and a message's JSON kept under this (socket servers cap a message
+    // at 10 KB). A single event too big for one is sent as an `overflow`
+    // marker the client fetches.
+    'message_max_bytes' => 8192,
 
     // A conversation larger than this is refused with `too_long` before it
     // costs anything: estimated at 4 bytes a token for ASCII and a token for

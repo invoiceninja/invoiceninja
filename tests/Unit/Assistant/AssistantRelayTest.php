@@ -96,63 +96,68 @@ class AssistantRelayTest extends TestCase
         };
     }
 
-    private function relay(UpstreamResponse $upstream, float $seconds, ?\Closure $cancelled = null): array
+    /**
+     * Runs a relay; returns what it handed on (rebuilt as SSE text) and its
+     * summary.
+     */
+    private function relay(UpstreamResponse $upstream, float $seconds, ?\Closure $stopped = null): array
     {
         $written = '';
         $summary = (new AssistantRelay(
             $upstream,
             microtime(true) + $seconds,
-            $cancelled ?? fn () => false,
-            fn () => false,
-        ))->run(function (string $bytes) use (&$written) {
-            $written .= $bytes;
+            $stopped ?? fn () => null,
+        ))->run(function (string $event, string $data) use (&$written) {
+            $written .= "event: {$event}\ndata: {$data}\n\n";
         });
 
         return [$written, $summary];
     }
 
-    public function testWritesKeepalivesWhileTheUpstreamIsQuiet()
+    public function testDropsTheUpstreamsPingsAndComments()
     {
-        config(['assistant.keepalive_seconds' => 1]);
-        $data = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+        $stop = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
 
-        [$written, $summary] = $this->relay($this->upstream(2.3, $data), 10);
+        [$written, $summary] = $this->relay($this->upstream(0.3, "event: ping\ndata: {\"type\": \"ping\"}\n\n: comment\n\n".$stop), 10);
 
-        $this->assertSame(2, substr_count($written, ": ping\n\n"));
-        $this->assertStringEndsWith($data, $written);
+        $this->assertSame($stop, $written);
         $this->assertTrue($summary['completed']);
         $this->assertSame('upstream', $summary['ended_by']);
     }
 
-    public function testStopsAtTheDeadlineWithAnErrorEvent()
+    public function testStopsAtTheDeadline()
     {
-        config(['assistant.keepalive_seconds' => 15]);
         $upstream = $this->upstream(60, 'never');
 
         [$written, $summary] = $this->relay($upstream, 0.3);
 
-        $this->assertStringContainsString('"type":"stream_timeout"', $written);
+        // No event of the relay's own: the turn's outcome says how it ended.
+        $this->assertSame('', $written);
         $this->assertFalse($summary['completed']);
         $this->assertSame('deadline', $summary['ended_by']);
         $this->assertTrue($upstream->closed);
     }
 
-    public function testStopsWhenANewerStreamReplacesIt()
+    public function testStopsForTheReasonItIsGiven()
     {
-        [$written, $summary] = $this->relay($this->upstream(60, 'never'), 10, fn () => true);
+        foreach (['replaced', 'client', 'too_long'] as $reason) {
+            $upstream = $this->upstream(60, 'never');
+            [$written, $summary] = $this->relay($upstream, 10, fn () => $reason);
 
-        $this->assertSame('', $written);
-        $this->assertSame('replaced', $summary['ended_by']);
+            $this->assertSame('', $written);
+            $this->assertSame($reason, $summary['ended_by']);
+            $this->assertTrue($upstream->closed);
+        }
     }
 
-    public function testACutOffStreamEndsWithAnErrorEvent()
+    public function testACutOffStreamIsACut()
     {
         $partial = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":3}}}\n\n";
 
         [$written, $summary] = $this->relay($this->upstream(0, $partial), 10);
 
-        $this->assertStringStartsWith($partial, $written);
-        $this->assertStringContainsString("event: error\n", $written);
+        // What arrived, and nothing of the relay's own.
+        $this->assertSame($partial, $written);
         // The connection ended mid-reply: a cut, not the upstream's error.
         $this->assertSame('upstream_cut', $summary['ended_by']);
         $this->assertSame(['input_tokens' => 3], $summary['usage']);
@@ -169,7 +174,7 @@ class AssistantRelayTest extends TestCase
 
         [$written, $summary] = $this->relay($upstream, 10);
 
-        $this->assertSame($whole.AssistantRelay::errorEvent('api_error', 'The reply was cut off.'), $written);
+        $this->assertSame($whole, $written);
         $this->assertSame('upstream_cut', $summary['ended_by']);
     }
 
@@ -180,9 +185,24 @@ class AssistantRelayTest extends TestCase
 
         [$written, $summary] = $this->relay($this->upstream(0, $failed), 10);
 
-        // Relayed as it came, with no second error event of the relay's own.
+        // Handed on as it came.
         $this->assertSame($failed, $written);
         $this->assertSame('upstream_error', $summary['ended_by']);
+    }
+
+    public function testEventsKeepTheirDataTextByteForByte()
+    {
+        $data = '{"type":"content_block_delta","delta":{"type":"signature_delta","signature":"a\/b+c=="},"t":"é 💶 \"q\""}';
+
+        $this->assertSame([['content_block_delta', $data]], AssistantRelay::events("event: content_block_delta\ndata: {$data}\n\n"));
+
+        // CRLF, no space after the colon, a comment, a nameless event, an
+        // event with no data, a multi-line data (only one leading space is
+        // dropped).
+        $this->assertSame(
+            [['a', '1'], ['message', '2'], ['c', "x\n y"]],
+            AssistantRelay::events("event: a\r\ndata:1\r\n\r\n: keepalive\n\ndata: 2\n\nevent: b\n\nevent: c\ndata: x\ndata:  y\n\n"),
+        );
     }
 
     public function testWholeEventsEndAtABlankLine()

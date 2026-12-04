@@ -48,12 +48,14 @@ class AssistantMeter
     public const EXTEND_SECONDS = 30;
 
     /**
-     * Seconds a reservation lives without a refresh. A live stream refreshes
-     * it every EXTEND_SECONDS, but its tick can be held up by one write to a
-     * slow client for as long as nginx's send_timeout (60 s): 30 + 60 = 90 s
+     * Seconds a reservation lives without a refresh. It must outlast the
+     * wait for a queue worker (StreamAssistantTurn::QUEUE_WAIT_SECONDS, 60
+     * s; the job extends it as it starts). A running turn refreshes it every
+     * EXTEND_SECONDS, but its tick can be held up by one slow broadcast or
+     * cache call (a stalled socket server, up to 60 s): 30 + 60 = 90 s
      * between two refreshes at worst, so 150 s leaves a minute to spare.
-     * Raise it with a longer send_timeout. extend() also puts back an entry
-     * that lapsed anyway, so a stream that outlived it is held again.
+     * extend() also puts back an entry that lapsed anyway, so a turn that
+     * outlived it is held again.
      */
     public const RESERVATION_SECONDS = 150;
 
@@ -80,6 +82,43 @@ class AssistantMeter
 
     public function __construct(private CompanyUser $company_user)
     {
+    }
+
+    /**
+     * What this meter holds for its admitted turn — its reservation and its
+     * open provisional charge — for the queued job that runs the turn to
+     * take over (restore()).
+     *
+     * @return array{reservation_id: ?string, reserve_micros: int, provisional_micros: int, charged_at: ?string}
+     */
+    public function state(): array
+    {
+        return [
+            'reservation_id' => $this->reservation_id,
+            'reserve_micros' => $this->reserve_micros,
+            'provisional_micros' => $this->provisional_micros,
+            'charged_at' => $this->charged_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * A meter for [$company_user] holding what another one admitted
+     * (state()): it extends, settles, refunds and releases that turn as the
+     * meter that admitted it would.
+     *
+     * @param  CompanyUser $company_user
+     * @param  array{reservation_id?: ?string, reserve_micros?: int, provisional_micros?: int, charged_at?: ?string} $state
+     * @return self
+     */
+    public static function restore(CompanyUser $company_user, array $state): self
+    {
+        $meter = new self($company_user);
+        $meter->reservation_id = $state['reservation_id'] ?? null;
+        $meter->reserve_micros = (int) ($state['reserve_micros'] ?? 0);
+        $meter->provisional_micros = (int) ($state['provisional_micros'] ?? 0);
+        $meter->charged_at = isset($state['charged_at']) ? Carbon::parse($state['charged_at']) : null;
+
+        return $meter;
     }
 
     /**

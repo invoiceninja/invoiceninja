@@ -17,7 +17,9 @@ use App\Services\Assistant\UpstreamResponse;
 
 /**
  * Answers each turn with the next canned response, and keeps the bodies it
- * was sent.
+ * was sent. A response's body is the whole stream, sent in one chunk, or a
+ * script: called on every pump, it returns the next chunk, '' for none yet,
+ * or null at the end (and may throw, as a failing transport does).
  */
 class FakeAnthropicClient extends AnthropicClient
 {
@@ -25,7 +27,7 @@ class FakeAnthropicClient extends AnthropicClient
     public array $sent = [];
 
     /**
-     * @param  array<int, array{0: int, 1: string, 2?: array<string, string>}> $responses status, body, headers
+     * @param  array<int, array{0: int, 1: string|\Closure, 2?: array<string, string>}> $responses status, body or script, headers
      */
     public function __construct(private array $responses)
     {
@@ -37,7 +39,7 @@ class FakeAnthropicClient extends AnthropicClient
         [$status, $data, $headers] = array_shift($this->responses) + [2 => []];
 
         return new class ($status, $data, $headers) implements UpstreamResponse {
-            public function __construct(private int $status, private string $data, private array $headers)
+            public function __construct(private int $status, private string|\Closure $data, private array $headers)
             {
             }
 
@@ -53,11 +55,21 @@ class FakeAnthropicClient extends AnthropicClient
 
             public function body(): string
             {
-                return $this->data;
+                return is_string($this->data) ? $this->data : '';
             }
 
             public function pump(float $wait): ?string
             {
+                if ($this->data instanceof \Closure) {
+                    $chunk = ($this->data)();
+
+                    if ($chunk === '') {
+                        usleep(20000);
+                    }
+
+                    return $chunk;
+                }
+
                 if ($this->data === '') {
                     return null;
                 }

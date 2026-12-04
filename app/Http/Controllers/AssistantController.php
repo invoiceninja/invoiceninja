@@ -16,53 +16,40 @@ use App\Http\Requests\Assistant\SendAssistantMessageRequest;
 use App\Http\Requests\Assistant\StoreAssistantConsentRequest;
 use App\Http\Requests\Assistant\StoreAssistantWriteRequest;
 use App\Http\Requests\Assistant\UpdateAssistantWriteRequest;
+use App\Jobs\Assistant\StreamAssistantTurn;
 use App\Models\AssistantWrite;
 use App\Models\CompanyUser;
-use App\Services\Assistant\AnthropicClient;
 use App\Services\Assistant\AssistantConversation;
 use App\Services\Assistant\AssistantGate;
+use App\Services\Assistant\AssistantLocks;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantPrompt;
-use App\Services\Assistant\AssistantRelay;
 use App\Services\Assistant\AssistantTools;
+use App\Services\Assistant\AssistantTurn;
 use App\Services\Assistant\AssistantTurnLog;
 use App\Utils\Traits\MakesHash;
-use Illuminate\Contracts\Cache\Lock;
-use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * The in-app AI assistant.
  *
- * `messages` relays one model turn to Anthropic as a stream; the client runs
- * the tool calls itself, through the MCP endpoint with the user's own token,
- * and asks the user before every change. `consent` records the user's
- * agreement, and `writes` logs each change the user approved.
+ * `messages` admits one model turn and queues it (StreamAssistantTurn): the
+ * job makes the streaming call to Anthropic and delivers the reply on the
+ * user's private socket channel, and `turns/{turn_id}` serves the same
+ * messages from the cache to a client that missed some or has no socket.
+ * The client runs the tool calls itself, through the MCP endpoint with the
+ * user's own token, and asks the user before every change. `consent`
+ * records the user's agreement, and `writes` logs each change the user
+ * approved.
  */
 class AssistantController extends BaseController
 {
     use MakesHash;
-
-    /**
-     * Seconds a stream lock's heartbeat lasts without a refresh; a lock whose
-     * heartbeat lapsed is taken back. A stream beats every 5 s, but a write
-     * to a slow client can block for as long as nginx's send_timeout (60 s
-     * by default) before nginx gives up on the client, and a stream blocked
-     * that long is alive: 5 + 60 = 65 s between two beats at worst, so the
-     * heartbeat outlasts it by 25 s and its lock is never taken from under
-     * it. The turn's reservation lives longer still, as it is refreshed less
-     * often (AssistantMeter::RESERVATION_SECONDS). Raise both with a longer
-     * send_timeout.
-     */
-    private const BEAT_SECONDS = 90;
-
-    /** Seconds between two heartbeats of a running stream's locks. */
-    private const BEAT_EVERY_SECONDS = 5;
 
     /** The longest client header stored (the string columns' length). */
     private const HEADER_LENGTH = 191;
@@ -71,12 +58,19 @@ class AssistantController extends BaseController
     private const CONSENT_PER_MINUTE = 10;
 
     /**
-     * Relays one model turn.
+     * Turn reads per user per minute: generous, as a client with no socket
+     * polls once a second.
+     */
+    private const TURN_READS_PER_MINUTE = 120;
+
+    /**
+     * Admits one model turn and queues it.
      *
      * The body is `{messages, tools_hash}`: the conversation so far, replayed
      * exactly as the model produced it, and the tool set it started with. The
      * server adds the model, system prompt and tools, so a client can not
-     * change them.
+     * change them. Every refusal that can be decided here is answered here;
+     * an admitted turn is answered 202 with where its messages go.
      */
     public function messages(SendAssistantMessageRequest $request)
     {
@@ -159,10 +153,14 @@ class AssistantController extends BaseController
         $meter = new AssistantMeter($company_user);
         $reserve = AssistantMeter::estimateMicros($input_tokens);
 
-        $locks = $this->acquireStreamLocks($company_user, (string) $request->header('X-Assistant-Session', ''));
+        $locks = AssistantLocks::acquire($company_user, (string) $request->header('X-Assistant-Session', ''));
 
-        if ($locks instanceof JsonResponse) {
-            return $refused($locks);
+        if (is_string($locks)) {
+            return $refused(match ($locks) {
+                'server' => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10),
+                'account' => $this->refuse(409, 'stream_in_progress', 'Other replies are in progress on this account.', 10),
+                default => $this->refuse(409, 'stream_in_progress', 'Another reply is in progress.', 10),
+            });
         }
 
         try {
@@ -172,13 +170,13 @@ class AssistantController extends BaseController
         } catch (\Throwable $e) {
             // Never sent: admit() took back any charge it made.
             $meter->refund();
-            $this->releaseLocks($locks);
+            AssistantLocks::release($locks);
 
             return $refused($this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10));
         }
 
         if ($reason !== null) {
-            $this->releaseLocks($locks);
+            AssistantLocks::release($locks);
 
             return $refused(match ($reason) {
                 'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay())),
@@ -195,142 +193,92 @@ class AssistantController extends BaseController
             RateLimiter::increment($token_key, 60, $input_tokens);
         }
 
-        $started = microtime(true);
+        // The conversation waits in the cache for the job, never in its
+        // payload.
+        $turn_id = AssistantTurn::create($company_user, $this->upstreamBody($messages, $tools));
+        Cache::put(AssistantLocks::userKey($company_user).':turn', $turn_id, AssistantLocks::seconds());
+
+        $job = new StreamAssistantTurn(
+            $turn_id,
+            (string) $company_user->company->db,
+            (int) $company_user->id,
+            AssistantLocks::owners($locks),
+            $meter->state(),
+            $input_tokens,
+            $model,
+            $request_started,
+            AssistantTurnLog::client($request),
+        );
 
         try {
-            $upstream = app(AnthropicClient::class)->send($this->upstreamBody($messages, $tools));
+            // From here the job owns the locks and the reservation.
+            app(Dispatcher::class)->dispatch($job);
         } catch (\Throwable $e) {
-            // Never served: not billed.
+            // Never queued, never sent: not billed.
             $meter->refund();
-            $this->releaseStream($meter, $reservation, $locks);
+            $meter->release((string) $reservation);
+            AssistantLocks::release($locks);
+            Cache::forget(AssistantLocks::userKey($company_user).':turn');
+            AssistantTurn::forget($turn_id);
 
-            // The transport's own reason (a curl error), never a body.
-            return $refused(
-                $this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30),
-                ['upstream_error' => $e->getMessage(), 'seconds' => microtime(true) - $started],
-            );
+            // The class only: a queue's error may carry the payload.
+            return $refused($this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30), ['queue_error' => get_class($e)]);
         }
 
-        if ($upstream->status() !== 200) {
-            $error = json_decode($upstream->body(), true)['error'] ?? [];
-            $upstream->close();
-            $meter->refund();
-            $this->releaseStream($meter, $reservation, $locks);
-            [$status, $error_type, $retry_after] = $this->upstreamRefusal($upstream->status(), is_array($error) ? $error : []);
+        return response()->json([
+            'turn_id' => $turn_id,
+            'channel' => "private-user-{$company_user->account->key}-{$user->hashed_id}",
+            'event' => 'assistant.turn',
+        ], 202);
+    }
 
-            return $refused($this->refuse($status, $error_type, 'The assistant could not answer.', $retry_after), [
-                'upstream_status' => $upstream->status(),
-                'upstream_error' => $error['type'] ?? null,
-                'request_id' => $upstream->header('request-id'),
-                'seconds' => microtime(true) - $started,
-            ]);
+    /**
+     * The messages of a turn after `after` (a seq; 0 for all), for a client
+     * that missed some on the socket or has none. A cheap cache read: not
+     * metered, not counted against the assistant's limits, only throttled.
+     */
+    public function turn(Request $request, string $turn_id)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+        $key = "assistant:turns:{$company_user->account->key}:{$company_user->user_id}";
+
+        if (RateLimiter::tooManyAttempts($key, self::TURN_READS_PER_MINUTE)) {
+            return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($key));
         }
 
-        $user_key = $this->userStreamKey($company_user);
-        $deadline = $started + (int) config('assistant.stream_seconds');
-        $request_id = $upstream->header('request-id');
+        RateLimiter::hit($key, 60);
 
-        return response()->stream(function () use ($upstream, $meter, $input_tokens, $reservation, $locks, $user_key, $company_user, $request, $model, $started, $request_started, $deadline, $request_id) {
-            ignore_user_abort(true);
+        $turn = AssistantTurn::find($turn_id, $company_user);
 
-            $summary = null;
-            $checked_at = 0.0;
-            $beat_at = 0.0;
-            $extended_at = microtime(true);
-            $cancelled = false;
-            $write = function (string $bytes) {
-                echo $bytes;
+        if ($turn === null) {
+            return $this->turnNotFound();
+        }
 
-                if (ob_get_level() > 0) {
-                    ob_flush();
-                }
-
-                flush();
-            };
-
-            try {
-                // The upstream's answer may have taken a while: the
-                // reservation starts its life again with the stream.
-                $meter->extend($reservation);
-                $extended_at = microtime(true);
-
-                $relay = new AssistantRelay(
-                    $upstream,
-                    $deadline,
-                    function () use ($user_key, &$checked_at, &$cancelled) {
-                        if (! $cancelled && microtime(true) - $checked_at >= 1) {
-                            $checked_at = microtime(true);
-                            $cancelled = Cache::get("{$user_key}:cancel") === true;
-                        }
-
-                        return $cancelled;
-                    },
-                    fn () => connection_aborted() === 1,
-                    function () use ($locks, $meter, $reservation, &$beat_at, &$extended_at) {
-                        if (microtime(true) - $beat_at >= self::BEAT_EVERY_SECONDS) {
-                            $beat_at = microtime(true);
-                            $this->beat($locks);
-                        }
-
-                        // The reservation lives as long as the stream beats.
-                        if (microtime(true) - $extended_at >= AssistantMeter::EXTEND_SECONDS) {
-                            $extended_at = microtime(true);
-                            $meter->extend($reservation);
-                        }
-                    },
-                );
-
-                $summary = $relay->run($write);
-            } catch (\Throwable $e) {
-                // The reason only, never content.
-                Log::warning('assistant relay failed: '.$e->getMessage());
-                $write(AssistantRelay::errorEvent('api_error', 'The reply was cut off.'));
-            } finally {
-                // The cost is recorded and the reservation dropped before the
-                // locks go, so a turn that takes the freed lock never sees
-                // this one's reservation; each step swallows its own failure,
-                // so the locks are always released.
-                $cost = 0;
-
-                try {
-                    $cost = $meter->record(
-                        $summary['usage'] ?? [],
-                        $summary['model'] ?? $model,
-                        $summary['writes_proposed'] ?? 0,
-                        $meter->cutOff($summary, $model, $input_tokens),
-                        $summary['reads_proposed'] ?? 0,
-                    );
-                } catch (\Throwable $e) {
-                    nlog('assistant usage not recorded: '.$e->getMessage());
-                }
-
-                $this->releaseStream($meter, $reservation, $locks);
-
-                $this->logTurn($company_user, $request, [
-                    'status' => 200,
-                    'error_type' => null,
-                    'stop_reason' => $summary['stop_reason'] ?? null,
-                    'ended_by' => $summary['ended_by'] ?? 'error',
-                    'model' => $summary['model'] ?? null,
-                    'cost_micros' => $cost,
-                    'input_tokens' => $summary['usage']['input_tokens'] ?? null,
-                    'cache_read_tokens' => $summary['usage']['cache_read_input_tokens'] ?? null,
-                    'output_tokens' => $summary['usage']['output_tokens'] ?? null,
-                    'cache_read_percent' => AssistantMeter::cacheReadPercent($summary['usage'] ?? []),
-                    'writes_proposed' => $summary['writes_proposed'] ?? 0,
-                    'reads_proposed' => $summary['reads_proposed'] ?? 0,
-                    // From the request's start to the first upstream bytes
-                    // relayed; null when nothing was.
-                    'ttfb_ms' => isset($summary['first_byte_at']) ? (int) round(($summary['first_byte_at'] - $request_started) * 1000) : null,
-                    'request_id' => $request_id,
-                    'seconds' => microtime(true) - $started,
-                ]);
-            }
-        }, 200, [
-            'Content-Type' => 'text/event-stream',
-            'Cache-Control' => 'no-cache, no-transform',
-            'X-Accel-Buffering' => 'no',
+        return response()->json([
+            'turn_id' => $turn_id,
+            'messages' => AssistantTurn::messages($turn_id, $turn, (int) $request->query('after', '0')),
+            'done' => (bool) $turn['done'],
         ]);
+    }
+
+    /**
+     * Stops a turn: its job ends it `cancelled` at its next look, billed what
+     * it ran. Idempotent.
+     */
+    public function cancelTurn(string $turn_id)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+
+        if (AssistantTurn::find($turn_id, $user->co_user()) === null) {
+            return $this->turnNotFound();
+        }
+
+        AssistantTurn::cancel($turn_id, 'cancelled');
+
+        return response()->noContent();
     }
 
     /**
@@ -591,220 +539,12 @@ class AssistantController extends BaseController
     }
 
     /**
-     * Takes the stream locks: one stream per user and company (a newer
-     * stream from the same install replaces an older one), a few per
-     * account, and a share of this server.
-     *
-     * Each lock carries a heartbeat its stream refreshes every few seconds
-     * (beat()). A lock whose heartbeat stopped belongs to a worker that died
-     * mid-stream (a reload, an OOM kill) and never ran its `finally`: it is
-     * taken back instead of holding the slot for the lock's whole life.
-     *
-     * @return array<string, Lock>|JsonResponse Keyed by lock name.
+     * A turn that is not there for this user: another user's or company's,
+     * expired, or none — never told apart.
      */
-    private function acquireStreamLocks(CompanyUser $company_user, string $session): array|JsonResponse
+    private function turnNotFound(): JsonResponse
     {
-        $seconds = (int) config('assistant.stream_seconds') + 10;
-        $user_key = $this->userStreamKey($company_user);
-        $user_lock = $this->takeLock($user_key, $seconds);
-
-        if (! $user_lock) {
-            // The same install asking again: the app restarted, or the user
-            // sent a new message. Ask the old stream to stop and take over.
-            if ($session === '' || Cache::get("{$user_key}:session") !== $session) {
-                return $this->refuse(409, 'stream_in_progress', 'Another reply is in progress.', 10);
-            }
-
-            Cache::put("{$user_key}:cancel", true, 30);
-            $user_lock = Cache::lock($user_key, $seconds);
-
-            try {
-                $user_lock->block(8);
-            } catch (LockTimeoutException $e) {
-                // Not taken over: the old stream must not stop for a
-                // replacement that never came.
-                Cache::forget("{$user_key}:cancel");
-
-                return $this->refuse(409, 'stream_in_progress', 'Another reply is in progress.', 10);
-            }
-
-            Cache::put("{$user_key}:beat", time(), self::BEAT_SECONDS);
-        }
-
-        Cache::put("{$user_key}:session", $session, $seconds);
-        Cache::forget("{$user_key}:cancel");
-
-        $account_lock = $this->firstFreeLock("assistant:account:{$company_user->account->key}", (int) config('assistant.max_streams_per_account'), $seconds);
-
-        if (! $account_lock) {
-            $this->releaseLocks([$user_key => $user_lock]);
-
-            return $this->refuse(409, 'stream_in_progress', 'Other replies are in progress on this account.', 10);
-        }
-
-        // Per server: max_streams is a share of this server's workers.
-        $server_lock = $this->firstFreeLock('assistant:server:'.gethostname(), (int) config('assistant.max_streams'), $seconds);
-
-        if (! $server_lock) {
-            $this->releaseLocks([$user_key => $user_lock] + $account_lock);
-
-            return $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10);
-        }
-
-        return [$user_key => $user_lock] + $account_lock + $server_lock;
-    }
-
-    /**
-     * Takes [$name], or a lock on it whose heartbeat stopped.
-     */
-    private function takeLock(string $name, int $seconds): ?Lock
-    {
-        $lock = Cache::lock($name, $seconds);
-
-        if (! $lock->get()) {
-            if (Cache::has("{$name}:beat")) {
-                return null;
-            }
-
-            // Its holder died without releasing it. One request takes it
-            // back at a time, and checks again once it may: two that both
-            // saw no heartbeat must not each release the other's fresh lock.
-            if (! Cache::add("{$name}:steal", 1, 5)) {
-                return null;
-            }
-
-            try {
-                // Another request may have taken it and beaten since.
-                // @phpstan-ignore if.alwaysFalse (the cache changes between the two reads)
-                if (Cache::has("{$name}:beat")) {
-                    return null;
-                }
-
-                Cache::lock($name)->forceRelease();
-                $lock = Cache::lock($name, $seconds);
-
-                if (! $lock->get()) {
-                    return null;
-                }
-            } finally {
-                Cache::forget("{$name}:steal");
-            }
-        }
-
-        Cache::put("{$name}:beat", time(), self::BEAT_SECONDS);
-
-        return $lock;
-    }
-
-    /**
-     * @return array<string, Lock>|null
-     */
-    private function firstFreeLock(string $prefix, int $slots, int $seconds): ?array
-    {
-        for ($slot = 0; $slot < $slots; $slot++) {
-            $name = "{$prefix}:{$slot}";
-
-            if ($lock = $this->takeLock($name, $seconds)) {
-                return [$name => $lock];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Refreshes the stream locks' heartbeats.
-     *
-     * @param  array<string, Lock> $locks
-     */
-    private function beat(array $locks): void
-    {
-        foreach ($locks as $name => $lock) {
-            // A lock taken back from this stream (it stalled past the
-            // heartbeat) is another's now: never beat for it.
-            if ($this->owns($lock)) {
-                Cache::put("{$name}:beat", time(), self::BEAT_SECONDS);
-            }
-        }
-    }
-
-    /**
-     * Whether this process still holds [$lock]. Every lock the framework's
-     * cache stores hand out can tell; one that can not is taken for held.
-     */
-    private function owns(Lock $lock): bool
-    {
-        return ! $lock instanceof \Illuminate\Cache\Lock || $lock->isOwnedByCurrentProcess();
-    }
-
-    /**
-     * Drops the turn's reservation, then its locks (the order of the
-     * stream's `finally`): a turn that takes a freed lock never sees this
-     * one's reservation.
-     *
-     * @param  array<string, Lock> $locks
-     */
-    private function releaseStream(AssistantMeter $meter, string $reservation, array $locks): void
-    {
-        $meter->release($reservation);
-        $this->releaseLocks($locks);
-    }
-
-    /**
-     * Releases the locks in the reverse of the order they were taken
-     * (server, account, user): a same-session takeover waits only on the
-     * user lock, so by the time it has that the old stream's account and
-     * server slots are free too, and it is not refused for them.
-     *
-     * @param  array<string, Lock> $locks
-     */
-    private function releaseLocks(array $locks): void
-    {
-        foreach (array_reverse($locks, true) as $name => $lock) {
-            try {
-                // Only an owner clears the heartbeat, and before letting go:
-                // a waiting request can take the lock the moment it is free
-                // and write its own beat, which a later forget would erase.
-                // A lock taken over (or emptied by a cache:clear) may beat
-                // for another stream now, so it is left alone.
-                if ($this->owns($lock)) {
-                    Cache::forget("{$name}:beat");
-                }
-                $lock->release();
-            } catch (\Throwable $e) {
-                // It expires on its own.
-            }
-        }
-    }
-
-    /**
-     * Keyed by the company key: numeric ids repeat across hosted databases,
-     * and a user id is unique within a company.
-     */
-    private function userStreamKey(CompanyUser $company_user): string
-    {
-        return "assistant:user:{$company_user->company->company_key}:{$company_user->user_id}";
-    }
-
-    /**
-     * Maps an upstream refusal to the status and `error_type` the client
-     * reads.
-     *
-     * @return array{0: int, 1: string, 2: int|null}
-     */
-    private function upstreamRefusal(int $status, array $error): array
-    {
-        $type = $error['type'] ?? '';
-
-        if (in_array($status, [429, 529], true) || in_array($type, ['rate_limit_error', 'overloaded_error'], true)) {
-            return [503, 'upstream_busy', 30];
-        }
-
-        if ($status === 400 && str_contains(strtolower((string) ($error['message'] ?? '')), 'too long')) {
-            return [413, 'too_long', null];
-        }
-
-        return [502, 'upstream_unavailable', 30];
+        return $this->refuse(404, 'turn_not_found', 'This reply is no longer available.');
     }
 
     private function refuse(int $status, string $error_type, string $message, ?int $retry_after = null): JsonResponse

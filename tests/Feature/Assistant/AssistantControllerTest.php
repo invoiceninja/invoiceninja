@@ -19,8 +19,8 @@ use App\Services\Assistant\AssistantConversation;
 use App\Services\Assistant\AssistantGate;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantTools;
+use App\Services\Assistant\AssistantTurn;
 use App\Utils\Traits\MakesHash;
-use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
@@ -117,6 +117,53 @@ class AssistantControllerTest extends TestCase
             'X-API-SECRET' => config('ninja.api_secret'),
             'X-API-TOKEN' => $this->token,
         ], $extra);
+    }
+
+    /**
+     * Every stored message of the turn a 202 [$response] started (the
+     * queue runs the job at once in tests), read back through the API.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function turnMessages(\Illuminate\Testing\TestResponse $response): array
+    {
+        $response->assertStatus(202);
+
+        return $this->withHeaders($this->headers())
+            ->getJson('/api/v1/assistant/turns/'.$response->json('turn_id'))
+            ->assertStatus(200)
+            ->json('messages');
+    }
+
+    /**
+     * The SSE text the messages' events were read from.
+     *
+     * @param  array<int, array<string, mixed>> $messages
+     */
+    private function replay(array $messages): string
+    {
+        $text = '';
+
+        foreach ($messages as $message) {
+            foreach ($message['events'] as $event) {
+                $text .= "event: {$event['event']}\ndata: {$event['data']}\n\n";
+            }
+        }
+
+        return $text;
+    }
+
+    /**
+     * The last message's outcome: [status, error_type, retry_after].
+     *
+     * @param  array<int, array<string, mixed>> $messages
+     */
+    private function outcome(array $messages): array
+    {
+        $done = end($messages);
+        $this->assertTrue($done['done']);
+
+        return [$done['status'], $done['error_type'], $done['retry_after']];
     }
 
     private function conversation(): array
@@ -227,9 +274,14 @@ class AssistantControllerTest extends TestCase
 
         $response = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation());
 
-        $response->assertStatus(200);
-        $this->assertSame(self::STREAM, $response->streamedContent());
-        $this->assertStringContainsString('text/event-stream', $response->headers->get('Content-Type'));
+        $response->assertStatus(202)
+            ->assertJsonPath('channel', "private-user-{$this->account->key}-{$this->user->hashed_id}")
+            ->assertJsonPath('event', 'assistant.turn');
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $response->json('turn_id'));
+
+        $messages = $this->turnMessages($response);
+        $this->assertSame(self::STREAM, $this->replay($messages));
+        $this->assertSame(['completed', null, null], $this->outcome($messages));
 
         $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
         $this->assertSame(1, (int) $usage->requests);
@@ -249,13 +301,13 @@ class AssistantControllerTest extends TestCase
         $this->fakeUpstream([200, $partial]);
         $lines = $this->turnLog();
 
-        $content = $this->withHeaders($this->headers())
-            ->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+        $messages = $this->turnMessages($this->withHeaders($this->headers())
+            ->postJson('/api/v1/assistant/messages', $this->conversation()));
 
-        $this->assertStringEndsWith("\n\n", $content);
-        $this->assertStringContainsString('event: error', $content);
+        // What arrived, and no error event of the server's own: the outcome
+        // says the reply was cut.
+        $this->assertSame($partial, $this->replay($messages));
+        $this->assertSame(['failed', 'upstream_unavailable', null], $this->outcome($messages));
         $this->assertSame('upstream_cut', $lines[0]['ended_by']);
 
         // message_start's input: 1000 at $4 and 4000 cache reads at $0.20;
@@ -274,11 +326,12 @@ class AssistantControllerTest extends TestCase
         $this->fakeUpstream([200, $failed]);
         $lines = $this->turnLog();
 
-        $this->withHeaders($this->headers())
-            ->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+        $messages = $this->turnMessages($this->withHeaders($this->headers())
+            ->postJson('/api/v1/assistant/messages', $this->conversation()));
 
+        // The upstream's own error event is in the events, as it came.
+        $this->assertSame($failed, $this->replay($messages));
+        $this->assertSame(['completed', null, null], $this->outcome($messages));
         $this->assertSame('upstream_error', $lines[0]['ended_by']);
 
         // message_start's usage only: 1000 input at $4, 4000 cache reads at
@@ -338,8 +391,7 @@ class AssistantControllerTest extends TestCase
 
         $this->withHeaders($this->headers())
             ->call('POST', '/api/v1/assistant/messages', [], [], [], $this->transformHeadersToServerVars($this->headers(['CONTENT_TYPE' => 'application/json'])), $raw)
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
 
         $sent = $this->upstream->sent[0];
 
@@ -417,8 +469,7 @@ class AssistantControllerTest extends TestCase
         $this->fakeUpstream([200, self::STREAM]);
         $this->withHeaders($this->headers())
             ->postJson('/api/v1/assistant/messages', ['tools_hash' => AssistantTools::hash(true), 'messages' => $answered(['content' => [['type' => 'text', 'text' => 'x']], 'is_error' => false])])
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
         $this->assertCount(1, $this->upstream->sent);
         $this->fakeUpstream();
 
@@ -433,14 +484,29 @@ class AssistantControllerTest extends TestCase
             [200, self::STREAM],
         );
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(503)
-            ->assertJsonPath('error_type', 'upstream_busy')
-            ->assertHeader('Retry-After');
+        // Refused upstream: the turn ends `refused`, as the HTTP refusal was.
+        $messages = $this->turnMessages($this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation()));
+        $this->assertSame(['refused', 'upstream_busy', 30], $this->outcome($messages));
+        $this->assertCount(1, $messages);
 
         // The locks were released: the next turn streams.
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200);
+        $messages = $this->turnMessages($this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation()));
+        $this->assertSame(['completed', null, null], $this->outcome($messages));
+    }
+
+    public function testAnUpstreamRefusalMapsToTodaysErrorTypes()
+    {
+        $this->consent();
+        $this->fakeUpstream(
+            [400, '{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens"}}'],
+            [500, '{"type":"error","error":{"type":"api_error","message":"Internal"}}'],
+            [429, '{"type":"error","error":{"type":"rate_limit_error","message":"Slow down"}}'],
+        );
+        $send = fn () => $this->turnMessages($this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation()));
+
+        $this->assertSame(['refused', 'too_long', null], $this->outcome($send()));
+        $this->assertSame(['refused', 'upstream_unavailable', 30], $this->outcome($send()));
+        $this->assertSame(['refused', 'upstream_busy', 30], $this->outcome($send()));
     }
 
     public function testASecondStreamFromAnotherInstallWaits()
@@ -479,8 +545,7 @@ class AssistantControllerTest extends TestCase
         $response = $this->withHeaders($this->headers(['X-Assistant-Session' => 'install-b']))
             ->postJson('/api/v1/assistant/messages', $this->conversation());
 
-        $response->assertStatus(200);
-        $this->assertSame(self::STREAM, $response->streamedContent());
+        $this->assertSame(self::STREAM, $this->replay($this->turnMessages($response)));
     }
 
     public function testAConversationPinnedToTheWriteToolsIsRefusedOnceWritesAreOff()
@@ -499,8 +564,7 @@ class AssistantControllerTest extends TestCase
             '/api/v1/assistant/messages',
             ['tools_hash' => AssistantTools::hash(false)] + $this->conversation(),
         );
-        $response->assertStatus(200);
-        $response->streamedContent();
+        $response->assertStatus(202);
     }
 
     public function testTheKillSwitchSurvivesAClearedCache()
@@ -798,12 +862,14 @@ class AssistantControllerTest extends TestCase
         $lines = $this->turnLog();
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
 
         $this->assertCount(1, $lines);
         $line = $lines[0];
-        $this->assertSame(200, $line['status']);
+        $this->assertSame(202, $line['status']);
+        $this->assertSame('completed', $line['outcome']);
+        $this->assertSame('upstream', $line['ended_by']);
+        $this->assertIsInt($line['queue_ms']);
         $this->assertNull($line['error_type']);
         $this->assertSame('req_1', $line['request_id']);
         $this->assertIsInt($line['ttfb_ms']);
@@ -836,8 +902,8 @@ class AssistantControllerTest extends TestCase
             ."event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
         $this->fakeUpstream([200, $stream], [200, self::STREAM]);
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(200)->streamedContent();
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(200)->streamedContent();
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(202);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(202);
 
         $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
         $this->assertSame(2, (int) $usage->requests);
@@ -854,8 +920,7 @@ class AssistantControllerTest extends TestCase
         config(['assistant.input_tokens_per_minute' => $estimate - 1, 'assistant.requests_per_minute' => 100]);
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
             ->assertStatus(429)
@@ -867,8 +932,7 @@ class AssistantControllerTest extends TestCase
         // Off at 0.
         config(['assistant.input_tokens_per_minute' => 0]);
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
     }
 
     public function testTheRequestsPerMinuteAreLimited()
@@ -878,8 +942,7 @@ class AssistantControllerTest extends TestCase
         config(['assistant.requests_per_minute' => 1]);
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
             ->assertStatus(429)
@@ -962,25 +1025,48 @@ class AssistantControllerTest extends TestCase
         // The same install's earlier stream is live (it beats), and its lock
         // frees within a second, as a stream that was asked to stop does.
         $key = $this->userStreamKey();
+        $old = (string) \Illuminate\Support\Str::uuid();
         $this->assertTrue(Cache::lock($key, 1)->get());
         Cache::put("{$key}:session", 'install-a', 60);
         Cache::put("{$key}:beat", time(), 30);
-
-        $asked_to_stop = false;
-        Event::listen(KeyWritten::class, function (KeyWritten $event) use ($key, &$asked_to_stop) {
-            if ($event->key === "{$key}:cancel") {
-                $asked_to_stop = true;
-            }
-        });
+        Cache::put("{$key}:turn", $old, 60);
 
         $response = $this->withHeaders($this->headers(['X-Assistant-Session' => 'install-a']))
             ->postJson('/api/v1/assistant/messages', $this->conversation());
 
-        $response->assertStatus(200);
-        $this->assertSame(self::STREAM, $response->streamedContent());
-        $this->assertTrue($asked_to_stop);
-        // The new stream must not stop for its own takeover.
-        $this->assertFalse(Cache::has("{$key}:cancel"));
+        $this->assertSame(self::STREAM, $this->replay($this->turnMessages($response)));
+        // The old turn was asked to stop, as replaced...
+        $this->assertSame('replaced', AssistantTurn::cancelReason($old));
+        // ...and the new one never was.
+        $this->assertNull(AssistantTurn::cancelReason($response->json('turn_id')));
+    }
+
+    public function testAReplacementThatNeverCameLeavesTheOldTurnRunning()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+
+        // The same install's earlier turn holds its lock and does not let
+        // go within the wait.
+        $key = $this->userStreamKey();
+        $old = (string) \Illuminate\Support\Str::uuid();
+        $lock = Cache::lock($key, 60);
+        $this->assertTrue($lock->get());
+        Cache::put("{$key}:session", 'install-a', 60);
+        Cache::put("{$key}:beat", time(), 30);
+        Cache::put("{$key}:turn", $old, 60);
+
+        try {
+            $this->withHeaders($this->headers(['X-Assistant-Session' => 'install-a']))
+                ->postJson('/api/v1/assistant/messages', $this->conversation())
+                ->assertStatus(409)
+                ->assertJsonPath('error_type', 'stream_in_progress');
+        } finally {
+            $lock->release();
+            Cache::forget("{$key}:beat");
+        }
+
+        $this->assertNull(AssistantTurn::cancelReason($old));
     }
 
     public function testAFlaggedOrUnverifiedAccountIsRefused()
@@ -1099,8 +1185,8 @@ class AssistantControllerTest extends TestCase
         $this->consent();
         $this->fakeUpstream([529, '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}']);
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(503);
+        $messages = $this->turnMessages($this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation()));
+        $this->assertSame(['refused', 'upstream_busy', 30], $this->outcome($messages));
 
         $usage = DB::table('assistant_usages')->where('user_id', $this->user->id)->first();
         $this->assertSame(0, (int) ($usage->requests ?? 0));
@@ -1128,8 +1214,7 @@ class AssistantControllerTest extends TestCase
             config(['assistant.global_hourly_cents' => '0']);
             $this->assertSame(0, $breaker('hourly'));
             $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-                ->assertStatus(200)
-                ->streamedContent();
+                ->assertStatus(202);
         } finally {
             Cache::forget($hour);
         }
@@ -1249,8 +1334,7 @@ class AssistantControllerTest extends TestCase
         // An old app's conversation is sent the set without the tool.
         $this->withHeaders($this->headers(['X-CLIENT-VERSION' => '5.2.0']))
             ->postJson('/api/v1/assistant/messages', ['tools_hash' => AssistantTools::hash(true, '5.2.0')] + $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
         $this->assertNotContains('get_aging_totals', array_column(json_decode($this->upstream->sent[0], true)['tools'], 'name'));
 
         // A call to it is refused like a call to an unknown tool.
@@ -1262,8 +1346,7 @@ class AssistantControllerTest extends TestCase
         // A new enough app is offered it and may call it.
         $this->withHeaders($this->headers(['X-CLIENT-VERSION' => '5.3.0']))
             ->postJson('/api/v1/assistant/messages', $calling('5.3.0'))
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
         $this->assertContains('get_aging_totals', array_column(json_decode($this->upstream->sent[1], true)['tools'], 'name'));
     }
 
@@ -1431,7 +1514,7 @@ class AssistantControllerTest extends TestCase
         // A served turn is counted.
         config(['assistant.daily_budget_cents.pro' => 1000]);
         $this->fakeUpstream([200, self::STREAM]);
-        $send()->assertStatus(200)->streamedContent();
+        $send()->assertStatus(202);
         $this->assertGreaterThan(0, (int) RateLimiter::attempts('assistant:tokens:'.$this->account->key));
         $this->assertSame(1, (int) RateLimiter::attempts('assistant:'.$this->account->key));
     }
@@ -1480,13 +1563,12 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
-            ->assertStatus(200)
-            ->streamedContent();
+            ->assertStatus(202);
 
         // Server, account, then user: a same-session takeover waits on the
         // user lock alone, and must find the other two free once it has it.
         $this->assertCount(3, $released);
-        $this->assertStringStartsWith('assistant:server:', $released[0]);
+        $this->assertStringStartsWith('assistant:streams:', $released[0]);
         $this->assertStringStartsWith('assistant:account:', $released[1]);
         $this->assertSame($this->userStreamKey().':beat', $released[2]);
     }

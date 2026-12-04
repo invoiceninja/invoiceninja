@@ -17,6 +17,8 @@ use Illuminate\Http\Request;
 use Sentry\Breadcrumb;
 use Sentry\Event;
 use Sentry\Options;
+use Sentry\SentrySdk;
+use Sentry\State\Scope;
 use Tests\TestCase;
 
 /**
@@ -95,6 +97,57 @@ class AssistantSentryScrubberTest extends TestCase
         $other = Event::createTransaction();
         $other->setRequest(['url' => 'https://invoicing.co/api/v1/invoices']);
         $this->assertSame($other, AssistantSentryScrubber::beforeSendTransaction($other));
+    }
+
+    public function testScrubsTheTurnsRoutes()
+    {
+        $event = AssistantSentryScrubber::beforeSend($this->event('https://invoicing.co/api/v1/assistant/turns/0b5c1c1e-8a4e-4c4b-9f3a-0d9a1f0f2a11?after=3'));
+        $this->assertArrayNotHasKey('data', $event->getRequest());
+        $this->assertSame([], $event->getBreadcrumbs()[0]->getMetadata());
+
+        $transaction = Event::createTransaction();
+        $transaction->setRequest(['url' => 'https://invoicing.co/api/v1/assistant/turns/0b5c1c1e-8a4e-4c4b-9f3a-0d9a1f0f2a11']);
+        $this->assertNull(AssistantSentryScrubber::beforeSendTransaction($transaction));
+    }
+
+    public function testScrubsTheJobThatRunsATurn()
+    {
+        // A queued job has a placeholder request at `/`: the job marks its
+        // scope instead.
+        $this->app->instance('request', Request::create('/', 'GET'));
+        $hub = SentrySdk::getCurrentHub();
+        $hub->pushScope();
+
+        try {
+            AssistantSentryScrubber::markJob();
+
+            $scope = null;
+            $hub->configureScope(function (Scope $current) use (&$scope) {
+                $scope = $current;
+            });
+
+            $event = Event::createEvent();
+            $event->setBreadcrumb([new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_DEFAULT, 'log', 'assistant relay failed', ['body' => self::SECRET], 1.5)]);
+            $event = AssistantSentryScrubber::beforeSend($scope->applyToEvent($event));
+
+            $this->assertSame([], $event->getBreadcrumbs()[0]->getMetadata());
+            $this->assertStringNotContainsString(self::SECRET, print_r($event, true));
+
+            $transaction = $scope->applyToEvent(Event::createTransaction());
+            $this->assertNull(AssistantSentryScrubber::beforeSendTransaction($transaction));
+        } finally {
+            $hub->popScope();
+        }
+
+        // Its transaction, by name, even before the mark.
+        $transaction = Event::createTransaction();
+        $transaction->setTransaction('App\Jobs\Assistant\StreamAssistantTurn');
+        $this->assertNull(AssistantSentryScrubber::beforeSendTransaction($transaction));
+
+        // Another job's events are left as they were.
+        $event = Event::createEvent();
+        $event->setBreadcrumb([new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_DEFAULT, 'log', 'x', ['body' => 'kept'], 1.5)]);
+        $this->assertSame(['body' => 'kept'], AssistantSentryScrubber::beforeSend($event)->getBreadcrumbs()[0]->getMetadata());
     }
 
     public function testScrubsTheMcpEndpointToo()
