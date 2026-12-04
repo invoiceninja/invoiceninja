@@ -141,6 +141,11 @@
     "autoload": {
         "psr-4": {
             "App\\": "app/",
+            "App\\PaymentDrivers\\": [
+                "app/PaymentDrivers/",
+                "packages/invoiceninja-binance/src/PaymentDrivers/"
+            ],
+            "IpSistemas\\BinancePay\\": "packages/invoiceninja-binance/src/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
         },
@@ -162,8 +167,7 @@
         },
         "merge-plugin": {
             "include": [
-                "Modules/*/composer.json",
-                "packages/*/composer.json"
+                "Modules/*/composer.json"
             ],
             "recurse": true,
             "replace": false,

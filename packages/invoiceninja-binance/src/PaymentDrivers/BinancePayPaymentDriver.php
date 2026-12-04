@@ -59,6 +59,11 @@ class BinancePayPaymentDriver extends BaseDriver
         return [GatewayType::CRYPTO];
     }
 
+    public function getAvailableMethods(): array
+    {
+        return self::$methods;
+    }
+
     public function setPaymentMethod($payment_method_id)
     {
         $class = self::$methods[$payment_method_id] ?? BinancePayMethod::class;

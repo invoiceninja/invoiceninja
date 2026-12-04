@@ -357,6 +357,8 @@ class SystemLog extends Model
                 return "Forte";
             case self::TYPE_HELCIM:
                 return "Helcim";
+            case self::TYPE_BINANCE_PAY:
+                return "Binance Pay";
             default:
                 return 'undefined';
         }
