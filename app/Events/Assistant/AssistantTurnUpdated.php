@@ -26,16 +26,15 @@ class AssistantTurnUpdated implements ShouldBroadcastNow
     use InteractsWithSockets;
 
     /**
-     * @param  string $account_key
-     * @param  string $user_hashed_id
+     * @param  string $channel The user's channel, without its `private-` prefix (AssistantTurn::channel()).
      * @param  array<string, mixed> $message
      */
-    public function __construct(public string $account_key, public string $user_hashed_id, public array $message) {}
+    public function __construct(public string $channel, public array $message) {}
 
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel("user-{$this->account_key}-{$this->user_hashed_id}"),
+            new PrivateChannel($this->channel),
         ];
     }
 

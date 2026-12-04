@@ -99,8 +99,15 @@ return [
     // A turn runs in a queued job (App\Jobs\Assistant\StreamAssistantTurn)
     // on this queue (null: the connection's default). Its workers need a
     // timeout above `stream_seconds` + 30, and the connection's
-    // `retry_after` above that.
+    // `retry_after` above that. Each turn holds its worker for its whole
+    // reply: on hosted, give it a queue of its own with `max_streams`
+    // workers. On the `sync` connection the turn runs after the 202 is sent,
+    // in the request's own process, and the client polls it.
     'queue' => env('ASSISTANT_QUEUE'),
+    // Seconds a turn may wait for a worker; one that waited longer is
+    // refused busy, unbilled. Null: 60 on hosted, 180 self-hosted (a cron
+    // worker may start only once a minute).
+    'queue_wait_seconds' => env('ASSISTANT_QUEUE_WAIT_SECONDS'),
     // The job delivers the reply as numbered messages on the user's private
     // channel (`assistant.turn`) and keeps them in the cache this long, for
     // a client that missed some or has no socket.

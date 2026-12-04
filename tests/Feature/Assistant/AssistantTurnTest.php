@@ -14,9 +14,12 @@ namespace Tests\Feature\Assistant;
 
 use App\Events\Assistant\AssistantTurnUpdated;
 use App\Jobs\Assistant\StreamAssistantTurn;
+use App\Jobs\Assistant\SweepAssistantTurns;
+use App\Models\Account;
 use App\Models\CompanyUser;
 use App\Services\Assistant\AnthropicClient;
 use App\Services\Assistant\AssistantGate;
+use App\Services\Assistant\AssistantLocks;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantTools;
 use App\Services\Assistant\AssistantTurn;
@@ -65,6 +68,7 @@ class AssistantTurnTest extends TestCase
 
         DB::table('assistant_settings')->delete();
         Cache::forget('assistant:switches');
+        Cache::forget('assistant:turns:pending');
 
         config([
             'ninja.environment' => 'hosted',
@@ -97,6 +101,7 @@ class AssistantTurnTest extends TestCase
         RateLimiter::clear('assistant:tokens:'.$this->account->key);
         RateLimiter::clear("assistant:turns:{$this->account->key}:{$this->user->id}");
         Cache::forget('assistant:reserved:'.$this->account->key);
+        Cache::forget('assistant:turns:pending');
 
         parent::tearDown();
     }
@@ -126,9 +131,9 @@ class AssistantTurnTest extends TestCase
         ];
     }
 
-    private function send(): TestResponse
+    private function send(array $headers = []): TestResponse
     {
-        return $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', [
+        return $this->withHeaders($this->headers() + $headers)->postJson('/api/v1/assistant/messages', [
             'tools_hash' => AssistantTools::hash(true),
             'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => self::SECRET_QUESTION]]]],
         ]);
@@ -255,8 +260,9 @@ class AssistantTurnTest extends TestCase
      */
     private function queued(): StreamAssistantTurn
     {
+        // On the sync connection (the tests'), dispatched after the response.
         /** @var StreamAssistantTurn $job */
-        $job = Bus::dispatched(StreamAssistantTurn::class)->first();
+        $job = Bus::dispatched(StreamAssistantTurn::class)->merge(Bus::dispatchedAfterResponse(StreamAssistantTurn::class))->last();
         $this->assertNotNull($job);
 
         return $job;
@@ -308,6 +314,7 @@ class AssistantTurnTest extends TestCase
         $this->fakeUpstream();
         $logs = $this->logs();
         $released = $this->beatsForgotten();
+        config(['queue.default' => 'redis']);
         $this->mock(Dispatcher::class, fn ($mock) => $mock->shouldReceive('dispatch')->andThrow(new \RuntimeException('queue down '.self::SECRET_QUESTION)));
 
         $this->send()
@@ -321,6 +328,7 @@ class AssistantTurnTest extends TestCase
         $this->assertCount(3, $released);
         $this->assertNothingHeld();
         $this->assertNull(Cache::get($this->userKey().':turn'));
+        $this->assertSame([], AssistantTurn::takeOverdue(-1));
         $this->assertStringContainsString('"queue_error":"RuntimeException"', implode("\n", $logs->getArrayCopy()));
         $this->assertNoContent($logs);
     }
@@ -421,8 +429,11 @@ class AssistantTurnTest extends TestCase
         $this->assertSame($stream, $this->replay($messages));
 
         Event::assertDispatched(AssistantTurnUpdated::class, function (AssistantTurnUpdated $event) {
-            $this->assertLessThanOrEqual(700, strlen(json_encode($event->broadcastWith())));
-            $this->assertNotSame([], $event->broadcastWith()['events'] ?: ($event->broadcastWith()['done'] ? ['done'] : []));
+            $message = $event->broadcastWith();
+            $this->assertLessThanOrEqual(700, strlen(json_encode($message)));
+            // Only the first message (the job started) and the last may be
+            // empty.
+            $this->assertNotSame([], $message['events'] ?: ($message['done'] || $message['seq'] === 1 ? ['ends'] : []));
 
             return true;
         });
@@ -663,7 +674,7 @@ class AssistantTurnTest extends TestCase
 
         $turn_id = $this->send()->assertStatus(202)->json('turn_id');
         $job = $this->queued();
-        $job->requested_at -= StreamAssistantTurn::QUEUE_WAIT_SECONDS + 1;
+        $job->requested_at -= StreamAssistantTurn::queueWaitSeconds() + 1;
         $job->handle();
 
         $this->assertSame(['refused', 'upstream_busy', 10], $this->outcome($this->read($turn_id)->json('messages')));
@@ -769,5 +780,205 @@ class AssistantTurnTest extends TestCase
         $this->send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy')->assertHeader('Retry-After');
 
         Bus::assertNotDispatched(StreamAssistantTurn::class);
+    }
+
+    public function testOnTheSyncConnectionTheTurnRunsOnceTheResponseIsSent()
+    {
+        $this->fakeUpstream([200, self::START.$this->delta(self::SECRET_REPLY).self::END]);
+        // Registered before the request's own after-response work, so it
+        // sees what there was when the 202 went out.
+        $seen = null;
+        $this->app->terminating(function () use (&$seen) {
+            $turn = Cache::get(AssistantTurn::key((string) Cache::get($this->userKey().':turn')));
+            $seen ??= [$turn['seq'] ?? null, $turn['done'] ?? null, count($this->upstream->sent)];
+        });
+
+        $response = $this->send()->assertStatus(202);
+
+        // Answered before the turn ran: nothing sent upstream, no message.
+        $this->assertSame([0, false, 0], $seen);
+        // Then it ran, in the same process, after the response.
+        $this->assertSame(['completed', null, null], $this->outcome($this->read($response->json('turn_id'))->json('messages')));
+        $this->assertCount(1, $this->upstream->sent);
+        $this->assertNothingHeld();
+        // Picked up: off the list the sweep reads.
+        $this->assertSame([], AssistantTurn::takeOverdue(-1));
+    }
+
+    public function testOnAQueueConnectionTheTurnIsQueuedAtOnce()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        config(['queue.default' => 'redis']);
+        $this->fakeUpstream();
+
+        $this->send()->assertStatus(202);
+
+        Bus::assertDispatched(StreamAssistantTurn::class);
+        Bus::assertNotDispatchedAfterResponse(StreamAssistantTurn::class);
+        $this->assertFalse($this->queued()->runsInline());
+
+        // Its locks and reservation are freed for the tests that follow.
+        $this->assertTrue($this->queued()->abandon());
+        $this->assertNothingHeld();
+    }
+
+    public function testTheWaitForAWorkerIsLongerSelfHostedAndConfigurable()
+    {
+        config(['assistant.queue_wait_seconds' => null]);
+        $this->assertSame(60, StreamAssistantTurn::queueWaitSeconds());
+        // Hosted, the locks and the reservation keep their own lives.
+        $this->assertSame(AssistantLocks::BEAT_SECONDS, AssistantLocks::admittedBeatSeconds());
+        $this->assertSame(AssistantMeter::RESERVATION_SECONDS, AssistantMeter::admittedSeconds());
+
+        // A self-hosted worker may be a cron job that starts once a minute:
+        // the locks' first beat and the reservation outlast the longer wait.
+        config(['ninja.environment' => 'selfhost']);
+        $this->assertSame(180, StreamAssistantTurn::queueWaitSeconds());
+        $this->assertSame(210, AssistantLocks::admittedBeatSeconds());
+        $this->assertSame(240, AssistantMeter::admittedSeconds());
+
+        config(['ninja.environment' => 'hosted', 'assistant.queue_wait_seconds' => 200]);
+        $this->assertSame(200, StreamAssistantTurn::queueWaitSeconds());
+
+        // A turn that waited longer than the default is still served.
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([200, self::START.self::END]);
+        $turn_id = $this->send()->assertStatus(202)->json('turn_id');
+        $job = $this->queued();
+        $job->requested_at -= 100;
+        $job->handle();
+
+        $this->assertSame(['completed', null, null], $this->outcome($this->read($turn_id)->json('messages')));
+        $this->assertNothingHeld();
+    }
+
+    public function testTheChannelIsTheUsersOwnAccountsNotTheCompanys()
+    {
+        config(['broadcasting.default' => 'pusher']);
+        Event::fake([AssistantTurnUpdated::class]);
+        // A user invited from another account: routes/channels.php
+        // authorizes the user's own account key.
+        $own = Account::factory()->create();
+        $this->user->account_id = $own->id;
+        $this->user->save();
+        $this->assertNotSame($own->key, $this->account->key);
+        $channel = "private-user-{$own->key}-{$this->user->hashed_id}";
+        $this->fakeUpstream([200, self::START.self::END]);
+
+        $response = $this->send()->assertStatus(202)->assertJsonPath('channel', $channel);
+
+        $names = [];
+        Event::assertDispatched(AssistantTurnUpdated::class, function (AssistantTurnUpdated $event) use (&$names) {
+            $names[] = $event->broadcastOn()[0]->name;
+
+            return true;
+        });
+        $this->assertSame([$channel], array_values(array_unique($names)));
+        // Still the company user's turn to read.
+        $this->assertSame(['completed', null, null], $this->outcome($this->read($response->json('turn_id'))->json('messages')));
+    }
+
+    public function testAPickedUpTurnSaysSoBeforeTheUpstreamIsAsked()
+    {
+        config(['broadcasting.default' => 'pusher']);
+        Event::fake([AssistantTurnUpdated::class]);
+        $first = new \ArrayObject();
+        $this->app->instance(AnthropicClient::class, new class ($first, fn () => (string) Cache::get($this->userKey().':turn')) extends AnthropicClient {
+            public function __construct(private \ArrayObject $first, private \Closure $turn_id)
+            {
+            }
+
+            public function send(string $body): \App\Services\Assistant\UpstreamResponse
+            {
+                $this->first['message'] = Cache::get(AssistantTurn::messageKey(($this->turn_id)(), 1));
+
+                throw new \RuntimeException('Could not resolve host');
+            }
+        });
+
+        $messages = $this->messages($this->send());
+
+        $started = ['turn_id' => $messages[0]['turn_id'], 'seq' => 1, 'events' => [], 'done' => false];
+        // Stored (and broadcast) before the upstream was asked.
+        $this->assertSame($started, $first['message']);
+        $this->assertSame($started, $messages[0]);
+        Event::assertDispatched(AssistantTurnUpdated::class, fn (AssistantTurnUpdated $event) => $event->broadcastWith() === $started);
+        $this->assertSame(['failed', 'upstream_unavailable', 30], $this->outcome($messages));
+        $this->assertCount(2, $messages);
+    }
+
+    public function testAReplacementThatCanNotTakeOverStillStopsTheOldTurnUnbilled()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream();
+        $old = $this->send(['X-Assistant-Session' => 'install-a'])->assertStatus(202)->json('turn_id');
+        $job = $this->queued();
+
+        // The old turn's job has not started, so its lock is not let go
+        // within the wait: the replacement is refused...
+        $this->send(['X-Assistant-Session' => 'install-a'])->assertStatus(409)->assertJsonPath('error_type', 'stream_in_progress');
+        // ...but the old turn stays asked to stop: the install moved on.
+        $this->assertSame('replaced', AssistantTurn::cancelReason($old));
+
+        // Picked up, it ends replaced: never sent, never billed, its slot
+        // free for the install's retry.
+        $job->handle();
+
+        $this->assertSame(['replaced', null, null], $this->outcome($this->read($old)->json('messages')));
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertSame(0, (int) $this->usage()->requests);
+        $this->assertSame(0, (int) $this->usage()->cost_micros);
+        $this->assertNothingHeld();
+    }
+
+    public function testATurnWhoseUserLeftTheCompanyEndsUnsentAndUnbilled()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([200, self::START.self::END]);
+        $turn_id = $this->send()->assertStatus(202)->json('turn_id');
+        $job = $this->queued();
+
+        // Removed from the company while the turn waited for a worker.
+        $this->companyUser()->forceDelete();
+        $job->handle();
+
+        $messages = AssistantTurn::messages($turn_id, Cache::get(AssistantTurn::key($turn_id)), 0);
+        $this->assertSame(['refused', 'assistant_disabled', null], $this->outcome($messages));
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertNull(Cache::get(AssistantTurn::key($turn_id).':body'));
+        $this->assertSame(0, (int) $this->usage()->requests);
+        $this->assertSame(0, (int) $this->usage()->cost_micros);
+        $this->assertNothingHeld();
+    }
+
+    public function testATurnWhoseJobNeverRanIsSweptUnbilled()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([200, self::START.self::END]);
+        $logs = $this->logs();
+        $turn_id = $this->send()->assertStatus(202)->json('turn_id');
+        $job = $this->queued();
+
+        // Still within the wait for a worker: left alone.
+        (new SweepAssistantTurns())->handle();
+        $this->read($turn_id)->assertJsonPath('done', false);
+        $this->assertSame(1, (int) $this->usage()->requests);
+
+        // Past it and the margin, its locks and reservation still held.
+        $this->travel(StreamAssistantTurn::queueWaitSeconds() + StreamAssistantTurn::SWEEP_MARGIN_SECONDS + 5)->seconds();
+        (new SweepAssistantTurns())->handle();
+
+        $this->assertSame(['refused', 'upstream_busy', 10], $this->outcome($this->read($turn_id)->json('messages')));
+        $this->assertSame(0, (int) $this->usage()->requests);
+        $this->assertSame(0, (int) $this->usage()->cost_micros);
+        $this->assertNothingHeld();
+        $this->assertNull(Cache::get(AssistantTurn::key($turn_id).':body'));
+
+        // Its job, delivered late after all, does nothing: once is once.
+        $job->handle();
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertCount(1, $this->read($turn_id)->json('messages'));
+        $this->assertSame(0, (int) $this->usage()->requests);
+        $this->assertNoContent($logs);
     }
 }

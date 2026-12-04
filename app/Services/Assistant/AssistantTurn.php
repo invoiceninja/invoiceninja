@@ -12,7 +12,9 @@ namespace App\Services\Assistant;
 
 use App\Jobs\Assistant\StreamAssistantTurn;
 use App\Models\CompanyUser;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -26,15 +28,27 @@ use Illuminate\Support\Str;
  * - `assistant:turn:{id}:cancel`: why it must stop (cancelled, replaced);
  * - `assistant:turn:{id}:body`: the upstream request until the job takes
  *   it, so no conversation rides in the queue payload (nor a failed job's
- *   row).
+ *   row);
+ * - `assistant:turn:{id}:claimed`: its job started, or the sweep ended it
+ *   (claim()): whichever comes first, once.
  *
  * Every entry lives `turn_cache_seconds`, the turn's entry refreshed on each
  * message.
+ *
+ * `assistant:turns:pending` lists the turns queued and not yet picked up
+ * (queued(), pickedUp()), for the sweep to end those whose job never runs
+ * (takeOverdue()). It stays small: each such turn holds one of the
+ * `max_streams` slots until its locks lapse.
  */
 class AssistantTurn
 {
     /** A turn id: a v4 UUID. */
     private const ID = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/';
+
+    private const PENDING = 'assistant:turns:pending';
+
+    /** Seconds the pending list lives without a change. */
+    private const PENDING_SECONDS = 86400;
 
     /**
      * Starts a turn for [$company_user], holding [$body] for its job.
@@ -47,9 +61,107 @@ class AssistantTurn
 
         Cache::put(self::key($id), self::owner($company_user) + ['seq' => 0, 'done' => false], self::seconds());
         // Long enough for the job's wait, never as long as the messages.
-        Cache::put(self::key($id).':body', $body, StreamAssistantTurn::QUEUE_WAIT_SECONDS + 60);
+        Cache::put(self::key($id).':body', $body, StreamAssistantTurn::queueWaitSeconds() + 60);
 
         return $id;
+    }
+
+    /**
+     * Claims turn [$id] for the one thing that may end it: its job when it
+     * starts (handle(), or failed()), or the sweep when it never did
+     * (abandon()).
+     *
+     * @return bool Whether this call claimed it.
+     */
+    public static function claim(string $id): bool
+    {
+        return Cache::add(self::key($id).':claimed', 1, self::seconds());
+    }
+
+    /**
+     * Lists [$job]'s turn as queued, until its job picks it up (pickedUp())
+     * or the sweep ends it (takeOverdue()). Swallows a failure: the sweep
+     * then never sees the turn, which its job still ends if it runs.
+     */
+    public static function queued(StreamAssistantTurn $job): void
+    {
+        // A plain array, never the job: the cache need not unserialize
+        // objects.
+        $entry = ['at' => now()->getTimestamp(), 'job' => $job->arguments()];
+
+        self::changePending(function (array $pending) use ($job, $entry) {
+            $pending[$job->turn_id] = $entry;
+
+            return $pending;
+        });
+    }
+
+    /**
+     * Takes turn [$id] off the queued list: its job started.
+     */
+    public static function pickedUp(string $id): void
+    {
+        self::changePending(function (array $pending) use ($id) {
+            unset($pending[$id]);
+
+            return $pending;
+        });
+    }
+
+    /**
+     * Takes the turns queued over [$seconds] ago off the list.
+     *
+     * @return array<int, StreamAssistantTurn> Their jobs, to abandon().
+     */
+    public static function takeOverdue(int $seconds): array
+    {
+        $now = now()->getTimestamp();
+        $overdue = [];
+
+        self::changePending(function (array $pending) use ($now, $seconds, &$overdue) {
+            foreach ($pending as $id => $entry) {
+                if (! is_array($entry) || ! is_array($entry['job'] ?? null)) {
+                    unset($pending[$id]);
+                } elseif ($now - (int) ($entry['at'] ?? 0) > $seconds) {
+                    $overdue[] = $entry['job'];
+                    unset($pending[$id]);
+                }
+            }
+
+            return $pending;
+        });
+
+        $jobs = [];
+
+        foreach ($overdue as $arguments) {
+            try {
+                $jobs[] = new StreamAssistantTurn(...$arguments);
+            } catch (\Throwable $e) {
+                // An entry of another shape (a deploy changed the job): its
+                // turn's locks and reservation lapse on their own.
+            }
+        }
+
+        return $jobs;
+    }
+
+    /**
+     * Changes the queued list under a short lock; a failure is swallowed.
+     *
+     * @param  \Closure(array<string, mixed>): array<string, mixed> $change
+     */
+    private static function changePending(\Closure $change): void
+    {
+        try {
+            Cache::lock(self::PENDING.':lock', 5)->block(3, function () use ($change) {
+                $pending = Cache::get(self::PENDING, []);
+
+                Cache::put(self::PENDING, $change(is_array($pending) ? $pending : []), self::PENDING_SECONDS);
+            });
+        } catch (\Throwable $e) {
+            // The class only: nothing of the turn.
+            Log::warning('assistant pending turns not changed: '.get_class($e));
+        }
     }
 
     /**
@@ -134,14 +246,6 @@ class AssistantTurn
     }
 
     /**
-     * Takes back a request to stop (a replacement that never came).
-     */
-    public static function uncancel(string $id): void
-    {
-        Cache::forget(self::key($id).':cancel');
-    }
-
-    /**
      * Why turn [$id] must stop, or null.
      */
     public static function cancelReason(string $id): ?string
@@ -179,5 +283,16 @@ class AssistantTurn
             'user_id' => (int) $company_user->user_id,
             'company_id' => (int) $company_user->company_id,
         ];
+    }
+
+    /**
+     * The private channel a turn's messages go out on, without its
+     * `private-` prefix: [$user]'s own, named for the user's own account
+     * (`routes/channels.php` authorizes it against `$user->account->key`),
+     * which is not the company's for a user invited from another account.
+     */
+    public static function channel(User $user): string
+    {
+        return "user-{$user->account->key}-{$user->hashed_id}";
     }
 }

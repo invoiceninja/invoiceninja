@@ -10,6 +10,7 @@
 
 namespace App\Services\Assistant;
 
+use App\Jobs\Assistant\StreamAssistantTurn;
 use App\Libraries\MultiDB;
 use App\Models\CompanyUser;
 use App\Utils\Ninja;
@@ -48,9 +49,9 @@ class AssistantMeter
     public const EXTEND_SECONDS = 30;
 
     /**
-     * Seconds a reservation lives without a refresh. It must outlast the
-     * wait for a queue worker (StreamAssistantTurn::QUEUE_WAIT_SECONDS, 60
-     * s; the job extends it as it starts). A running turn refreshes it every
+     * Seconds a reservation lives without a refresh. A new one lives at least
+     * the wait for a queue worker and a minute (admittedSeconds(); the job
+     * extends it as it starts). A running turn refreshes it every
      * EXTEND_SECONDS, but its tick can be held up by one slow broadcast or
      * cache call (a stalled socket server, up to 60 s): 30 + 60 = 90 s
      * between two refreshes at worst, so 150 s leaves a minute to spare.
@@ -176,7 +177,7 @@ class AssistantMeter
                 }
             }
 
-            $reservations[$id] = [$reserve_micros, time() + self::RESERVATION_SECONDS, $user_id];
+            $reservations[$id] = [$reserve_micros, time() + self::admittedSeconds(), $user_id];
 
             return $reservations;
         });
@@ -770,9 +771,22 @@ class AssistantMeter
         Cache::lock("{$key}:lock", 5)->block(3, function () use ($key, $change) {
             $now = time();
             $live = array_filter(Cache::get($key, []), fn (array $reservation) => $reservation[1] > $now);
+            $changed = $change($live);
+            // As long as the longest-lived entry.
+            $until = max([$now + self::RESERVATION_SECONDS, ...array_column($changed, 1)]);
 
-            Cache::put($key, $change($live), self::RESERVATION_SECONDS);
+            Cache::put($key, $changed, $until - $now);
         });
+    }
+
+    /**
+     * Seconds a reservation lives from its admission: RESERVATION_SECONDS,
+     * or the wait for a queue worker and a minute if that is longer (a
+     * self-hosted cron worker), so a turn still in the queue stays counted.
+     */
+    public static function admittedSeconds(): int
+    {
+        return max(self::RESERVATION_SECONDS, StreamAssistantTurn::queueWaitSeconds() + 60);
     }
 
     /**

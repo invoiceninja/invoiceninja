@@ -30,6 +30,7 @@ use App\Jobs\Ninja\AdjustEmailQuota;
 use App\Jobs\Ninja\CompanySizeCheck;
 use App\Jobs\Ninja\SystemMaintenance;
 use App\Jobs\Ninja\PruneAssistantData;
+use App\Jobs\Assistant\SweepAssistantTurns;
 use App\Jobs\Quote\QuoteCheckExpired;
 use App\Jobs\Util\UpdateExchangeRates;
 use App\Jobs\Ninja\BankTransactionSync;
@@ -63,6 +64,9 @@ class Kernel extends ConsoleKernel
 
         /* Remove the AI assistant's usage and write log after 13 months */
         $schedule->job(new PruneAssistantData())->daily()->withoutOverlapping()->name('prune-assistant-data')->onOneServer();
+
+        /* End the AI assistant turns whose job never ran, unbilled */
+        $schedule->job(new SweepAssistantTurns())->everyFiveMinutes()->withoutOverlapping()->name('sweep-assistant-turns')->onOneServer();
 
         /* Returns the number of jobs in the queue */
         $schedule->job(new QueueSize())->everyFiveMinutes()->withoutOverlapping()->name('queue-size-job')->onOneServer();

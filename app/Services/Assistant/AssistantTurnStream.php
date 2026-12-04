@@ -25,8 +25,9 @@ use Illuminate\Support\Facades\Log;
  * big for any message is not split: its message is stored whole and
  * broadcast as an `overflow` marker with no events, which the client
  * fetches. Past `turn_cache_max_bytes` stored, nothing more is stored (the
- * caller ends the turn, full()). The last message is `done`, with the
- * turn's outcome.
+ * caller ends the turn, full()). A turn that is sent upstream starts with
+ * an empty message (start()); the last message is `done`, with the turn's
+ * outcome.
  *
  * A broadcast that fails is dropped (the cache is the source of truth) and
  * logged once per turn, with no content. With no socket server configured
@@ -52,15 +53,27 @@ class AssistantTurnStream
     /**
      * @param  string $turn_id
      * @param  array{account_key: string, user_id: int, company_id: int} $owner The turn's owner (AssistantTurn::owner()).
-     * @param  string $user_hashed_id The user's hashed id, which names their channel.
+     * @param  string|null $channel The user's own channel (AssistantTurn::channel()); null broadcasts nothing.
      * @param  int $seq The last message's seq (0 for a new turn).
      */
     public function __construct(
         private string $turn_id,
         private array $owner,
-        private string $user_hashed_id,
+        private ?string $channel,
         private int $seq = 0,
     ) {
+    }
+
+    /**
+     * Sends the turn's first message, with no events: its job picked it up.
+     * A client that heard it waits on the socket for the reply rather than
+     * polling for it. Only before anything else was sent.
+     */
+    public function start(): void
+    {
+        if ($this->seq === 0 && ! $this->done) {
+            $this->send([]);
+        }
     }
 
     /**
@@ -206,12 +219,12 @@ class AssistantTurnStream
      */
     private function broadcast(array $message): void
     {
-        if (! self::broadcasting()) {
+        if ($this->channel === null || ! self::broadcasting()) {
             return;
         }
 
         try {
-            event(new AssistantTurnUpdated($this->owner['account_key'], $this->user_hashed_id, $message));
+            event(new AssistantTurnUpdated($this->channel, $message));
         } catch (\Throwable $e) {
             // The class only: a socket server's answer may echo the payload.
             if (! $this->broadcast_failed) {

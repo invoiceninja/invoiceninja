@@ -13,7 +13,9 @@
 namespace App\Jobs\Assistant;
 
 use App\Libraries\MultiDB;
+use App\Models\Account;
 use App\Models\CompanyUser;
+use App\Models\User;
 use App\Services\Assistant\AnthropicClient;
 use App\Services\Assistant\AssistantLocks;
 use App\Services\Assistant\AssistantMeter;
@@ -23,6 +25,7 @@ use App\Services\Assistant\AssistantTurn;
 use App\Services\Assistant\AssistantTurnLog;
 use App\Services\Assistant\AssistantTurnStream;
 use App\Services\Assistant\UpstreamResponse;
+use App\Utils\Ninja;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -44,10 +47,17 @@ use Illuminate\Support\Facades\Log;
  * so neither the queue nor a failed job's row carries it.
  *
  * Never retried (`tries` 1): a second attempt would bill and deliver the
- * turn twice. A worker killed mid-turn never runs the `finally`: the turn
- * keeps its provisional charge, its locks and reservation free themselves
- * on their heartbeat, and the client ends it on its own deadline; a timeout
- * runs failed(), which frees them at once.
+ * turn twice, and a job delivered twice runs once (AssistantTurn::claim()).
+ * A worker killed mid-turn never runs the `finally`: the turn keeps its
+ * provisional charge, its locks and reservation free themselves on their
+ * heartbeat, and the client ends it on its own deadline; a timeout runs
+ * failed(), which frees them at once. A job that never runs at all (lost by
+ * its queue, or its process killed before it started) is ended unbilled by
+ * the sweep (SweepAssistantTurns, abandon()).
+ *
+ * On the `sync` connection (upstream's default: a server with no worker)
+ * the controller runs the job after the response is sent, so the 202 goes
+ * first and the client polls the turn.
  */
 class StreamAssistantTurn implements ShouldQueue
 {
@@ -56,12 +66,10 @@ class StreamAssistantTurn implements ShouldQueue
     use Queueable;
 
     /**
-     * Seconds a turn may wait for a worker. One that waited longer is not
-     * sent (busy, try again): its client has waited long enough, and its
-     * locks' heartbeat (AssistantLocks::BEAT_SECONDS) and reservation
-     * (AssistantMeter::RESERVATION_SECONDS) must outlast the wait.
+     * Seconds past a turn's wait for a worker (queueWaitSeconds()) after
+     * which the sweep ends it as never run.
      */
-    public const QUEUE_WAIT_SECONDS = 60;
+    public const SWEEP_MARGIN_SECONDS = 60;
 
     /** Seconds between two checks of the turn's cancel flag. */
     private const CANCEL_CHECK_SECONDS = 0.25;
@@ -78,6 +86,7 @@ class StreamAssistantTurn implements ShouldQueue
      * @param  string $turn_id
      * @param  string $db The company's database.
      * @param  int $company_user_id
+     * @param  array{account_id: int, company_id: int, user_id: int} $ids The company user's: to refund and end the turn of a user who left the company meanwhile.
      * @param  array<string, string> $lock_owners The turn's locks: name => owner token (AssistantLocks::owners()).
      * @param  array{reservation_id: ?string, reserve_micros: int, provisional_micros: int, charged_at: ?string} $meter_state AssistantMeter::state().
      * @param  int $input_tokens The estimate the turn was admitted on.
@@ -89,6 +98,7 @@ class StreamAssistantTurn implements ShouldQueue
         public string $turn_id,
         public string $db,
         public int $company_user_id,
+        public array $ids,
         public array $lock_owners,
         public array $meter_state,
         public int $input_tokens,
@@ -100,8 +110,67 @@ class StreamAssistantTurn implements ShouldQueue
         $this->onQueue(config('assistant.queue'));
     }
 
+    /**
+     * Seconds a turn may wait for a worker (`assistant.queue_wait_seconds`;
+     * unset, 60 on hosted and 180 on a self-hosted server, whose worker may
+     * be a cron job that starts once a minute). One that waited longer is
+     * not sent (busy, try again): its client has waited long enough. The
+     * locks' first heartbeat and the reservation outlast it
+     * (AssistantLocks::admittedBeatSeconds(), AssistantMeter::admittedSeconds()).
+     */
+    public static function queueWaitSeconds(): int
+    {
+        $seconds = config('assistant.queue_wait_seconds');
+
+        if ($seconds === null || $seconds === '') {
+            return Ninja::isHosted() ? 60 : 180;
+        }
+
+        return max(1, (int) $seconds);
+    }
+
+    /**
+     * Whether this job's connection runs it inline (`sync`): dispatched
+     * there, the whole turn would run inside the request that admitted it.
+     */
+    public function runsInline(): bool
+    {
+        $connection = $this->connection ?? config('queue.default');
+
+        return config("queue.connections.{$connection}.driver") === 'sync';
+    }
+
+    /**
+     * The job's arguments, by name: what the sweep needs to end this turn
+     * if the job never runs (AssistantTurn::queued()).
+     *
+     * @return array<string, mixed>
+     */
+    public function arguments(): array
+    {
+        return [
+            'turn_id' => $this->turn_id,
+            'db' => $this->db,
+            'company_user_id' => $this->company_user_id,
+            'ids' => $this->ids,
+            'lock_owners' => $this->lock_owners,
+            'meter_state' => $this->meter_state,
+            'input_tokens' => $this->input_tokens,
+            'model' => $this->model,
+            'requested_at' => $this->requested_at,
+            'client' => $this->client,
+        ];
+    }
+
     public function handle(): void
     {
+        // Once: a job delivered twice, or a turn the sweep already ended,
+        // does nothing.
+        if (! AssistantTurn::claim($this->turn_id)) {
+            return;
+        }
+
+        AssistantTurn::pickedUp($this->turn_id);
         MultiDB::setDb($this->db);
         AssistantSentryScrubber::markJob();
 
@@ -109,8 +178,9 @@ class StreamAssistantTurn implements ShouldQueue
         $company_user = CompanyUser::query()->find($this->company_user_id);
 
         if (! $company_user instanceof CompanyUser) {
-            // The user left the company: the reservation frees itself.
-            AssistantLocks::release($locks);
+            // The user left the company while the turn waited: never sent,
+            // never billed, and told so.
+            $this->endUnsent($this->departed(), $locks, ['refused', 'assistant_disabled', null], 'user_left');
 
             return;
         }
@@ -118,7 +188,7 @@ class StreamAssistantTurn implements ShouldQueue
         $started = microtime(true);
         $meter = AssistantMeter::restore($company_user, $this->meter_state);
         $reservation = (string) ($this->meter_state['reservation_id'] ?? '');
-        $stream = new AssistantTurnStream($this->turn_id, AssistantTurn::owner($company_user), (string) $company_user->user->hashed_id);
+        $stream = new AssistantTurnStream($this->turn_id, AssistantTurn::owner($company_user), AssistantTurn::channel($company_user->user));
         $user_key = AssistantLocks::userKey($company_user);
 
         // Billed once the upstream answered 200; refunded otherwise.
@@ -141,7 +211,7 @@ class StreamAssistantTurn implements ShouldQueue
                 // Stopped (or replaced) before it was sent: never billed.
                 $outcome = [$cancelled === 'replaced' ? 'replaced' : 'cancelled', null, null];
                 $fields['ended_by'] = $cancelled === 'replaced' ? 'replaced' : 'client';
-            } elseif ($started - $this->requested_at > self::QUEUE_WAIT_SECONDS) {
+            } elseif ($started - $this->requested_at > self::queueWaitSeconds()) {
                 $outcome = ['refused', 'upstream_busy', 10];
                 $fields['ended_by'] = 'queue_wait';
             } elseif ($body === null) {
@@ -150,6 +220,11 @@ class StreamAssistantTurn implements ShouldQueue
                 $fields['ended_by'] = 'body_lost';
             } else {
                 $upstream = null;
+
+                // Picked up: an empty first message says so before the
+                // upstream is asked (its first byte can take seconds), so a
+                // client on the socket keeps waiting for it there.
+                $stream->start();
 
                 try {
                     $upstream = app(AnthropicClient::class)->send($body);
@@ -262,6 +337,10 @@ class StreamAssistantTurn implements ShouldQueue
         Log::warning('assistant turn job failed: '.($exception === null ? 'unknown' : get_class($exception)));
 
         try {
+            // It ran (or is about to be killed running): never swept as
+            // never run, and it keeps its charge.
+            AssistantTurn::claim($this->turn_id);
+            AssistantTurn::pickedUp($this->turn_id);
             MultiDB::setDb($this->db);
             $locks = AssistantLocks::restore($this->lock_owners);
             $company_user = CompanyUser::query()->find($this->company_user_id);
@@ -275,7 +354,7 @@ class StreamAssistantTurn implements ShouldQueue
             $turn = Cache::get(AssistantTurn::key($this->turn_id));
 
             if ($company_user instanceof CompanyUser && is_array($turn) && ! ($turn['done'] ?? false)) {
-                (new AssistantTurnStream($this->turn_id, AssistantTurn::owner($company_user), (string) $company_user->user->hashed_id, (int) ($turn['seq'] ?? 0)))
+                (new AssistantTurnStream($this->turn_id, AssistantTurn::owner($company_user), AssistantTurn::channel($company_user->user), (int) ($turn['seq'] ?? 0)))
                     ->finish('failed', 'upstream_unavailable');
             }
 
@@ -285,6 +364,125 @@ class StreamAssistantTurn implements ShouldQueue
         } catch (\Throwable $e) {
             // They expire on their own.
         }
+    }
+
+    /**
+     * Ends the turn of a job that never ran, as the sweep found it
+     * (SweepAssistantTurns): refused busy, its provisional charge refunded,
+     * its reservation and locks released. Does nothing to a turn whose job
+     * did start, or that was already ended.
+     *
+     * @return bool Whether this call ended it.
+     */
+    public function abandon(): bool
+    {
+        if (! AssistantTurn::claim($this->turn_id)) {
+            return false;
+        }
+
+        try {
+            MultiDB::setDb($this->db);
+            $company_user = CompanyUser::query()->find($this->company_user_id) ?? $this->departed();
+            $this->endUnsent($company_user, AssistantLocks::restore($this->lock_owners), ['refused', 'upstream_busy', 10], 'never_run');
+        } catch (\Throwable $e) {
+            // The class only: nothing of the turn.
+            Log::warning('assistant turn not swept: '.get_class($e));
+        }
+
+        return true;
+    }
+
+    /**
+     * Ends a turn that was never sent: refunds its provisional charge and
+     * releases its reservation, then its locks; drops its conversation;
+     * sends its last message with [$outcome]; and logs it. Each step
+     * swallows its own failure.
+     *
+     * @param  CompanyUser|null $company_user The turn's (departed()'s for a user who left the company); null when not even its account is left.
+     * @param  array<string, \Illuminate\Contracts\Cache\Lock> $locks
+     * @param  array{0: string, 1: ?string, 2: ?int} $outcome
+     */
+    private function endUnsent(?CompanyUser $company_user, array $locks, array $outcome, string $ended_by): void
+    {
+        try {
+            AssistantTurn::takeBody($this->turn_id);
+        } catch (\Throwable $e) {
+            // It expires on its own.
+        }
+
+        if ($company_user instanceof CompanyUser) {
+            // refund() and release() swallow their own failures.
+            $meter = AssistantMeter::restore($company_user, $this->meter_state);
+            $meter->refund();
+            $meter->release((string) ($this->meter_state['reservation_id'] ?? ''));
+
+            try {
+                $user_key = AssistantLocks::userKey($company_user);
+
+                if (Cache::get("{$user_key}:turn") === $this->turn_id) {
+                    Cache::forget("{$user_key}:turn");
+                }
+            } catch (\Throwable $e) {
+                // It expires with the locks.
+            }
+        }
+
+        AssistantLocks::release($locks);
+
+        try {
+            $turn = Cache::get(AssistantTurn::key($this->turn_id));
+
+            if (is_array($turn) && ! ($turn['done'] ?? false)) {
+                // The owner as stored, so the turn stays its owner's to read.
+                $owner = [
+                    'account_key' => (string) ($turn['account_key'] ?? ''),
+                    'user_id' => (int) ($turn['user_id'] ?? 0),
+                    'company_id' => (int) ($turn['company_id'] ?? 0),
+                ];
+                $user = User::query()->find($this->ids['user_id']);
+
+                (new AssistantTurnStream($this->turn_id, $owner, $user instanceof User ? AssistantTurn::channel($user) : null, (int) ($turn['seq'] ?? 0)))
+                    ->finish(...$outcome);
+            }
+        } catch (\Throwable $e) {
+            // The client's own deadline ends it.
+        }
+
+        if ($company_user instanceof CompanyUser) {
+            AssistantTurnLog::write($company_user, $this->client, [
+                'status' => 202,
+                'outcome' => $outcome[0],
+                'error_type' => $outcome[1],
+                'ended_by' => $ended_by,
+                'cost_micros' => 0,
+                'queue_ms' => (int) round((microtime(true) - $this->requested_at) * 1000),
+            ]);
+        }
+    }
+
+    /**
+     * The company user of a user who left the company after the turn was
+     * admitted (their company user row is deleted), rebuilt from the ids it
+     * was admitted with: enough to refund and release the turn. Null when
+     * the account is gone too.
+     */
+    private function departed(): ?CompanyUser
+    {
+        $account = Account::query()->find($this->ids['account_id']);
+
+        if (! $account instanceof Account) {
+            return null;
+        }
+
+        $company_user = new CompanyUser();
+        $company_user->forceFill([
+            'account_id' => $account->id,
+            'company_id' => $this->ids['company_id'],
+            'user_id' => $this->ids['user_id'],
+        ]);
+        $company_user->setRelation('account', $account);
+
+        return $company_user;
     }
 
     /**

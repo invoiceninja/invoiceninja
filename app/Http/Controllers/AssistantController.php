@@ -202,6 +202,11 @@ class AssistantController extends BaseController
             $turn_id,
             (string) $company_user->company->db,
             (int) $company_user->id,
+            [
+                'account_id' => (int) $company_user->account_id,
+                'company_id' => (int) $company_user->company_id,
+                'user_id' => (int) $company_user->user_id,
+            ],
             AssistantLocks::owners($locks),
             $meter->state(),
             $input_tokens,
@@ -210,15 +215,37 @@ class AssistantController extends BaseController
             AssistantTurnLog::client($request),
         );
 
+        // Listed until its job picks it up, for the sweep to end it if it
+        // never does.
+        AssistantTurn::queued($job);
+
         try {
             // From here the job owns the locks and the reservation.
-            app(Dispatcher::class)->dispatch($job);
+            if ($job->runsInline()) {
+                // The sync connection (no worker) would run the whole turn
+                // inside this request: it runs once the 202 is sent instead
+                // (the client polls it), and on past a client that hangs up.
+                $limit = (int) ini_get('max_execution_time');
+
+                app()->terminating(function () use ($limit) {
+                    ignore_user_abort(true);
+
+                    if ($limit > 0) {
+                        set_time_limit(AssistantLocks::seconds() + 30);
+                    }
+                });
+
+                dispatch($job)->afterResponse();
+            } else {
+                app(Dispatcher::class)->dispatch($job);
+            }
         } catch (\Throwable $e) {
             // Never queued, never sent: not billed.
             $meter->refund();
             $meter->release((string) $reservation);
             AssistantLocks::release($locks);
             Cache::forget(AssistantLocks::userKey($company_user).':turn');
+            AssistantTurn::pickedUp($turn_id);
             AssistantTurn::forget($turn_id);
 
             // The class only: a queue's error may carry the payload.
@@ -227,7 +254,8 @@ class AssistantController extends BaseController
 
         return response()->json([
             'turn_id' => $turn_id,
-            'channel' => "private-user-{$company_user->account->key}-{$user->hashed_id}",
+            // The user's own channel, named for their own account.
+            'channel' => 'private-'.AssistantTurn::channel($user),
             'event' => 'assistant.turn',
         ], 202);
     }

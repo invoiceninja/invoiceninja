@@ -10,6 +10,7 @@
 
 namespace App\Services\Assistant;
 
+use App\Jobs\Assistant\StreamAssistantTurn;
 use App\Models\CompanyUser;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -34,9 +35,9 @@ class AssistantLocks
 {
     /**
      * Seconds a lock's heartbeat lasts without a refresh; a lock whose
-     * heartbeat lapsed is taken back. It must outlast the wait for a queue
-     * worker (StreamAssistantTurn::QUEUE_WAIT_SECONDS, 60 s: the job beats as
-     * it starts). A running turn beats every BEAT_EVERY_SECONDS, but a beat
+     * heartbeat lapsed is taken back. The first one, from the admission,
+     * lasts the wait for a queue worker too (admittedBeatSeconds(): the job
+     * beats as it starts). A running turn beats every BEAT_EVERY_SECONDS, but a beat
      * can be held up by one slow broadcast or cache call (a stalled socket
      * server, up to 60 s): 5 + 60 = 65 s between two beats at worst, so the
      * heartbeat outlasts it by 25 s and its lock is never taken from under
@@ -68,23 +69,25 @@ class AssistantLocks
                 return 'user';
             }
 
+            // The request stands even when the takeover fails below: the
+            // install has moved on from the old turn, so a job that has not
+            // started yet ends it `replaced` when it does, never sent and
+            // never billed, and frees the slot for the install's retry.
             $running = Cache::get("{$user_key}:turn");
-            $asked = is_string($running) && AssistantTurn::cancel($running, 'replaced');
+
+            if (is_string($running)) {
+                AssistantTurn::cancel($running, 'replaced');
+            }
+
             $user_lock = Cache::lock($user_key, $seconds);
 
             try {
                 $user_lock->block(8);
             } catch (LockTimeoutException $e) {
-                // Not taken over: the old turn must not stop for a
-                // replacement that never came.
-                if ($asked) {
-                    AssistantTurn::uncancel($running);
-                }
-
                 return 'user';
             }
 
-            Cache::put("{$user_key}:beat", time(), self::BEAT_SECONDS);
+            Cache::put("{$user_key}:beat", time(), self::admittedBeatSeconds());
         }
 
         Cache::put("{$user_key}:session", $session, $seconds);
@@ -200,6 +203,17 @@ class AssistantLocks
     }
 
     /**
+     * The first heartbeat's life, from the admission until the job's first
+     * beat: BEAT_SECONDS, or the wait for a worker and half a minute if that
+     * is longer (a self-hosted cron worker), so a turn still in the queue is
+     * never taken for one whose worker died.
+     */
+    public static function admittedBeatSeconds(): int
+    {
+        return max(self::BEAT_SECONDS, StreamAssistantTurn::queueWaitSeconds() + 30);
+    }
+
+    /**
      * Takes [$name], or a lock on it whose heartbeat stopped.
      */
     private static function take(string $name, int $seconds): ?Lock
@@ -236,7 +250,7 @@ class AssistantLocks
             }
         }
 
-        Cache::put("{$name}:beat", time(), self::BEAT_SECONDS);
+        Cache::put("{$name}:beat", time(), self::admittedBeatSeconds());
 
         return $lock;
     }
