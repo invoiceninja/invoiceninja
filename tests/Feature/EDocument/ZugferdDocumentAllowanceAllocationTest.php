@@ -451,9 +451,6 @@ class ZugferdDocumentAllowanceAllocationTest extends TestCase
         $clientProperty = new ReflectionProperty($exporter, 'client');
         $clientProperty->setValue($exporter, $client);
 
-        $exemptionReasonProperty = new ReflectionProperty($exporter, 'exemption_reason_code');
-        $exemptionReasonProperty->setValue($exporter, 'VATEX-EU-O');
-
         return $exporter;
     }
 

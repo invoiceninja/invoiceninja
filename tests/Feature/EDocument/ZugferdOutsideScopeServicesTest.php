@@ -698,14 +698,14 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         yield 'explicit reverse charge' => [9, '', 0, 'DE', 'US', 'business', 'AE', 'VATEX-EU-AE'];
         yield 'explicit zero rating' => [8, '', 0, 'DE', 'US', 'business', 'Z', null];
         yield 'validated domestic service' => [2, 'VAT', 19, 'DE', 'DE', 'business', 'S', null, ['has_valid_vat_number' => true]];
-        yield 'validated domestic zero tax' => [2, '', 0, 'DE', 'DE', 'business', 'E', 'VATEX-EU-O', ['has_valid_vat_number' => true]];
+        yield 'validated domestic zero tax' => [2, '', 0, 'DE', 'DE', 'business', 'E', null, ['has_valid_vat_number' => true]];
         yield 'validated EU service with charged VAT' => [2, 'VAT', 19, 'DE', 'FR', 'business', 'S', null, ['has_valid_vat_number' => true]];
         yield 'validated physical export' => [1, '', 0, 'DE', 'US', 'business', 'G', 'VATEX-EU-G', ['has_valid_vat_number' => true]];
         yield 'validated physical export outside EU VAT territory' => [1, '', 0, 'DE', 'CH', 'business', 'G', 'VATEX-EU-G', ['has_valid_vat_number' => true]];
-        yield 'unvalidated EU service' => [2, '', 0, 'DE', 'FR', 'business', 'E', 'VATEX-EU-O', ['has_valid_vat_number' => false]];
-        yield 'missing buyer VAT identifier' => [2, '', 0, 'DE', 'FR', 'business', 'E', 'VATEX-EU-O', ['has_valid_vat_number' => true, 'vat_number' => '']];
-        yield 'validated exempt customer' => [2, '', 0, 'DE', 'FR', 'business', 'E', 'VATEX-EU-O', ['has_valid_vat_number' => true, 'is_tax_exempt' => true]];
-        yield 'validated explicit exemption' => [5, '', 0, 'DE', 'FR', 'business', 'E', 'VATEX-EU-O', ['has_valid_vat_number' => true]];
+        yield 'unvalidated EU service' => [2, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => false]];
+        yield 'missing buyer VAT identifier' => [2, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => true, 'vat_number' => '']];
+        yield 'validated exempt customer' => [2, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => true, 'is_tax_exempt' => true]];
+        yield 'validated explicit exemption' => [5, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => true]];
         yield 'validated explicit zero rating' => [8, '', 0, 'DE', 'FR', 'business', 'Z', null, ['has_valid_vat_number' => true]];
         yield 'validated explicit reverse charge' => [9, '', 0, 'DE', 'FR', 'business', 'AE', 'VATEX-EU-AE', ['has_valid_vat_number' => true]];
     }
