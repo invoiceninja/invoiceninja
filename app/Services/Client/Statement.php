@@ -156,7 +156,7 @@ class Statement
                             ->first();
 
         if ($template) {
-            $ts = $template->service();
+            $ts = $template->service()->setLocale($this->client->locale());
             $ts->addGlobal(['show_credits' => $this->options['show_credits_table']]);
             $ts->addGlobal(['show_aging' => $this->options['show_aging_table']]);
             $ts->addGlobal(['show_payments' => $this->options['show_payments_table']]);

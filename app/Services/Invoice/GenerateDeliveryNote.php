@@ -47,6 +47,7 @@ class GenerateDeliveryNote
             $ts = new TemplateService($design);
 
             $pdf = $ts->setCompany($this->invoice->company)
+            ->setLocale($this->invoice->client->locale())
             ->build([
                 'invoices' => collect([$this->invoice->loadMissing('tags')]),
             ])->getPdf();

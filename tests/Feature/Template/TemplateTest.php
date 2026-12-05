@@ -441,22 +441,22 @@ class TemplateTest extends TestCase
         $this->assertSame($invoice_invitation->id, $invitation->id);
     }
 
-    public function testMoneyIsFormattedInTheDocumentsLanguageNotTheServerDefault()
+    public function testMoneyIsFormattedInTheLocaleTheCallerSetsNotTheServerDefault()
     {
         $default = \Locale::getDefault();
         \Locale::setDefault('en_US_POSIX'); // the Docker image's default
 
         try {
-            // No client in the data: the company's language.
-            $this->assertStringContainsString('Total: $31,323.95', $this->moneyTemplate()->build([])->getHtml());
-
-            // One client's records: that client's language (German groups with dots).
             $settings = $this->client->settings;
-            $settings->language_id = '3';
+            $settings->language_id = '3'; // German groups with dots
             $this->client->settings = $settings;
             $this->client->save();
 
-            $html = $this->moneyTemplate()->build(['invoices' => collect([$this->invoice->fresh()])])->getHtml();
+            // Nothing set: the company's language, even with a client's records in the data.
+            $this->assertStringContainsString('Total: $31,323.95', $this->moneyTemplate()->build(['invoices' => collect([$this->invoice->fresh()])])->getHtml());
+
+            // The caller says whose document it is.
+            $html = $this->moneyTemplate()->setLocale($this->client->fresh()->locale())->build(['invoices' => collect([$this->invoice->fresh()])])->getHtml();
             $this->assertStringContainsString('Total: 31.323,95', $html);
             // Only format_currency changes: dates keep their existing format.
             $this->assertStringContainsString('Date: Jan 2, 2026', $html);
@@ -526,6 +526,35 @@ class TemplateTest extends TestCase
         ))->handle();
 
         $this->assertNotEmpty($pdf);
+    }
+
+    public function testRunTemplateFormatsAnExpenseForTheCompanyNotItsClient()
+    {
+        $settings = $this->client->settings;
+        $settings->language_id = '3'; // German
+        $settings->currency_id = '3'; // EUR
+        $this->client->settings = $settings;
+        $this->client->save();
+
+        $expense = $this->companyExpense();
+        $expense->client_id = $this->client->id;
+        $expense->save();
+
+        $action = new TemplateAction([], '', Expense::class, $this->user->id, $this->company, $this->company->db, 'x');
+        $formatting = (new \ReflectionMethod($action, 'formatting'))->invoke($action, ...[$expense->fresh()]);
+
+        // The company's language and currency, not the client's.
+        $this->assertSame([$this->company->locale(), $this->company->currency()->code], $formatting);
+
+        // The expense's own currency when it has one.
+        $expense->currency_id = 2; // GBP
+        $expense->save();
+        $formatting = (new \ReflectionMethod($action, 'formatting'))->invoke($action, ...[$expense->fresh()]);
+        $this->assertSame([$this->company->locale(), 'GBP'], $formatting);
+
+        // A client's own record is the client's.
+        $formatting = (new \ReflectionMethod($action, 'formatting'))->invoke($action, ...[$this->invoice->fresh()]);
+        $this->assertSame(['de', 'EUR'], $formatting);
     }
 
     private function companyExpense(): Expense
