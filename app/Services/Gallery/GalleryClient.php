@@ -15,64 +15,44 @@ namespace App\Services\Gallery;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The template gallery's public API (invoiceninja.org, docs/gallery-api.md). The only code
- * that talks to it, and only to config('ninja.gallery.url'). Requests carry nothing about the
+ * The template gallery at invoiceninja.org, the one trusted source. The only code that talks to
+ * it, and only to config('ninja.gallery.url'). Requests carry item IDs and nothing about the
  * company, user or server.
  */
 class GalleryClient
 {
-    /** Item IDs as the gallery defines them, checked before they go into a URL. */
+    /** IDs as the gallery defines them, checked before they go into a URL. */
     public const ITEM_ID = '/^[a-z0-9]{2,12}$/';
 
     public const SET_ID = '/^s-[a-z0-9-]{2,40}$/';
 
     /**
-     * The latest published version of an item, with its content.
+     * The items behind an item or set ID: latest published versions, with content.
      *
-     * @return array<string, mixed>
-     * @throws GalleryException not_found, withdrawn (with the item) or gallery_unreachable
+     * @return array{items: list<mixed>, missing: list<mixed>, withdrawn: list<mixed>} as the gallery sent them: check before use
+     * @throws GalleryException not_found or gallery_unreachable
      */
-    public function item(string $id): array
+    public function resolve(string $id): array
     {
-        return $this->fetchItem('items/' . self::itemId($id));
-    }
+        $id = strtolower(trim($id));
 
-    /**
-     * One exact version of an item, with its content.
-     *
-     * @return array<string, mixed>
-     * @throws GalleryException
-     */
-    public function version(string $id, int $version): array
-    {
-        if ($version < 1) {
+        if (preg_match(self::SET_ID, $id) === 1) {
+            $set = $this->get('sets/' . $id);
+            $ids = array_values(array_filter(array_map(fn ($item) => is_array($item) ? ($item['id'] ?? null) : null, (array) $set->json('items', [])), fn ($item_id) => is_string($item_id) && preg_match(self::ITEM_ID, $item_id) === 1));
+
+            if ($ids === []) {
+                throw GalleryException::notFound();
+            }
+        } elseif (preg_match(self::ITEM_ID, $id) === 1) {
+            $ids = [$id];
+        } else {
             throw GalleryException::notFound();
         }
 
-        return $this->fetchItem('items/' . self::itemId($id) . '/versions/' . $version);
-    }
-
-    /**
-     * Several items (latest versions, with content): the items found, the IDs it doesn't know
-     * and the withdrawn ones with their reason.
-     *
-     * @param  list<string>  $ids
-     * @return array{items: list<mixed>, missing: list<mixed>, withdrawn: list<mixed>} as the gallery sent them: check before use
-     * @throws GalleryException
-     */
-    public function items(array $ids): array
-    {
-        $ids = array_values(array_unique(array_map(fn ($id) => self::itemId($id), $ids)));
-
-        $response = $this->send(fn (PendingRequest $http) => $http->get('items', ['ids' => implode(',', $ids)]));
-
-        if (! $response->successful()) {
-            throw $this->error($response);
-        }
+        $response = $this->get('items', ['ids' => implode(',', array_slice($ids, 0, 50))]);
 
         return [
             'items' => array_values((array) $response->json('items', [])),
@@ -82,8 +62,7 @@ class GalleryClient
     }
 
     /**
-     * The import counter: sent after a successful import, never with anything about the company.
-     * A failure is ignored.
+     * The gallery's "added N times" counter. Best effort: a failure is ignored.
      *
      * @param  list<array{id: string, version: int}>  $items
      */
@@ -101,63 +80,25 @@ class GalleryClient
     }
 
     /**
-     * Whether the gallery answers, checked at most every 10 minutes.
+     * @param  array<string, string>  $query
      */
-    public function reachable(): bool
-    {
-        return Cache::remember('gallery:reachable', 600, function () {
-            try {
-                return $this->http()->get('categories')->successful();
-            } catch (\Throwable) {
-                return false;
-            }
-        });
-    }
-
-    /**
-     * Normalises an item ID, or throws not_found for anything that isn't one.
-     */
-    public static function itemId(string $id): string
-    {
-        $id = strtolower(trim($id));
-
-        if (preg_match(self::ITEM_ID, $id) !== 1) {
-            throw GalleryException::notFound();
-        }
-
-        return $id;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function fetchItem(string $path): array
-    {
-        $response = $this->send(fn (PendingRequest $http) => $http->get($path));
-
-        if (! $response->successful() || ! is_array($response->json())) {
-            throw $this->error($response);
-        }
-
-        return $response->json();
-    }
-
-    private function send(callable $request): Response
+    private function get(string $path, array $query = []): Response
     {
         try {
-            return $request($this->http());
+            $response = $this->http()->get($path, $query);
         } catch (ConnectionException) {
             throw GalleryException::unreachable();
         }
-    }
 
-    private function error(Response $response): GalleryException
-    {
-        return match ($response->json('error.code')) {
-            'not_found' => GalleryException::notFound(),
-            'withdrawn' => GalleryException::withdrawn((array) $response->json('error.item', [])),
-            default => $response->status() === 404 ? GalleryException::notFound() : GalleryException::unreachable(),
-        };
+        if ($response->status() === 404) {
+            throw GalleryException::notFound();
+        }
+
+        if (! $response->successful() || ! is_array($response->json())) {
+            throw GalleryException::unreachable();
+        }
+
+        return $response;
     }
 
     private function http(): PendingRequest

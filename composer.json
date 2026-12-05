@@ -142,8 +142,7 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/",
-            "InvoiceNinja\\GalleryRules\\": "packages/gallery-rules/src/"
+            "Database\\Seeders\\": "database/seeders/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",

@@ -13,10 +13,10 @@
 namespace App\Http\Requests\Gallery;
 
 use App\Http\Requests\Request;
+use App\Models\Account;
 
 /**
- * Adding, undoing and restoring: admins, like creating a design (StoreDesignRequest). The
- * plan check (Pro on hosted) is answered with its own code, 402 pro_required.
+ * Adding from the gallery creates designs, so it has the same gate as StoreDesignRequest.
  */
 class ImportGalleryRequest extends Request
 {
@@ -25,21 +25,13 @@ class ImportGalleryRequest extends Request
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
-        return $user->isAdmin();
+        return $user->isAdmin() && $user->account->hasFeature(Account::FEATURE_API);
     }
 
     public function rules()
     {
         return [
-            'ids' => 'required_without:data|array|max:50',
-            'ids.*' => 'string|max:12',
-            'data' => 'required_without:ids',
-            'kind' => 'sometimes|nullable|string|in:design,template,email_style,portal_style',
-            'set_id' => 'sometimes|nullable|string|max:42',
-            'level' => 'sometimes|string|max:40',
-            'use_for' => 'sometimes|array',
-            'acknowledged' => 'sometimes|array',
-            'acknowledged.*' => 'string|max:60',
+            'id' => 'required|string|max:43',
         ];
     }
 }

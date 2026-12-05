@@ -58,9 +58,6 @@ class PdfService
 
     private ?string $json_design_html = null;
 
-    /** Force the gallery's render-time URL rule (previews of gallery items); designs added from the gallery get it anyway. */
-    public bool $gallery_url_rule = false;
-
     public const DELIVERY_NOTE = 'delivery_note';
     public const STATEMENT = 'statement';
     public const PURCHASE_ORDER = 'purchase_order';
@@ -170,19 +167,6 @@ class PdfService
         $this->json_design_html = $html;
     }
 
-    /**
-     * Designs added from the template gallery may only load data: images, this instance's own
-     * files and the company's fonts, whatever their Twig builds (App\Services\Gallery\RenderUrlRule).
-     */
-    private function applyGalleryUrlRule(string $html): string
-    {
-        if (! $this->gallery_url_rule && ! \App\Models\GalleryImport::protects($this->config->design ?? null)) {
-            return $html;
-        }
-
-        return \App\Services\Gallery\RenderUrlRule::forSettings($this->config->settings, $this->company->present()->logo($this->config->settings))->apply($html);
-    }
-
     public function getHtml(): string
     {
         $inline_pdf_images = (bool) config('ninja.pdf_inline_images');
@@ -192,7 +176,6 @@ class PdfService
             // JsonToSectionsAdapter already inlines logo/image blocks via ImageFetcher.
             $html = \App\Services\Pdf\Purify::clean($this->json_design_html);
             $html = $this->renderQuoteItems($html);
-            $html = $this->applyGalleryUrlRule($html);
 
             if (config('ninja.log_pdf_html')) {
                 nlog($html);
@@ -203,7 +186,6 @@ class PdfService
 
         $html = \App\Services\Pdf\Purify::clean($this->builder->document->saveHTML(), false, $inline_pdf_images);
         $html = $this->renderQuoteItems($html);
-        $html = $this->applyGalleryUrlRule($html);
 
         if (config('ninja.log_pdf_html')) {
             nlog($html);

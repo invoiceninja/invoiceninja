@@ -84,9 +84,6 @@ class TemplateService
 
     private ?object $settings = null;
 
-    /** Force the gallery's render-time URL rule (previews of gallery items); templates added from the gallery get it anyway. */
-    public bool $gallery_url_rule = false;
-
     public function __construct(public ?Design $template = null)
     {
         $this->template = $template;
@@ -199,26 +196,7 @@ class TemplateService
              ->processVariables($data)
              ->processScalars()
              ->parseGlobalStacks()
-             ->parseVariables()
-             ->applyGalleryUrlRule();
-
-        return $this;
-    }
-
-    /**
-     * Templates added from the template gallery may only load data: images, this instance's own
-     * files and the company's fonts, whatever their Twig builds (App\Services\Gallery\RenderUrlRule).
-     */
-    private function applyGalleryUrlRule(): self
-    {
-        if (! $this->gallery_url_rule && ! \App\Models\GalleryImport::protects($this->template)) {
-            return $this;
-        }
-
-        $settings = $this->getSettings();
-        $logo = $this->company ? $this->company->present()->logo($settings) : null;
-
-        $this->compiled_html = \App\Services\Gallery\RenderUrlRule::forSettings($settings, $logo)->apply($this->compiled_html);
+             ->parseVariables();
 
         return $this;
     }
@@ -303,8 +281,7 @@ class TemplateService
 
         $this->parseNinjaBlocks()
              ->parseGlobalStacks()
-             ->parseVariables()
-             ->applyGalleryUrlRule();
+             ->parseVariables();
 
         return $this;
     }

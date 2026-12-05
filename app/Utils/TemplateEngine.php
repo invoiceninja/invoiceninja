@@ -56,9 +56,6 @@ class TemplateEngine
     /** @var \App\Models\Company | \App\Models\Client | null $settings_entity **/
     private $settings_entity;
 
-    /** An email style to preview instead of the saved one (adding from the template gallery). */
-    private ?string $style_override = null;
-
     private $settings;
 
     private $raw_body;
@@ -85,16 +82,6 @@ class TemplateEngine
         // $this->entity_obj = null;
 
         $this->settings_entity = null;
-    }
-
-    /**
-     * Previews a custom email style without saving it.
-     */
-    public function withCustomStyle(string $wrapper): self
-    {
-        $this->style_override = $wrapper;
-
-        return $this;
     }
 
     public function build()
@@ -228,7 +215,7 @@ class TemplateEngine
         $this->subject = strtr($this->subject, $this->labels_and_values['labels']);
         $this->subject = strtr($this->subject, $this->labels_and_values['values']);
 
-        $email_style = $this->style_override !== null ? 'custom' : $this->settings_entity->getSetting('email_style');
+        $email_style = $this->settings_entity->getSetting('email_style');
 
         if ($email_style !== 'custom') {
             $this->body = \App\Services\Pdf\Markdown::parse($this->body);
@@ -241,7 +228,7 @@ class TemplateEngine
         $user = auth()->user();
 
         /* wrapper */
-        $email_style = $this->style_override !== null ? 'custom' : $this->settings_entity->getSetting('email_style');
+        $email_style = $this->settings_entity->getSetting('email_style');
 
         $data['title'] = '';
         $data['body'] = '$body';
@@ -262,7 +249,7 @@ class TemplateEngine
 
 
         if ($email_style == 'custom') {
-            $wrapper = $this->style_override ?? $this->settings_entity->getSetting('email_style_custom') ?? '';
+            $wrapper = $this->settings_entity->getSetting('email_style_custom') ?? '';
 
             // In order to parse variables such as $signature in the body,
             // we need to replace strings with the values from HTMLEngine.
