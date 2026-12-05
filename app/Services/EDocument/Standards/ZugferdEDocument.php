@@ -761,7 +761,7 @@ class ZugferdEDocument extends AbstractService
             ->setDocumentSellerContact($this->document->user->present()->getFullName(), "", $user_or_company_phone, "", $this->document->user->email)
             ->setDocumentSellerCommunication("EM", $this->document->user->email)
             ->setDocumentBuyer($this->client->present()->name(), $this->client->number)
-            ->setDocumentBuyerAddress($this->client->address1, "", "", $this->client->postal_code, $this->client->city, $this->client->country->iso_3166_2, $this->client->state)
+            ->setDocumentBuyerAddress($this->client->address1, $this->client->address2, "", $this->client->postal_code, $this->client->city, $this->client->country->iso_3166_2, $this->client->state)
             ->setDocumentBuyerContact($this->client->present()->primary_contact_name_or_null(), "", $this->client->present()->phone(), "", $this->client->present()->email())
             ->setDocumentBuyerCommunication("EM", $this->client->present()->email());
 
