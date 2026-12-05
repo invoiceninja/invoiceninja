@@ -19,6 +19,7 @@ use App\Jobs\Util\UnlinkFile;
 use App\Libraries\MultiDB;
 use App\Mail\DownloadBackup;
 use App\Models\Company;
+use App\Models\CompanyToken;
 use App\Models\CreditInvitation;
 use App\Models\EInvoicingToken;
 use App\Models\InvoiceInvitation;
@@ -29,6 +30,7 @@ use App\Models\User;
 use App\Models\VendorContact;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
+use Hyvor\JsonExporter\File;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +40,6 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Hyvor\JsonExporter\File;
 
 class CompanyExport implements ShouldQueue
 {
@@ -699,6 +700,11 @@ class CompanyExport implements ShouldQueue
 
     private function withoutRelations(Model $model): Model
     {
+
+        if ($model instanceof CompanyToken) {
+            unset($model->token);
+        }
+        
         return $model->withoutRelations();
     }
 

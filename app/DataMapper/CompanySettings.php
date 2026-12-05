@@ -553,7 +553,10 @@ class CompanySettings extends BaseSettings
     public bool $enable_portal_key_login = false;
     public int $portal_link_otp_after_days = 0;
     
+    public bool $show_is_optional_in_quotes = false;
+
     public static $casts = [
+        'show_is_optional_in_quotes' => 'bool',
         'portal_link_otp_after_days' => 'int',
         'enable_portal_key_login' => 'bool',
         'hidden_payment_types' => 'string',
@@ -913,6 +916,7 @@ class CompanySettings extends BaseSettings
         'auto_archive_quote' => 'bool',
         'enable_portal_key_login' => 'bool',
         'portal_link_otp_after_days' => 'int',
+        'show_is_optional_in_quotes' => 'bool',
     ];
 
     /**
