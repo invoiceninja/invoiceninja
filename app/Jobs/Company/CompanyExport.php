@@ -700,12 +700,23 @@ class CompanyExport implements ShouldQueue
 
     private function withoutRelations(Model $model): Model
     {
+        $model = $model->withoutRelations();
 
-        if ($model instanceof CompanyToken) {
+        if ($model instanceof CompanyToken && $model->is_system) {
             unset($model->token);
         }
-        
-        return $model->withoutRelations();
+
+        if ($model instanceof User){
+            unset(
+                $model->oauth_user_id,
+                $model->oauth_provider_id,
+                $model->oauth_user_token,
+                $model->oauth_user_refresh_token,
+                $model->oauth_user_token_expiry,
+            );
+        }
+
+        return $model;
     }
 
     private function transformArrayOfKeys($model, $keys)

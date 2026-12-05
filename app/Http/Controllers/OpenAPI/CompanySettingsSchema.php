@@ -263,6 +263,7 @@
  *       @OA\Property(property="shared_invoice_credit_counter", type="boolean", example=false, description="Company setting `shared_invoice_credit_counter`."),
  *       @OA\Property(property="show_all_tasks_client_portal", type="string", example="invoiced", description="Company setting `show_all_tasks_client_portal`."),
  *       @OA\Property(property="show_email_footer", type="boolean", example=true, description="Company setting `show_email_footer`."),
+ *       @OA\Property(property="show_is_optional_in_quotes", type="boolean", example=false, description="When true, optional quote line items are labeled as optional on PDFs and in the client portal"),
  *       @OA\Property(property="show_paid_stamp", type="boolean", example=false, description="Company setting `show_paid_stamp`."),
  *       @OA\Property(property="show_pdfhtml_on_mobile", type="boolean", example=true, description="Company setting `show_pdfhtml_on_mobile`."),
  *       @OA\Property(property="show_shipping_address", type="boolean", example=false, description="Company setting `show_shipping_address`."),

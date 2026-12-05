@@ -1299,7 +1299,11 @@ class ZugferdEDocument extends AbstractService
             ZugferdDutyTaxFeeCategories::VAT_REVERSE_CHARGE => 'VATEX-EU-AE',
             ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES => 'VATEX-EU-IC',
             ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX => 'VATEX-EU-O',
-            ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX => $this->exemption_reason_code === 'VATEX-EU-G' ? null : $this->exemption_reason_code,
+            ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX => in_array(
+                                                            $this->exemption_reason_code,
+                                                            ['VATEX-EU-G', 'VATEX-EU-O'],
+                                                            true
+                                                        ) ? null : $this->exemption_reason_code,
             default => null,
         };
     }

@@ -885,6 +885,10 @@
           type: integer
           minimum: 0
           example: 0
+        show_is_optional_in_quotes:
+          description: 'When true, optional quote line items are labeled as optional on PDFs and in the client portal'
+          type: boolean
+          example: false
         france_reporting_enabled:
           description: 'When true, French tax reporting extras are enabled'
           type: boolean

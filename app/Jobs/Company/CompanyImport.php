@@ -15,6 +15,7 @@ namespace App\Jobs\Company;
 use App\Exceptions\ImportCompanyFailed;
 use App\Exceptions\NonExistingMigrationFile;
 use App\Factory\ClientContactFactory;
+use App\Factory\CompanyTokenFactory;
 use App\Jobs\Mail\NinjaMailerJob;
 use App\Jobs\Mail\NinjaMailerObject;
 use App\Libraries\MultiDB;
@@ -830,11 +831,37 @@ class CompanyImport implements ShouldQueue
             nlog($method);
 
             $this->{$method}();
+
+            if ($import === 'company_users') {
+                $this->importCompanyTokens();
+            }
         }
 
         nlog("finished importing company data");
 
         return $this;
+    }
+
+    private function importCompanyTokens(): void
+    {
+        $this->ids['company_tokens'] = [];
+
+        foreach ($this->getObject('company_tokens') as $token) {
+            $user_id = $this->ids['users'][$token->user_id] ?? null;
+
+            if (!$user_id || !$this->company->company_users()->where('user_id', $user_id)->exists()) {
+                throw new ImportCompanyFailed('Company token has no matching company user.');
+            }
+
+            $company_token = CompanyTokenFactory::create($this->company->id, $user_id, $this->account->id);
+            $company_token->name = $token->name ?? '';
+            $company_token->is_system = (bool) ($token->is_system ?? false);
+            $company_token->is_deleted = (bool) ($token->is_deleted ?? false);
+            $company_token->deleted_at = !empty($token->deleted_at) ? now() : null; // @phpstan-ignore-line
+            $company_token->save();
+
+            $this->ids['company_tokens'][$token->hashed_id] = $company_token->id;
+        }
     }
 
     private function import_e_invoicing_tokens()
@@ -1904,6 +1931,7 @@ class CompanyImport implements ShouldQueue
                 }
 
                 $obj_array['account_id'] = $this->account->id;
+                $obj_array['token_id'] = $this->ids['company_tokens'][$obj->token_id ?? ''] ?? null;
             }
 
             /* Transform old keys to new keys */
