@@ -21,6 +21,7 @@ use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Quote;
 use App\Models\Task;
+use App\Services\Template\TemplateAction;
 use App\Services\Template\TemplateMock;
 use App\Services\Template\TemplateService;
 use App\Utils\HtmlEngine;
@@ -438,6 +439,161 @@ class TemplateTest extends TestCase
         $invitation = $resolve->invoke(new TemplateService(), $client);
         $this->assertInstanceOf(\App\Models\InvoiceInvitation::class, $invitation);
         $this->assertSame($invoice_invitation->id, $invitation->id);
+    }
+
+    public function testMoneyIsFormattedInTheLocaleTheCallerSetsNotTheServerDefault()
+    {
+        $default = \Locale::getDefault();
+        \Locale::setDefault('en_US_POSIX'); // the Docker image's default
+
+        try {
+            $settings = $this->client->settings;
+            $settings->language_id = '3'; // German groups with dots
+            $this->client->settings = $settings;
+            $this->client->save();
+
+            // Nothing set: the company's language, even with a client's records in the data.
+            $this->assertStringContainsString('Total: $31,323.95', $this->moneyTemplate()->build(['invoices' => collect([$this->invoice->fresh()])])->getHtml());
+
+            // The caller says whose document it is.
+            $html = $this->moneyTemplate()->setLocale($this->client->fresh()->locale())->build(['invoices' => collect([$this->invoice->fresh()])])->getHtml();
+            $this->assertStringContainsString('Total: 31.323,95', $html);
+            // Only format_currency changes: dates keep their existing format.
+            $this->assertStringContainsString('Date: Jan 2, 2026', $html);
+        } finally {
+            \Locale::setDefault($default);
+        }
+    }
+
+    public function testMoneyInAnInvoiceDesignsNinjaBlockUsesTheClientsLanguage()
+    {
+        $default = \Locale::getDefault();
+        \Locale::setDefault('en_US_POSIX');
+
+        try {
+            $settings = $this->client->settings;
+            $settings->language_id = '3'; // German
+            $this->client->settings = $settings;
+            $this->client->save();
+
+            $design = $this->moneyTemplate()->template;
+            $design->is_template = false;
+            $design->save();
+
+            $invoice = $this->invoice->fresh();
+            $invoice->design_id = $design->id;
+            $invoice->save();
+
+            $ps = new \App\Services\Pdf\PdfService($invoice->invitations()->first(), 'product', [
+                'client' => $invoice->client,
+                'invoices' => [$invoice],
+            ]);
+
+            $this->assertStringContainsString('Total: 31.323,95', $ps->boot()->getHtml());
+        } finally {
+            \Locale::setDefault($default);
+        }
+    }
+
+    public function testExpenseReportsGetTheCompanyVariablesOnly()
+    {
+        $settings = $this->company->settings;
+        $settings->name = 'Brightline Studio';
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $html = $this->expenseTemplate()->service()->build(['expenses' => collect([$this->companyExpense()])])->getHtml();
+
+        $this->assertStringContainsString('From Brightline Studio', $html);
+        $this->assertStringContainsString('1 expense', $html);
+        // Client values and labels aren't filled in from some other client's invoice.
+        $this->assertStringContainsString('For $client.name', $html);
+        $this->assertStringContainsString('$client.name_label', $html);
+    }
+
+    public function testRunTemplateWorksOnExpenses()
+    {
+        $design = $this->expenseTemplate();
+
+        $pdf = (new TemplateAction(
+            [$this->companyExpense()->hashed_id],
+            $design->hashed_id,
+            Expense::class,
+            $this->user->id,
+            $this->company,
+            $this->company->db,
+            \Illuminate\Support\Str::random(32),
+        ))->handle();
+
+        $this->assertNotEmpty($pdf);
+    }
+
+    public function testRunTemplateFormatsAnExpenseForTheCompanyNotItsClient()
+    {
+        $settings = $this->client->settings;
+        $settings->language_id = '3'; // German
+        $settings->currency_id = '3'; // EUR
+        $this->client->settings = $settings;
+        $this->client->save();
+
+        $expense = $this->companyExpense();
+        $expense->client_id = $this->client->id;
+        $expense->save();
+
+        $action = new TemplateAction([], '', Expense::class, $this->user->id, $this->company, $this->company->db, 'x');
+        $formatting = (new \ReflectionMethod($action, 'formatting'))->invoke($action, ...[$expense->fresh()]);
+
+        // The company's language and currency, not the client's.
+        $this->assertSame([$this->company->locale(), $this->company->currency()->code], $formatting);
+
+        // The expense's own currency when it has one.
+        $expense->currency_id = 2; // GBP
+        $expense->save();
+        $formatting = (new \ReflectionMethod($action, 'formatting'))->invoke($action, ...[$expense->fresh()]);
+        $this->assertSame([$this->company->locale(), 'GBP'], $formatting);
+
+        // A client's own record is the client's.
+        $formatting = (new \ReflectionMethod($action, 'formatting'))->invoke($action, ...[$this->invoice->fresh()]);
+        $this->assertSame(['de', 'EUR'], $formatting);
+    }
+
+    private function companyExpense(): Expense
+    {
+        return Expense::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+            'client_id' => null,
+        ]);
+    }
+
+    private function expenseTemplate(): Design
+    {
+        $design = Design::find(2)->replicate();
+        $design->company_id = $this->company->id;
+        $design->user_id = $this->user->id;
+        $body = $design->design;
+        $body->body = '<p>From $company.name</p><p>For $client.name ($client.name_label)</p><ninja>{{ expenses|length }} expense</ninja>';
+        $design->design = $body;
+        $design->is_custom = true;
+        $design->is_template = true;
+        $design->entities = 'expense';
+        $design->save();
+
+        return $design;
+    }
+
+    private function moneyTemplate(): TemplateService
+    {
+        $design = Design::find(2)->replicate();
+        $design->company_id = $this->company->id;
+        $design->user_id = $this->user->id;
+        $body = $design->design;
+        $body->body = "<ninja>Total: {{ 31323.95|format_currency('USD') }} Date: {{ '2026-01-02'|format_date('medium') }}</ninja>";
+        $design->design = $body;
+        $design->is_custom = true;
+        $design->save();
+
+        return $design->service();
     }
 
     private function projectTemplate(): TemplateService
