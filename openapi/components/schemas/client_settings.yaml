@@ -567,6 +567,10 @@
           description: 'Determines if e-invoicing is enabled'
           type: boolean
           example: false
+        enable_ai_assistant:
+          description: 'Determines if the people in this company can use the in-app AI assistant'
+          type: boolean
+          example: false
         default_expense_payment_type_id:
           description: 'The default payment type for expenses'
           type: string

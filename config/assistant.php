@@ -1,0 +1,130 @@
+<?php
+
+/**
+ * Invoice Ninja (https://invoiceninja.com).
+ *
+ * @link https://github.com/invoiceninja/invoiceninja source repository
+ * @copyright Copyright (c) 2026. Invoice Ninja LLC (https://invoiceninja.com)
+ * @license https://www.elastic.co/licensing/elastic-license
+ */
+
+/*
+ * The in-app AI assistant. The server only relays model turns to Anthropic
+ * and meters them: the client runs every tool call itself, through the MCP
+ * endpoint with the user's own token, and asks the user before any change.
+ *
+ * Values here are defaults. The runtime switches (off, per tool, per account,
+ * the beta allowlist, blocked client versions) are changed without a deploy
+ * by `php artisan ninja:assistant`.
+ */
+return [
+    'api_key' => env('ANTHROPIC_API_KEY', ''),
+    'base_url' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
+    'anthropic_version' => '2026-10-21',
+    'betas' => ['thinking-binding-controls-2026-08-01', 'server-side-fallback-2026-07-01'],
+
+    'model' => env('ASSISTANT_MODEL', 'claude-opus-5-5'),
+    'effort' => env('ASSISTANT_EFFORT', 'low'),
+    // Thinking counts against this, so it is well above any reply.
+    'max_tokens' => 32000,
+    // `error` makes a replayed conversation that no longer matches its
+    // thinking blocks fail loudly in CI; production drops the stale block.
+    'prefix_mismatch_behavior' => env('ASSISTANT_PREFIX_MISMATCH', 'drop_block'),
+
+    // Off, the model is offered only the read tools (the read-only beta).
+    'offer_writes' => (bool) env('ASSISTANT_OFFER_WRITES', false),
+
+    // Per curated tool (AssistantTools), keyed by name:
+    // `min_client_version` is the first app version that can run it. An
+    // older app (or one that sends no X-CLIENT-VERSION) is not offered the
+    // tool, and its tools_hash is of the set without it. For example:
+    // 'find_expenses' => ['min_client_version' => '5.2.0'].
+    'tools' => [],
+
+    // The consent text the clients show. Raise it with a client release that
+    // carries the new text: a user agrees again before the next message.
+    'consent_version' => 1,
+
+    // US dollars per million tokens, per model. A fallback attempt is billed
+    // at the rate of the model that ran it.
+    'pricing' => [
+        'claude-opus-5-5' => ['input' => 4, 'output' => 20, 'cache_read' => 0.2, 'cache_write_5m' => 5, 'cache_write_1h' => 8],
+        'claude-opus-5' => ['input' => 5, 'output' => 25, 'cache_read' => 0.5, 'cache_write_5m' => 6.25, 'cache_write_1h' => 10],
+        'claude-opus-4-8' => ['input' => 5, 'output' => 25, 'cache_read' => 0.5, 'cache_write_5m' => 6.25, 'cache_write_1h' => 10],
+    ],
+
+    // A turn cut off mid-reply (deadline, client gone, replaced, connection
+    // cut) reports little of its output, and hidden thinking streams empty
+    // deltas: each attempt is billed at least this many output tokens per
+    // second it ran (capped at max_tokens), or what was relayed if more.
+    'cut_output_tokens_per_second' => 60,
+    // A turn stopped before its message_start is billed its input estimate
+    // with this share read from the cache, unless the account's own recent
+    // turns say otherwise (a conversation is replayed whole each turn, so
+    // most of it is a cache read).
+    'assumed_cache_read_share' => 0.8,
+
+    // Daily allowance per account in US cents, by plan. One user may spend at
+    // most `user_share` of it.
+    'daily_budget_cents' => [
+        'trial' => 50,
+        'pro' => 300,
+        'enterprise' => 600,
+        'self_host' => 0, // 0 = unlimited: the key is the owner's own.
+    ],
+    'user_share' => 0.5,
+
+    // Requests per minute per account.
+    'requests_per_minute' => 20,
+    // Estimated input tokens per minute per account (the whole conversation
+    // is resent each turn, so a tool loop on a long one adds up fast): about
+    // three turns at max_input_tokens. The first turn of a minute always
+    // passes, max_input_tokens bounding it. 0 = no limit.
+    'input_tokens_per_minute' => 500000,
+    // The global hourly / daily spend in US cents after which every new turn
+    // is refused; 0 = no limit. Unset, hosted fails closed on
+    // `hosted_global_cents` ($50 an hour, $500 a day) and a self-hosted
+    // server (its owner's own key) has no limit.
+    'global_hourly_cents' => env('ASSISTANT_GLOBAL_HOURLY_CENTS'),
+    'global_daily_cents' => env('ASSISTANT_GLOBAL_DAILY_CENTS'),
+    'hosted_global_cents' => ['hourly' => 5000, 'daily' => 50000],
+
+    // Turns running at once: across every server (set it to the assistant
+    // queue's worker count — a turn holds its worker for its whole reply),
+    // and per account. A turn is cut off `stream_seconds` after its request.
+    'max_streams' => (int) env('ASSISTANT_MAX_STREAMS', 20),
+    'max_streams_per_account' => 2,
+    'stream_seconds' => 180,
+
+    // A turn runs in a queued job (App\Jobs\Assistant\StreamAssistantTurn)
+    // on this queue (null: the connection's default). Its workers need a
+    // timeout above `stream_seconds` + 30, and the connection's
+    // `retry_after` above that. Each turn holds its worker for its whole
+    // reply: on hosted, give it a queue of its own with `max_streams`
+    // workers. On the `sync` connection the turn runs after the 202 is sent,
+    // in the request's own process, and the client polls it.
+    'queue' => env('ASSISTANT_QUEUE'),
+    // Seconds a turn may wait for a worker; one that waited longer is
+    // refused busy, unbilled. Null: 60 on hosted, 180 self-hosted (a cron
+    // worker may start only once a minute).
+    'queue_wait_seconds' => env('ASSISTANT_QUEUE_WAIT_SECONDS'),
+    // The job delivers the reply as numbered messages on the user's private
+    // channel (`assistant.turn`) and keeps them in the cache this long, for
+    // a client that missed some or has no socket.
+    'turn_cache_seconds' => 900,
+    // The most a turn's messages may take in the cache; past it the turn
+    // ends `failed` (`too_long`).
+    'turn_cache_max_bytes' => 2 * 1024 * 1024,
+    // Events are batched into a message this often...
+    'flush_ms' => 250,
+    // ...and a message's JSON kept under this (socket servers cap a message
+    // at 10 KB). A single event too big for one is sent as an `overflow`
+    // marker the client fetches.
+    'message_max_bytes' => 8192,
+
+    // A conversation larger than this is refused with `too_long` before it
+    // costs anything: estimated at 4 bytes a token for ASCII and a token for
+    // each other character (a CJK character is about one), and a body over
+    // 4 bytes a token is refused before it is even validated.
+    'max_input_tokens' => 150000,
+];

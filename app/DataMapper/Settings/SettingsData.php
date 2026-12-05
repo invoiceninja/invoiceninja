@@ -64,6 +64,8 @@ class SettingsData
 
     public string $default_task_description = '';
 
+    public bool $enable_ai_assistant = false;
+
     public string $payment_terms = ''; //@implemented
 
     public bool $send_reminders = true; //@TODO

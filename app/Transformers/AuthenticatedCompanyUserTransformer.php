@@ -16,6 +16,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Models\CompanyToken;
 use App\Models\CompanyUser;
+use App\Services\Assistant\AssistantGate;
 
 class AuthenticatedCompanyUserTransformer extends CompanyUserTransformer
 {
@@ -30,6 +31,18 @@ class AuthenticatedCompanyUserTransformer extends CompanyUserTransformer
     public function __construct($serializer = null, ?User $user = null, private ?int $active_company_id = null)
     {
         parent::__construct($serializer, $user);
+    }
+
+    /**
+     * Adds whether the AI assistant is available to this user in this
+     * company. Only the signed-in user's own memberships carry it; the
+     * company user listing in /users does not.
+     */
+    public function transform(CompanyUser $company_user)
+    {
+        return array_merge(parent::transform($company_user), [
+            'assistant' => AssistantGate::availability($company_user),
+        ]);
     }
 
     public function includeCompany(CompanyUser $company_user)

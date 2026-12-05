@@ -491,6 +491,8 @@ class CompanySettings extends BaseSettings
 
     public $enable_e_invoice = false;
 
+    public $enable_ai_assistant = false;
+
     public $e_invoice_forward_email = '';
 
     public $e_expense_forward_email = '';
@@ -590,6 +592,7 @@ class CompanySettings extends BaseSettings
         'payment_receipt_design_id'          => 'string',
         'payment_refund_design_id'           => 'string',
         'enable_e_invoice'                   => 'bool',
+        'enable_ai_assistant'                => 'bool',
         'classification'                     => 'string',
         'default_expense_payment_type_id'    => 'string',
         'e_invoice_type'                     => 'string',

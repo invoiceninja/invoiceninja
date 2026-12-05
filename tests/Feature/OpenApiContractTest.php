@@ -275,6 +275,9 @@ class OpenApiContractTest extends TestCase
         'MCP server: JSON-RPC over one endpoint, described by its own tool list' => [
             'mcp',
         ],
+        'in-app AI assistant: a streamed relay to the model, with its consent and write log' => [
+            'assistant/',
+        ],
         'client portal and shop API, authenticated separately' => [
             'shop/', 'contact/',
         ],
