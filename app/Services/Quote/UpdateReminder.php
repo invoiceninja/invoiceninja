@@ -162,7 +162,7 @@ class UpdateReminder extends AbstractService
         // }
 
         if ($date_collection->count() >= 1 && $date_collection->sort()->first()->gte(now())) {
-            $this->quote->next_send_date = $date_collection->sort()->first()->addSeconds($offset);
+            $this->quote->next_send_date = $date_collection->sort()->first();
         } else {
             $this->quote->next_send_date = null;
         }
