@@ -676,7 +676,7 @@ class AssistantControllerTest extends TestCase
         $this->consent();
 
         $this->assertSame([], array_diff(AssistantTools::CREATE_TOOLS, AssistantTools::WRITE_TOOLS));
-        $this->assertContains('clone_invoice', AssistantTools::CREATE_TOOLS);
+        $this->assertSame(['create_invoice', 'clone_invoice', 'create_quote'], AssistantTools::CREATE_TOOLS);
 
         // Logged for the client, or the invoice copied; done as a new id.
         foreach (AssistantTools::CREATE_TOOLS as $tool) {
@@ -783,7 +783,7 @@ class AssistantControllerTest extends TestCase
 
         $this->assertSame(AssistantTools::WRITE_TOOLS, array_values(array_diff($all, $read_only)));
         $this->assertSame(
-            ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent', 'clone_invoice'],
+            ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent', 'clone_invoice', 'create_quote'],
             AssistantTools::WRITE_TOOLS,
         );
     }
@@ -890,6 +890,91 @@ class AssistantControllerTest extends TestCase
 
         $this->assertSame([$this->invoice->hashed_id], array_column($response->json('data'), 'id'));
         $this->assertSame($before, $count());
+    }
+
+    public function testCreatingAQuoteIsAWriteOfItsOwn()
+    {
+        $this->consent();
+        $write = ['tool' => 'create_quote', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
+
+        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(200)
+            ->json('write_id');
+        $this->assertSame(
+            'create_quote',
+            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
+        );
+
+        // Switched off on its own: creating an invoice still runs.
+        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'create_quote'])->assertExitCode(0);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
+            ->assertStatus(403)
+            ->assertJsonPath('error_type', 'write_disabled');
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'create_invoice'] + $write)
+            ->assertStatus(200);
+
+        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'create_quote'])->assertExitCode(0);
+    }
+
+    public function testAQuoteTakesAnInvoicesLinesAndExpiresInsteadOfFallingDue()
+    {
+        $tools = array_column(AssistantTools::definitions(true), null, 'name');
+        $quote = (array) $tools['create_quote']['input_schema']['properties'];
+        $invoice = (array) $tools['create_invoice']['input_schema']['properties'];
+        $lines = fn (array $properties) => array_keys((array) $properties['line_items']['items']['properties']);
+
+        $this->assertSame($lines($invoice), $lines($quote));
+        $this->assertSame(
+            array_values(array_diff(array_keys($invoice), ['due_date'])),
+            array_values(array_diff(array_keys($quote), ['valid_until'])),
+        );
+        $this->assertSame(['client_id', 'line_items'], $tools['create_quote']['input_schema']['required']);
+    }
+
+    public function testQuotesAreReadInAReadsOnlyConversationAndCreatedOnlyWithWrites()
+    {
+        $read_only = array_column(AssistantTools::definitions(false), 'name');
+
+        $this->assertContains('find_quotes', $read_only);
+        $this->assertContains('get_quote', $read_only);
+        $this->assertNotContains('create_quote', $read_only);
+        $this->assertTrue(AssistantTools::isReadTool('find_quotes'));
+        $this->assertFalse(AssistantTools::isReadTool('create_quote'));
+    }
+
+    public function testANewQuoteIsADraftDatedToExpireOnlyOnceItIsSent()
+    {
+        // What the app's create card says of a quote with no valid-until: it
+        // is saved blank, and the valid_until setting dates it when sent.
+        $settings = $this->company->settings;
+        $settings->valid_until = '14';
+        $this->company->settings = $settings;
+        $this->company->save();
+        // Its group's own (blank) setting would win.
+        $this->client->group_settings_id = null;
+        $this->client->save();
+
+        $quote = [
+            'client_id' => $this->client->hashed_id,
+            'date' => now()->toDateString(),
+            'is_amount_discount' => false,
+            'line_items' => [['notes' => 'New logo', 'cost' => 80, 'quantity' => 12, 'type_id' => '1']],
+        ];
+
+        $saved = $this->withHeaders($this->headers())->postJson('/api/v1/quotes', $quote)
+            ->assertStatus(200)
+            ->assertJsonPath('data.status_id', '1')
+            ->assertJsonPath('data.is_amount_discount', false)
+            ->assertJsonPath('data.due_date', '');
+
+        $this->withHeaders($this->headers())->getJson("/api/v1/quotes/{$saved->json('data.id')}/mark_sent")
+            ->assertStatus(200)
+            ->assertJsonPath('data.due_date', now()->addDays(14)->toDateString());
+
+        // One already past is refused (the app turns it back to the model).
+        $this->withHeaders($this->headers())->postJson('/api/v1/quotes', ['due_date' => now()->subDays(3)->toDateString(), 'date' => now()->subDays(9)->toDateString()] + $quote)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['due_date']);
     }
 
     public function testAFallbackAttemptIsPricedAtItsOwnModel()
