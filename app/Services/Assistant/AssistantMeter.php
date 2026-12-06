@@ -39,6 +39,11 @@ use Illuminate\Support\Str;
  * its provisional charge counts both as spent and inside its reservation,
  * which errs towards refusing.
  *
+ * That input is the conversation and the prefix the server sends with it
+ * (the tools and the prompt, far larger than a short conversation). The
+ * prefix is the same for every account, so it is charged as the cache read
+ * it nearly always is; a turn that finishes is billed what it reported.
+ *
  * Until it is settled or refunded the charge is listed on its usage row
  * (`pending_charges`, by the turn's reservation id), and taken off it in the
  * transaction that applies the difference: a job delivered again, with the
@@ -264,29 +269,34 @@ class AssistantMeter
 
     /**
      * The least a turn costs once it is sent: its estimated input, uncached,
-     * at [$model]'s rate. Charged at admission, and all a turn is billed
-     * whose worker was killed (it never settles) or whose relay threw.
+     * at [$model]'s rate, and the prefix read from the cache. Charged at
+     * admission, and all a turn is billed whose worker was killed (it never
+     * settles) or whose relay threw.
      *
      * @param  int $input_tokens
      * @param  string $model
+     * @param  int $prefix_tokens
      * @return int
      */
-    public static function provisionalMicros(int $input_tokens, string $model): int
+    public static function provisionalMicros(int $input_tokens, string $model, int $prefix_tokens = 0): int
     {
-        return (int) ceil($input_tokens * self::rate($model)['input']);
+        $rate = self::rate($model);
+
+        return (int) ceil($input_tokens * $rate['input'] + $prefix_tokens * $rate['cache_read']);
     }
 
     /**
      * The least a turn costs that was stopped before its `message_start`
      * (the client left, a newer stream replaced it, the connection was cut):
-     * its estimated input at a cache-weighted rate.
+     * its estimated input at a cache-weighted rate, and the prefix read from
+     * the cache.
      *
      * The uncached rate would overbill it: a conversation is replayed whole
      * every turn, so most of its input is read from the cache at a twentieth
      * of the price, and billing a stopped turn as uncached could spend a
      * trial account's day on a few cancelled ones. [$cache_read_share] is
-     * the account's recent share of cache reads (cacheReadShare()); null
-     * takes `assumed_cache_read_share`. The rest is priced as uncached input
+     * the account's recent share of cache reads (cacheReadShare()), at most
+     * `assumed_cache_read_share`, which null takes. The rest is priced as uncached input
      * (a cache write costs more, so this errs a little low on the first turn
      * of a conversation, which is short). A worker killed before it settles
      * keeps the uncached provisional charge.
@@ -294,14 +304,15 @@ class AssistantMeter
      * @param  int $input_tokens
      * @param  string $model
      * @param  float|null $cache_read_share
+     * @param  int $prefix_tokens
      * @return int
      */
-    public static function unstartedMicros(int $input_tokens, string $model, ?float $cache_read_share = null): int
+    public static function unstartedMicros(int $input_tokens, string $model, ?float $cache_read_share = null, int $prefix_tokens = 0): int
     {
         $share = min(1.0, max(0.0, $cache_read_share ?? (float) config('assistant.assumed_cache_read_share')));
         $rate = self::rate($model);
 
-        return (int) ceil($input_tokens * ($share * $rate['cache_read'] + (1 - $share) * $rate['input']));
+        return (int) ceil($input_tokens * ($share * $rate['cache_read'] + (1 - $share) * $rate['input']) + $prefix_tokens * $rate['cache_read']);
     }
 
     /**
@@ -311,16 +322,22 @@ class AssistantMeter
      * @param  array<string, mixed>|null $summary
      * @param  string $model
      * @param  int $input_tokens
+     * @param  int $prefix_tokens
      * @return int
      */
-    public function cutOff(?array $summary, string $model, int $input_tokens): int
+    public function cutOff(?array $summary, string $model, int $input_tokens, int $prefix_tokens = 0): int
     {
         $unstarted = $summary !== null
             && ! ($summary['completed'] ?? false)
             && ($summary['ended_by'] ?? null) !== 'upstream_error'
             && ! isset($summary['usage']['input_tokens']);
 
-        return self::cutOffMicros($summary, $model, $input_tokens, $unstarted ? $this->cacheReadShare() : null);
+        // Never above the assumed share: the account's own counts the prefix
+        // too, and a few short turns, nearly all prefix, would otherwise bill
+        // a long conversation as read from the cache.
+        $share = $unstarted ? min($this->cacheReadShare() ?? 1.0, (float) config('assistant.assumed_cache_read_share')) : null;
+
+        return self::cutOffMicros($summary, $model, $input_tokens, $share, $prefix_tokens);
     }
 
     /**
@@ -328,7 +345,8 @@ class AssistantMeter
      *
      * - Finished, or failed in band by the upstream (its own `error` event):
      *   nothing beyond what it reported.
-     * - The relay never returned (it threw): the uncached input estimate.
+     * - The relay never returned (it threw): the uncached input estimate, as
+     *   it was charged at admission (provisionalMicros()).
      * - Stopped before `message_start`: the input estimate at a
      *   cache-weighted rate (unstartedMicros()).
      * - Stopped after it (deadline, client, replaced, upstream_cut): the
@@ -339,19 +357,21 @@ class AssistantMeter
      *   times `cut_output_tokens_per_second`, capped at `max_tokens`. After a
      *   server-side fallback each attempt is billed at its own model:
      *   `usage.iterations` when the stream reported them, else the first at
-     *   `message_start`'s figures and each fallback at the input estimate
-     *   (uncached: it runs on a model whose cache it does not share).
+     *   `message_start`'s figures and each fallback at the input estimate,
+     *   the prefix too (uncached: it runs on a model whose cache it does not
+     *   share).
      *
      * @param  array<string, mixed>|null $summary AssistantRelay::run()'s summary, or null if it never returned.
      * @param  string $model The model the turn was sent to.
      * @param  int $input_tokens The estimate the turn was admitted on.
      * @param  float|null $cache_read_share The account's recent cache-read share, for a turn stopped before `message_start`.
+     * @param  int $prefix_tokens The estimate of the prefix sent with it.
      * @return int
      */
-    public static function cutOffMicros(?array $summary, string $model, int $input_tokens, ?float $cache_read_share = null): int
+    public static function cutOffMicros(?array $summary, string $model, int $input_tokens, ?float $cache_read_share = null, int $prefix_tokens = 0): int
     {
         if ($summary === null) {
-            return self::provisionalMicros($input_tokens, $model);
+            return self::provisionalMicros($input_tokens, $model, $prefix_tokens);
         }
 
         if (($summary['completed'] ?? false) || ($summary['ended_by'] ?? null) === 'upstream_error') {
@@ -362,7 +382,7 @@ class AssistantMeter
         $latest_model = is_string($summary['model'] ?? null) ? $summary['model'] : $model;
 
         if (! isset($usage['input_tokens'])) {
-            return self::unstartedMicros($input_tokens, $latest_model, $cache_read_share);
+            return self::unstartedMicros($input_tokens, $latest_model, $cache_read_share, $prefix_tokens);
         }
 
         $segments = array_values(array_filter(is_array($summary['segments'] ?? null) ? $summary['segments'] : [], 'is_array'));
@@ -388,7 +408,7 @@ class AssistantMeter
         $attempts = [array_merge($usage, ['model' => is_string($first_model) ? $first_model : $model])];
 
         foreach (array_slice($segments, 1) as $segment) {
-            $attempts[] = ['model' => is_string($segment['model'] ?? null) ? $segment['model'] : $model, 'input_tokens' => $input_tokens];
+            $attempts[] = ['model' => is_string($segment['model'] ?? null) ? $segment['model'] : $model, 'input_tokens' => $input_tokens + $prefix_tokens];
         }
 
         if ($segments === []) {

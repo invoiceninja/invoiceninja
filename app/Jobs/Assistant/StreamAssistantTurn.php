@@ -90,6 +90,7 @@ class StreamAssistantTurn implements ShouldQueue
      * @param  array<string, string> $lock_owners The turn's locks: name => owner token (AssistantLocks::owners()).
      * @param  array{reservation_id: ?string, reserve_micros: int, charged_at: ?string} $meter_state AssistantMeter::state().
      * @param  int $input_tokens The estimate the turn was admitted on.
+     * @param  int $prefix_tokens The estimate of the tools and the prompt sent with it.
      * @param  string $model The model the turn is sent to.
      * @param  float $requested_at When the request arrived (microtime): the turn's deadline and time to first byte count from it.
      * @param  array{client_version: string, client_platform: string} $client For the turn log (AssistantTurnLog::client()).
@@ -102,6 +103,7 @@ class StreamAssistantTurn implements ShouldQueue
         public array $lock_owners,
         public array $meter_state,
         public int $input_tokens,
+        public int $prefix_tokens,
         public string $model,
         public float $requested_at,
         public array $client,
@@ -156,6 +158,7 @@ class StreamAssistantTurn implements ShouldQueue
             'lock_owners' => $this->lock_owners,
             'meter_state' => $this->meter_state,
             'input_tokens' => $this->input_tokens,
+            'prefix_tokens' => $this->prefix_tokens,
             'model' => $this->model,
             'requested_at' => $this->requested_at,
             'client' => $this->client,
@@ -279,7 +282,7 @@ class StreamAssistantTurn implements ShouldQueue
                         $summary['usage'] ?? [],
                         $summary['model'] ?? $this->model,
                         $summary['writes_proposed'] ?? 0,
-                        $meter->cutOff($summary, $this->model, $this->input_tokens),
+                        $meter->cutOff($summary, $this->model, $this->input_tokens, $this->prefix_tokens),
                         $summary['reads_proposed'] ?? 0,
                     );
                 } catch (\Throwable $e) {

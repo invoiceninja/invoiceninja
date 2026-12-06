@@ -151,7 +151,11 @@ class AssistantController extends BaseController
 
         $model = (string) config('assistant.model');
         $meter = new AssistantMeter($company_user);
-        $reserve = AssistantMeter::estimateMicros($input_tokens);
+        // The server's own part of the input (upstreamBody()) is billed too.
+        // Only the meter counts it: the limits above are on what is the
+        // client's to shorten.
+        $prefix_tokens = AssistantConversation::estimateTokens(json_encode($tools).AssistantPrompt::text());
+        $reserve = AssistantMeter::estimateMicros($input_tokens + $prefix_tokens);
 
         $locks = AssistantLocks::acquire($company_user, (string) $request->header('X-Assistant-Session', ''));
 
@@ -166,7 +170,7 @@ class AssistantController extends BaseController
         try {
             // Admitted, the turn is billed its input at once: a worker killed
             // mid-stream never runs the `finally` that settles it.
-            [$reason, $reservation] = $meter->admit($reserve, AssistantMeter::provisionalMicros($input_tokens, $model));
+            [$reason, $reservation] = $meter->admit($reserve, AssistantMeter::provisionalMicros($input_tokens, $model, $prefix_tokens));
         } catch (\Throwable $e) {
             // Never sent: admit() took back any charge it made.
             AssistantLocks::release($locks);
@@ -209,6 +213,7 @@ class AssistantController extends BaseController
             AssistantLocks::owners($locks),
             $meter->state(),
             $input_tokens,
+            $prefix_tokens,
             $model,
             $request_started,
             AssistantTurnLog::client($request),
