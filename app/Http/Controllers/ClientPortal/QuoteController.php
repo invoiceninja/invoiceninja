@@ -55,6 +55,7 @@ class QuoteController extends Controller
      */
     public function show(ShowQuoteRequest $request, Quote $quote)
     {
+        if ($request->boolean('revision')) return response()->json(app(QuoteOptions::class)->revision($quote));
         /* If the quote is expired, convert the status here */
 
         /** @var \App\Models\QuoteInvitation|null $invitation */
@@ -251,6 +252,7 @@ class QuoteController extends Controller
         ], 60 * 60 * 24);
 
         return $this->render('components.docuninja', [
+            'quote' => $quote,
             'invitation_id' => $invitation->id,
             'entity_type' => 'quote',
             'entity_number' => $quote->number,

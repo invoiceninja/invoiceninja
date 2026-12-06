@@ -36,7 +36,14 @@ class QuoteRepository extends BaseRepository
         //     });
         // }
 
-        return $this->alternativeSave($data, $quote);
+        // return $this->alternativeSave($data, $quote);
+
+        $quote = $this->alternativeSave($data, $quote);
+        if ($quote?->hasPendingOptionSelection() && ! hash_equals($quote->backup->option_selection['revision'], app(QuoteOptions::class)->revision($quote))) {
+            unset($quote->backup->option_selection['confirmed_at'], $quote->backup->option_selection['selected_options'], $quote->backup->option_selection['key'], $quote->backup->option_selection['revision']);
+            $quote->saveQuietly();
+        }
+        return $quote;
     }
 
     public function getInvitationByKey($key): ?QuoteInvitation
