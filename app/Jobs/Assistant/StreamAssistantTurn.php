@@ -88,7 +88,7 @@ class StreamAssistantTurn implements ShouldQueue
      * @param  int $company_user_id
      * @param  array{account_id: int, company_id: int, user_id: int} $ids The company user's: to refund and end the turn of a user who left the company meanwhile.
      * @param  array<string, string> $lock_owners The turn's locks: name => owner token (AssistantLocks::owners()).
-     * @param  array{reservation_id: ?string, reserve_micros: int, provisional_micros: int, charged_at: ?string} $meter_state AssistantMeter::state().
+     * @param  array{reservation_id: ?string, reserve_micros: int, charged_at: ?string} $meter_state AssistantMeter::state().
      * @param  int $input_tokens The estimate the turn was admitted on.
      * @param  string $model The model the turn is sent to.
      * @param  float $requested_at When the request arrived (microtime): the turn's deadline and time to first byte count from it.

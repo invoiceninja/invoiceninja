@@ -27,7 +27,10 @@ use Illuminate\Support\Str;
  * counting what turns in flight hold: each holds a reservation of its worst
  * case (its input and `max_tokens`, at the most expensive rate a fallback
  * can bill), taken in the same lock as the check, so parallel turns can not
- * all start on the same remainder and at most one turn overshoots.
+ * all start on the same remainder and at most one turn overshoots. A turn
+ * adds its cost to the usage table before it drops its reservation, and the
+ * spend is read again once the next one's is taken, so a turn that ends
+ * meanwhile is always seen: by its reservation or by its cost.
  *
  * An admitted turn is billed its input at once (a provisional charge, the
  * least it can cost) and settled with the difference when it ends, so the
@@ -35,6 +38,12 @@ use Illuminate\Support\Str;
  * which never runs its `finally`, still costs its input. While the turn runs
  * its provisional charge counts both as spent and inside its reservation,
  * which errs towards refusing.
+ *
+ * Until it is settled or refunded the charge is listed on its usage row
+ * (`pending_charges`, by the turn's reservation id), and taken off it in the
+ * transaction that applies the difference: a job delivered again, with the
+ * cache that would have stopped it cleared, finds no charge to settle. One
+ * a killed worker left listed stays billed, and goes with its row.
  *
  * Each reservation lives RESERVATION_SECONDS unless its stream extends it as
  * it beats (extend()), so one a killed worker left behind frees itself
@@ -69,14 +78,20 @@ class AssistantMeter
     /** Days of usage cacheReadShare() reads. */
     private const CACHE_SHARE_DAYS = 7;
 
-    /** The reservation this meter admitted, until it is released. */
+    /** Attempts at a usage transaction the database may deadlock. */
+    private const TRANSACTION_ATTEMPTS = 3;
+
+    /**
+     * The reservation this meter admitted, which its provisional charge is
+     * listed under (`pending_charges`).
+     */
     private ?string $reservation_id = null;
+
+    /** Whether that reservation was released. */
+    private bool $released = false;
 
     /** What that reservation holds, in micro dollars. */
     private int $reserve_micros = 0;
-
-    /** The open provisional charge, in micro dollars. */
-    private int $provisional_micros = 0;
 
     /** When the open provisional charge was recorded, or null if none is. */
     private ?Carbon $charged_at = null;
@@ -90,14 +105,13 @@ class AssistantMeter
      * open provisional charge — for the queued job that runs the turn to
      * take over (restore()).
      *
-     * @return array{reservation_id: ?string, reserve_micros: int, provisional_micros: int, charged_at: ?string}
+     * @return array{reservation_id: ?string, reserve_micros: int, charged_at: ?string}
      */
     public function state(): array
     {
         return [
             'reservation_id' => $this->reservation_id,
             'reserve_micros' => $this->reserve_micros,
-            'provisional_micros' => $this->provisional_micros,
             'charged_at' => $this->charged_at?->toIso8601String(),
         ];
     }
@@ -108,7 +122,7 @@ class AssistantMeter
      * meter that admitted it would.
      *
      * @param  CompanyUser $company_user
-     * @param  array{reservation_id?: ?string, reserve_micros?: int, provisional_micros?: int, charged_at?: ?string} $state
+     * @param  array{reservation_id?: ?string, reserve_micros?: int, charged_at?: ?string} $state
      * @return self
      */
     public static function restore(CompanyUser $company_user, array $state): self
@@ -116,7 +130,6 @@ class AssistantMeter
         $meter = new self($company_user);
         $meter->reservation_id = $state['reservation_id'] ?? null;
         $meter->reserve_micros = (int) ($state['reserve_micros'] ?? 0);
-        $meter->provisional_micros = (int) ($state['provisional_micros'] ?? 0);
         $meter->charged_at = isset($state['charged_at']) ? Carbon::parse($state['charged_at']) : null;
 
         return $meter;
@@ -125,8 +138,9 @@ class AssistantMeter
     /**
      * Admits a turn: checks the allowance and, when the turn may start,
      * reserves [$reserve_micros] for it — both in one lock, so two parallel
-     * turns can not pass on the same remainder — then records the
-     * provisional charge [$provisional_micros], which record() settles.
+     * turns can not pass on the same remainder — then checks what was spent
+     * meanwhile and records the provisional charge [$provisional_micros],
+     * which record() settles. Throwing, it has taken back any charge it made.
      *
      * @param  int $reserve_micros The turn's worst case (estimateMicros()).
      * @param  int $provisional_micros The least it costs (provisionalMicros()).
@@ -141,43 +155,25 @@ class AssistantMeter
         }
 
         $budget = $this->dailyBudgetMicros();
-        $account_id = $this->company_user->account_id;
         $user_id = $this->company_user->user_id;
         $id = Str::random(16);
+        $held = [0, 0];
         $refusal = null;
 
         // Summed before the lock, which holds cache work only: a slow
-        // database must not outlast the lock and lose another's update. A
-        // turn admitted in between is still seen, by its reservation.
-        $user_budget = (int) ($budget * (float) config('assistant.user_share'));
-        $spent = $budget > 0 ? $this->spentToday(['account_id' => $account_id]) : 0;
-        $spent_by_user = $budget > 0 ? $this->spentToday(['account_id' => $account_id, 'user_id' => $user_id]) : 0;
+        // database must not outlast the lock and lose another's update.
+        $spent = $budget > 0 ? $this->spentToday() : [0, 0];
 
-        $this->changeReservations(function (array $reservations) use ($budget, $user_budget, $spent, $spent_by_user, $user_id, $id, $reserve_micros, &$refusal) {
-            if ($budget > 0) {
-                $held = array_sum(array_column($reservations, 0));
-                $held_by_user = array_sum(array_map(
-                    fn (array $r) => ($r[2] ?? null) === $user_id ? $r[0] : 0,
-                    $reservations,
-                ));
+        $this->changeReservations(function (array $reservations) use ($budget, $spent, $user_id, $id, $reserve_micros, &$held, &$refusal) {
+            $held = [
+                array_sum(array_column($reservations, 0)),
+                array_sum(array_map(fn (array $r) => ($r[2] ?? null) === $user_id ? $r[0] : 0, $reservations)),
+            ];
+            $refusal = self::allowanceRefusal($budget, $spent, $held);
 
-                // Spent: the day's allowance is gone.
-                if ($spent >= $budget || $spent_by_user >= $user_budget) {
-                    $refusal = 'budget_exhausted';
-
-                    return $reservations;
-                }
-
-                // Held by a turn still running: wait for it, not for
-                // tomorrow — it usually costs far less than it holds.
-                if ($spent + $held >= $budget || $spent_by_user + $held_by_user >= $user_budget) {
-                    $refusal = 'busy';
-
-                    return $reservations;
-                }
+            if ($refusal === null) {
+                $reservations[$id] = [$reserve_micros, time() + self::admittedSeconds(), $user_id];
             }
-
-            $reservations[$id] = [$reserve_micros, time() + self::admittedSeconds(), $user_id];
 
             return $reservations;
         });
@@ -188,8 +184,21 @@ class AssistantMeter
 
         $this->reservation_id = $id;
         $this->reserve_micros = $reserve_micros;
+        $this->released = false;
 
         try {
+            // Again, now that the reservation is taken: a turn that settled
+            // and released between the sum and the lock was in neither.
+            // Before the charge, so two turns admitted together never refuse
+            // each other for what both are about to be charged.
+            $refusal = $budget > 0 ? self::allowanceRefusal($budget, $this->spentToday(), $held) : null;
+
+            if ($refusal !== null) {
+                $this->release($id);
+
+                return [$refusal, null];
+            }
+
             $this->charge($provisional_micros);
         } catch (\Throwable $e) {
             // The usage row may already hold the charge (the cache failed
@@ -201,6 +210,38 @@ class AssistantMeter
         }
 
         return [null, $id];
+    }
+
+    /**
+     * Why a turn may not start on what is left of the day's allowance
+     * [$budget] (0 is unlimited), or null. [$spent] and [$held] (by turns in
+     * flight) are each the account's and the user's.
+     *
+     * @param  int $budget
+     * @param  array{0: int, 1: int} $spent
+     * @param  array{0: int, 1: int} $held
+     * @return string|null budget_exhausted, busy
+     */
+    private static function allowanceRefusal(int $budget, array $spent, array $held): ?string
+    {
+        if ($budget <= 0) {
+            return null;
+        }
+
+        $user_budget = (int) ($budget * (float) config('assistant.user_share'));
+
+        // Spent: the day's allowance is gone.
+        if ($spent[0] >= $budget || $spent[1] >= $user_budget) {
+            return 'budget_exhausted';
+        }
+
+        // Held by a turn still running: wait for it, not for tomorrow — it
+        // usually costs far less than it holds.
+        if ($spent[0] + $held[0] >= $budget || $spent[1] + $held[1] >= $user_budget) {
+            return 'busy';
+        }
+
+        return null;
     }
 
     /**
@@ -415,8 +456,8 @@ class AssistantMeter
     public function release(string $id): void
     {
         if ($id === $this->reservation_id) {
-            // Released: a late extend() never puts it back.
-            $this->reservation_id = null;
+            // A late extend() never puts it back.
+            $this->released = true;
         }
 
         try {
@@ -440,7 +481,7 @@ class AssistantMeter
     public function extend(string $id): void
     {
         $user_id = $this->company_user->user_id;
-        $own = $id === $this->reservation_id ? $this->reserve_micros : null;
+        $own = $id === $this->reservation_id && ! $this->released ? $this->reserve_micros : null;
 
         try {
             $this->changeReservations(function (array $reservations) use ($id, $own, $user_id) {
@@ -459,7 +500,8 @@ class AssistantMeter
 
     /**
      * Records a finished turn: settles its provisional charge (on the day it
-     * was made) with the difference to what the turn cost.
+     * was made) with the difference to what the turn cost. A turn already
+     * settled or refunded is not recorded again.
      *
      * @param  array<string, mixed> $usage The final `usage` of the turn.
      * @param  string $model The model the turn was sent to.
@@ -476,7 +518,7 @@ class AssistantMeter
         $cost = max(self::costMicros($usage, $model), $minimum_micros);
         $tokens = self::tokens($usage);
 
-        $this->settle($cost, $this->charged_at === null ? 1 : 0, $tokens, $writes_proposed, $reads_proposed);
+        $this->settle($cost, 0, $tokens, $writes_proposed, $reads_proposed);
 
         return $cost;
     }
@@ -487,10 +529,6 @@ class AssistantMeter
      */
     public function refund(): void
     {
-        if ($this->charged_at === null) {
-            return;
-        }
-
         try {
             $this->settle(0, -1, ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0], 0, 0);
         } catch (\Throwable $e) {
@@ -549,71 +587,122 @@ class AssistantMeter
 
     /**
      * Records the provisional charge of a turn just admitted: one request,
-     * its input cost, no tokens yet.
+     * its input cost, no tokens yet. Listed as pending in the same
+     * transaction, for settle() to take off.
      */
     private function charge(int $micros): void
     {
         $now = now();
-        $this->upsertUsage($now, 1, $micros, ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0], 0, 0);
+        // Set first: should the write fail, refund() looks whether it was
+        // made after all.
         $this->charged_at = $now;
-        $this->provisional_micros = $micros;
+
+        DB::transaction(function () use ($micros, $now) {
+            DB::table('assistant_usages')->upsert([[
+                'account_id' => $this->company_user->account_id,
+                'company_id' => $this->company_user->company_id,
+                'user_id' => $this->company_user->user_id,
+                'date' => $now->toDateString(),
+                'requests' => 1,
+                'cost_micros' => $micros,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]], ['account_id', 'date', 'user_id', 'company_id'], [
+                'requests' => DB::raw('requests + 1'),
+                'cost_micros' => DB::raw('cost_micros + '.$micros),
+                'updated_at' => $now,
+            ]);
+
+            $row = $this->lockUsage($now);
+            $pending = self::pendingCharges($row);
+            $pending[(string) $this->reservation_id] = $micros;
+
+            DB::table('assistant_usages')->where('id', $row?->id)->update(['pending_charges' => json_encode($pending)]);
+        }, self::TRANSACTION_ATTEMPTS);
+
         self::bumpSpend($micros, $now, $now);
     }
 
     /**
-     * Adds a turn's figures to its usage row: [$cost] less the open
-     * provisional charge, on the provisional charge's day (or today when
-     * none is open), so the row it was added to is the row it is settled on.
+     * Settles the open provisional charge, once: adds [$cost] less that
+     * charge, and the turn's figures, to the usage row of the day it was
+     * made on, and takes it off the row's pending ones. A charge no longer
+     * there was settled or refunded before (its job was delivered again):
+     * nothing changes.
      *
      * @param  array{input: int, output: int, cache_read: int, cache_write: int} $tokens
      */
     private function settle(int $cost, int $requests, array $tokens, int $writes_proposed, int $reads_proposed): void
     {
-        $at = $this->charged_at ?? now();
-        $delta = $cost - $this->provisional_micros;
+        $charged_at = $this->charged_at;
 
-        $this->upsertUsage($at, $requests, $delta, $tokens, $writes_proposed, $reads_proposed);
+        if ($charged_at === null) {
+            return;
+        }
+
+        $delta = DB::transaction(function () use ($charged_at, $cost, $requests, $tokens, $writes_proposed, $reads_proposed): ?int {
+            $row = $this->lockUsage($charged_at);
+            $pending = self::pendingCharges($row);
+            $id = (string) $this->reservation_id;
+
+            if ($row === null || ! isset($pending[$id])) {
+                return null;
+            }
+
+            $delta = $cost - $pending[$id];
+            unset($pending[$id]);
+
+            // A negative change (a settled or refunded charge) only takes
+            // back its own charge, so the row never goes below zero.
+            DB::table('assistant_usages')->where('id', $row->id)->update([
+                'requests' => DB::raw('requests + '.$requests),
+                'input_tokens' => DB::raw('input_tokens + '.$tokens['input']),
+                'output_tokens' => DB::raw('output_tokens + '.$tokens['output']),
+                'cache_read_tokens' => DB::raw('cache_read_tokens + '.$tokens['cache_read']),
+                'cache_write_tokens' => DB::raw('cache_write_tokens + '.$tokens['cache_write']),
+                'cost_micros' => DB::raw('cost_micros + '.$delta),
+                'pending_charges' => $pending === [] ? null : json_encode($pending),
+                'writes_proposed' => DB::raw('writes_proposed + '.$writes_proposed),
+                'reads_proposed' => DB::raw('reads_proposed + '.$reads_proposed),
+                'updated_at' => now(),
+            ]);
+
+            return $delta;
+        }, self::TRANSACTION_ATTEMPTS);
 
         $this->charged_at = null;
-        $this->provisional_micros = 0;
-        self::bumpSpend($delta, $at, now());
+
+        if ($delta !== null) {
+            self::bumpSpend($delta, $charged_at, now());
+        }
     }
 
     /**
-     * @param  array{input: int, output: int, cache_read: int, cache_write: int} $tokens
+     * This user's usage row for the day of [$at], locked until the
+     * transaction ends; null when there is none.
      */
-    private function upsertUsage(Carbon $at, int $requests, int $cost_micros, array $tokens, int $writes_proposed, int $reads_proposed): void
+    private function lockUsage(Carbon $at): ?\stdClass
     {
-        $now = now();
+        return DB::table('assistant_usages')
+            ->where('account_id', $this->company_user->account_id)
+            ->where('date', $at->toDateString())
+            ->where('user_id', $this->company_user->user_id)
+            ->where('company_id', $this->company_user->company_id)
+            ->lockForUpdate()
+            ->first(['id', 'pending_charges']);
+    }
 
-        // A negative change (a settled or refunded charge) only ever lands
-        // on the row its charge was added to, so it never goes below zero.
-        DB::table('assistant_usages')->upsert([[
-            'account_id' => $this->company_user->account_id,
-            'company_id' => $this->company_user->company_id,
-            'user_id' => $this->company_user->user_id,
-            'date' => $at->toDateString(),
-            'requests' => max(0, $requests),
-            'input_tokens' => $tokens['input'],
-            'output_tokens' => $tokens['output'],
-            'cache_read_tokens' => $tokens['cache_read'],
-            'cache_write_tokens' => $tokens['cache_write'],
-            'cost_micros' => max(0, $cost_micros),
-            'writes_proposed' => $writes_proposed,
-            'reads_proposed' => $reads_proposed,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]], ['account_id', 'company_id', 'user_id', 'date'], [
-            'requests' => DB::raw('requests + '.$requests),
-            'input_tokens' => DB::raw('input_tokens + '.$tokens['input']),
-            'output_tokens' => DB::raw('output_tokens + '.$tokens['output']),
-            'cache_read_tokens' => DB::raw('cache_read_tokens + '.$tokens['cache_read']),
-            'cache_write_tokens' => DB::raw('cache_write_tokens + '.$tokens['cache_write']),
-            'cost_micros' => DB::raw('cost_micros + '.$cost_micros),
-            'writes_proposed' => DB::raw('writes_proposed + '.$writes_proposed),
-            'reads_proposed' => DB::raw('reads_proposed + '.$reads_proposed),
-            'updated_at' => $now,
-        ]);
+    /**
+     * The provisional charges of a usage row not settled yet: reservation id
+     * => micro dollars.
+     *
+     * @return array<array-key, int>
+     */
+    private static function pendingCharges(?\stdClass $row): array
+    {
+        $pending = json_decode((string) ($row->pending_charges ?? ''), true);
+
+        return is_array($pending) ? array_map('intval', $pending) : [];
     }
 
     /**
@@ -695,12 +784,21 @@ class AssistantMeter
         return (int) (config("assistant.daily_budget_cents.{$tier}") ?? config('assistant.daily_budget_cents.trial')) * 10000;
     }
 
-    private function spentToday(array $where): int
+    /**
+     * Today's spend in micro dollars: the account's, and this user's of it.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function spentToday(): array
     {
-        return (int) DB::table('assistant_usages')
-            ->where($where)
-            ->where('date', now()->toDateString())
-            ->sum('cost_micros');
+        $spent = DB::table('assistant_usages')
+            ->where('account_id', $this->company_user->account_id)
+            ->where('date', now()->toDateString());
+
+        return [
+            (int) $spent->sum('cost_micros'),
+            (int) $spent->where('user_id', $this->company_user->user_id)->sum('cost_micros'),
+        ];
     }
 
     private function globalSpendExceeded(): bool

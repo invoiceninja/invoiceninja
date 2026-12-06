@@ -25,6 +25,12 @@ class AssistantTools
     public const WRITE_TOOLS = ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent', 'clone_invoice'];
 
     /**
+     * The write tools that make a new record: their outcome names the record
+     * made, which is not among the ids the write was logged for.
+     */
+    public const CREATE_TOOLS = ['create_invoice', 'clone_invoice'];
+
+    /**
      * The tool definitions sent to the model, in a fixed order so their hash
      * is stable: the curated set, less any tool newer than the client.
      *

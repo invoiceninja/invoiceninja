@@ -169,7 +169,6 @@ class AssistantController extends BaseController
             [$reason, $reservation] = $meter->admit($reserve, AssistantMeter::provisionalMicros($input_tokens, $model));
         } catch (\Throwable $e) {
             // Never sent: admit() took back any charge it made.
-            $meter->refund();
             AssistantLocks::release($locks);
 
             return $refused($this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10));
@@ -439,7 +438,7 @@ class AssistantController extends BaseController
         // A bulk change can only have changed the records it was logged for
         // (a create reports the record it made, and a bulk change also the
         // ones it skipped before it ran).
-        if ($write->tool !== 'create_invoice' && array_diff($executed, (array) $write->ids) !== []) {
+        if (! in_array($write->tool, AssistantTools::CREATE_TOOLS, true) && array_diff($executed, (array) $write->ids) !== []) {
             return $this->invalid('executed_ids', 'Those records are not part of this write.');
         }
 

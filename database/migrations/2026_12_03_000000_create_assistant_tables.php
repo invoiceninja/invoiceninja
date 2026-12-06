@@ -37,8 +37,8 @@ return new class extends Migration
                 $table->unsignedInteger('writes_proposed')->default(0);
                 $table->timestamps();
 
-                $table->unique(['account_id', 'company_id', 'user_id', 'date']);
-                $table->index(['account_id', 'date']);
+                // Also serves the account's and the user's totals for a day.
+                $table->unique(['account_id', 'date', 'user_id', 'company_id']);
                 $table->foreign('account_id')->references('id')->on('accounts')->onDelete('cascade')->onUpdate('cascade');
                 $table->foreign('company_id')->references('id')->on('companies')->onDelete('cascade')->onUpdate('cascade');
                 $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade')->onUpdate('cascade');

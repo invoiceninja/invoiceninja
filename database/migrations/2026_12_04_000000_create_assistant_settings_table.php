@@ -12,7 +12,8 @@ return new class extends Migration
      * The AI assistant's runtime switches (kill switches, the beta allowlist,
      * blocked versions), which must survive a deploy's cache:clear; they live
      * on the first database (AssistantGate::settingsConnection). And the
-     * indexes the daily prune reads by.
+     * indexes the daily prune reads by (the usage's is also the global daily
+     * total's).
      */
     public function up(): void
     {
@@ -20,7 +21,7 @@ return new class extends Migration
             Schema::create('assistant_settings', function (Blueprint $table) {
                 $table->id();
                 $table->string('name')->unique();
-                $table->longText('value')->nullable();
+                $table->json('value')->nullable();
                 $table->timestamps();
             });
         }

@@ -981,4 +981,72 @@ class AssistantTurnTest extends TestCase
         $this->assertSame(0, (int) $this->usage()->requests);
         $this->assertNoContent($logs);
     }
+
+    /**
+     * Another turn of the user's, charged 100000 micro dollars and running;
+     * then the cache is cleared, with every claim and reservation in it.
+     *
+     * @return array<string, mixed> The day's usage row.
+     */
+    private function anotherTurnThenAClearedCache(): array
+    {
+        $this->assertNull((new AssistantMeter($this->companyUser()))->admit(AssistantMeter::estimateMicros(1000), 100000)[0]);
+
+        // An empty store in place of the tests' shared one.
+        Cache::setDefaultDriver('array');
+        Cache::flush();
+
+        return (array) $this->usage();
+    }
+
+    public function testARefundDeliveredAgainAfterTheCacheIsClearedLeavesAnotherTurnsUsage()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([529, '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}']);
+        $this->send()->assertStatus(202);
+        $job = $this->queued();
+        $job->handle();
+        $this->assertSame(0, (int) $this->usage()->cost_micros);
+
+        $usage = $this->anotherTurnThenAClearedCache();
+        $this->assertSame(100000, (int) $usage['cost_micros']);
+        $this->assertSame(1, (int) $usage['requests']);
+
+        // Nothing in the cache says it ran: its turn is lost, and refunded.
+        $job->handle();
+        $this->assertSame($usage, (array) $this->usage());
+
+        // Nor does the sweep's.
+        Cache::flush();
+        $this->assertTrue($job->abandon());
+        $this->assertSame($usage, (array) $this->usage());
+
+        // The spend counters were not moved either.
+        $this->assertNull(Cache::get('assistant:spend:h:'.now()->format('YmdH')));
+        $this->assertNull(Cache::get('assistant:spend:d:'.now()->format('Ymd')));
+    }
+
+    public function testASettledTurnDeliveredAgainAfterTheCacheIsClearedLeavesAnotherTurnsUsage()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([200, self::START.self::END]);
+        $this->send()->assertStatus(202);
+        $job = $this->queued();
+        $job->handle();
+        $this->assertSame(8800, (int) $this->usage()->cost_micros);
+
+        $usage = $this->anotherTurnThenAClearedCache();
+        $this->assertSame(108800, (int) $usage['cost_micros']);
+        $this->assertSame(2, (int) $usage['requests']);
+
+        // Neither refunded...
+        $job->handle();
+        $this->assertSame($usage, (array) $this->usage());
+
+        // ...nor settled again.
+        AssistantMeter::restore($this->companyUser(), $job->meter_state)
+            ->record(['input_tokens' => 1000, 'output_tokens' => 200], 'claude-opus-5-5', 3);
+        $this->assertSame($usage, (array) $this->usage());
+        $this->assertNull(Cache::get('assistant:spend:h:'.now()->format('YmdH')));
+    }
 }

@@ -675,17 +675,25 @@ class AssistantControllerTest extends TestCase
     {
         $this->consent();
 
-        $create = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', [
-            'tool' => 'create_invoice',
-            'ids' => ['Client1234'],
-            'tool_use_id' => 'tu_1',
-            'args_hash' => 'h',
-        ])->assertStatus(200)->json('write_id');
+        $this->assertSame([], array_diff(AssistantTools::CREATE_TOOLS, AssistantTools::WRITE_TOOLS));
+        $this->assertContains('clone_invoice', AssistantTools::CREATE_TOOLS);
 
-        $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$create}", [
-            'outcome' => 'done',
-            'executed_ids' => ['NewInvoice'],
-        ])->assertStatus(200);
+        // Logged for the client, or the invoice copied; done as a new id.
+        foreach (AssistantTools::CREATE_TOOLS as $tool) {
+            $create = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', [
+                'tool' => $tool,
+                'ids' => ['Source1234'],
+                'tool_use_id' => 'tu_1',
+                'args_hash' => 'h',
+            ])->assertStatus(200)->json('write_id');
+
+            $this->withHeaders($this->headers())->putJson("/api/v1/assistant/writes/{$create}", [
+                'outcome' => 'done',
+                'executed_ids' => ['NewInvoice'],
+            ])->assertStatus(200)->assertJsonPath('status', 'done');
+
+            $this->assertSame(['NewInvoice'], AssistantWrite::query()->find($this->decodePrimaryKey($create))->executed_ids);
+        }
 
         $bulk = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', [
             'tool' => 'mark_invoices_paid',
@@ -1165,10 +1173,10 @@ class AssistantControllerTest extends TestCase
         $this->fakeUpstream([200, self::STREAM]);
 
         // The same install's earlier stream is live (it beats), and its lock
-        // frees within a second, as a stream that was asked to stop does.
+        // frees within seconds, as a stream that was asked to stop does.
         $key = $this->userStreamKey();
         $old = (string) \Illuminate\Support\Str::uuid();
-        $this->assertTrue(Cache::lock($key, 1)->get());
+        $this->assertTrue(Cache::lock($key, 4)->get());
         Cache::put("{$key}:session", 'install-a', 60);
         Cache::put("{$key}:beat", time(), 30);
         Cache::put("{$key}:turn", $old, 60);
@@ -1322,6 +1330,99 @@ class AssistantControllerTest extends TestCase
         $this->assertSame($cost, (int) $usage()->cost_micros);
         $this->assertSame(100, (int) $usage()->input_tokens);
         $this->assertSame([], Cache::get('assistant:reserved:'.$this->account->key));
+    }
+
+    public function testAChargeIsSettledOnceOnTheDayItWasMade()
+    {
+        config(['assistant.daily_budget_cents.pro' => 1000]);
+        $this->travelTo(now()->startOfDay()->addHours(23));
+        $charged_on = now()->toDateString();
+        $rows = fn () => DB::table('assistant_usages')->where('user_id', $this->user->id)->get();
+
+        $meter = new AssistantMeter($this->companyUser());
+        [$reason, $reservation] = $meter->admit(AssistantMeter::estimateMicros(1000), 4000);
+        $this->assertNull($reason);
+        $this->assertSame([$reservation => 4000], json_decode($rows()->sole()->pending_charges, true));
+        $state = $meter->state();
+
+        // Past midnight, the job that took the turn over, twice.
+        $this->travel(2)->hours();
+
+        foreach ([1, 2] as $delivery) {
+            $job = AssistantMeter::restore($this->companyUser(), $state);
+            $job->record(['input_tokens' => 2000], 'claude-opus-5-5', 1);
+            $job->release($reservation);
+
+            // sole(): no row of the new day's.
+            $row = $rows()->sole();
+            $this->assertSame($charged_on, substr($row->date, 0, 10));
+            $this->assertSame(8000, (int) $row->cost_micros);
+            $this->assertSame(1, (int) $row->requests);
+            $this->assertSame(2000, (int) $row->input_tokens);
+            $this->assertSame(1, (int) $row->writes_proposed);
+            $this->assertNull($row->pending_charges);
+        }
+    }
+
+    /**
+     * Admits a turn while another of the same user's costs [$input_tokens]
+     * and ends between the allowance being summed and the reservation.
+     *
+     * @return array{0: ?string, 1: ?string} What admit() answered.
+     */
+    private function admitAsAnotherTurnEnds(int $input_tokens): array
+    {
+        $other = new AssistantMeter($this->companyUser());
+        [$reason, $reservation] = $other->admit(1000, 400);
+        $this->assertNull($reason);
+        $ended = false;
+
+        // The user's sum is the last one read before the lock.
+        DB::listen(function ($query) use ($other, $reservation, $input_tokens, &$ended) {
+            if (! $ended && str_contains($query->sql, 'sum(') && str_contains($query->sql, 'user_id')) {
+                $ended = true;
+                $other->record(['input_tokens' => $input_tokens], 'claude-opus-5-5', 0);
+                $other->release($reservation);
+            }
+        });
+
+        $answer = (new AssistantMeter($this->companyUser()))->admit(1000, 400);
+        $this->assertTrue($ended);
+
+        return $answer;
+    }
+
+    public function testATurnThatEndsWhileAnotherIsAdmittedIsCounted()
+    {
+        $key = 'assistant:reserved:'.$this->account->key;
+        $usage = fn () => DB::table('assistant_usages')->where('account_id', $this->account->id);
+
+        // It spent the account's allowance (10 cents).
+        config(['assistant.daily_budget_cents.pro' => 10, 'assistant.user_share' => 1]);
+        $this->assertSame(['budget_exhausted', null], $this->admitAsAnotherTurnEnds(25000));
+        // Its own reservation is dropped, and nothing charged.
+        $this->assertSame([], Cache::get($key));
+        $this->assertSame(1, (int) $usage()->sum('requests'));
+        $this->assertSame(100000, (int) $usage()->sum('cost_micros'));
+
+        // It spent the user's share of it.
+        $usage()->delete();
+        config(['assistant.user_share' => 0.5]);
+        $this->assertSame(['budget_exhausted', null], $this->admitAsAnotherTurnEnds(12500));
+        $this->assertSame([], Cache::get($key));
+
+        // What it spent and a third turn holds add up to the allowance.
+        $usage()->delete();
+        config(['assistant.user_share' => 1]);
+        Cache::put($key, ['third' => [60000, time() + 120, 0]], 120);
+        $this->assertSame(['busy', null], $this->admitAsAnotherTurnEnds(12500));
+        $this->assertSame(['third'], array_keys(Cache::get($key)));
+
+        // It left enough.
+        Cache::forget($key);
+        $usage()->delete();
+        $this->assertNull($this->admitAsAnotherTurnEnds(1000)[0]);
+        $this->assertSame(4400, (int) $usage()->sum('cost_micros'));
     }
 
     public function testATurnTheUpstreamNeverServedIsNotBilled()
