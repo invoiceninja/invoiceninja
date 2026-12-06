@@ -30160,6 +30160,10 @@ components:
           description: "Determines if e-invoicing is enabled"
           type: boolean
           example: false
+        enable_ai_assistant:
+          description: "Determines if the people in this company can use the in-app AI assistant"
+          type: boolean
+          example: false
         default_expense_payment_type_id:
           description: "The default payment type for expenses"
           type: string
@@ -31277,6 +31281,10 @@ components:
           example: false
         enable_e_invoice:
           description: 'Determines if e-invoicing is enabled'
+          type: boolean
+          example: false
+        enable_ai_assistant:
+          description: 'Determines if the people in this company can use the in-app AI assistant'
           type: boolean
           example: false
         default_expense_payment_type_id:
@@ -34403,6 +34411,10 @@ components:
           readOnly: true
         flutter_settings:
           description: 'Dedicated settings object for the flutter applications, updated with PUT /api/v1/company_users/{user}/flutter_settings'
+          type: object
+          readOnly: true
+        assistant:
+          description: 'Whether the in-app AI assistant is available to the user in this company: available, the first reason it is not (reason), the consent text version required (consent_version), the version the user agreed to (consented_version), the tool set offered (tools_hash) and its reads-only subset (tools_hash_read). Returned on login and refresh only'
           type: object
           readOnly: true
         is_owner:
