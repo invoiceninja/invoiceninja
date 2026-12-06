@@ -138,6 +138,27 @@ class TaskApiTest extends TestCase
 
     }
 
+    public function testTaskCustomTextValuesPreserveZero(): void
+    {
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/tasks', [
+            'description' => 'Task custom zero regression',
+            'time_log' => [],
+            'custom_value1' => '0',
+            'custom_value2' => '0',
+            'custom_value3' => '0',
+            'custom_value4' => '0',
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('data.custom_value1', '0')
+            ->assertJsonPath('data.custom_value2', '0')
+            ->assertJsonPath('data.custom_value3', '0')
+            ->assertJsonPath('data.custom_value4', '0');
+    }
+
     public function testTimeLogValidationWith5ElementsPostTimeLogBooleanPasses()
     {
 
