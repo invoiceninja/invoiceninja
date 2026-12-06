@@ -13,7 +13,6 @@
 namespace Tests\Feature\Assistant;
 
 use App\Models\AssistantWrite;
-use App\Models\CompanyUser;
 use App\Services\Assistant\AnthropicClient;
 use App\Services\Assistant\AssistantConversation;
 use App\Services\Assistant\AssistantGate;
@@ -28,7 +27,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
-use Tests\MockAccountData;
 use Tests\TestCase;
 
 /**
@@ -36,8 +34,8 @@ use Tests\TestCase;
  */
 class AssistantControllerTest extends TestCase
 {
+    use AssistantTestData;
     use MakesHash;
-    use MockAccountData;
     use DatabaseTransactions;
 
     private FakeAnthropicClient $upstream;
@@ -51,55 +49,14 @@ class AssistantControllerTest extends TestCase
     {
         parent::setUp();
 
-        $this->makeTestData();
-
-        DB::table('assistant_settings')->delete();
-        Cache::forget('assistant:switches');
-
-        // Hosted, past the beta, on a verified Pro account.
-        config([
-            'ninja.environment' => 'hosted',
-            'mcp.enabled' => true,
-            'assistant.api_key' => 'test-key',
-            'assistant.offer_writes' => true,
-        ]);
-        AssistantGate::saveSwitches(['beta' => false]);
-
-        $this->account->account_sms_verified = true;
-        $this->account->is_flagged = false;
-        $this->account->save();
-
-        $settings = $this->company->settings;
-        $settings->enable_ai_assistant = true;
-        $this->company->settings = $settings;
-        $this->company->save();
+        $this->setUpAssistant();
     }
 
     protected function tearDown(): void
     {
-        DB::table('assistant_settings')->delete();
-        Cache::forget('assistant:switches');
-        RateLimiter::clear('assistant:'.$this->account->key);
-        RateLimiter::clear('assistant:tokens:'.$this->account->key);
-        RateLimiter::clear("assistant:consent:{$this->account->key}:{$this->user->id}");
-        Cache::forget('assistant:reserved:'.$this->account->key);
+        $this->tearDownAssistant();
 
         parent::tearDown();
-    }
-
-    private function companyUser(): CompanyUser
-    {
-        return CompanyUser::query()
-            ->where('user_id', $this->user->id)
-            ->where('company_id', $this->company->id)
-            ->first();
-    }
-
-    private function consent(): void
-    {
-        $company_user = $this->companyUser();
-        $company_user->assistant_consent = (object) ['version' => config('assistant.consent_version')];
-        $company_user->save();
     }
 
     /**
@@ -109,14 +66,6 @@ class AssistantControllerTest extends TestCase
     {
         $this->upstream = new FakeAnthropicClient($responses);
         $this->app->instance(AnthropicClient::class, $this->upstream);
-    }
-
-    private function headers(array $extra = []): array
-    {
-        return array_merge([
-            'X-API-SECRET' => config('ninja.api_secret'),
-            'X-API-TOKEN' => $this->token,
-        ], $extra);
     }
 
     /**
@@ -250,15 +199,17 @@ class AssistantControllerTest extends TestCase
 
     public function testConsentAcceptsOnlyTheCurrentVersion()
     {
-        config(['assistant.consent_version' => 2]);
+        $current = (int) config('assistant.consent_version');
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => 1])
+        // An app released before the current text.
+        $this->assertGreaterThan(1, $current);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/consent', ['version' => $current - 1])
             ->assertStatus(426)
             ->assertJsonPath('error_type', 'client_too_old');
 
-        $this->withHeaders($this->headers(['X-CLIENT-PLATFORM' => 'macos']))->postJson('/api/v1/assistant/consent', ['version' => 2])
+        $this->withHeaders($this->headers(['X-CLIENT-PLATFORM' => 'macos']))->postJson('/api/v1/assistant/consent', ['version' => $current])
             ->assertStatus(200)
-            ->assertJsonPath('assistant.consented_version', 2);
+            ->assertJsonPath('assistant.consented_version', $current);
 
         $this->assertSame('macos', $this->companyUser()->assistant_consent->platform);
 
@@ -365,6 +316,15 @@ class AssistantControllerTest extends TestCase
             'claude-opus-5-5',
             99999,
         ));
+
+        // The tools and the prompt (15000 tokens) are a cache read ($0.20)
+        // while the turn's own usage is not known, and in it once it is.
+        $cut = fn (?array $summary) => AssistantMeter::cutOffMicros($summary, 'claude-opus-5-5', 500, 0.5, 15000);
+        $this->assertSame(500 * 4 + 3000, $cut(null));
+        $this->assertSame(250 * 4 + 50 + 3000, $cut(['completed' => false, 'ended_by' => 'client', 'usage' => []]));
+        $this->assertSame(4000 + 800 + 2000, $cut(['completed' => false, 'ended_by' => 'client', 'usage' => $start, 'relayed_chars' => 300]));
+        $this->assertSame(0, $cut(['completed' => true, 'usage' => $start]));
+        $this->assertSame(0, $cut(['completed' => false, 'ended_by' => 'upstream_error', 'usage' => $start]));
     }
 
     public function testTheWorstCaseIsPricedAtThePriciestInputRate()
@@ -676,7 +636,19 @@ class AssistantControllerTest extends TestCase
         $this->consent();
 
         $this->assertSame([], array_diff(AssistantTools::CREATE_TOOLS, AssistantTools::WRITE_TOOLS));
-        $this->assertSame(['create_invoice', 'clone_invoice', 'create_quote'], AssistantTools::CREATE_TOOLS);
+        $this->assertSame([
+            'create_invoice',
+            'clone_invoice',
+            'create_quote',
+            'enter_payment',
+            'create_client',
+            'create_product',
+            'create_vendor',
+            'create_expense',
+            'create_task',
+            'create_project',
+            'invoice_project',
+        ], AssistantTools::CREATE_TOOLS);
 
         // Logged for the client, or the invoice copied; done as a new id.
         foreach (AssistantTools::CREATE_TOOLS as $tool) {
@@ -752,28 +724,38 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(0, AssistantWrite::query()->where('user_id', $this->user->id)->count());
     }
 
-    public function testAReminderIsAWriteOfItsOwn()
+    public function testEveryChangeIsAWriteOfItsOwn()
     {
         $this->consent();
-        $write = ['tool' => 'send_invoice_reminders', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
+        $store = fn (string $tool, array $ids) => $this->withHeaders($this->headers())
+            ->postJson('/api/v1/assistant/writes', ['tool' => $tool, 'ids' => $ids, 'tool_use_id' => 't', 'args_hash' => 'h']);
 
-        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(200)
-            ->json('write_id');
-        $this->assertSame(
-            'send_invoice_reminders',
-            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
-        );
+        foreach (AssistantTools::WRITE_TOOLS as $tool) {
+            $this->assertFalse(AssistantTools::isReadTool($tool), $tool);
 
-        // Switched off on its own: emailing invoices still runs.
-        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'send_invoice_reminders'])->assertExitCode(0);
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(403)
-            ->assertJsonPath('error_type', 'write_disabled');
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'email_invoices'] + $write)
-            ->assertStatus(200);
+            // Logged for its records (an archive's with their type, as two
+            // types' ids can be equal); a create for none, or what it is for.
+            $creates = in_array($tool, AssistantTools::CREATE_TOOLS, true);
+            $ids = $creates ? [] : ['client:Abc', 'client:Def'];
+            $write_id = $store($tool, $ids)->assertStatus(200)->json('write_id');
+            $this->assertSame($tool, AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool);
 
-        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'send_invoice_reminders'])->assertExitCode(0);
+            // Done for some of those: any other record (a converted quote's
+            // new invoice) is not one it was for, unless it made it.
+            $done = fn (string $id) => $this->withHeaders($this->headers())
+                ->putJson("/api/v1/assistant/writes/{$write_id}", ['outcome' => 'done', 'executed_ids' => [$id]]);
+            $done('Abc')->assertStatus($creates ? 200 : 422);
+
+            if (! $creates) {
+                $done('client:Abc')->assertStatus(200);
+            }
+
+            // Switched off on its own: the others still run.
+            $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => $tool])->assertExitCode(0);
+            $store($tool, $ids)->assertStatus(403)->assertJsonPath('error_type', 'write_disabled');
+            $store($tool === 'email_invoices' ? 'create_invoice' : 'email_invoices', ['Abc'])->assertStatus(200);
+            $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => $tool])->assertExitCode(0);
+        }
     }
 
     public function testTheWriteToolsAreExactlyThoseOfferedOnlyWithWrites()
@@ -782,10 +764,31 @@ class AssistantControllerTest extends TestCase
         $read_only = array_column(AssistantTools::definitions(false), 'name');
 
         $this->assertSame(AssistantTools::WRITE_TOOLS, array_values(array_diff($all, $read_only)));
-        $this->assertSame(
-            ['create_invoice', 'mark_invoices_paid', 'email_invoices', 'send_invoice_reminders', 'mark_invoices_sent', 'clone_invoice', 'create_quote'],
-            AssistantTools::WRITE_TOOLS,
-        );
+        $this->assertSame([
+            'create_invoice',
+            'mark_invoices_paid',
+            'email_invoices',
+            'send_invoice_reminders',
+            'mark_invoices_sent',
+            'clone_invoice',
+            'create_quote',
+            'email_quotes',
+            'mark_quotes_sent',
+            'convert_quotes',
+            'enter_payment',
+            'email_payment_receipts',
+            'create_client',
+            'create_product',
+            'create_vendor',
+            'create_expense',
+            'create_task',
+            'start_tasks',
+            'stop_tasks',
+            'create_project',
+            'invoice_project',
+            'archive_records',
+            'restore_records',
+        ], AssistantTools::WRITE_TOOLS);
     }
 
     public function testAReminderNamesItsLevelOnlyWhenTheUserDid()
@@ -799,30 +802,6 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(['invoice_ids'], $schema['required']);
     }
 
-    public function testMarkingSentIsAWriteOfItsOwn()
-    {
-        $this->consent();
-        $write = ['tool' => 'mark_invoices_sent', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
-
-        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(200)
-            ->json('write_id');
-        $this->assertSame(
-            'mark_invoices_sent',
-            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
-        );
-
-        // Switched off on its own: emailing invoices still runs.
-        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'mark_invoices_sent'])->assertExitCode(0);
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(403)
-            ->assertJsonPath('error_type', 'write_disabled');
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'email_invoices'] + $write)
-            ->assertStatus(200);
-
-        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'mark_invoices_sent'])->assertExitCode(0);
-    }
-
     public function testMarkingSentTakesOnlyInvoiceIds()
     {
         $tools = array_column(AssistantTools::definitions(true), null, 'name');
@@ -834,30 +813,6 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(['invoice_ids'], $schema['required']);
         $this->assertFalse($schema['additionalProperties']);
         $this->assertArrayNotHasKey('mark_invoices_sent', array_column(AssistantTools::definitions(false), null, 'name'));
-    }
-
-    public function testCloningIsAWriteOfItsOwn()
-    {
-        $this->consent();
-        $write = ['tool' => 'clone_invoice', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
-
-        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(200)
-            ->json('write_id');
-        $this->assertSame(
-            'clone_invoice',
-            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
-        );
-
-        // Switched off on its own: creating an invoice still runs.
-        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'clone_invoice'])->assertExitCode(0);
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(403)
-            ->assertJsonPath('error_type', 'write_disabled');
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'create_invoice'] + $write)
-            ->assertStatus(200);
-
-        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'clone_invoice'])->assertExitCode(0);
     }
 
     public function testCloningTakesOneInvoiceId()
@@ -890,30 +845,6 @@ class AssistantControllerTest extends TestCase
 
         $this->assertSame([$this->invoice->hashed_id], array_column($response->json('data'), 'id'));
         $this->assertSame($before, $count());
-    }
-
-    public function testCreatingAQuoteIsAWriteOfItsOwn()
-    {
-        $this->consent();
-        $write = ['tool' => 'create_quote', 'ids' => ['Wpmbk5ezJn'], 'tool_use_id' => 't', 'args_hash' => 'h'];
-
-        $write_id = $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(200)
-            ->json('write_id');
-        $this->assertSame(
-            'create_quote',
-            AssistantWrite::query()->find($this->decodePrimaryKey($write_id))->tool,
-        );
-
-        // Switched off on its own: creating an invoice still runs.
-        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'create_quote'])->assertExitCode(0);
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', $write)
-            ->assertStatus(403)
-            ->assertJsonPath('error_type', 'write_disabled');
-        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/writes', ['tool' => 'create_invoice'] + $write)
-            ->assertStatus(200);
-
-        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'create_quote'])->assertExitCode(0);
     }
 
     public function testAQuoteTakesAnInvoicesLinesAndExpiresInsteadOfFallingDue()
@@ -1766,6 +1697,12 @@ class AssistantControllerTest extends TestCase
             AssistantMeter::cutOffMicros($summary, 'claude-opus-5-5', 500),
         );
 
+        // The fallback reads the tools and the prompt uncached too.
+        $this->assertSame(
+            (4000 + 800 + 600 * 20) + (15500 * 5 + 600 * 25),
+            AssistantMeter::cutOffMicros($summary, 'claude-opus-5-5', 500, null, 15000),
+        );
+
         // With the attempts reported, those, and the last one at least what
         // it ran.
         $summary['usage'] = $start + ['iterations' => [
@@ -1811,6 +1748,12 @@ class AssistantControllerTest extends TestCase
 
         $this->assertEqualsWithDelta(0.7, $meter->cacheReadShare(), 0.0001);
         $this->assertSame(AssistantMeter::unstartedMicros(1000, 'claude-opus-5-5', $meter->cacheReadShare()), $meter->cutOff($unstarted, 'claude-opus-5-5', 1000));
+
+        // Only to bill it more: short turns are nearly all tools and prompt,
+        // read from the cache, and say nothing of a long conversation's.
+        DB::table('assistant_usages')->where('account_id', $this->account->id)->update(['input_tokens' => 200, 'cache_read_tokens' => 29880, 'cache_write_tokens' => 0]);
+        $this->assertGreaterThan(0.99, $meter->cacheReadShare());
+        $this->assertSame(AssistantMeter::unstartedMicros(150000, 'claude-opus-5-5'), $meter->cutOff($unstarted, 'claude-opus-5-5', 150000));
     }
 
     public function testARefusedTurnDoesNotSpendTheMinutesBudgets()
@@ -1926,5 +1869,36 @@ class AssistantControllerTest extends TestCase
             array_map(fn (array $line) => [$line['status'], $line['error_type']], $lines->getArrayCopy()),
         );
         $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testRefreshNamesTheToolsTheAppIsOffered()
+    {
+        config(['assistant.tools.open_screen.min_client_version' => '5.3.0']);
+        $tools = fn (string $version) => $this->withHeaders($this->headers(['X-CLIENT-VERSION' => $version]))
+            ->postJson('/api/v1/refresh')
+            ->assertStatus(200)
+            ->json('data.0.assistant.tools');
+
+        // Its own version's, the set tools_hash is of.
+        $this->assertSame(array_column(AssistantTools::definitions(true, '5.2.0'), 'name'), $tools('5.2.0'));
+        $this->assertNotContains('open_screen', $tools('5.2.0'));
+        $this->assertContains('open_screen', $tools('5.3.0'));
+        $this->assertContains('create_invoice', $tools('5.3.0'));
+
+        // Not a change switched off on its own, which would be refused: the
+        // model is sent the same set, so its hash stays.
+        $offered = $tools('5.3.0');
+        $hash = AssistantTools::hash(true, '5.3.0');
+        $this->artisan('ninja:assistant', ['action' => 'off', '--tool' => 'email_invoices'])->assertExitCode(0);
+        $this->assertSame(array_values(array_diff($offered, ['email_invoices'])), $tools('5.3.0'));
+        $this->assertContains('email_invoices', $offered);
+        $this->postJson('/api/v1/refresh')->assertJsonPath('data.0.assistant.tools_hash', $hash);
+        $this->assertSame($offered, AssistantTools::namesFor($hash, '5.3.0'));
+        $this->artisan('ninja:assistant', ['action' => 'on', '--tool' => 'email_invoices'])->assertExitCode(0);
+        $this->assertSame($offered, $tools('5.3.0'));
+
+        // No changes where none are offered.
+        config(['assistant.offer_writes' => false]);
+        $this->assertSame(array_column(AssistantTools::definitions(false, '5.3.0'), 'name'), $tools('5.3.0'));
     }
 }

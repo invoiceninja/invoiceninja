@@ -42,8 +42,10 @@ return [
     'tools' => [],
 
     // The consent text the clients show. Raise it with a client release that
-    // carries the new text: a user agrees again before the next message.
-    'consent_version' => 1,
+    // carries the new text: a user agrees again before the next message, and
+    // an app that only has an older text is told to update (1: the builds
+    // released before all of these tools).
+    'consent_version' => 2,
 
     // US dollars per million tokens, per model. A fallback attempt is billed
     // at the rate of the model that ran it.
@@ -79,7 +81,9 @@ return [
     // Estimated input tokens per minute per account (the whole conversation
     // is resent each turn, so a tool loop on a long one adds up fast): about
     // three turns at max_input_tokens. The first turn of a minute always
-    // passes, max_input_tokens bounding it. 0 = no limit.
+    // passes, max_input_tokens bounding it. 0 = no limit. The tools and the
+    // prompt the server adds to every turn are not counted here, only in
+    // what it costs.
     'input_tokens_per_minute' => 500000,
     // The global hourly / daily spend in US cents after which every new turn
     // is refused; 0 = no limit. Unset, hosted fails closed on
@@ -125,6 +129,7 @@ return [
     // A conversation larger than this is refused with `too_long` before it
     // costs anything: estimated at 4 bytes a token for ASCII and a token for
     // each other character (a CJK character is about one), and a body over
-    // 4 bytes a token is refused before it is even validated.
+    // 4 bytes a token is refused before it is even validated. The tools and
+    // the prompt are not counted here either.
     'max_input_tokens' => 150000,
 ];

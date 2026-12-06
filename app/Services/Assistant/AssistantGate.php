@@ -44,6 +44,13 @@ class AssistantGate
         // a newer min_client_version left out), the same set
         // /assistant/messages resolves them against for the same version.
         $client_version = AssistantTools::clientVersion();
+        $tools = array_column(AssistantTools::definitions(self::offersWrites(), $client_version), 'name');
+
+        if ($reason === null) {
+            // A change that is switched off would be refused (storeWrite()).
+            // Only its name goes: the model keeps the set the hashes are of.
+            $tools = array_values(array_diff($tools, self::requestSwitches()['tools_off']));
+        }
 
         return [
             'available' => $reason === null,
@@ -55,6 +62,8 @@ class AssistantGate
             // this one instead, so the model is never offered a change the
             // app would refuse.
             'tools_hash_read' => AssistantTools::hash(false, $client_version),
+            // Their names: the app only suggests what one of them can answer.
+            'tools' => $tools,
         ];
     }
 
@@ -97,8 +106,7 @@ class AssistantGate
                 return 'unverified';
             }
 
-            // Read once per request: a login lists every company.
-            $switches = once(fn () => self::switches());
+            $switches = self::requestSwitches();
             $override = $switches['accounts'][$account->key] ?? null;
 
             if ($override === 'block' || ($switches['beta'] && $override !== 'allow')) {
@@ -176,6 +184,16 @@ class AssistantGate
             'beta' => Ninja::isHosted(),
             'blocked_versions' => [],
         ], $stored);
+    }
+
+    /**
+     * The switches, read once per request: a login lists every company.
+     *
+     * @return array{off: bool, tools_off: array<int, string>, accounts: array<string, string>, beta: bool, blocked_versions: array<string, array<int, string>>}
+     */
+    private static function requestSwitches(): array
+    {
+        return once(fn () => self::switches());
     }
 
     /**

@@ -16,9 +16,8 @@ use App\Events\Assistant\AssistantTurnUpdated;
 use App\Jobs\Assistant\StreamAssistantTurn;
 use App\Jobs\Assistant\SweepAssistantTurns;
 use App\Models\Account;
-use App\Models\CompanyUser;
 use App\Services\Assistant\AnthropicClient;
-use App\Services\Assistant\AssistantGate;
+use App\Services\Assistant\AssistantConversation;
 use App\Services\Assistant\AssistantLocks;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantTools;
@@ -36,7 +35,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
-use Tests\MockAccountData;
 use Tests\TestCase;
 
 /**
@@ -45,7 +43,7 @@ use Tests\TestCase;
  */
 class AssistantTurnTest extends TestCase
 {
-    use MockAccountData;
+    use AssistantTestData;
     use DatabaseTransactions;
 
     private FakeAnthropicClient $upstream;
@@ -64,54 +62,19 @@ class AssistantTurnTest extends TestCase
     {
         parent::setUp();
 
-        $this->makeTestData();
+        $this->setUpAssistant();
+        $this->consent();
 
-        DB::table('assistant_settings')->delete();
-        Cache::forget('assistant:switches');
         Cache::forget('assistant:turns:pending');
-
-        config([
-            'ninja.environment' => 'hosted',
-            'mcp.enabled' => true,
-            'assistant.api_key' => 'test-key',
-            'assistant.offer_writes' => true,
-            'broadcasting.default' => 'log',
-        ]);
-        AssistantGate::saveSwitches(['beta' => false]);
-
-        $this->account->account_sms_verified = true;
-        $this->account->is_flagged = false;
-        $this->account->save();
-
-        $settings = $this->company->settings;
-        $settings->enable_ai_assistant = true;
-        $this->company->settings = $settings;
-        $this->company->save();
-
-        $company_user = $this->companyUser();
-        $company_user->assistant_consent = (object) ['version' => config('assistant.consent_version')];
-        $company_user->save();
+        config(['broadcasting.default' => 'log']);
     }
 
     protected function tearDown(): void
     {
-        DB::table('assistant_settings')->delete();
-        Cache::forget('assistant:switches');
-        RateLimiter::clear('assistant:'.$this->account->key);
-        RateLimiter::clear('assistant:tokens:'.$this->account->key);
-        RateLimiter::clear("assistant:turns:{$this->account->key}:{$this->user->id}");
-        Cache::forget('assistant:reserved:'.$this->account->key);
+        $this->tearDownAssistant();
         Cache::forget('assistant:turns:pending');
 
         parent::tearDown();
-    }
-
-    private function companyUser(): CompanyUser
-    {
-        return CompanyUser::query()
-            ->where('user_id', $this->user->id)
-            ->where('company_id', $this->company->id)
-            ->first();
     }
 
     /**
@@ -123,18 +86,10 @@ class AssistantTurnTest extends TestCase
         $this->app->instance(AnthropicClient::class, $this->upstream);
     }
 
-    private function headers(): array
-    {
-        return [
-            'X-API-SECRET' => config('ninja.api_secret'),
-            'X-API-TOKEN' => $this->token,
-        ];
-    }
-
-    private function send(array $headers = []): TestResponse
+    private function send(array $headers = [], bool $include_writes = true): TestResponse
     {
         return $this->withHeaders($this->headers() + $headers)->postJson('/api/v1/assistant/messages', [
-            'tools_hash' => AssistantTools::hash(true),
+            'tools_hash' => AssistantTools::hash($include_writes),
             'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => self::SECRET_QUESTION]]]],
         ]);
     }
@@ -717,7 +672,7 @@ class AssistantTurnTest extends TestCase
         $this->assertSame(['failed', 'upstream_unavailable', null], $this->outcome($messages));
         // The relay never returned: the provisional charge stands, once.
         $this->assertSame(1, (int) $this->usage()->requests);
-        $this->assertSame(AssistantMeter::provisionalMicros($this->queuedInputTokens(), 'claude-opus-5-5'), (int) $this->usage()->cost_micros);
+        $this->assertSame(AssistantMeter::provisionalMicros($this->queuedInputTokens(), 'claude-opus-5-5', $this->sentPrefixTokens()), (int) $this->usage()->cost_micros);
         $this->assertCount(3, $released);
         $this->assertNothingHeld();
         $this->assertContains(true, array_map(fn (string $line) => str_starts_with($line, 'assistant relay failed: RuntimeException'), $logs->getArrayCopy()));
@@ -735,7 +690,85 @@ class AssistantTurnTest extends TestCase
             'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => self::SECRET_QUESTION]]]],
         ]);
 
-        return \App\Services\Assistant\AssistantConversation::estimateTokens($raw);
+        return AssistantConversation::estimateTokens($raw);
+    }
+
+    /**
+     * The estimate of what the server added to the last request it sent: the
+     * tools and the prompt.
+     */
+    private function sentPrefixTokens(): int
+    {
+        $sent = json_decode($this->upstream->sent[array_key_last($this->upstream->sent)]);
+
+        return AssistantConversation::estimateTokens(json_encode($sent->tools).$sent->system[0]->text);
+    }
+
+    public function testTheToolsAndThePromptAreMeteredAndAFinishedTurnIsBilledWhatItReports()
+    {
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([200, self::START.self::END], [200, self::START.self::END]);
+        $tokens = $this->queuedInputTokens();
+        $expected = $metered = [];
+        $spent = 0;
+
+        foreach (['writes' => true, 'reads' => false] as $set => $include_writes) {
+            $this->send([], $include_writes)->assertStatus(202);
+            $metered[$set] = [
+                'charged' => (int) $this->usage()->cost_micros - $spent,
+                'reserved' => array_values(Cache::get('assistant:reserved:'.$this->account->key))[0][0],
+            ];
+
+            $this->queued()->handle();
+            $prefix = $this->sentPrefixTokens();
+
+            // Charged as it is admitted: the conversation uncached ($4 per
+            // million), the rest as a cache read ($0.20). Reserved: all of it
+            // at the priciest input rate ($10), and a whole reply ($25).
+            $expected[$set] = [
+                'charged' => (int) ceil($tokens * 4 + $prefix * 0.2),
+                'reserved' => ($tokens + $prefix) * 10 + 32000 * 25,
+            ];
+
+            // Finished, it costs what it reported: 1000 input at $4, 4000
+            // cache reads at $0.20, 200 output at $20.
+            $spent += 4000 + 800 + 4000;
+            $this->assertSame($spent, (int) $this->usage()->cost_micros);
+        }
+
+        $this->assertSame($expected, $metered);
+
+        // The minute's tokens are the conversations' alone.
+        $this->assertSame(2 * $tokens, (int) RateLimiter::attempts('assistant:tokens:'.$this->account->key));
+    }
+
+    public function testATurnSentOnlyToBeStoppedIsBilledTheToolsAndThePrompt()
+    {
+        // Stopped as soon as the upstream answers, before its message_start,
+        // again and again: never for next to nothing.
+        $stopped = [200, function () {
+            AssistantTurn::cancel((string) Cache::get($this->userKey().':turn'), 'cancelled');
+
+            return '';
+        }];
+        $this->fakeUpstream($stopped, $stopped, $stopped, $stopped);
+        $tokens = $this->queuedInputTokens();
+        $expected = $billed = [];
+        $spent = 0;
+
+        foreach ([true, false, true, false] as $include_writes) {
+            $this->assertSame(['cancelled', null, null], $this->outcome($this->messages($this->send([], $include_writes))));
+            $billed[] = (int) $this->usage()->cost_micros - $spent;
+            $spent = (int) $this->usage()->cost_micros;
+
+            // The conversation four fifths read from the cache ($0.20 per
+            // million) and the rest uncached ($4); the tools and the prompt
+            // all read from it.
+            $expected[] = (int) ceil($tokens * (0.8 * 0.2 + (1 - 0.8) * 4) + $this->sentPrefixTokens() * 0.2);
+        }
+
+        $this->assertSame($expected, $billed);
+        $this->assertNothingHeld();
     }
 
     public function testTheFailedHandlerFreesTheTurnAndKeepsItsCharge()
