@@ -63,8 +63,16 @@ class CreateAccount
         $sp794f3f = new Account();
         $sp794f3f->fill($this->request);
 
+        if (is_array($this->request['attribution'] ?? null)) {
+            $this->applyAttribution($sp794f3f, $this->request['attribution']);
+        }
+
         if (array_key_exists('rc', $this->request)) {
             $sp794f3f->referral_code = $this->request['rc'];
+        }
+
+        if (! $sp794f3f->platform) {
+            $sp794f3f->platform = 'unknown';
         }
 
         if (! $sp794f3f->key) {
@@ -118,10 +126,13 @@ class CreateAccount
             $t = app('translator');
             $t->replace(Ninja::transformTranslations($sp035a66->settings));
 
-            (new \Modules\Admin\Jobs\Account\NinjaUser($sp035a66))->handle();
+            if (class_exists(\Modules\Admin\Jobs\Account\NinjaUser::class)) {
+                (new \Modules\Admin\Jobs\Account\NinjaUser($sp035a66))->handle();
+            }
 
-            app(Evaluator::class)->create($sp794f3f, $this->client_ip);
-
+            if (class_exists(Evaluator::class)) {
+                app(Evaluator::class)->create($sp794f3f, $this->client_ip);
+            }
         }
 
         VersionCheck::dispatch();
@@ -140,12 +151,26 @@ class CreateAccount
             $ip = request()->ip();
         }
 
-        $platform = request()->has('platform') ? request()->input('platform') : 'www';
-
-        LightLogs::create(new AccountPlatform($platform, request()->server('HTTP_USER_AGENT'), $ip))
+        LightLogs::create(new AccountPlatform($sp794f3f->platform, request()->server('HTTP_USER_AGENT'), $ip))
                  ->queue();
 
         return $sp794f3f;
+    }
+
+    public function applyAttribution(Account $account, array $attribution): void
+    {
+        // Meta wants an fbc even when only the click id survived the handoff.
+        if (! isset($attribution['fbc']) && isset($attribution['fbclid'])) {
+            $attribution['fbc'] = 'fb.1.'.now()->getTimestampMs().'.'.$attribution['fbclid'];
+        }
+
+        $account->attribution = $attribution;
+
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as $key) {
+            if (isset($attribution[$key])) {
+                $account->{$key} = mb_substr($attribution[$key], 0, 191, 'UTF-8');
+            }
+        }
     }
 
     private function getDomain($email)

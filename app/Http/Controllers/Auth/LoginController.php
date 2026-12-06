@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\Response;
 use Laravel\Socialite\Facades\Socialite;
 use App\Http\Requests\Login\LoginRequest;
 use App\Http\Requests\Login\PrecheckLoginRequest;
+use App\Http\Requests\Account\CreateAccountRequest;
 use App\Services\Auth\Passkeys\PasskeyService;
 use App\Services\Company\CompanyTokenRotator;
 use App\Libraries\OAuth\Providers\Google;
@@ -535,7 +536,16 @@ class LoginController extends BaseController
             'email' => $user->email,
             'oauth_user_id' => $user->id,
             'oauth_provider_id' => $provider,
+            'user_agent' => request()->server('HTTP_USER_AGENT'),
+            'platform' => CreateAccountRequest::resolvePlatform(),
+            'attribution' => CreateAccountRequest::signupAttribution(request()->input('attribution'), $provider),
         ];
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         MultiDB::setDefaultDatabase();
 
@@ -810,6 +820,16 @@ class LoginController extends BaseController
     private function createNewAccount($new_account)
     {
         MultiDB::setDefaultDatabase();
+
+        $new_account['user_agent'] = request()->server('HTTP_USER_AGENT');
+        $new_account['platform'] = CreateAccountRequest::resolvePlatform();
+        $new_account['attribution'] = CreateAccountRequest::signupAttribution(request()->input('attribution'), $new_account['oauth_provider_id']);
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         $account = (new CreateAccount($new_account, request()->getClientIp()))->handle();
         if (!$account instanceof Account) {
