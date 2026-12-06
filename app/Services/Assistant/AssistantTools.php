@@ -16,8 +16,11 @@ namespace App\Services\Assistant;
  * Each tool stands for exactly one MCP call, which the client maps, checks
  * and runs with the user's own token; the server never runs a tool. The
  * schemas carry the descriptions and enums the generic MCP tool schemas do
- * not, so the model fills real filter values. Numeric and length limits are
- * enforced by the client, because strict tool schemas cannot express them.
+ * not, so the model fills real filter values. The client validates every
+ * input, and is the only one that enforces a limit. The tools are not
+ * `strict`: Anthropic takes at most 20 strict tools and 24 optional
+ * parameters across them in one request, and refuses the whole request past
+ * that.
  */
 class AssistantTools
 {
@@ -225,7 +228,6 @@ class AssistantTools
         return [
             'name' => $name,
             'description' => $description,
-            'strict' => true,
             'input_schema' => self::object($properties, $required),
         ];
     }

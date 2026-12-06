@@ -915,7 +915,9 @@ class AssistantControllerTest extends TestCase
         $this->assertSame($read_only, AssistantTools::namesFor(AssistantTools::hash(false)));
 
         foreach (AssistantTools::definitions(true) as $tool) {
-            $this->assertTrue($tool['strict']);
+            // Anthropic refuses a request past 20 strict tools or 24 optional
+            // parameters in them; the client checks every input.
+            $this->assertArrayNotHasKey('strict', $tool);
             $this->assertFalse($tool['input_schema']['additionalProperties']);
         }
     }
