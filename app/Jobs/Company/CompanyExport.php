@@ -216,7 +216,8 @@ class CompanyExport implements ShouldQueue
 
 
 
-        $this->export_data['company_tokens'] = $this->company->tokens->map(function ($token) {
+        // Device tokens are never rotated, so leave them out.
+        $this->export_data['company_tokens'] = $this->company->tokens->where('is_device', false)->map(function ($token) {
             $token = $this->transformArrayOfKeys($token, ['company_id', 'account_id', 'user_id']);
 
             return $this->withoutRelations($token);
