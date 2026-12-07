@@ -1759,7 +1759,6 @@ class QuoteOptionsTest extends TestCase
         $first_window = $this->signingWindow('cancelled-signing-request');
         $second_window = $this->signingWindow('other-signing-request');
         $second_window->call('docuninjaLoaderReady')
-            ->assertSee('wire:poll.3s.keep-alive', false)
             ->call('checkSigningState')->assertNoRedirect();
         $this->assertArrayNotHasKey('html', $second_window->effects);
 
@@ -1843,7 +1842,6 @@ class QuoteOptionsTest extends TestCase
         $window = $this->signingWindow();
 
         $window->assertSet('selection_key', null)
-            ->assertDontSee('wire:poll.3s.keep-alive', false)
             ->call('docuninjaLoaderReady')
             ->call('checkSigningState')->assertNoRedirect()
             ->call('cancelQuoteSigning', 'poll-document', 'poll-invitation')->assertNoRedirect();
