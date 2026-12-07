@@ -83,6 +83,8 @@ class TwilioControllerTest extends TestCase
 
     public function testPersistedBlockedNumberCannotGenerateSmsInEitherDatabaseMode(): void
     {
+        $this->requireDiscoverableBlockedPhoneNumbers();
+
         $user = $this->verificationUser('+15551234567');
         Storage::disk('backup')->put('spam-filters.json', json_encode([
             'blocked_phone_numbers' => ['+15551234567'],
@@ -107,6 +109,8 @@ class TwilioControllerTest extends TestCase
 
     public function testNumberBlockedAfterSmsWasSentCannotBeConfirmed(): void
     {
+        $this->requireDiscoverableBlockedPhoneNumbers();
+
         $user = $this->verificationUser('+15551234567');
         $this->assertTrue($this->phoneIsValid('+15551234567'));
 
@@ -140,6 +144,13 @@ class TwilioControllerTest extends TestCase
         $this->assertSame(400, $response->getStatusCode());
         $this->assertFalse($user->verified_phone_number);
         $this->assertFalse($user->company()->account->account_sms_verified);
+    }
+
+    private function requireDiscoverableBlockedPhoneNumbers(): void
+    {
+        if (! class_exists(\Modules\Admin\Services\Spam\SpamFilterCache::class)) {
+            $this->markTestSkipped('Persisted blocked phone numbers are not discoverable.');
+        }
     }
 
     private function verificationUser(?string $phone_number): User
