@@ -126,6 +126,8 @@ class CompanyImport implements ShouldQueue
 
     private string $old_company_key = '';
 
+    private string $pre_import_company_key = '';
+
     private bool $rehash_imported_portal_identifiers = false;
 
     private bool $import_notifications_enabled = true;
@@ -358,6 +360,7 @@ class CompanyImport implements ShouldQueue
         $this->company = Company::query()->where('company_key', $this->company->company_key)->firstOrFail();
         $this->account = $this->company->account;
         $this->company_owner = $this->company->owner();
+        $this->pre_import_company_key = $this->company->company_key;
 
         nlog("Company ID = {$this->company->id}");
         nlog("file_location ID = {$this->file_location}");
@@ -619,9 +622,13 @@ class CompanyImport implements ShouldQueue
         if (count($backup_users) > 1) {
         }
 
-        nlog("backup users email = " . $backup_users[0]->email);
+        if (count($backup_users) > 0) {
+            nlog("backup users email = " . $backup_users[0]->email);
 
-        if (count($backup_users) == 1 && $this->company_owner->email != $backup_users[0]->email) {
+            if (count($backup_users) == 1 && $this->company_owner->email != $backup_users[0]->email) {
+            }
+        } else {
+            nlog('backup users empty');
         }
 
         $backup_users_emails = array_column($backup_users, 'email');
@@ -684,6 +691,13 @@ class CompanyImport implements ShouldQueue
         $settings = $this->preserveCurrentCounterSettings($co->settings);
 
         $settings->email_style_custom = str_replace(['{!!','!!}','{{','}}','@dd', '@dump', '@if', '@if(','@endif','@isset','@unless','@auth','@empty','@guest','@env','@section','@switch', '@foreach', '@while', '@include', '@each', '@once', '@push', '@use', '@forelse', '@verbatim', '<?php', '@php', '@for','@class','</s','<s','html;base64'], '', $settings->email_style_custom);
+
+        $portal_js_breakout = ['{!!', '!!}', '{{', '}}', '<?php', '@php', '</script>', '<script'];
+        $settings->portal_custom_js = str_replace(
+            $portal_js_breakout,
+            '',
+            (string) ($settings->portal_custom_js ?? '')
+        );
 
         // SafeExternalUrl short-circuits on self-hosted; on hosted it rejects
         // non-https URLs, userinfo, and IP-literal hosts. No fetch needed —
@@ -799,25 +813,19 @@ class CompanyImport implements ShouldQueue
 
     private function importLogo()
     {
-        $logo_path = "{$this->root_file_path}company_logo.png";
+        $logo_path = $this->resolvedImportExtractFilePath('company_logo.png');
 
-        // Check for null bytes in path
-        if (strpos($logo_path, "\0") !== false) {
-            nlog("Logo path contains null bytes - skipping logo import");
+        if ($logo_path === null) {
             return $this;
         }
 
-        if (file_exists($logo_path)) {
+        $path = (new \App\Jobs\Util\UploadAvatar($logo_path, $this->company->company_key))->handle();
 
-            $path = (new \App\Jobs\Util\UploadAvatar($logo_path, $this->company->company_key))->handle();
-
-            if ($path) {
-                $settings = $this->company->settings;
-                $settings->company_logo = $path;
-                $this->company->settings = $settings;
-                $this->company->save();
-            }
-
+        if ($path) {
+            $settings = $this->company->settings;
+            $settings->company_logo = $path;
+            $this->company->settings = $settings;
+            $this->company->save();
         }
 
         return $this;
@@ -1527,13 +1535,8 @@ class CompanyImport implements ShouldQueue
                 continue;
             }
 
-            if (!$this->isValidFilePath($document->url)) {
-                nlog("Skipping document with invalid path: {$document->url}");
-                continue;
-            }
-
-            if (!$this->isAllowedDocumentExtension($document->url)) {
-                nlog("Skipping document with disallowed extension: {$document->url}");
+            if (!$this->isAllowedImportDocumentStoragePath($document->url)) {
+                nlog("Skipping document with disallowed storage path: {$document->url}");
                 continue;
             }
 
@@ -1541,47 +1544,7 @@ class CompanyImport implements ShouldQueue
 
             $new_document_url = str_replace($this->old_company_key, $this->company->company_key, $document->url);
 
-            if (!Storage::exists($document->url) && is_string($storage_url)) {
-                $url = $storage_url . $document->url;
-
-                if (!$this->isAllowedRemoteUrl($url)) {
-                    nlog("Blocked remote document fetch: {$url}");
-                    continue;
-                }
-
-                $response = Http::withOptions([
-                    'allow_redirects' => false,
-                ])
-                ->timeout(5)
-                ->get($url);
-
-                if ($response->successful()) {
-                    $file = $response->body();
-                } else {
-                    $file = false;
-                }
-
-                if ($file) {
-                    try {
-                        Storage::disk(config('filesystems.default'))->put($new_document_url, $file);
-                    } catch (\Exception $e) {
-                        nlog($e->getMessage());
-                        nlog("I could not upload {$new_document_url}");
-
-                    }
-                } else {
-                    continue;
-                }
-
-            } elseif (file_exists("{$this->root_file_path}documents/{$document->url}")) {
-
-                $success = Storage::disk(config('filesystems.default'))->put($new_document_url, file_get_contents("{$this->root_file_path}documents/{$document->url}"));
-
-                if (!$success) {
-                    continue;
-                }
-
-            } else {
+            if (!$this->storeImportedDocumentBytes($document->url, $new_document_url, $storage_url)) {
                 continue;
             }
 
@@ -1596,7 +1559,6 @@ class CompanyImport implements ShouldQueue
             $new_document->preview = $document->preview;
             $new_document->name = str_replace("/", "-", $document->name);
             $new_document->type = $document->type;
-            $new_document->disk = config('filesystems.default');
             $new_document->hash = $document->hash;
             $new_document->size = $document->size;
             $new_document->width = $document->width;
@@ -1661,7 +1623,7 @@ class CompanyImport implements ShouldQueue
 
     private function isValidFilePath(?string $filename): bool
     {
-        if ($filename === null) {
+        if ($filename === null || $filename === '') {
             return false;
         }
 
@@ -1673,7 +1635,141 @@ class CompanyImport implements ShouldQueue
             return false;
         }
 
+        if (str_starts_with($filename, '/') || str_starts_with($filename, '\\')) {
+            return false;
+        }
+
+        if (preg_match('/[\\\\:]/', $filename)) {
+            return false;
+        }
+
+        if (str_contains($filename, '//')) {
+            return false;
+        }
+
         return true;
+    }
+
+    /**
+     * Resolved path must stay under the zip extract root (blocks symlink/hardlink escape).
+     */
+    private function resolvedImportExtractFilePath(string $relative_path): ?string
+    {
+        if (str_contains($relative_path, "\0") || str_contains($relative_path, '..')) {
+            return null;
+        }
+
+        $root = realpath($this->root_file_path);
+
+        if ($root === false) {
+            return null;
+        }
+
+        $candidate = $root.'/'.ltrim(str_replace('\\', '/', $relative_path), '/');
+
+        if (is_link($candidate)) {
+            nlog("Skipping import extract symlink: {$relative_path}");
+
+            return null;
+        }
+
+        $resolved = realpath($candidate);
+
+        if ($resolved === false || ! is_file($resolved)) {
+            return null;
+        }
+
+        $root_prefix = $root.DIRECTORY_SEPARATOR;
+
+        if (! str_starts_with($resolved, $root_prefix)) {
+            return null;
+        }
+
+        return $resolved;
+    }
+
+    private function canFetchRemoteImportDocuments(): bool
+    {
+        return $this->old_company_key !== ''
+            && $this->pre_import_company_key !== ''
+            && hash_equals($this->old_company_key, $this->pre_import_company_key);
+    }
+
+    private function isAllowedImportStorageUrl(?string $storage_url): bool
+    {
+        if (! is_string($storage_url) || $storage_url === '') {
+            return false;
+        }
+
+        $allowed = rtrim((string) Storage::disk(config('filesystems.default'))->url(''), '/');
+
+        if ($allowed === '') {
+            return false;
+        }
+
+        return str_starts_with(rtrim($storage_url, '/'), $allowed);
+    }
+
+    /**
+     * Document storage paths from v5 uploads are {company_key}/documents/{hash}.
+     */
+    private function isAllowedImportDocumentStoragePath(string $url): bool
+    {
+        if (! $this->isValidFilePath($url) || ! $this->isAllowedDocumentExtension($url)) {
+            return false;
+        }
+
+        if ($this->old_company_key === '') {
+            return false;
+        }
+
+        return str_starts_with($url, $this->old_company_key.'/');
+    }
+
+    private function storeImportedDocumentBytes(string $document_url, string $new_document_url, mixed $storage_url): bool
+    {
+        $disk = config('filesystems.default');
+        $stored = false;
+
+        if (
+            ! $stored
+            && $this->canFetchRemoteImportDocuments()
+            && $this->isAllowedImportStorageUrl(is_string($storage_url) ? $storage_url : null)
+            && ! Storage::exists($document_url)
+            && is_string($storage_url)
+        ) {
+            $remote_url = $storage_url.$document_url;
+
+            if ($this->isAllowedRemoteUrl($remote_url)) {
+                $response = Http::withOptions(['allow_redirects' => false])
+                    ->timeout(5)
+                    ->get($remote_url);
+
+                if ($response->successful() && $response->body() !== '') {
+                    try {
+                        $stored = Storage::disk($disk)->put($new_document_url, $response->body());
+                    } catch (\Exception $e) {
+                        nlog($e->getMessage());
+                        nlog("I could not upload {$new_document_url}");
+                    }
+                }
+            } else {
+                nlog("Blocked remote document fetch: {$remote_url}");
+            }
+        }
+
+        if (! $stored) {
+            $extract_path = $this->resolvedImportExtractFilePath('documents/'.$document_url);
+
+            if ($extract_path !== null) {
+                $stored = Storage::disk($disk)->put(
+                    $new_document_url,
+                    file_get_contents($extract_path)
+                );
+            }
+        }
+
+        return (bool) $stored;
     }
 
     private function import_webhooks()
@@ -2056,8 +2152,8 @@ class CompanyImport implements ShouldQueue
 
                 if (!$this->isValidFilePath($obj->filename)) {
                     nlog("Skipping backup with invalid path: {$obj->filename}");
-                } elseif (is_file("{$this->root_file_path}backups/{$obj->filename}")) {
-                    $file = file_get_contents("{$this->root_file_path}backups/{$obj->filename}");
+                } elseif ($extract_path = $this->resolvedImportExtractFilePath('backups/'.$obj->filename)) {
+                    $file = file_get_contents($extract_path);
                     $new_obj->filename = str_replace($this->old_company_key, $this->company->company_key, $obj->filename);
                     $new_obj->save();
                     $new_obj = $new_obj->fresh();
