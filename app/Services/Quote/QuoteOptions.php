@@ -18,6 +18,7 @@ use App\Http\ViewComposers\PortalComposer;
 use App\Services\Pdf\PdfService;
 use App\Services\Pdf\QuoteFinancials;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -156,6 +157,52 @@ class QuoteOptions
         if ($quote->hasOptionSelection()) {
             $this->assertRevision($quote, $quote->backup->option_selection['revision']);
         }
+    }
+
+    public function invalidateSelection(Quote $quote): Quote
+    {
+        return DB::transaction(function () use ($quote) {
+            $quote = $quote->newQuery()->withTrashed()->where('company_id', $quote->company_id)
+                ->whereKey($quote->id)->lockForUpdate()->firstOrFail();
+            if (! $quote->hasOptionSelection()
+                || hash_equals($quote->backup->option_selection['revision'], $this->revision($quote))) {
+                return $quote;
+            }
+
+            $backup = $quote->backup;
+            $backup->option_selection = null;
+            $quote->backup = $backup;
+
+            if ($quote->isApproved()) {
+                $quote->status_id = Quote::STATUS_SENT;
+            }
+
+            $sync = $quote->sync;
+            if ($sync) {
+                $quote->getSignedPdfDocument()?->updateQuietly(['is_public' => false]);
+                $sync->invitations = [];
+                $sync->dn_completed = false;
+                $sync->dn_document_hashed_id = '';
+                $sync->dn_dirty = false;
+                $quote->sync = $sync;
+            }
+
+            foreach ($quote->invitations()->withTrashed()->get() as $invitation) {
+                $context = Cache::get($invitation->key, []);
+                if (filled($context['request_hash'] ?? null)) {
+                    Cache::forget($context['request_hash']);
+                }
+                Cache::forget($invitation->key);
+                $invitation->signature_base64 = null;
+                $invitation->signature_date = null;
+                $invitation->signature_ip = null;
+                $invitation->saveQuietly();
+            }
+
+            $quote->saveQuietly();
+
+            return $quote->refresh();
+        });
     }
 
     public function assertEditable(Quote $quote, array $data): void

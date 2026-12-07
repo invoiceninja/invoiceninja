@@ -50,8 +50,10 @@ npm run test:e2e -- tests/e2e/client-portal-quote-revisions.spec.ts --project=ch
 ```
 
 These cases cover persisted line/header changes, equivalent API payloads, unchanged
-Markdown/HTML, confirmation invalidation, stale approval keys, cross-tab updates,
-polling errors and authorization. Signing completion and approval are simulated
+Markdown/HTML, full selection/signing-state invalidation after meaningful admin
+changes to pending, approved and signed quotes, replacement offers and fresh approval,
+stale approval keys, cross-tab updates, polling errors and authorization.
+Signing completion and approval are simulated
 as persisted state in one fixture operation; this suite does not call DocuNinja.
 
 Concurrent test processes must use different seeded account lanes. For example,

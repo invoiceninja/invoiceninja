@@ -22,8 +22,9 @@ interface RevisionQuote extends PortalEntity {
 interface RevisionState {
     document_revision: string;
     poll_revision: string;
-    backup: { option_selection?: { key?: string; selected_options?: number[]; confirmed_at?: string } } | null;
+    backup: { guid?: string; option_selection?: { key?: string; selected_options?: number[]; confirmed_at?: string; line_items?: QuoteLine[] } } | null;
     sync: Record<string, unknown> | null;
+    signatures: Array<{ signature_base64: string | null; signature_date: string | null; signature_ip: string | null }>;
     amount: number;
     balance: number;
     status_id: number;
@@ -282,9 +283,7 @@ test.describe('Quote revision hashing and polling', () => {
         });
         const after = quoteState(security, quote);
         expect(after.document_revision).not.toBe(before.document_revision);
-        expect(after.backup?.option_selection?.key).toBeUndefined();
-        expect(after.backup?.option_selection?.confirmed_at).toBeUndefined();
-        expect(after.backup?.option_selection?.selected_options).toBeUndefined();
+        expect(after.backup?.option_selection).toBeUndefined();
         expect(after.status_id).toBe(2);
         expect(after.amount).toBe(165);
         expect(Number(saved.line_items[0].cost)).toBe(125);
@@ -298,6 +297,76 @@ test.describe('Quote revision hashing and polling', () => {
         await expect(page.getByText('Your selections are confirmed. Continue below to complete approval.')).toHaveCount(0);
         expect(quoteState(security, quote).status_id).toBe(2);
     });
+
+    for (const initial_state of ['pending', 'approved', 'signed'] as const) {
+        test(`clears the entire ${initial_state} selection state and starts fresh with the admin replacement offer`, async ({ api, page, security }) => {
+            const quote = await createQuote(api, page);
+            await reviewQuote(page, quote);
+            const selection_key = await page.locator('input[name="selection_key"]').inputValue();
+            const csrf = await page.locator('#approve-form input[name="_token"]').inputValue();
+            const approval_url = await page.locator('#approve-form').getAttribute('action');
+            if (initial_state === 'approved') {
+                await page.locator('#approve-button').click();
+                await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
+            }
+            await page.goto('/client/quotes');
+            if (initial_state === 'signed') {
+                security.control('quote_signing_completed', { quote_id: quote.id });
+            }
+            const request_hash = security.control<string>('quote_selection_context', { quote_id: quote.id });
+            const continuation_url = `/client/quotes/approve/continue/${request_hash}`;
+            expect((await page.request.get(continuation_url)).status()).toBe(200);
+            const before = quoteState(security, quote);
+            expect(before.backup?.option_selection?.key).toBe(selection_key);
+            expect(before.signatures[0].signature_base64).toBe('old-signature');
+            await saveQuote(api, quote, { private_notes: 'Internal note without a meaningful change' });
+            expect(quoteState(security, quote)).toEqual(before);
+            expect((await page.request.get(continuation_url)).status()).toBe(200);
+            const replacement_lines = [
+                { product_key: 'Replacement work', notes: 'New required work', cost: 200, quantity: 1 },
+                { product_key: 'New option', notes: 'New optional work', cost: 75, quantity: 1, is_optional: true },
+            ];
+            const saved = await saveQuote(api, quote, {
+                line_items: replacement_lines, terms: 'Replacement terms', po_number: 'NEW-PO', partial: 10,
+            });
+            const after = quoteState(security, quote);
+            expect(after.document_revision).not.toBe(before.document_revision);
+            expect(after.backup?.option_selection).toBeUndefined();
+            expect(after.backup?.guid).toBe(before.backup?.guid);
+            expect(after.status_id).toBe(2);
+            expect(after.sync).toMatchObject({ qb_id: 'e2e-quickbooks-id', invitations: [],
+                dn_completed: false, dn_document_hashed_id: '', dn_dirty: false });
+            expect(after.signatures).toEqual([{ signature_base64: null, signature_date: null, signature_ip: null }]);
+            expect(saved.line_items.map(item => item.product_key)).toEqual(replacement_lines.map(item => item.product_key));
+            expect(Number(saved.partial)).toBe(10);
+            expect(saved.po_number).toBe('NEW-PO');
+            expect(after.amount).toBe(200);
+
+            const stale_response = await page.request.post(approval_url!, {
+                headers: { Accept: 'application/json' },
+                data: { _token: csrf, quotes: [quote.id], action: 'approve', process: true, selection_key },
+            });
+            expect(stale_response.status()).toBe(409);
+            const old_continuation = await page.request.get(continuation_url, {
+                headers: { Accept: 'application/json' },
+            });
+            expect(old_continuation.status()).toBe(404);
+            await page.goto(`/client/quotes/${quote.id}`);
+            await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}/options$`));
+            await expect(page.getByRole('checkbox', { name: 'New option', exact: true })).not.toBeChecked();
+            await expect(page.getByRole('checkbox', { name: 'Optional A', exact: true })).toHaveCount(0);
+            await page.getByRole('checkbox', { name: 'New option', exact: true }).check();
+            await page.getByRole('button', { name: 'Review quote' }).click();
+            await expect(page.getByText('Your selections are confirmed. Continue below to complete approval.')).toBeVisible();
+            const fresh = quoteState(security, quote);
+            expect(fresh.backup?.option_selection?.key).not.toBe(selection_key);
+            expect(fresh.backup?.option_selection?.line_items?.map(item => item.product_key))
+                .toEqual(replacement_lines.map(item => item.product_key));
+            expect(fresh.amount).toBe(275);
+            await page.locator('#approve-button').click();
+            await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
+        });
+    }
 
     test('keeps confirmations stable across inclusive taxes and both discount modes', async ({ api, page, security }) => {
         test.setTimeout(240_000);
