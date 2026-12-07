@@ -39,9 +39,10 @@ return new class extends Migration
 
                 // Also serves the account's and the user's totals for a day.
                 $table->unique(['account_id', 'date', 'user_id', 'company_id']);
+                // The company and the user have no foreign key: a row must
+                // outlive them, or deleting one would hand the account back
+                // what was spent there.
                 $table->foreign('account_id')->references('id')->on('accounts')->onDelete('cascade')->onUpdate('cascade');
-                $table->foreign('company_id')->references('id')->on('companies')->onDelete('cascade')->onUpdate('cascade');
-                $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade')->onUpdate('cascade');
             });
         }
 

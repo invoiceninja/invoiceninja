@@ -69,7 +69,7 @@ return [
     // Daily allowance per account in US cents, by plan. One user may spend at
     // most `user_share` of it.
     'daily_budget_cents' => [
-        'trial' => 50,
+        'trial' => 200,
         'pro' => 300,
         'enterprise' => 600,
         'self_host' => 0, // 0 = unlimited: the key is the owner's own.

@@ -12,7 +12,10 @@
 
 namespace Tests\Feature\Assistant;
 
+use App\Models\Account;
 use App\Models\AssistantWrite;
+use App\Models\Company;
+use App\Models\User;
 use App\Services\Assistant\AnthropicClient;
 use App\Services\Assistant\AssistantConversation;
 use App\Services\Assistant\AssistantGate;
@@ -27,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -1183,6 +1187,77 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('error_type', 'budget_exhausted');
 
         $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public function testDeletingACompanyOrPurgingAUserGivesNoAllowanceBack()
+    {
+        $this->consent();
+        $this->fakeUpstream();
+        // 10 cents a day for the account.
+        config(['assistant.daily_budget_cents.pro' => 10, 'assistant.user_share' => 0.5]);
+
+        // 4 cents spent in another company, 6 by another user.
+        $company = Company::factory()->create(['account_id' => $this->account->id]);
+        $user = User::factory()->create(['account_id' => $this->account->id, 'email' => Str::random(20).'@example.com', 'phone' => null]);
+
+        foreach ([[$company->id, $this->user->id, 40000], [$this->company->id, $user->id, 60000]] as [$company_id, $user_id, $cost]) {
+            DB::table('assistant_usages')->insert([
+                'account_id' => $this->account->id,
+                'company_id' => $company_id,
+                'user_id' => $user_id,
+                'date' => now()->toDateString(),
+                'cost_micros' => $cost,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $spent = fn () => (int) DB::table('assistant_usages')->where('account_id', $this->account->id)->sum('cost_micros');
+
+        // As CompanyController::destroy() and UserRepository's purge do.
+        $company->delete();
+        $this->assertSame(0, Company::query()->where('id', $company->id)->count());
+        $this->assertSame(100000, $spent());
+
+        $user->forceDelete();
+        $this->assertSame(0, User::withTrashed()->where('id', $user->id)->count());
+        $this->assertSame(100000, $spent());
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
+            ->assertStatus(429)
+            ->assertJsonPath('error_type', 'budget_exhausted');
+
+        $this->assertCount(0, $this->upstream->sent);
+
+        // The account's own deletion takes them.
+        $account = Account::factory()->create();
+        DB::table('assistant_usages')->where('account_id', $this->account->id)->update(['account_id' => $account->id]);
+        $account->delete();
+        $this->assertSame(0, DB::table('assistant_usages')->where('account_id', $account->id)->count());
+    }
+
+    public function testATrialUserMaySpendADollarADay()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+        $this->account->is_trial = true;
+        $this->account->save();
+
+        $spend = fn (int $micros) => DB::table('assistant_usages')->updateOrInsert([
+            'account_id' => $this->account->id,
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'date' => now()->toDateString(),
+        ], ['cost_micros' => $micros]);
+        $send = fn () => $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        $spend(1000000);
+        $send()->assertStatus(429)->assertJsonPath('error_type', 'budget_exhausted');
+
+        // A cent left is enough to send one more.
+        $spend(990000);
+        $send()->assertStatus(202);
+        $this->assertCount(1, $this->upstream->sent);
     }
 
     public function testTheSameInstallTakesOverItsOwnStream()
