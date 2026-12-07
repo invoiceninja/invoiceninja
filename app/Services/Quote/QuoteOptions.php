@@ -29,10 +29,7 @@ class QuoteOptions
         'line_items', 'discount', 'is_amount_discount', 'uses_inclusive_taxes',
         'tax_name1', 'tax_rate1', 'tax_name2', 'tax_rate2', 'tax_name3', 'tax_rate3',
         'custom_surcharge1', 'custom_surcharge2', 'custom_surcharge3', 'custom_surcharge4',
-        'custom_surcharge_tax1', 'custom_surcharge_tax2', 'custom_surcharge_tax3', 'custom_surcharge_tax4',
-        'partial', 'partial_due_date', 'date', 'due_date', 'exchange_rate', 'terms', 'public_notes',
-        'number', 'po_number', 'footer', 'design_id', 'client_id', 'company_id', 'location_id',
-        'custom_value1', 'custom_value2', 'custom_value3', 'custom_value4',
+        'exchange_rate', 'terms', 'public_notes', 'number', 'po_number', 'footer', 'design_id'
     ];
 
     public function financials(Quote $quote, array $line_items): array
