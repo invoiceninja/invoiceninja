@@ -125,6 +125,21 @@ class GalleryImportTest extends TestCase
         $this->assertSame(self::INVOICE['design']['includes'], $design->design->includes);
     }
 
+    public function testAVisualDesignKeepsItsBlocksAndSettings()
+    {
+        $empty = ['includes' => '', 'header' => '', 'body' => '', 'footer' => ''];
+        $visual = ['blocks' => [['id' => 'a', 'type' => 'text', 'properties' => ['content' => 'Thank you']]], 'documentSettings' => ['pageSize' => 'a4', 'pageMarginTop' => '14mm'], 'customCss' => 'p { color: red }'];
+        $this->items[] = $this->item('vis1', 'design', 'Visual', ['design' => $empty, ...$visual]);
+        $this->items[] = $this->item('emp1', 'design', 'Html', [...self::INVOICE, 'blocks' => [], 'customCss' => 'p { color: red }']);
+
+        $design = Design::find($this->decodePrimaryKey($this->import('vis1')->assertOk()->json('data.0.design_id')));
+        $this->assertEquals([...$empty, ...$visual], json_decode(json_encode($design->design), true));
+
+        // An empty blocks would hide the HTML.
+        $html = Design::find($this->decodePrimaryKey($this->import('emp1')->assertOk()->json('data.0.design_id')));
+        $this->assertEquals(self::INVOICE['design'], json_decode(json_encode($html->design), true));
+    }
+
     public function testAddingTwiceKeepsBothWithDistinctNames()
     {
         $this->import('ts2')->assertOk();

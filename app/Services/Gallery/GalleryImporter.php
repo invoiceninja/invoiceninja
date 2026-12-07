@@ -99,8 +99,10 @@ class GalleryImporter
         $content = $item['content'];
         $body = array_map('strval', array_intersect_key((array) ($content['design'] ?? []), array_flip(['includes', 'header', 'body', 'footer'])));
 
-        if (array_key_exists('blocks', $content)) {
-            $body['blocks'] = $content['blocks'];
+        // A visual design's blocks and settings live inside the design. Never an empty blocks: its
+        // presence alone makes it a visual design, which renders without its HTML.
+        if (! empty($content['blocks'])) {
+            $body += array_intersect_key($content, array_flip(['blocks', 'documentSettings', 'pageSettings', 'customCss', 'templateId', 'builderGridVersion', 'layout']));
         }
 
         return DB::transaction(function () use ($company, $user, $item, $kind, $content, $body) {
