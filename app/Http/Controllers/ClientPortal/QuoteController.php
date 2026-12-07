@@ -55,7 +55,7 @@ class QuoteController extends Controller
      */
     public function show(ShowQuoteRequest $request, Quote $quote)
     {
-        if ($request->boolean('revision')) return response()->json(app(QuoteOptions::class)->revision($quote));
+        if ($request->boolean('revision')) return response()->json(app(QuoteOptions::class)->revision($quote, for_polling: true));
         /* If the quote is expired, convert the status here */
 
         /** @var \App\Models\QuoteInvitation|null $invitation */

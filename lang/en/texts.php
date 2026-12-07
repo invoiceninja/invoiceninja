@@ -6630,6 +6630,7 @@ $lang = array(
     'portal_otp_expired_title' => 'Verification expired',
     'portal_otp_expired_intro' => 'Start again to request a new code and continue to your document.',
     'portal_otp_refresh_help' => 'Refresh this page to update code expiry and resend availability.',
+    'product_optional_help' => 'This product is optional and will be added to the quote total if selected by the client.',
 );
 
 return $lang;

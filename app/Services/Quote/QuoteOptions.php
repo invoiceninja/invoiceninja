@@ -29,7 +29,7 @@ class QuoteOptions
         'line_items', 'discount', 'is_amount_discount', 'uses_inclusive_taxes',
         'tax_name1', 'tax_rate1', 'tax_name2', 'tax_rate2', 'tax_name3', 'tax_rate3',
         'custom_surcharge1', 'custom_surcharge2', 'custom_surcharge3', 'custom_surcharge4',
-        'exchange_rate', 'terms', 'public_notes', 'number', 'po_number', 'footer', 'design_id'
+        'terms', 'public_notes', 'number', 'po_number', 'footer'
     ];
 
     public function financials(Quote $quote, array $line_items): array
@@ -105,9 +105,50 @@ class QuoteOptions
         return array_map('intval', $selected_options);
     }
 
-    public function revision(Quote $quote): string
+    public function revision(Quote $quote, bool $for_polling = false): string
     {
-        return hash('sha256', json_encode($quote->only(self::SCOPE_FIELDS), JSON_THROW_ON_ERROR));
+        $scope = $quote->only(self::SCOPE_FIELDS);
+
+        // Empty text is returned as an empty string by the API and stored as null on update.
+        foreach (['terms', 'public_notes', 'footer', 'number', 'po_number', 'tax_name1', 'tax_name2', 'tax_name3'] as $field) {
+            $scope[$field] = (string) $scope[$field];
+        }
+
+        $line_casts = array_intersect_key(
+            \App\DataMapper\InvoiceItem::$casts,
+            array_flip([
+                'product_key', 'notes', 'quantity', 'cost',
+                'discount', 'is_amount_discount', 'is_optional',
+                'tax_name1', 'tax_rate1', 'tax_name2', 'tax_rate2',
+                'tax_name3', 'tax_rate3',
+                'custom_value1', 'custom_value2', 'custom_value3', 'custom_value4',
+            ])
+        );
+
+        $scope['line_items'] = array_values(array_map(
+            function ($item) use ($line_casts) {
+                $line = [];
+
+                foreach (array_keys($line_casts) as $field) {
+                    $line[$field] = data_get($item, $field);
+                }
+
+                return $line;
+            },
+            (array) ($quote->line_items ?? [])
+        ));
+
+        // Keep selection/lifecycle changes out of the document confirmation hash.
+        if ($for_polling) {
+            $scope['selection'] = [
+                $quote->backup?->option_selection['key'] ?? null,
+                $quote->hasPendingOptionSelection(),
+                $quote->status_id,
+                $quote->sync?->dn_completed,
+            ];
+        }
+
+        return hash('sha256', json_encode($scope, JSON_THROW_ON_ERROR));
     }
 
     public function assertConfirmed(Quote $quote): void

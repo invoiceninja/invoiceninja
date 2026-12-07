@@ -69,6 +69,10 @@ class MailgunController extends BaseController
 
         $input = $request->all();
 
+        if(!isset($request['signature']['timestamp'])){
+            return response()->json(['message' => 'Success'], 200);
+        }
+
         if (\abs(\time() - $request['signature']['timestamp']) > 15) {
             return response()->json(['message' => 'Success'], 200);
         }

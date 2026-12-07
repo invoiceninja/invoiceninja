@@ -43,6 +43,17 @@ npm run test:e2e -- tests/e2e/client-portal-security.spec.ts
 npm run test:e2e -- tests/e2e/client-portal-otp-presentation.spec.ts
 ```
 
+Quote revision hashing and browser polling regressions use the same loopback harness:
+
+```sh
+npm run test:e2e -- tests/e2e/client-portal-quote-revisions.spec.ts --project=chromium
+```
+
+These cases cover persisted line/header changes, equivalent API payloads, unchanged
+Markdown/HTML, confirmation invalidation, stale approval keys, cross-tab updates,
+polling errors and authorization. Signing completion and approval are simulated
+as persisted state in one fixture operation; this suite does not call DocuNinja.
+
 Concurrent test processes must use different seeded account lanes. For example,
 if another run uses the default lane, run this suite with:
 
