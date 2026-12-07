@@ -25,6 +25,7 @@ use App\Models\PaymentType;
 use App\Models\SystemLog;
 use App\PaymentDrivers\DeluxePaymentPlatform\ACH;
 use App\PaymentDrivers\DeluxePaymentPlatform\CreditCard;
+use App\PaymentDrivers\DeluxePaymentPlatform\Jobs\DeluxeWebhook;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -224,17 +225,34 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
         return $this->payment_method->paymentResponse($request);
     }
 
+    /**
+     * Refund a payment through Deluxe.
+     *
+     * Deluxe returns HTTP 200 for declined refunds too, so the refund only
+     * succeeds when the authorizer response code is 0 and an amount was
+     * approved. A partial approval returns the approved amount so the refund
+     * service records what Deluxe actually refunded.
+     */
     public function refund(Payment $payment, $amount, $return_client_response = false)
     {
+        $requested_amount = round((float) $amount, 2);
+
         $response = $this->gatewayRequest('POST', 'refunds', [
             'paymentId' => $payment->transaction_reference,
             'amount' => [
-                'amount' => round((float) $amount, 2),
+                'amount' => $requested_amount,
                 'currency' => $payment->currency->code ?? $payment->client->currency()->code,
             ],
         ]);
 
-        $success = $response->successful() && ! empty($response->json('paymentId'));
+        $response_code = $response->json('responseCode');
+        $approved_amount = round(min((float) $response->json('amountApproved', 0), $requested_amount), 2);
+
+        $success = $response->successful()
+            && ! empty($response->json('paymentId'))
+            && is_numeric($response_code)
+            && (int) $response_code === 0
+            && $approved_amount > 0;
 
         SystemLogger::dispatch(
             ['server_response' => $response->json() ?? $response->body()],
@@ -245,12 +263,28 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
             $payment->company,
         );
 
-        return [
+        $result = [
             'transaction_reference' => $response->json('paymentId') ?? $payment->transaction_reference,
             'success' => $success,
-            'description' => $success ? ctrans('texts.refunded') : ($response->json('errors.message') ?? $response->json('message') ?? 'Refund failed'),
+            'description' => $success ? ctrans('texts.refunded') : $this->refundFailureMessage($response),
             'code' => $response->status(),
         ];
+
+        if ($success) {
+            $result['amount'] = $approved_amount;
+        }
+
+        return $result;
+    }
+
+    private function refundFailureMessage(\Illuminate\Http\Client\Response $response): string
+    {
+        $message = $response->json('responseMessage')
+            ?? $response->json('errors.message')
+            ?? $response->json('message')
+            ?? $response->json('authResponse');
+
+        return is_string($message) && $message !== '' ? $message : 'Refund failed';
     }
 
     public function tokenBilling(ClientGatewayToken $cgt, PaymentHash $payment_hash)
@@ -280,8 +314,10 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
      * Process a Deluxe webhook.
      *
      * Deluxe does not sign webhook requests, so the body is treated only as a
-     * notification: the transaction is re-fetched from the Deluxe API and the
-     * payment is recorded from that server-to-server response.
+     * notification. Only the transaction ID is taken from it, and the
+     * DeluxeWebhook job re-fetches the transaction from the Deluxe API and
+     * records the payment from that server-to-server response. The job runs
+     * on the queue so the request returns at once and failures are retried.
      */
     public function processWebhookRequest($request)
     {
@@ -295,12 +331,29 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
             return response()->json(['message' => 'Event ignored'], 200);
         }
 
+        DeluxeWebhook::dispatch(
+            $transaction_id,
+            $this->company_gateway->company->company_key,
+            $this->company_gateway->id,
+        )->delay(now()->addSeconds(5));
+
+        return response()->json(['message' => 'Webhook queued'], 200);
+    }
+
+    /**
+     * Verify a webhook's transaction with Deluxe and record, complete or
+     * cancel the matching payment. Called by the DeluxeWebhook job.
+     *
+     * @return string A short description of the outcome
+     */
+    public function processTransactionNotification(string $transaction_id): string
+    {
         $transaction = $this->getTransaction($transaction_id);
 
         if (! $transaction) {
             nlog("Deluxe webhook: transaction {$transaction_id} could not be verified");
 
-            return response()->json(['message' => 'Transaction not found'], 200);
+            return 'Transaction not found';
         }
 
         if ($this->transactionStatus($transaction) === 'voided') {
@@ -312,10 +365,18 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
 
     /**
      * Fetch a transaction from Deluxe by its payment ID.
+     *
+     * Throws when the Deluxe API call fails, so callers (the webhook job) can
+     * retry; returns null only when Deluxe has no such transaction.
      */
     public function getTransaction(string $transaction_id): ?array
     {
         $response = $this->gatewayRequest('POST', 'payments/search', ['paymentId' => $transaction_id]);
+
+        // A 404 means no such transaction; any other API error is thrown so the job retries.
+        if ($response->status() !== 404) {
+            $response->throw();
+        }
 
         return collect($response->json('data.payments') ?? [])
             ->first(fn ($payment) => is_array($payment) && ($payment['paymentId'] ?? null) === $transaction_id);
@@ -346,19 +407,19 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
     /**
      * Record (or complete) the Invoice Ninja payment for a verified Deluxe transaction.
      */
-    private function recordTransaction(array $transaction)
+    private function recordTransaction(array $transaction): string
     {
         $transaction_id = (string) $transaction['paymentId'];
         $status = $this->transactionStatus($transaction);
 
         if (! in_array($status, ['completed', 'pending'], true)) {
-            return response()->json(['message' => 'Transaction not successful'], 200);
+            return 'Transaction not successful';
         }
 
         $hash = $this->findPaymentHash($transaction);
 
         if (! $hash) {
-            return response()->json(['message' => 'Payment hash not found'], 200);
+            return 'Payment hash not found';
         }
 
         $invoice = Invoice::withTrashed()
@@ -366,7 +427,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
             ->find($hash->fee_invoice_id);
 
         if (! $invoice) {
-            return response()->json(['message' => 'Invoice not found'], 200);
+            return 'Invoice not found';
         }
 
         $this->setClient($invoice->client);
@@ -379,7 +440,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
         if ($paid_amount + 0.005 < $expected_amount) {
             $this->logWebhook(['transaction' => $transaction, 'message' => "Amount mismatch: expected {$expected_amount}, received {$paid_amount}"], SystemLog::EVENT_GATEWAY_FAILURE, $this->client);
 
-            return response()->json(['message' => 'Amount mismatch'], 200);
+            return 'Amount mismatch';
         }
 
         $is_ach = (bool) ($transaction['isAch'] ?? false);
@@ -398,7 +459,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
                     $payment->service()->completePendingPayment();
                 }
 
-                return response()->json(['message' => 'Webhook processed'], 200);
+                return 'Webhook processed';
             }
 
             $this->setPaymentHash($locked_hash);
@@ -412,7 +473,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
 
             $this->logWebhook(['transaction' => $transaction], SystemLog::EVENT_GATEWAY_SUCCESS, $this->client);
 
-            return response()->json(['message' => 'Webhook processed'], 200);
+            return 'Webhook processed';
         });
     }
 
@@ -447,7 +508,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
      * Reverse a payment Deluxe reports as voided (cancelled) or as a failed ACH debit (failed).
      * Failed payments also send the payment-failed notification.
      */
-    private function reversePayment(array $transaction, int $status_id)
+    private function reversePayment(array $transaction, int $status_id): string
     {
         $transaction_id = (string) $transaction['paymentId'];
 
@@ -466,7 +527,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
                 ->first();
 
             if (! $payment) {
-                return response()->json(['message' => 'Payment not found'], 200);
+                return 'Payment not found';
             }
 
             $client = $payment->client;
@@ -490,7 +551,7 @@ class DeluxePaymentPlatformPaymentDriver extends BaseDriver
                 );
             }
 
-            return response()->json(['message' => 'Webhook processed'], 200);
+            return 'Webhook processed';
         });
     }
 
