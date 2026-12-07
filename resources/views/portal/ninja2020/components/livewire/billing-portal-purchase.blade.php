@@ -127,7 +127,7 @@
                 @enderror
 
                 @if($steps['fetched_payment_methods'])
-                    <div class="flex items-center mt-4 text-sm">
+                    <div class="flex flex-col gap-3 items-start mt-4 text-sm">
                         <form action="{{ route('client.payments.process', ['hash' => $hash, 'sidebar' => 'hidden']) }}"
                               method="post"
                               id="payment-method-form">
@@ -149,7 +149,7 @@
                             <input type="hidden" name="contact_email" value="{{ $contact->email }}">
                             <input type="hidden" name="client_city" value="{{ $contact->client->city }}">
                             <input type="hidden" name="client_postal_code" value="{{ $contact->client->postal_code }}">
-                            
+
                         </form>
 
                         @if($steps['started_payment'] == false)
@@ -233,7 +233,7 @@
                         </div>
                         @endif
 
-                        <button 
+                        <button
                             type="submit"
                             class="button button-primary button-block bg-primary mt-4">
                             {{ ctrans('texts.next') }}
