@@ -22,6 +22,7 @@ use App\Services\Assistant\AssistantLocks;
 use App\Services\Assistant\AssistantMeter;
 use App\Services\Assistant\AssistantTools;
 use App\Services\Assistant\AssistantTurn;
+use App\Services\Assistant\AssistantTurnStream;
 use Illuminate\Broadcasting\Broadcasters\Broadcaster;
 use Illuminate\Cache\Events\ForgettingKey;
 use Illuminate\Contracts\Bus\Dispatcher;
@@ -288,6 +289,51 @@ class AssistantTurnTest extends TestCase
         $this->assertNoContent($logs);
     }
 
+    public function testATurnThatCanNotBeStoredIsRefundedAndReleased()
+    {
+        $this->fakeUpstream();
+        $logs = $this->logs();
+        Cache::extend('assistant_failing', fn () => Cache::repository(new class () extends \Illuminate\Cache\ArrayStore {
+            public function put($key, $value, $seconds)
+            {
+                if (str_ends_with($key, ':body')) {
+                    throw new \RuntimeException("The cache could not store {$value}");
+                }
+
+                return parent::put($key, $value, $seconds);
+            }
+        }));
+        config(['cache.stores.assistant_failing' => ['driver' => 'assistant_failing']]);
+        Cache::setDefaultDriver('assistant_failing');
+
+        $this->send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_unavailable');
+
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertSame(0, (int) ($this->usage()->requests ?? 0));
+        $this->assertSame(0, (int) ($this->usage()->cost_micros ?? 0));
+        $this->assertNothingHeld();
+        $this->assertNoContent($logs);
+    }
+
+    public function testANumberTooBigToSendIsRefusedBeforeAnythingIsHeld()
+    {
+        $this->fakeUpstream();
+
+        // PHP reads it as infinity, which JSON can not write.
+        $raw = '{"tools_hash":"'.AssistantTools::hash(true).'","messages":['
+            .'{"role":"user","content":[{"type":"text","text":"q"}]},'
+            .'{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"find_invoices","input":{"page":1e999}}]},'
+            .'{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"x"}]}]}';
+
+        $this->call('POST', '/api/v1/assistant/messages', [], [], [], $this->transformHeadersToServerVars($this->headers(['CONTENT_TYPE' => 'application/json'])), $raw)
+            ->assertStatus(422)
+            ->assertJsonPath('error_type', 'invalid_request');
+
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertNull($this->usage());
+        $this->assertNothingHeld();
+    }
+
     public function testTheMessagesAreBroadcastOnTheUsersChannelAsStored()
     {
         config(['broadcasting.default' => 'pusher']);
@@ -299,7 +345,7 @@ class AssistantTurnTest extends TestCase
             ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}\n\n"
             ."event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds+/x0z\\/e==\"}}\n\n"
             ."event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"".self::SECRET_REPLY." \\u00e9 \u{1F4B6} <\\/p>\"}}\n\n"
-            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"find_invoices\",\"input\":{}}}\n\n"
+            ."event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"find_invoices\",\"input\":{},\"caller\":{\"type\":\"direct\"}}}\n\n"
             ."event: ping\ndata: {\"type\": \"ping\"}\n\n"
             .self::END;
         $this->fakeUpstream([200, $stream]);
@@ -369,6 +415,61 @@ class AssistantTurnTest extends TestCase
         $this->assertCount(1, $failures);
         $this->assertStringStartsWith('assistant broadcast failed: RuntimeException', reset($failures));
         $this->assertNoContent($logs);
+    }
+
+    public function testASlowSocketServerIsLeftAlone()
+    {
+        $broadcaster = new class () extends Broadcaster {
+            public int $sent = 0;
+
+            public bool $fails = false;
+
+            public function auth($request)
+            {
+            }
+
+            public function validAuthenticationResponse($request, $result)
+            {
+            }
+
+            public function broadcast(array $channels, $event, array $payload = [])
+            {
+                $this->sent++;
+                usleep(5000);
+
+                if ($this->fails) {
+                    throw new \RuntimeException('timed out');
+                }
+            }
+        };
+        Broadcast::extend('slow', fn () => $broadcaster);
+        config(['broadcasting.connections.slow' => ['driver' => 'slow'], 'broadcasting.default' => 'slow', 'assistant.message_max_bytes' => 700]);
+
+        foreach ([[2000, false], [2000, true], [1, false], [1, true]] as [$slow_ms, $fails]) {
+            config(['assistant.broadcast_slow_ms' => $slow_ms]);
+            $broadcaster->sent = 0;
+            $broadcaster->fails = $fails;
+            Cache::forget('assistant:socket_slow');
+            $stream = $this->reply(10, 200);
+            $this->fakeUpstream([200, $stream]);
+
+            $messages = $this->messages($this->send());
+
+            // Whatever the socket did, the client polls it all.
+            $this->assertSame($stream, $this->replay($messages));
+            $this->assertSame(['completed', null, null], $this->outcome($messages));
+            $this->assertGreaterThan(2, count($messages));
+            // A quick failure costs nothing: the next message is tried.
+            $this->assertSame($slow_ms === 1 ? 1 : count($messages), $broadcaster->sent);
+        }
+
+        // Nor does the next turn wait for it.
+        $broadcaster->sent = 0;
+        $this->fakeUpstream([200, self::START.self::END]);
+        $this->messages($this->send());
+        $this->assertSame(0, $broadcaster->sent);
+
+        Cache::forget('assistant:socket_slow');
     }
 
     public function testEventsAreBatchedUnderTheMessageLimit()
@@ -450,6 +551,19 @@ class AssistantTurnTest extends TestCase
         // it was cut.
         $this->assertSame(4000 + 800 + 4000, (int) $this->usage()->cost_micros);
         $this->assertNothingHeld();
+    }
+
+    public function testALastBatchTheStoreCanNotHoldDoesNotReadAsCompleted()
+    {
+        // It fits a message, but not one that also says how the turn ended:
+        // the last message goes after it, and the store has no room for it.
+        config(['assistant.message_max_bytes' => 600, 'assistant.turn_cache_max_bytes' => 300]);
+        $turn_id = AssistantTurn::create($this->companyUser(), 'body');
+        $stream = new AssistantTurnStream($turn_id, AssistantTurn::owner($this->companyUser()), null);
+        $stream->push('content_block_delta', str_repeat('a', 440));
+        $stream->finish('completed');
+
+        $this->assertSame(['failed', 'too_long', null], $this->outcome($this->read($turn_id)->json('messages')));
     }
 
     public function testATurnThatFillsItsStoreMidReplyIsStoppedAndBilledWhatItRan()
@@ -630,6 +744,24 @@ class AssistantTurnTest extends TestCase
         $turn_id = $this->send()->assertStatus(202)->json('turn_id');
         $job = $this->queued();
         $job->requested_at -= StreamAssistantTurn::queueWaitSeconds() + 1;
+        $job->handle();
+
+        $this->assertSame(['refused', 'upstream_busy', 10], $this->outcome($this->read($turn_id)->json('messages')));
+        $this->assertCount(0, $this->upstream->sent);
+        $this->assertSame(0, (int) $this->usage()->requests);
+        $this->assertNothingHeld();
+    }
+
+    public function testATurnWithNoTimeLeftToReplyIsRefusedBusy()
+    {
+        // A wait as long as the turn itself, as on a self-hosted server.
+        config(['assistant.queue_wait_seconds' => 180, 'assistant.stream_seconds' => 180]);
+        Bus::fake([StreamAssistantTurn::class]);
+        $this->fakeUpstream([200, self::START.self::END]);
+
+        $turn_id = $this->send()->assertStatus(202)->json('turn_id');
+        $job = $this->queued();
+        $job->requested_at -= 160;
         $job->handle();
 
         $this->assertSame(['refused', 'upstream_busy', 10], $this->outcome($this->read($turn_id)->json('messages')));
@@ -866,12 +998,16 @@ class AssistantTurnTest extends TestCase
         // A self-hosted worker may be a cron job that starts once a minute:
         // the locks' first beat and the reservation outlast the longer wait.
         config(['ninja.environment' => 'selfhost']);
-        $this->assertSame(180, StreamAssistantTurn::queueWaitSeconds());
-        $this->assertSame(210, AssistantLocks::admittedBeatSeconds());
-        $this->assertSame(240, AssistantMeter::admittedSeconds());
+        $this->assertSame(120, StreamAssistantTurn::queueWaitSeconds());
+        $this->assertSame(150, AssistantLocks::admittedBeatSeconds());
+        $this->assertSame(180, AssistantMeter::admittedSeconds());
 
-        config(['ninja.environment' => 'hosted', 'assistant.queue_wait_seconds' => 200]);
-        $this->assertSame(200, StreamAssistantTurn::queueWaitSeconds());
+        config(['ninja.environment' => 'hosted', 'assistant.queue_wait_seconds' => 110]);
+        $this->assertSame(110, StreamAssistantTurn::queueWaitSeconds());
+
+        // Never so long that the turn has no time left to reply.
+        config(['assistant.queue_wait_seconds' => 500]);
+        $this->assertSame(135, StreamAssistantTurn::queueWaitSeconds());
 
         // A turn that waited longer than the default is still served.
         Bus::fake([StreamAssistantTurn::class]);

@@ -141,6 +141,28 @@ class AssistantControllerTest extends TestCase
         $this->assertSame(AssistantTools::hash(false), $response->json('data.0.assistant.tools_hash_read'));
     }
 
+    public function testSwitchesThatCanNotBeReadHideTheAssistantAndFailNoLogin()
+    {
+        // As between a deploy and its migration.
+        config(['ninja.db.multi_db_enabled' => true, 'database.connections.db-ninja-01.database' => 'no_such_database']);
+        DB::purge('db-ninja-01');
+
+        foreach (['hosted', 'selfhost'] as $environment) {
+            config(['ninja.environment' => $environment]);
+            Cache::forget('assistant:switches');
+            \Illuminate\Support\Once::flush();
+
+            $availability = AssistantGate::availability($this->companyUser());
+
+            $this->assertFalse($availability['available'], $environment);
+            $this->assertSame('error', $availability['reason'], $environment);
+            $this->assertSame([], $availability['tools'], $environment);
+        }
+
+        DB::purge('db-ninja-01');
+        \Illuminate\Support\Once::flush();
+    }
+
     public function testAReadsOnlyConversationIsOfferedNoChanges()
     {
         $this->assertSame(
@@ -350,7 +372,7 @@ class AssistantControllerTest extends TestCase
             .'{"type":"redacted_thinking","data":"EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB5URj"},'
             .'{"type":"fallback","from":{"model":"claude-opus-5-5"},"to":{"model":"claude-opus-5"},"extra":{"empty_list":[],"empty_object":{},"zero":0.0}},'
             .'{"type":"text","text":"Checking 💶 «totals» </p>\\u00e9"},'
-            .'{"type":"tool_use","id":"tu_1","name":"get_aging_totals","input":{}}]},'
+            .'{"type":"tool_use","id":"tu_1","name":"get_aging_totals","input":{},"caller":{"type":"direct"}}]},'
             .'{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_1","content":"{}"}]}]}';
 
         $this->withHeaders($this->headers())
@@ -373,8 +395,15 @@ class AssistantControllerTest extends TestCase
         $this->assertSame('claude-opus-5-5', $body['model']);
         $this->assertSame(['type' => 'auto'], $body['tool_choice']);
         $this->assertSame('1h', $body['system'][0]['cache_control']['ttl']);
-        $this->assertSame('default', $body['fallbacks']);
+        $this->assertSame([['model' => 'claude-opus-4-8']], $body['fallbacks']);
+        // Priced as itself, not as an unknown model.
+        $this->assertArrayHasKey('claude-opus-4-8', config('assistant.pricing'));
         $this->assertContains('create_invoice', array_column($body['tools'], 'name'));
+
+        config(['assistant.fallback_model' => '']);
+        $this->fakeUpstream([200, self::STREAM]);
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(202);
+        $this->assertArrayNotHasKey('fallbacks', json_decode($this->upstream->sent[0], true));
     }
 
     public function testRefusesWhatAClientMayNotSend()
@@ -389,6 +418,26 @@ class AssistantControllerTest extends TestCase
             'an unknown tool' => [
                 ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
                 ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't', 'name' => 'delete_everything', 'input' => []]]],
+                ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't', 'content' => 'x']]],
+            ],
+            'a tool call made by a tool' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+                ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't', 'name' => 'find_invoices', 'input' => new \stdClass(), 'caller' => ['type' => 'code_execution_20260120', 'tool_id' => 's']]]],
+                ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't', 'content' => 'x']]],
+            ],
+            'a caller that is no object' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+                ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't', 'name' => 'find_invoices', 'input' => new \stdClass(), 'caller' => 1]]],
+                ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't', 'content' => 'x']]],
+            ],
+            'a caller of no type' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+                ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't', 'name' => 'find_invoices', 'input' => new \stdClass(), 'caller' => ['type' => true]]]],
+                ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't', 'content' => 'x']]],
+            ],
+            'more than its type on a caller' => [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'q']]],
+                ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't', 'name' => 'find_invoices', 'input' => new \stdClass(), 'caller' => ['type' => 'direct', 'cache_control' => ['type' => 'ephemeral']]]]],
                 ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't', 'content' => 'x']]],
             ],
             'an assistant turn last' => [

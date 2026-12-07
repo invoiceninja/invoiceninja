@@ -131,6 +131,13 @@ class AssistantController extends BaseController
             return $refused($this->refuse(413, 'too_long', 'This conversation is too long. Start a new one.'), ['input_tokens_estimate' => $input_tokens]);
         }
 
+        try {
+            $upstream_body = $this->upstreamBody($messages, $tools);
+        } catch (\JsonException $e) {
+            // A number PHP reads as infinity.
+            return $refused($this->invalid('messages', 'The messages can not be sent.'));
+        }
+
         $rate_key = 'assistant:'.$company_user->account->key;
 
         if (RateLimiter::tooManyAttempts($rate_key, (int) config('assistant.requests_per_minute'))) {
@@ -188,42 +195,45 @@ class AssistantController extends BaseController
             });
         }
 
-        // Counted only now: a turn refused for a held lock or allowance (409,
-        // 503) must not spend the minute's budget it was never served.
-        RateLimiter::hit($rate_key, 60);
-
-        if ($token_limit > 0) {
-            RateLimiter::increment($token_key, 60, $input_tokens);
-        }
-
-        // The conversation waits in the cache for the job, never in its
-        // payload.
-        $turn_id = AssistantTurn::create($company_user, $this->upstreamBody($messages, $tools));
-        Cache::put(AssistantLocks::userKey($company_user).':turn', $turn_id, AssistantLocks::seconds());
-
-        $job = new StreamAssistantTurn(
-            $turn_id,
-            (string) $company_user->company->db,
-            (int) $company_user->id,
-            [
-                'account_id' => (int) $company_user->account_id,
-                'company_id' => (int) $company_user->company_id,
-                'user_id' => (int) $company_user->user_id,
-            ],
-            AssistantLocks::owners($locks),
-            $meter->state(),
-            $input_tokens,
-            $prefix_tokens,
-            $model,
-            $request_started,
-            AssistantTurnLog::client($request),
-        );
-
-        // Listed until its job picks it up, for the sweep to end it if it
-        // never does.
-        AssistantTurn::queued($job);
+        $turn_id = null;
 
         try {
+            // Counted only now: a turn refused for a held lock or allowance
+            // (409, 503) must not spend the minute's budget it was never
+            // served.
+            RateLimiter::hit($rate_key, 60);
+
+            if ($token_limit > 0) {
+                RateLimiter::increment($token_key, 60, $input_tokens);
+            }
+
+            // The conversation waits in the cache for the job, never in its
+            // payload.
+            $turn_id = AssistantTurn::create($company_user, $upstream_body);
+            Cache::put(AssistantLocks::userKey($company_user).':turn', $turn_id, AssistantLocks::seconds());
+
+            $job = new StreamAssistantTurn(
+                $turn_id,
+                (string) $company_user->company->db,
+                (int) $company_user->id,
+                [
+                    'account_id' => (int) $company_user->account_id,
+                    'company_id' => (int) $company_user->company_id,
+                    'user_id' => (int) $company_user->user_id,
+                ],
+                AssistantLocks::owners($locks),
+                $meter->state(),
+                $input_tokens,
+                $prefix_tokens,
+                $model,
+                $request_started,
+                AssistantTurnLog::client($request),
+            );
+
+            // Listed until its job picks it up, for the sweep to end it if it
+            // never does.
+            AssistantTurn::queued($job);
+
             // From here the job owns the locks and the reservation.
             if ($job->runsInline()) {
                 // The sync connection (no worker) would run the whole turn
@@ -248,11 +258,19 @@ class AssistantController extends BaseController
             $meter->refund();
             $meter->release((string) $reservation);
             AssistantLocks::release($locks);
-            Cache::forget(AssistantLocks::userKey($company_user).':turn');
-            AssistantTurn::pickedUp($turn_id);
-            AssistantTurn::forget($turn_id);
 
-            // The class only: a queue's error may carry the payload.
+            if ($turn_id !== null) {
+                try {
+                    Cache::forget(AssistantLocks::userKey($company_user).':turn');
+                    AssistantTurn::pickedUp($turn_id);
+                    AssistantTurn::forget($turn_id);
+                } catch (\Throwable) {
+                    // They expire on their own.
+                }
+            }
+
+            // The class only: a cache's or a queue's error may carry the
+            // conversation.
             return $refused($this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30), ['queue_error' => get_class($e)]);
         }
 
@@ -546,6 +564,8 @@ class AssistantController extends BaseController
      */
     private function upstreamBody(array $messages, array $tools): string
     {
+        $fallback = (string) config('assistant.fallback_model');
+
         return json_encode([
             'model' => config('assistant.model'),
             'max_tokens' => (int) config('assistant.max_tokens'),
@@ -565,7 +585,7 @@ class AssistantController extends BaseController
                 'block_binding' => ['prefix_mismatch_behavior' => config('assistant.prefix_mismatch_behavior')],
             ],
             'output_config' => ['effort' => config('assistant.effort')],
-            'fallbacks' => 'default',
+        ] + ($fallback === '' ? [] : ['fallbacks' => [['model' => $fallback]]]) + [
             'messages' => $messages,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
     }

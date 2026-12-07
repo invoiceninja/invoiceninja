@@ -16,6 +16,7 @@ use App\Models\CompanyUser;
 use App\Utils\Ninja;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Once;
 
 /**
@@ -38,6 +39,31 @@ class AssistantGate
      * @return array<string, mixed>
      */
     public static function availability(CompanyUser $company_user): array
+    {
+        try {
+            return self::currentAvailability($company_user);
+        } catch (\Throwable $e) {
+            // Every login and refresh asks: switches that can not be read
+            // (a deploy ahead of its migration) must not fail them.
+            Log::warning('assistant availability unknown: '.get_class($e));
+
+            return [
+                'available' => false,
+                'reason' => 'error',
+                'consent_version' => (int) config('assistant.consent_version'),
+                'consented_version' => self::consentedVersion($company_user),
+                'tools_hash' => '',
+                'tools_hash_read' => '',
+                'tools' => [],
+            ];
+        }
+    }
+
+    /**
+     * @param  CompanyUser $company_user
+     * @return array<string, mixed>
+     */
+    private static function currentAvailability(CompanyUser $company_user): array
     {
         $reason = self::unavailableReason($company_user);
         // The hashes are of the set this app version is offered (tools with

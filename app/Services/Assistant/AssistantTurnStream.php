@@ -30,13 +30,21 @@ use Illuminate\Support\Facades\Log;
  * outcome.
  *
  * A broadcast that fails is dropped (the cache is the source of truth) and
- * logged once per turn, with no content. With no socket server configured
- * (the `log` or `null` broadcaster, the self-hosted default) nothing is
- * broadcast at all — the `log` one would write the conversation to the log
- * — and the client polls the turn.
+ * logged once per turn, with no content. After one that takes
+ * `broadcast_slow_ms` nothing is broadcast for SLOW_SECONDS, by any turn:
+ * each message would wait for a socket server that hangs, and the client
+ * polls what it does not hear. With no socket server configured (the `log`
+ * or `null` broadcaster, the self-hosted default) nothing is broadcast at
+ * all — the `log` one would write the conversation to the log — and the
+ * client polls the turn.
  */
 class AssistantTurnStream
 {
+    /** Seconds a slow socket server is left alone. */
+    private const SLOW_SECONDS = 60;
+
+    private const SLOW_KEY = 'assistant:socket_slow';
+
     /** @var array<int, array{event: string, data: string}> */
     private array $buffer = [];
 
@@ -49,6 +57,9 @@ class AssistantTurnStream
     private bool $done = false;
 
     private bool $broadcast_failed = false;
+
+    /** Whether this turn broadcasts nothing (more); null until it is asked. */
+    private ?bool $broadcast_slow = null;
 
     /**
      * @param  string $turn_id
@@ -134,11 +145,12 @@ class AssistantTurnStream
      * @param  string $status completed, refused, failed, cancelled or replaced.
      * @param  string|null $error_type
      * @param  int|null $retry_after Seconds.
+     * @return array{0: string, 1: string|null, 2: int|null} The outcome sent: `too_long` for a reply whose end did not fit the store.
      */
-    public function finish(string $status, ?string $error_type = null, ?int $retry_after = null): void
+    public function finish(string $status, ?string $error_type = null, ?int $retry_after = null): array
     {
         if ($this->done) {
-            return;
+            return [$status, $error_type, $retry_after];
         }
 
         $outcome = ['status' => $status, 'error_type' => $error_type, 'retry_after' => $retry_after];
@@ -146,6 +158,11 @@ class AssistantTurnStream
         try {
             if ($this->buffer !== [] && self::bytes($this->message($this->buffer, true, $outcome)) > self::maxBytes()) {
                 $this->flush();
+
+                // That filled the store: the end of the reply is lost.
+                if ($this->full && $status === 'completed') {
+                    $outcome = ['status' => 'failed', 'error_type' => 'too_long', 'retry_after' => null];
+                }
             }
 
             $events = $this->full ? [] : $this->buffer;
@@ -157,6 +174,8 @@ class AssistantTurnStream
         }
 
         $this->done = true;
+
+        return array_values($outcome);
     }
 
     /**
@@ -219,9 +238,11 @@ class AssistantTurnStream
      */
     private function broadcast(array $message): void
     {
-        if ($this->channel === null || ! self::broadcasting()) {
+        if ($this->channel === null || ! self::broadcasting() || ($this->broadcast_slow ??= Cache::has(self::SLOW_KEY))) {
             return;
         }
+
+        $started = microtime(true);
 
         try {
             event(new AssistantTurnUpdated($this->channel, $message));
@@ -231,6 +252,11 @@ class AssistantTurnStream
                 $this->broadcast_failed = true;
                 Log::warning('assistant broadcast failed: '.get_class($e));
             }
+        }
+
+        if ((microtime(true) - $started) * 1000 >= (int) config('assistant.broadcast_slow_ms', 2000)) {
+            $this->broadcast_slow = true;
+            Cache::put(self::SLOW_KEY, true, self::SLOW_SECONDS);
         }
     }
 

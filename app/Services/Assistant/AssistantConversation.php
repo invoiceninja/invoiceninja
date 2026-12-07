@@ -45,7 +45,8 @@ class AssistantConversation
         'text' => ['type', 'text', 'citations'],
         'thinking' => ['type', 'thinking', 'signature'],
         'redacted_thinking' => ['type', 'data'],
-        'tool_use' => ['type', 'id', 'name', 'input'],
+        // The upstream says who made the call: `{type: direct}`, the model.
+        'tool_use' => ['type', 'id', 'name', 'input', 'caller'],
         'fallback' => null,
     ];
 
@@ -186,6 +187,11 @@ class AssistantConversation
 
                 if (! is_string($block->id ?? null) || ! ($block->input ?? null) instanceof \stdClass) {
                     throw new \InvalidArgumentException("{$path} must carry an id and an input object.");
+                }
+
+                if (property_exists($block, 'caller')
+                    && (! $block->caller instanceof \stdClass || get_object_vars($block->caller) !== ['type' => 'direct'])) {
+                    throw new \InvalidArgumentException("{$path} must be the model's own call.");
                 }
                 break;
 

@@ -71,6 +71,9 @@ class StreamAssistantTurn implements ShouldQueue
      */
     public const SWEEP_MARGIN_SECONDS = 60;
 
+    /** Seconds of `stream_seconds` a wait for a worker must leave: a turn sent with fewer would be cut off, and billed. */
+    private const LEAST_SECONDS = 45;
+
     /** Seconds between two checks of the turn's cancel flag. */
     private const CANCEL_CHECK_SECONDS = 0.25;
 
@@ -114,10 +117,11 @@ class StreamAssistantTurn implements ShouldQueue
 
     /**
      * Seconds a turn may wait for a worker (`assistant.queue_wait_seconds`;
-     * unset, 60 on hosted and 180 on a self-hosted server, whose worker may
-     * be a cron job that starts once a minute). One that waited longer is
-     * not sent (busy, try again): its client has waited long enough. The
-     * locks' first heartbeat and the reservation outlast it
+     * unset, 60 on hosted and 120 on a self-hosted server, whose worker may
+     * be a cron job that starts once a minute), LEAST_SECONDS short of the
+     * turn's own deadline at most. One that waited longer is not sent (busy,
+     * try again): its client has waited long enough. The locks' first
+     * heartbeat and the reservation outlast it
      * (AssistantLocks::admittedBeatSeconds(), AssistantMeter::admittedSeconds()).
      */
     public static function queueWaitSeconds(): int
@@ -125,10 +129,10 @@ class StreamAssistantTurn implements ShouldQueue
         $seconds = config('assistant.queue_wait_seconds');
 
         if ($seconds === null || $seconds === '') {
-            return Ninja::isHosted() ? 60 : 180;
+            $seconds = Ninja::isHosted() ? 60 : 120;
         }
 
-        return max(1, (int) $seconds);
+        return max(1, min((int) $seconds, (int) config('assistant.stream_seconds') - self::LEAST_SECONDS));
     }
 
     /**
@@ -303,7 +307,7 @@ class StreamAssistantTurn implements ShouldQueue
 
             $meter->release($reservation);
             AssistantLocks::release($locks);
-            $stream->finish(...$outcome);
+            $outcome = $stream->finish(...$outcome);
 
             AssistantTurnLog::write($company_user, $this->client, array_merge([
                 'status' => 202,

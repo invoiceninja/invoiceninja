@@ -25,6 +25,11 @@ return [
 
     'model' => env('ASSISTANT_MODEL', 'claude-opus-5-5'),
     'effort' => env('ASSISTANT_EFFORT', 'low'),
+    // What answers instead, in the same call, when the model's safety
+    // classifiers decline a request. Named rather than `default`, so that it
+    // is never one of Anthropic's "Covered Models", which can not be used
+    // with zero data retention. Empty: the refusal stands.
+    'fallback_model' => env('ASSISTANT_FALLBACK_MODEL', 'claude-opus-4-8'),
     // Thinking counts against this, so it is well above any reply.
     'max_tokens' => 32000,
     // `error` makes a replayed conversation that no longer matches its
@@ -109,8 +114,9 @@ return [
     // in the request's own process, and the client polls it.
     'queue' => env('ASSISTANT_QUEUE'),
     // Seconds a turn may wait for a worker; one that waited longer is
-    // refused busy, unbilled. Null: 60 on hosted, 180 self-hosted (a cron
-    // worker may start only once a minute).
+    // refused busy, unbilled. Null: 60 on hosted, 120 self-hosted (a cron
+    // worker may start only once a minute). At most 45 short of
+    // `stream_seconds`, which counts from the request.
     'queue_wait_seconds' => env('ASSISTANT_QUEUE_WAIT_SECONDS'),
     // The job delivers the reply as numbered messages on the user's private
     // channel (`assistant.turn`) and keeps them in the cache this long, for
@@ -125,6 +131,9 @@ return [
     // at 10 KB). A single event too big for one is sent as an `overflow`
     // marker the client fetches.
     'message_max_bytes' => 8192,
+    // After a broadcast this slow nothing is broadcast for a minute: the
+    // clients poll.
+    'broadcast_slow_ms' => 2000,
 
     // A conversation larger than this is refused with `too_long` before it
     // costs anything: estimated at 4 bytes a token for ASCII and a token for
