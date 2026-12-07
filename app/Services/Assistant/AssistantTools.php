@@ -13,16 +13,16 @@ namespace App\Services\Assistant;
 /**
  * The tools the assistant's model is offered.
  *
- * Each tool stands for one MCP call (clone_invoice and invoice_project first
- * read what they copy or bill), which the client maps, checks and runs with
- * the user's own token, or (find_setting, open_screen, get_settings,
- * build_report, review_account, feature_usage) is answered by the client
- * itself; the server never runs a tool. The schemas carry the descriptions
- * and enums the generic MCP tool schemas do not, so the model fills real
- * filter values. The client validates every input, and is the only one that
- * enforces a limit. The tools are not `strict`: Anthropic takes at most 20
- * strict tools and 24 optional parameters across them in one request, and
- * refuses the whole request past that.
+ * Each tool stands for one MCP call (clone_invoice, make_invoice_recurring
+ * and invoice_project first read what they copy or bill), which the client
+ * maps, checks and runs with the user's own token, or (find_setting,
+ * open_screen, get_settings, build_report, review_account, feature_usage) is
+ * answered by the client itself; the server never runs a tool. The schemas
+ * carry the descriptions and enums the generic MCP tool schemas do not, so
+ * the model fills real filter values. The client validates every input, and
+ * is the only one that enforces a limit. The tools are not `strict`:
+ * Anthropic takes at most 20 strict tools and 24 optional parameters across
+ * them in one request, and refuses the whole request past that.
  */
 class AssistantTools
 {
@@ -38,6 +38,8 @@ class AssistantTools
         'email_quotes',
         'mark_quotes_sent',
         'convert_quotes',
+        'create_recurring_invoice',
+        'make_invoice_recurring',
         'enter_payment',
         'email_payment_receipts',
         'create_client',
@@ -61,6 +63,8 @@ class AssistantTools
         'create_invoice',
         'clone_invoice',
         'create_quote',
+        'create_recurring_invoice',
+        'make_invoice_recurring',
         'enter_payment',
         'create_client',
         'create_product',
@@ -71,7 +75,10 @@ class AssistantTools
         'invoice_project',
     ];
 
-    /** What archive_records and restore_records take. */
+    /** How often a recurring invoice makes one; the client knows each one's frequency_id. */
+    private const FREQUENCIES = ['daily', 'weekly', 'two_weeks', 'four_weeks', 'monthly', 'two_months', 'three_months', 'four_months', 'six_months', 'annually', 'two_years', 'three_years'];
+
+    /** What archive_records and restore_records take: no recurring invoice, as restoring one could resume its billing. */
     private const ARCHIVABLE = ['invoice', 'quote', 'client', 'product', 'payment', 'task', 'expense', 'project', 'vendor'];
 
     /**
@@ -226,6 +233,21 @@ class AssistantTools
             self::tool('explain_quote', 'Show how one quote comes to its total: its items, discounts, taxes and surcharges, as explain_invoice does for an invoice. The app draws the steps. Use when the user asks to explain, check or break down a quote\'s total; for what is on it, use get_quote. Example: {"id": "Wpmbk5ezJn"}.', [
                 'id' => self::string('The quote id from find_quotes. Never an invoice id.'),
             ], ['id']),
+            self::tool('find_recurring_invoices', 'Search recurring invoices: the schedules that make an invoice every week, month or year. Use for which ones there are, what goes out next, or a client\'s. Status: draft = never started; active; paused; completed. `amount` is each invoice\'s total, not money owed. Its id is never an invoice id. Example: {"status": "active"}.', [
+                'status' => self::enum(['draft', 'active', 'paused', 'completed'], 'Status. Omit for all but the completed ones.'),
+                'client_id' => self::string('Only this client\'s; the id from find_clients.'),
+                'number' => self::string('Exact number.'),
+                'search' => self::string('Free text matched against the number, the client and the lines.'),
+                'frequency' => self::enum(self::FREQUENCIES, 'Only those made this often.'),
+                'next_send_from' => self::date('First day the next invoice goes out, inclusive. Active ones only.'),
+                'next_send_to' => self::date('Last day, inclusive. Required with next_send_from.'),
+                'sort' => self::enum(['next_send_date_asc', 'amount_desc'], 'Order of the rows. next_send_date_asc = only the active ones, soonest first, unless a status is given.'),
+                'archived' => self::archived(),
+                'page' => self::integer('Page number, from 1. Ask for the next page only if meta says there are more rows.'),
+            ]),
+            self::tool('get_recurring_invoice', 'Read one recurring invoice in full, with its lines. You can not start, stop, send or edit one: the user does that on its screen.', [
+                'id' => self::string('The id from find_recurring_invoices. Never an invoice id.'),
+            ], ['id']),
             self::tool('find_vendors', 'Search vendors: the suppliers the user buys from. Use to find a vendor by name before recording an expense from it (create_expense) or asking what was spent with it (find_expenses); for someone the user bills, use find_clients. Example: {"search": "staples"}.', [
                 'search' => self::string('One word of the name, or text matched against the name and the contacts.'),
                 'number' => self::string('Exact vendor number.'),
@@ -335,6 +357,25 @@ class AssistantTools
             $tools[] = self::tool('convert_quotes', 'Convert quotes into invoices: each quote becomes one new draft invoice for the same client, with the same lines and dated today, and the quote then reads converted. Use when the user wants to bill, invoice or convert a quote, usually an approved one (find_quotes with status approved); never rebuild a quote with create_invoice. A quote the client has not approved can be converted too, if the user asks for it. Quotes already converted, expired or cancelled are left out. Nothing is sent: the result names each new invoice, to email with email_invoices. The user sees a card with every quote and approves it first. Example: {"quote_ids": ["Wpmbk5ezJn"]}.', [
                 'quote_ids' => self::ids('The quote ids, from find_quotes; 1 to 25. Never invoice ids.'),
             ], ['quote_ids']);
+            $tools[] = self::tool('create_recurring_invoice', 'Save a draft recurring invoice: the same invoice, made again on a schedule. Nothing is sent until the user presses Start themselves; you can not start it. Use when they want to bill a client every week, month or year; to repeat an invoice they already have, make_invoice_recurring. In line notes, :MONTH and :YEAR become each invoice\'s own month and year. Never invent a price. The user sees a card first. Example: {"client_id": "Wpmbk5ezJn", "frequency": "monthly", "first_send_date": "2027-01-01", "line_items": [{"notes": "Hosting :MONTH :YEAR", "cost": 80, "quantity": 1}]}.', [
+                'client_id' => self::string('The client id from find_clients.'),
+                'line_items' => self::lineItems('recurring invoice'),
+                'frequency' => self::enum(self::FREQUENCIES, 'How often.'),
+                'first_send_date' => self::date('The first invoice\'s day, today or later. "Every 1st" is the next 1st. Ask if unclear.'),
+                'count' => self::integer('How many in all; omit for no end.'),
+                'due_day' => self::integer('The day of the month each is due: 1 to 31, 31 = the last. Only if the user says; else the client\'s terms.'),
+                'po_number' => self::string('Purchase order number.'),
+                'public_notes' => self::string('Notes printed on each invoice.'),
+                'discount' => self::number('Discount on each whole invoice: a percentage (0-100), or an amount when is_amount_discount is true.'),
+                'is_amount_discount' => self::boolean('Whether every discount, on the lines too, is an amount rather than a percentage.'),
+            ], ['client_id', 'line_items', 'frequency', 'first_send_date']);
+            $tools[] = self::tool('make_invoice_recurring', 'Save a draft recurring invoice from one invoice: same client, lines, notes and taxes. The invoice is not changed. Nothing is sent until the user presses Start. For one more copy of it now, clone_invoice. Example: {"invoice_id": "Wpmbk5ezJn", "frequency": "monthly"}.', [
+                'invoice_id' => self::string('The invoice id from find_invoices.'),
+                'frequency' => self::enum(self::FREQUENCIES, 'How often.'),
+                'first_send_date' => self::date('The first one\'s day, today or later. Omit for one period after the invoice\'s date.'),
+                'count' => self::integer('How many in all; omit for no end.'),
+                'due_day' => self::integer('The day of the month each is due: 1 to 31, 31 = the last. Only if the user says; else the client\'s terms.'),
+            ], ['invoice_id', 'frequency']);
             $tools[] = self::tool('enter_payment', 'Record a payment the user received from one client: a check, cash, a bank transfer, part of an invoice, or one payment for several invoices. It only records the money; it never charges, refunds or uses a credit. When all the user says is that invoices were paid in full, use mark_invoices_paid instead. Say which invoices it pays and how much of each: sent invoices of this client that still owe (find_invoices with its client_id and status unpaid), each at most its balance, together at most the amount. A draft can not be paid until it is sent or marked sent. Money that pays no invoice stays on the payment, unapplied; never spread it over invoices the user did not mean: if it is not clear which it is for, ask. No receipt is emailed unless the user asks for one. The user sees a card with every invoice and what is left to pay, and approves it first. Example: {"client_id": "Wpmbk5ezJn", "amount": 500, "payment_type": "Check", "transaction_reference": "1042", "invoices": [{"invoice_id": "Xrtq1oa8Aq", "amount": 500}]}.', [
                 'client_id' => self::string('The client who paid; the id from find_clients.'),
                 'amount' => self::number('What was received, in the client\'s own currency; more than zero. Never guess it.'),

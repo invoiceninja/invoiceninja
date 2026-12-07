@@ -13,11 +13,15 @@
 namespace Tests\Feature\Assistant;
 
 use App\Events\Payment\PaymentWasEmailed;
+use App\Jobs\Cron\AutoBill;
+use App\Jobs\Cron\RecurringInvoicesCron;
+use App\Jobs\Entity\EmailEntity;
 use App\Jobs\Payment\EmailPayment;
 use App\Models\ClientContact;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Quote;
+use App\Models\RecurringInvoice;
 use App\Services\Email\Email;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -836,5 +840,185 @@ class AssistantContractTest extends TestCase
         $this->assertContains($task, $this->listed('tasks', ['status' => 'active']));
         DB::table('tasks')->where('id', $this->decodePrimaryKey($task))->update(['user_id' => $colleague->id, 'assigned_user_id' => null]);
         $this->assertNotContains($task, $this->listed('tasks', ['status' => 'active']));
+    }
+
+    /** A recurring invoice as the app saves one. */
+    private function recurring(array $data = []): array
+    {
+        return $data + [
+            'client_id' => $this->client->hashed_id,
+            'date' => now()->toDateString(),
+            'is_amount_discount' => false,
+            'line_items' => [['notes' => 'Hosting :MONTH', 'cost' => 80, 'quantity' => 1, 'type_id' => '1']],
+            'frequency_id' => '5',
+            'next_send_date' => now()->toDateString(),
+            'remaining_cycles' => -1,
+            'due_date_days' => 'terms',
+            'auto_bill' => 'off',
+        ];
+    }
+
+    /** A client with a saved card, whose settings charge it as each recurring invoice goes out, and email them. */
+    private function chargesRecurring(): void
+    {
+        $settings = $this->company->settings;
+        $settings->auto_bill = 'always';
+        $settings->auto_bill_date = 'on_send_date';
+        $settings->auto_email_invoice = true;
+        $this->company->settings = $settings;
+        $this->company->save();
+        // Its group's own settings would win.
+        $this->client->group_settings_id = null;
+        $this->client->save();
+
+        $token = new \App\Models\ClientGatewayToken();
+        $token->forceFill([
+            'company_id' => $this->company->id,
+            'client_id' => $this->client->id,
+            'company_gateway_id' => \App\Models\CompanyGateway::query()->where('company_id', $this->company->id)->value('id') ?? 1,
+            'gateway_type_id' => \App\Models\GatewayType::CREDIT_CARD,
+            'token' => 'pm_1',
+            'gateway_customer_reference' => 'cus_1',
+        ])->saveQuietly();
+
+        // Only the one under test is sent.
+        DB::table('recurring_invoices')->update(['status_id' => RecurringInvoice::STATUS_PAUSED]);
+    }
+
+    public function testARecurringDraftIsNeverSentUntilItIsStarted()
+    {
+        $this->chargesRecurring();
+        Bus::fake([EmailEntity::class, AutoBill::class]);
+
+        // What the app sends, and a status it never would.
+        $saved = $this->saved('recurring_invoices', $this->recurring(['status_id' => '2']));
+        $this->assertSame([(string) RecurringInvoice::STATUS_DRAFT, 'off', false, -1], [$saved['status_id'], $saved['auto_bill'], $saved['auto_bill_enabled'], $saved['remaining_cycles']]);
+        $this->assertNotSame('', $saved['number']);
+        $this->assertEquals(80, $saved['amount']);
+        $this->assertStringStartsWith(now()->toDateString(), $saved['next_send_date']);
+
+        $id = $this->decodePrimaryKey($saved['id']);
+        $made = fn () => Invoice::query()->where('recurring_id', $id)->get();
+
+        // Forty days of its schedule go by, and it makes nothing.
+        $this->travel(40)->days();
+        (new RecurringInvoicesCron())->handle();
+        $this->assertCount(0, $made());
+        Bus::assertNotDispatched(EmailEntity::class);
+        Bus::assertNotDispatched(AutoBill::class);
+
+        // The control: started, as the user starts it, the same run makes one
+        // and emails it. Nothing is charged, whatever the client's settings.
+        $this->withHeaders($this->headers())->postJson('/api/v1/recurring_invoices/bulk', ['action' => 'start', 'ids' => [$saved['id']]])
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.status_id', (string) RecurringInvoice::STATUS_ACTIVE);
+        (new RecurringInvoicesCron())->handle();
+        $this->assertCount(1, $made());
+        $this->assertFalse((bool) $made()->first()->auto_bill_enabled);
+        $this->assertEquals(Invoice::STATUS_SENT, $made()->first()->status_id);
+        $emailed = Bus::dispatched(EmailEntity::class)->count();
+        $this->assertGreaterThan(0, $emailed);
+        Bus::assertNotDispatched(AutoBill::class);
+
+        // Once for each run while it is behind: what the card says of starting
+        // it late. And charged, had it been set to be.
+        RecurringInvoice::query()->whereKey($id)->update(['auto_bill' => 'always', 'auto_bill_enabled' => true]);
+        (new RecurringInvoicesCron())->handle();
+        $this->assertCount(2, $made());
+        Bus::assertDispatched(AutoBill::class);
+
+        // Not emailed where the settings say so: left as a draft.
+        $settings = $this->company->settings;
+        $settings->auto_email_invoice = false;
+        $this->company->settings = $settings;
+        $this->company->save();
+        $draft = $this->saved('recurring_invoices', $this->recurring(['next_send_date' => now()->subDay()->toDateString()]));
+        $this->withHeaders($this->headers())->postJson('/api/v1/recurring_invoices/bulk', ['action' => 'start', 'ids' => [$draft['id']]])->assertStatus(200);
+        DB::table('recurring_invoices')->where('id', $id)->update(['status_id' => RecurringInvoice::STATUS_PAUSED]);
+        $before = Bus::dispatched(EmailEntity::class)->count();
+        (new RecurringInvoicesCron())->handle();
+        $this->assertEquals([Invoice::STATUS_DRAFT], Invoice::query()->where('recurring_id', $this->decodePrimaryKey($draft['id']))->pluck('status_id')->all());
+        $this->assertSame($before, Bus::dispatched(EmailEntity::class)->count());
+    }
+
+    public function testWhatWouldStartOrChargeARecurringInvoice()
+    {
+        // Why the app always sends its five, and nothing else: each of these,
+        // through MCP, starts it, sends it or sets it to charge a card.
+        $this->chargesRecurring();
+        Bus::fake([EmailEntity::class, AutoBill::class]);
+        $store = fn (array $data, array $query = []) => $this->mcp('recurring_invoices', 'store', ['data' => $data] + ($query === [] ? [] : ['query' => $query]))
+            ->assertJsonPath('result.structuredContent.status', 200)
+            ->json('result.structuredContent.body.data');
+        $without = fn (string $key) => array_diff_key($this->recurring(), [$key => 1]);
+
+        foreach ([['start' => 'true'], ['send_now' => 'true']] as $extra) {
+            $this->assertSame('2', $store($this->recurring(), $extra)['status_id'], json_encode($extra).' in the query');
+            $this->assertSame('2', $store($this->recurring($extra))['status_id'], json_encode($extra).' in the body');
+        }
+        Bus::assertDispatched(EmailEntity::class);
+
+        // Left out, the client's own setting.
+        $this->assertSame(['always', true], array_values(array_intersect_key($store($without('auto_bill')), ['auto_bill' => 1, 'auto_bill_enabled' => 1])));
+
+        // None left is completed, and any edit of that to more makes it run.
+        $over = $store($this->recurring(['remaining_cycles' => 0]));
+        $this->assertSame('4', $over['status_id']);
+        $this->withHeaders($this->headers())->putJson("/api/v1/recurring_invoices/{$over['id']}", ['remaining_cycles' => 3] + $this->recurring())
+            ->assertStatus(200)
+            ->assertJsonPath('data.status_id', '2');
+
+        // What it is refused without, or for.
+        foreach ([$without('frequency_id'), $this->recurring(['frequency_id' => '13']), $this->recurring(['next_send_date' => now()->subDays(3)->toDateString()])] as $data) {
+            $this->mcp('recurring_invoices', 'store', ['data' => $data])->assertJsonPath('result.structuredContent.status', 422);
+        }
+
+        // Gateway fees are never repeated: why the app leaves them out of its
+        // total.
+        $line = ['notes' => 'Fee', 'cost' => 3, 'quantity' => 1];
+        $saved = $store($this->recurring(['line_items' => [['type_id' => '1', 'cost' => 80] + $line, ['type_id' => '3'] + $line, ['type_id' => '4'] + $line]]));
+        $this->assertEquals(80, $saved['amount']);
+        $this->assertCount(1, $saved['line_items']);
+    }
+
+    public function testRecurringInvoicesAreFoundAsTheToolSays()
+    {
+        $client = $this->saved('clients', ['name' => 'Zeppelin Works'])['id'];
+        $one = fn (int $status, string $next, string $frequency, float $cost) => tap(
+            $this->saved('recurring_invoices', $this->recurring([
+                'client_id' => $client,
+                'next_send_date' => now()->addDays(30)->toDateString(),
+                'frequency_id' => $frequency,
+                'line_items' => [['notes' => 'Hosting', 'cost' => $cost, 'quantity' => 1, 'type_id' => '1']],
+            ])),
+            // Moved on as time and its user would have.
+            fn (array $saved) => DB::table('recurring_invoices')->where('id', $this->decodePrimaryKey($saved['id']))->update(['status_id' => $status, 'next_send_date_client' => $next]),
+        );
+        $draft = $one(RecurringInvoice::STATUS_DRAFT, '2031-01-01', '5', 10);
+        $active = $one(RecurringInvoice::STATUS_ACTIVE, '2031-01-31', '2', 20);
+        $later = $one(RecurringInvoice::STATUS_ACTIVE, '2031-02-01', '5', 40);
+        $paused = $one(RecurringInvoice::STATUS_PAUSED, '2031-01-15', '5', 30);
+        $over = $one(RecurringInvoice::STATUS_COMPLETED, '2031-01-10', '5', 5);
+
+        $find = fn (array $query) => $this->listed('recurring_invoices', $query + ['client_id' => $client, 'status' => 'active', 'filter_deleted_clients' => 'true', 'sort' => 'next_send_date_client|asc']);
+        $ids = fn (array ...$rows) => array_column($rows, 'id');
+
+        $this->assertSame($ids($draft, $over, $paused, $active, $later), $find([]));
+        $this->assertSame($ids($later, $paused, $active, $draft, $over), $find(['sort' => 'amount|desc']));
+        foreach (['draft' => $ids($draft), 'active' => $ids($active, $later), 'paused' => $ids($paused), 'completed' => $ids($over)] as $status => $expected) {
+            $this->assertSame($expected, $find(['client_status' => $status]), $status);
+        }
+        // What the card asks for: those the client has that are not over.
+        $this->assertSame($ids($draft, $paused, $active, $later), $find(['client_status' => 'draft,active,paused']));
+        $this->assertSame($ids($active), $find(['frequency_id' => '2']));
+        $this->assertSame($ids($paused), $find(['number' => $paused['number']]));
+        $this->assertSame($ids($active), $find(['client_status' => 'active', 'date_range' => 'next_send_date_client,2031-01-01,2031-01-31 23:59:59']));
+        $this->assertContains($draft['id'], $this->listed('recurring_invoices', ['filter' => 'zeppelin', 'status' => 'active']));
+
+        $bulk = fn (string $tool, string $action, string $id) => $this->withHeaders($this->headers())->postJson("/api/v1/{$tool}/bulk", ['action' => $action, 'ids' => [$id]])->assertStatus(200);
+        $bulk('recurring_invoices', 'archive', $paused['id']);
+        $this->assertSame($ids($paused), $find(['status' => 'archived']));
+        $bulk('clients', 'delete', $client);
+        $this->assertSame([], $find([]));
     }
 }

@@ -41,6 +41,8 @@ class AssistantToolsTest extends TestCase
             'late_payers' => [],
             'explain_invoice' => ['id'],
             'explain_quote' => ['id'],
+            'find_recurring_invoices' => [],
+            'get_recurring_invoice' => ['id'],
         ] as $name => $required) {
             // Nothing to approve, and never a write.
             $this->assertTrue(AssistantTools::isReadTool($name), $name);
@@ -97,6 +99,10 @@ class AssistantToolsTest extends TestCase
             'start_tasks' => ['task_ids'],
             'stop_tasks' => ['task_ids'],
             'invoice_project' => ['project_id'],
+            // What to bill and when: nothing that could start it, send it or
+            // charge a card.
+            'create_recurring_invoice' => ['client_id', 'line_items', 'frequency', 'first_send_date', 'count', 'due_day', 'po_number', 'public_notes', 'discount', 'is_amount_discount'],
+            'make_invoice_recurring' => ['invoice_id', 'frequency', 'first_send_date', 'count', 'due_day'],
             'archive_records' => ['record_type', 'record_ids'],
             'restore_records' => ['record_type', 'record_ids'],
             // Money received, and what of it each invoice gets: nothing that
@@ -114,7 +120,7 @@ class AssistantToolsTest extends TestCase
             $this->assertSame($properties, array_keys((array) $tools[$name]['input_schema']['properties']), $name);
         }
 
-        foreach (['email_quotes' => ['quote_ids'], 'mark_quotes_sent' => ['quote_ids'], 'convert_quotes' => ['quote_ids'], 'email_payment_receipts' => ['payment_ids'], 'enter_payment' => ['client_id', 'amount']] as $name => $required) {
+        foreach (['email_quotes' => ['quote_ids'], 'mark_quotes_sent' => ['quote_ids'], 'convert_quotes' => ['quote_ids'], 'email_payment_receipts' => ['payment_ids'], 'enter_payment' => ['client_id', 'amount'], 'create_recurring_invoice' => ['client_id', 'line_items', 'frequency', 'first_send_date'], 'make_invoice_recurring' => ['invoice_id', 'frequency']] as $name => $required) {
             $this->assertSame($required, $tools[$name]['input_schema']['required'], $name);
         }
 
