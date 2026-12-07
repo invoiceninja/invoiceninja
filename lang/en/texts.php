@@ -6377,6 +6377,7 @@ $lang = array(
     'total_tasks_over_estimate' => 'Tasks Over Estimate',
     'total_overdue_tasks' => 'Overdue Tasks',
     'total_tasks_due' => 'Tasks Due',
+    'docuninja_no_access' => 'You do not have access to DocuNinja for this company yet. Ask your account administrator to add you as a DocuNinja user.',
 );
 
 return $lang;
