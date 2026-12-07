@@ -495,6 +495,27 @@ class TemplateTest extends TestCase
         }
     }
 
+    public function testPreviewingADesignWithANinjaBlockUsesThePreviewedLanguage()
+    {
+        // Settings > Invoice Design previews an unsaved mock record (PdfMock), with no client to take a language from.
+        $preview = function (string $entity, string $language_id): string {
+            $settings = json_decode(json_encode($this->company->settings), true);
+            $settings['language_id'] = $language_id;
+
+            return (new \App\Services\Pdf\PdfMock([
+                'entity_type' => $entity,
+                'settings_type' => 'company',
+                'settings' => $settings,
+                'design' => ['includes' => '<style></style>', 'header' => '', 'body' => "<div id=\"body\"><ninja>Total: {{ 31323.95|format_currency('USD') }}</ninja></div>", 'footer' => ''],
+            ], $this->company))->build()->getHtml();
+        };
+
+        foreach (['invoice', 'quote', 'credit', 'purchase_order'] as $entity) {
+            $this->assertStringContainsString('Total: $31,323.95', $preview($entity, '1'), $entity);
+            $this->assertStringContainsString('Total: 31.323,95', $preview($entity, '3'), $entity); // German
+        }
+    }
+
     public function testExpenseReportsGetTheCompanyVariablesOnly()
     {
         $settings = $this->company->settings;
