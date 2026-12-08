@@ -85,6 +85,19 @@ return [
     ],
     'user_share' => 0.5,
 
+    // Hosted: the share of what its plan costs that an account may spend in a
+    // calendar month (UTC). 0 = no limit.
+    'monthly_share' => is_numeric(env('ASSISTANT_MONTHLY_SHARE')) ? (float) env('ASSISTANT_MONTHLY_SHARE') : 0.25,
+    // US dollars a month, by the most users the plan is for. A year costs
+    // ten months. Keep in step with invoiceninja.com/pricing-plans.
+    'plan_prices' => [
+        'pro' => [1 => 14],
+        'enterprise' => [2 => 18, 5 => 32, 10 => 54, 20 => 84, 30 => 120, 50 => 160, 100 => 300],
+    ],
+    // A trial pays nothing: what it may spend in all, in US cents. 0 = no
+    // limit.
+    'trial_cents' => 100,
+
     // Requests per minute per account.
     'requests_per_minute' => 20,
     // Estimated input tokens per minute per account (the whole conversation

@@ -628,8 +628,11 @@ class AssistantController extends BaseController
             return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($key));
         }
 
-        return match ((new AssistantMeter($company_user))->refusal()) {
-            'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay())),
+        $meter = new AssistantMeter($company_user);
+
+        return match ($meter->refusal()) {
+            'month_exhausted' => $this->refuse(429, 'budget_exhausted', 'This month\'s assistant allowance is used up.', (int) ceil(now()->diffInSeconds($meter->monthlyReset()))),
+            'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) ceil(now()->diffInSeconds(now()->addDay()->startOfDay()))),
             'upstream_busy' => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
             default => null,
         };

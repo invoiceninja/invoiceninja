@@ -26,11 +26,13 @@ use App\Services\Assistant\AssistantTranscript;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -1068,6 +1070,111 @@ class AssistantControllerTest extends TestCase
         }
 
         $this->assertCount(0, $this->upstream->sent);
+    }
+
+    public static function plans(): array
+    {
+        // A quarter of $14, $18, $32 and $300 a month, or of $140 and $540 a
+        // year.
+        return [
+            'pro' => ['pro', 'month', 1, 3500000],
+            'pro, more users than it is for' => ['pro', 'month', 4, 3500000],
+            'pro, by the year' => ['pro', 'year', 1, 2916667],
+            'enterprise' => ['enterprise', 'month', 2, 4500000],
+            'enterprise, a few users' => ['enterprise', 'month', 3, 8000000],
+            'enterprise, by the year' => ['enterprise', 'year', 10, 11250000],
+            'enterprise, more users than any' => ['enterprise', 'month', 101, 75000000],
+        ];
+    }
+
+    #[DataProvider('plans')]
+    public function testAnAccountMayCostAQuarterOfItsPlanAMonth(string $plan, string $term, int $users, int $budget)
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM], [200, self::STREAM], [200, self::STREAM]);
+        config(["assistant.daily_budget_cents.{$plan}" => 0]);
+        $this->account->forceFill(['plan' => $plan, 'plan_term' => $term, 'num_users' => $users, 'plan_expires' => now()->addYear()])->save();
+
+        $spend = function (string $date, int $cost, int $unanswered = 0) {
+            DB::table('assistant_usages')->where('account_id', $this->account->id)->delete();
+            // Whoever spent it.
+            DB::table('assistant_usages')->insert([
+                'account_id' => $this->account->id,
+                'company_id' => $this->company->id + 1,
+                'user_id' => $this->user->id + 1,
+                'date' => $date,
+                'cost_micros' => $cost,
+                'unanswered_micros' => $unanswered,
+            ]);
+        };
+        $send = fn () => $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation());
+        $month = now()->startOfMonth();
+
+        // Replies the user got, and those that gave them nothing.
+        $spend($month->toDateString(), $budget - 100, 100);
+        $refusal = $send()->assertStatus(429)->assertJsonPath('error_type', 'budget_exhausted');
+        $this->assertEqualsWithDelta(now()->diffInSeconds($month->copy()->addMonth()), (int) $refusal->headers->get('Retry-After'), 60);
+
+        $spend($month->toDateString(), $budget - 1);
+        $send()->assertStatus(202);
+
+        // Last month's is over.
+        $spend($month->copy()->subDay()->toDateString(), $budget);
+        $send()->assertStatus(202);
+
+        // Turned off.
+        config(['assistant.monthly_share' => 0.0]);
+        $spend($month->toDateString(), $budget);
+        $send()->assertStatus(202);
+    }
+
+    public function testATrialMayCostADollarInAll()
+    {
+        // `isTrial` is only ever true on the production server.
+        config(['ninja.production' => true, 'assistant.daily_budget_cents.trial' => 0]);
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM], [200, self::STREAM]);
+        $started = now()->subDays(5)->startOfDay();
+        $this->account->forceFill(['trial_started' => $started, 'plan_paid' => null])->save();
+
+        // Whichever month it was in, from its first day on.
+        $spend = fn (Carbon $date, int $cost) => DB::table('assistant_usages')->updateOrInsert([
+            'account_id' => $this->account->id,
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'date' => $date->toDateString(),
+        ], ['cost_micros' => $cost]);
+        $send = fn () => $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation());
+
+        $spend($started->copy()->subDay(), 5000000);
+        $spend($started, 999999);
+        $send()->assertStatus(202);
+
+        $spend($started, 1000000);
+        $refusal = $send()->assertStatus(429)->assertJsonPath('error_type', 'budget_exhausted');
+        $this->assertEqualsWithDelta(now()->diffInSeconds($started->copy()->addDays(14)->addHours(12)), (int) $refusal->headers->get('Retry-After'), 60);
+
+        // Then it pays.
+        $this->account->forceFill(['plan_paid' => now()])->save();
+        DB::table('assistant_usages')->where('account_id', $this->account->id)->update(['cost_micros' => 0]);
+        $spend(now(), 1100000);
+        $send()->assertStatus(202);
+    }
+
+    public function testASelfHostedServerHasNoMonthlyLimit()
+    {
+        $this->consent();
+        $this->fakeUpstream([200, self::STREAM]);
+        config(['ninja.environment' => 'selfhost']);
+        DB::table('assistant_usages')->insert([
+            'account_id' => $this->account->id,
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'date' => now()->toDateString(),
+            'cost_micros' => 100000000,
+        ]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())->assertStatus(202);
     }
 
     public function testOneUserMaySpendOnlyTheirShareOfTheAllowance()

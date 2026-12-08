@@ -11,8 +11,10 @@
 namespace App\Services\Assistant;
 
 use App\Libraries\MultiDB;
+use App\Models\Account;
 use App\Models\CompanyUser;
 use App\Utils\Ninja;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -21,12 +23,14 @@ use Illuminate\Support\Facades\DB;
  * in dollars per million tokens).
  *
  * A reply is counted once it was returned to the user (record()); a message
- * may be sent while any of the day's allowance is left (refusal()).
+ * may be sent while any of the day's and the month's allowance is left
+ * (refusal()).
  *
  * One that gave them nothing (stopped before any of it was shown, declined,
  * out of time) costs them nothing, but is paid for all the same: it is kept
  * apart (`unanswered_micros`), and a user or an account that runs up the
- * whole allowance that way waits for tomorrow.
+ * whole allowance that way waits for tomorrow. The month's, a limit on what
+ * an account costs us, counts both.
  */
 class AssistantMeter
 {
@@ -37,12 +41,18 @@ class AssistantMeter
     /**
      * Why this user may not send a message now, or null.
      *
-     * @return string|null upstream_busy, budget_exhausted
+     * @return string|null upstream_busy, month_exhausted, budget_exhausted
      */
     public function refusal(): ?string
     {
         if (self::globalSpendExceeded()) {
             return 'upstream_busy';
+        }
+
+        $monthly = $this->monthlyBudgetMicros();
+
+        if ($monthly > 0 && $this->spentMicros() >= $monthly) {
+            return 'month_exhausted';
         }
 
         $budget = $this->dailyBudgetMicros();
@@ -66,6 +76,17 @@ class AssistantMeter
             || (int) $by_user->sum('unanswered_micros') >= $user_budget
                 ? 'budget_exhausted'
                 : null;
+    }
+
+    /**
+     * When the month's allowance starts again: next month, or for a trial
+     * once it is over (Account::isTrial(), 12 hours past its 14 days).
+     */
+    public function monthlyReset(): Carbon
+    {
+        return $this->onTrial()
+            ? $this->trialStarted()->addDays(14)->addHours(12)
+            : now()->addMonthNoOverflow()->startOfMonth();
     }
 
     /**
@@ -308,14 +329,64 @@ class AssistantMeter
             return (int) config('assistant.daily_budget_cents.self_host') * 10000;
         }
 
-        $account = $this->company_user->account;
-        $plan_details = $account->getPlanDetails();
-        // A hosted trial holds a plan as well as a trial plan, so
-        // getPlanDetails() reports it as the plan. Not `is_trial`, which
-        // stays set once the account pays.
-        $tier = ($account->isTrial() || ($plan_details['trial'] ?? false)) ? 'trial' : (string) ($plan_details['plan'] ?? 'trial');
+        $tier = $this->onTrial() ? 'trial' : (string) ($this->company_user->account->getPlanDetails()['plan'] ?? 'trial');
 
         return (int) (config("assistant.daily_budget_cents.{$tier}") ?? config('assistant.daily_budget_cents.trial')) * 10000;
+    }
+
+    /**
+     * What a hosted account may cost us in a month, in micro dollars: a share
+     * of what its plan sells for, or for a trial an amount in all. 0 is
+     * unlimited.
+     */
+    private function monthlyBudgetMicros(): int
+    {
+        if (! Ninja::isHosted()) {
+            return 0;
+        }
+
+        if ($this->onTrial()) {
+            return (int) config('assistant.trial_cents') * 10000;
+        }
+
+        $account = $this->company_user->account;
+        // Any other plan is capped as the cheapest.
+        $prices = config("assistant.plan_prices.{$account->plan}") ?? config('assistant.plan_prices.pro');
+        $price = collect($prices)->first(fn ($price, $users) => $users >= $account->num_users) ?? end($prices);
+        $months = $account->plan_term === Account::PLAN_TERM_YEARLY ? 10 / 12 : 1;
+
+        return (int) round($price * $months * (float) config('assistant.monthly_share') * 1000000);
+    }
+
+    /**
+     * What the account cost us this month, or on trial since it began.
+     */
+    private function spentMicros(): int
+    {
+        $since = $this->onTrial() ? $this->trialStarted() : now()->startOfMonth();
+
+        $usage = DB::table('assistant_usages')
+            ->where('account_id', $this->company_user->account_id)
+            ->where('date', '>=', $since->toDateString());
+
+        return (int) $usage->sum('cost_micros') + (int) $usage->sum('unanswered_micros');
+    }
+
+    /**
+     * A hosted trial holds a plan as well as a trial plan, so
+     * getPlanDetails() reports it as the plan. Not `is_trial`, which stays
+     * set once the account pays.
+     */
+    private function onTrial(): bool
+    {
+        $account = $this->company_user->account;
+
+        return $account->isTrial() || ($account->getPlanDetails()['trial'] ?? false);
+    }
+
+    private function trialStarted(): Carbon
+    {
+        return Carbon::parse($this->company_user->account->trial_started);
     }
 
     /**
