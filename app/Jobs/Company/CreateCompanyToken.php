@@ -35,20 +35,25 @@ class CreateCompanyToken implements ShouldQueue
 
     protected $custom_token_name;
 
+    protected $is_device;
+
     /**
      * Create a new job instance.
      *
      * @param Company $company
      * @param User $user
      * @param string $custom_token_name
+     * @param bool $is_device
      */
-    public function __construct(Company $company, User $user, string $custom_token_name)
+    public function __construct(Company $company, User $user, string $custom_token_name, bool $is_device = false)
     {
         $this->company = $company;
 
         $this->user = $user;
 
         $this->custom_token_name = $custom_token_name;
+
+        $this->is_device = $is_device;
     }
 
     /**
@@ -67,6 +72,7 @@ class CreateCompanyToken implements ShouldQueue
         $company_token->name = $this->custom_token_name ?: $this->user->first_name . ' ' . $this->user->last_name;
         $company_token->token = Str::random(64);
         $company_token->is_system = true;
+        $company_token->is_device = $this->is_device;
 
         $company_token->save();
 

@@ -375,9 +375,9 @@ class LoginController extends BaseController
             return response()->json(['message' => 'User found, but not attached to any companies, please see your administrator'], 400);
         }
 
-        $cu->each(function ($company_user) use ($request) {
-            if ($company_user->tokens()->where('company_id', $company_user->company_id)->where('is_system', true)->doesntExist()) {
-                (new CreateCompanyToken($company_user->company, $company_user->user, $request->server('HTTP_USER_AGENT')))->handle();
+        $cu->each(function ($company_user) use ($request, $company_token) {
+            if ($company_user->tokens()->where('company_id', $company_user->company_id)->where('is_system', true)->where('is_device', $company_token->is_device)->doesntExist()) {
+                (new CreateCompanyToken($company_user->company, $company_user->user, (string) $request->server('HTTP_USER_AGENT'), $company_token->is_device))->handle();
             }
         });
 
@@ -589,17 +589,19 @@ class LoginController extends BaseController
         $truth->setUser($user);
         $truth->setCompany($set_company);
 
-        //21-03-2024
-        $cu->each(function ($cu) {
+        $is_device = Ninja::isDevice();
 
-            if (CompanyToken::query()->where('company_id', $cu->company_id)->where('user_id', $cu->user_id)->where('is_system', true)->doesntExist()) { //@phpstan-ignore-line
-                (new CreateCompanyToken($cu->company, $cu->user, request()->server('HTTP_USER_AGENT')))->handle(); //@phpstan-ignore-line
+        //21-03-2024
+        $cu->each(function ($cu) use ($is_device) {
+
+            if (CompanyToken::query()->where('company_id', $cu->company_id)->where('user_id', $cu->user_id)->where('is_system', true)->where('is_device', $is_device)->doesntExist()) { //@phpstan-ignore-line
+                (new CreateCompanyToken($cu->company, $cu->user, (string) request()->server('HTTP_USER_AGENT'), $is_device))->handle(); //@phpstan-ignore-line
             }
         });
 
         app(CompanyTokenRotator::class)->rotateDueTokensForUser($user);
 
-        $truth->setCompanyToken(CompanyToken::where('user_id', $user->id)->where('company_id', $set_company->id)->where('is_system', true)->first());
+        $truth->setCompanyToken(CompanyToken::where('user_id', $user->id)->where('company_id', $set_company->id)->where('is_system', true)->where('is_device', $is_device)->first());
 
         return CompanyUser::query()->where('user_id', $user->id);
     }

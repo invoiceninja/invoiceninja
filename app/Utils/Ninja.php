@@ -32,6 +32,14 @@ class Ninja
         return config('ninja.environment') === 'hosted';
     }
 
+    /**
+     * A request from the mobile or desktop apps. The Flutter web app sends "web".
+     */
+    public static function isDevice(): bool
+    {
+        return in_array(strtolower((string) request()->header('X-CLIENT-PLATFORM')), ['android', 'ios', 'linux', 'macos', 'windows'], true);
+    }
+
     public static function isPdfPreview(): bool
     {
         return request()->routeIs('api.preview.*', 'api.preview_purchase_order.*');

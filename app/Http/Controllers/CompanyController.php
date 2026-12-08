@@ -266,7 +266,7 @@ class CompanyController extends BaseController
          */
         $user_agent = request()->has('token_name') ? request()->input('token_name') : request()->server('HTTP_USER_AGENT');
 
-        $company_token = (new CreateCompanyToken($company, auth()->user(), $user_agent))->handle();
+        $company_token = (new CreateCompanyToken($company, $user, $user_agent, $user->token()->is_device))->handle();
         $this->entity_transformer = AuthenticatedCompanyUserTransformer::class;
         $this->entity_type = CompanyUser::class;
 
