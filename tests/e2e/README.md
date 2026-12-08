@@ -75,7 +75,7 @@ fixtures to restore Invoice Ninja settings and clean up clients/quotes.
 Run the local portal and state suites together:
 
 ```sh
-npm run test:e2e -- tests/e2e/client-portal-quotes.spec.ts tests/e2e/client-portal-quote-options.spec.ts tests/e2e/client-portal-quote-revisions.spec.ts tests/e2e/client-portal-quote-state.spec.ts --project=chromium
+npm run test:e2e -- tests/e2e/client-portal-quotes.spec.ts tests/e2e/client-portal-quote-options.spec.ts tests/e2e/client-portal-quote-revisions.spec.ts tests/e2e/client-portal-quote-state.spec.ts tests/e2e/client-portal-quote-transitions.spec.ts --project=chromium
 ```
 
 These suites use the loopback portal harness, including isolated sessions/cache,
@@ -89,6 +89,8 @@ The connected suite above separately drives the real DocuNinja widget and provid
 | Restart confirmation dismissed/accepted | Dismissal changes nothing; acceptance restores original offer and clears the snapshot |
 | Signing cancelled, then reselected | Cancel dismissal preserves state; confirmed cancellation restores options; the replacement scope signs successfully |
 | Slow local review/restart | Server save is held before redirect for longer than the polling interval; no false change alert |
+| Slow native approval/rejection | Ordinary, canvas, terms and PO/signature/terms submissions, with/without options, and bulk approval produce no alert while the response is held after saving |
+| Dismissed native dialogs | Signature, terms and PO dismissal leave polling active; subsequent external edits still trigger the change alert |
 | Failed/network/non-redirecting Livewire transition | Polling resumes and subsequently detects an external edit |
 | Approval before restart, restart before approval | The second incompatible action returns 409 and leaves persisted state untouched |
 | Approved, signed-before-approval, converted, rejected, cancelled, expired, deleted or already restarted | Restart is rejected without changing quote/invitation attributes |
@@ -113,6 +115,13 @@ every possible simultaneous database interleaving. Chromium is the default brows
 the configured Firefox/WebKit projects can be enabled for additional browser runs.
 The legacy optional DocuNinja smoke case may skip when its module flag is off;
 the explicitly enabled connected suite must run to validate provider integration.
+
+The native-transition suite uses actual approval/rejection buttons and holds the
+server response after the state change for longer than the three-second polling
+interval. A native `form.submit()` bypasses DOM submit listeners, so the quote
+polling pause belongs immediately before that call. Merely opening a confirmation
+dialog must not pause polling. DocuNinja completion, Livewire review/cancellation
+and the native restart form have their own existing transition guards.
 
 Regression failures must remain ordinary failing assertions, rather than being
 skipped or marked as expected failures to make the suite green.
