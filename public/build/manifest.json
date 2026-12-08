@@ -2,8 +2,8 @@
   "__commonjsHelpers-725317a4.js": {
     "file": "assets/_commonjsHelpers-725317a4.js"
   },
-  "_approval-089e6713.js": {
-    "file": "assets/approval-089e6713.js",
+  "_approval-77e094d5.js": {
+    "file": "assets/approval-77e094d5.js",
     "imports": [
       "_dialog-05be6357.js",
       "_signature-e0ddc425.js"
@@ -410,9 +410,9 @@
     "src": "resources/js/clients/payments/wepay-credit-card.js"
   },
   "resources/js/clients/purchase_orders/accept.js": {
-    "file": "assets/accept-0cba91a4.js",
+    "file": "assets/accept-ea9337da.js",
     "imports": [
-      "_approval-089e6713.js",
+      "_approval-77e094d5.js",
       "_dialog-05be6357.js",
       "_signature-e0ddc425.js"
     ],
@@ -420,9 +420,9 @@
     "src": "resources/js/clients/purchase_orders/accept.js"
   },
   "resources/js/clients/quotes/approve.js": {
-    "file": "assets/approve-b9066f3b.js",
+    "file": "assets/approve-46922042.js",
     "imports": [
-      "_approval-089e6713.js",
+      "_approval-77e094d5.js",
       "_dialog-05be6357.js",
       "_signature-e0ddc425.js"
     ],
@@ -430,7 +430,7 @@
     "src": "resources/js/clients/quotes/approve.js"
   },
   "resources/js/clients/quotes/reject.js": {
-    "file": "assets/reject-e6bf00f2.js",
+    "file": "assets/reject-538de9b5.js",
     "imports": [
       "_dialog-05be6357.js"
     ],
