@@ -145,7 +145,7 @@ class QuoteOptions
                 $quote->backup?->option_selection['key'] ?? null,
                 $quote->hasPendingOptionSelection(),
                 $quote->status_id,
-                $quote->sync->dn_completed ?? false,
+                $quote->sync?->dn_completed ?? false,
             ];
         }
 
