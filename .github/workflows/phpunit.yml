@@ -21,7 +21,7 @@ jobs:
     strategy:
       matrix:
         operating-system: ['ubuntu-26.04']
-        php-versions: ['8.3','8.4','8.5','8.6']
+        php-versions: ['8.3','8.4','8.5']
         phpunit-versions: ['latest']
         ci_node_total: [ 6 ]
         ci_node_index: [ 0, 1, 2, 3, 4, 5]
