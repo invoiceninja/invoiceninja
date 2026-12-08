@@ -17,16 +17,16 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 
 /**
- * One message of an assistant turn (App\Services\Assistant\AssistantTurnStream),
- * on the user's private channel. Sent at once from the job that runs the
- * turn, never queued again.
+ * News of a reply the assistant is writing
+ * (App\Services\Assistant\AssistantBroadcaster), on the user's private
+ * channel. Sent at once from the job that writes it, never queued again.
  */
 class AssistantTurnUpdated implements ShouldBroadcastNow
 {
     use InteractsWithSockets;
 
     /**
-     * @param  string $channel The user's channel, without its `private-` prefix (AssistantTurn::channel()).
+     * @param  string $channel The user's channel, without its `private-` prefix (AssistantBroadcaster::channel()).
      * @param  array<string, mixed> $message
      */
     public function __construct(public string $channel, public array $message) {}

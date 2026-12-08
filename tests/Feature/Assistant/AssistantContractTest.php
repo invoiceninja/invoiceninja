@@ -900,7 +900,9 @@ class AssistantContractTest extends TestCase
         $id = $this->decodePrimaryKey($saved['id']);
         $made = fn () => Invoice::query()->where('recurring_id', $id)->get();
 
-        // Forty days of its schedule go by, and it makes nothing.
+        // Forty days of its schedule go by, and it makes nothing. (Counted
+        // then, requests would fill the API's rate limits until then.)
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         $this->travel(40)->days();
         (new RecurringInvoicesCron())->handle();
         $this->assertCount(0, $made());

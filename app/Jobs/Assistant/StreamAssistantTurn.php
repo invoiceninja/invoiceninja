@@ -13,51 +13,44 @@
 namespace App\Jobs\Assistant;
 
 use App\Libraries\MultiDB;
-use App\Models\Account;
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
 use App\Models\CompanyUser;
-use App\Models\User;
 use App\Services\Assistant\AnthropicClient;
-use App\Services\Assistant\AssistantLocks;
+use App\Services\Assistant\AssistantBroadcaster;
+use App\Services\Assistant\AssistantGate;
 use App\Services\Assistant\AssistantMeter;
+use App\Services\Assistant\AssistantPrompt;
 use App\Services\Assistant\AssistantRelay;
+use App\Services\Assistant\AssistantReply;
 use App\Services\Assistant\AssistantSentryScrubber;
-use App\Services\Assistant\AssistantTurn;
+use App\Services\Assistant\AssistantTools;
+use App\Services\Assistant\AssistantTranscript;
 use App\Services\Assistant\AssistantTurnLog;
-use App\Services\Assistant\AssistantTurnStream;
 use App\Services\Assistant\UpstreamResponse;
 use App\Utils\Ninja;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\TimeoutExceededException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Runs one admitted assistant turn: the one streaming call to Anthropic,
- * relayed as numbered messages to the turn's cache entry and the user's
- * private channel (AssistantTurnStream), then metered.
+ * Writes the reply to one of a user's messages to the assistant: the one
+ * streaming call to Anthropic, its text saved and broadcast as it arrives.
  *
- * The request that admitted the turn hands over its locks (by their owner
- * tokens) and its reservation and provisional charge (AssistantMeter's
- * state); this job beats them while the turn runs and releases them when it
- * ends: the reservation first, then the locks in reverse, then the last
- * message — so a client that hears `done` finds them free. The conversation
- * is not in the payload: it waits in the cache (AssistantTurn::takeBody()),
- * so neither the queue nor a failed job's row carries it.
+ * Never retried (`tries` 1): a second attempt would send and deliver it
+ * twice, and a job delivered twice runs once (AssistantMessage::claim()). A
+ * worker killed mid-reply leaves its message in progress, until it is stopped
+ * or found overdue.
  *
- * Never retried (`tries` 1): a second attempt would bill and deliver the
- * turn twice, and a job delivered twice runs once (AssistantTurn::claim()).
- * A worker killed mid-turn never runs the `finally`: the turn keeps its
- * provisional charge, its locks and reservation free themselves on their
- * heartbeat, and the client ends it on its own deadline; a timeout runs
- * failed(), which frees them at once. A job that never runs at all (lost by
- * its queue, or its process killed before it started) is ended unbilled by
- * the sweep (SweepAssistantTurns, abandon()).
- *
- * On the `sync` connection (upstream's default: a server with no worker)
- * the controller runs the job after the response is sent, so the 202 goes
- * first and the client polls the turn.
+ * On the `sync` connection (upstream's default: a server with no worker) the
+ * controller runs the job after the response is sent, so the 202 goes first
+ * and the client polls.
  */
 class StreamAssistantTurn implements ShouldQueue
 {
@@ -65,17 +58,8 @@ class StreamAssistantTurn implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
 
-    /**
-     * Seconds past a turn's wait for a worker (queueWaitSeconds()) after
-     * which the sweep ends it as never run.
-     */
-    public const SWEEP_MARGIN_SECONDS = 60;
-
-    /** Seconds of `stream_seconds` a wait for a worker must leave: a turn sent with fewer would be cut off, and billed. */
+    /** Seconds of `stream_seconds` a wait for a worker must leave: a reply begun with fewer would be cut off. */
     private const LEAST_SECONDS = 45;
-
-    /** Seconds between two checks of the turn's cancel flag. */
-    private const CANCEL_CHECK_SECONDS = 0.25;
 
     public $tries = 1;
 
@@ -85,29 +69,25 @@ class StreamAssistantTurn implements ShouldQueue
 
     public $timeout;
 
+    /** The reply's text saved so far: what the user was shown. */
+    private string $shown = '';
+
+    /** The message no longer runs: the user stopped it. */
+    private bool $stopped = false;
+
     /**
-     * @param  string $turn_id
+     * @param  int $message_id
+     * @param  int $attempt Its attempt at it: one the user tried again since is another job's.
      * @param  string $db The company's database.
-     * @param  int $company_user_id
-     * @param  array{account_id: int, company_id: int, user_id: int} $ids The company user's: to refund and end the turn of a user who left the company meanwhile.
-     * @param  array<string, string> $lock_owners The turn's locks: name => owner token (AssistantLocks::owners()).
-     * @param  array{reservation_id: ?string, reserve_micros: int, charged_at: ?string} $meter_state AssistantMeter::state().
-     * @param  int $input_tokens The estimate the turn was admitted on.
-     * @param  int $prefix_tokens The estimate of the tools and the prompt sent with it.
-     * @param  string $model The model the turn is sent to.
-     * @param  float $requested_at When the request arrived (microtime): the turn's deadline and time to first byte count from it.
-     * @param  array{client_version: string, client_platform: string} $client For the turn log (AssistantTurnLog::client()).
+     * @param  array{account_id: int, company_id: int, user_id: int} $ids Whose it is.
+     * @param  float $requested_at When the request arrived (microtime): the deadline and the time to the first byte count from it.
+     * @param  array{client_version: string, client_platform: string} $client AssistantTurnLog::client(): a worker has no request.
      */
     public function __construct(
-        public string $turn_id,
+        public int $message_id,
+        public int $attempt,
         public string $db,
-        public int $company_user_id,
         public array $ids,
-        public array $lock_owners,
-        public array $meter_state,
-        public int $input_tokens,
-        public int $prefix_tokens,
-        public string $model,
         public float $requested_at,
         public array $client,
     ) {
@@ -116,13 +96,11 @@ class StreamAssistantTurn implements ShouldQueue
     }
 
     /**
-     * Seconds a turn may wait for a worker (`assistant.queue_wait_seconds`;
+     * Seconds a message may wait for a worker (`assistant.queue_wait_seconds`;
      * unset, 60 on hosted and 120 on a self-hosted server, whose worker may
      * be a cron job that starts once a minute), LEAST_SECONDS short of the
-     * turn's own deadline at most. One that waited longer is not sent (busy,
-     * try again): its client has waited long enough. The locks' first
-     * heartbeat and the reservation outlast it
-     * (AssistantLocks::admittedBeatSeconds(), AssistantMeter::admittedSeconds()).
+     * reply's own deadline at most. One that waited longer is not sent (busy,
+     * try again): its client has waited long enough.
      */
     public static function queueWaitSeconds(): int
     {
@@ -137,7 +115,7 @@ class StreamAssistantTurn implements ShouldQueue
 
     /**
      * Whether this job's connection runs it inline (`sync`): dispatched
-     * there, the whole turn would run inside the request that admitted it.
+     * there, the whole reply would run inside the request that sent it.
      */
     public function runsInline(): bool
     {
@@ -146,424 +124,340 @@ class StreamAssistantTurn implements ShouldQueue
         return config("queue.connections.{$connection}.driver") === 'sync';
     }
 
-    /**
-     * The job's arguments, by name: what the sweep needs to end this turn
-     * if the job never runs (AssistantTurn::queued()).
-     *
-     * @return array<string, mixed>
-     */
-    public function arguments(): array
-    {
-        return [
-            'turn_id' => $this->turn_id,
-            'db' => $this->db,
-            'company_user_id' => $this->company_user_id,
-            'ids' => $this->ids,
-            'lock_owners' => $this->lock_owners,
-            'meter_state' => $this->meter_state,
-            'input_tokens' => $this->input_tokens,
-            'prefix_tokens' => $this->prefix_tokens,
-            'model' => $this->model,
-            'requested_at' => $this->requested_at,
-            'client' => $this->client,
-        ];
-    }
-
     public function handle(): void
     {
-        // Once: a job delivered twice, or a turn the sweep already ended,
-        // does nothing.
-        if (! AssistantTurn::claim($this->turn_id)) {
-            return;
-        }
-
-        AssistantTurn::pickedUp($this->turn_id);
         MultiDB::setDb($this->db);
         AssistantSentryScrubber::markJob();
 
-        $locks = AssistantLocks::restore($this->lock_owners);
-        $company_user = CompanyUser::query()->find($this->company_user_id);
-
-        if (! $company_user instanceof CompanyUser) {
-            // The user left the company while the turn waited: never sent,
-            // never billed, and told so.
-            $this->endUnsent($this->departed(), $locks, ['refused', 'assistant_disabled', null], 'user_left');
-
+        if (! AssistantMessage::claim($this->message_id, $this->attempt)) {
             return;
         }
 
         $started = microtime(true);
-        $meter = AssistantMeter::restore($company_user, $this->meter_state);
-        $reservation = (string) ($this->meter_state['reservation_id'] ?? '');
-        $stream = new AssistantTurnStream($this->turn_id, AssistantTurn::owner($company_user), AssistantTurn::channel($company_user->user));
-        $user_key = AssistantLocks::userKey($company_user);
+        $message = AssistantMessage::query()->with('conversation')->find($this->message_id);
+        $company_user = CompanyUser::query()
+            ->where('company_id', $this->ids['company_id'])
+            ->where('user_id', $this->ids['user_id'])
+            ->first();
 
-        // Billed once the upstream answered 200; refunded otherwise.
-        $sent = false;
-        $summary = null;
-        $request_id = null;
-        $outcome = ['failed', 'upstream_unavailable', null];
-        $fields = [];
+        if (! $message instanceof AssistantMessage || $message->conversation === null) {
+            return;
+        }
+
+        $broadcaster = new AssistantBroadcaster(
+            $message->hashed_id,
+            $this->attempt,
+            $company_user instanceof CompanyUser ? AssistantBroadcaster::channel($company_user->user) : null,
+        );
 
         try {
-            // The wait for a worker may have taken a while: the reservation
-            // and the locks start their lives again with the turn.
-            $meter->extend($reservation);
-            AssistantLocks::beat($locks);
-
-            $body = AssistantTurn::takeBody($this->turn_id);
-            $cancelled = AssistantTurn::cancelReason($this->turn_id);
-
-            if ($cancelled !== null) {
-                // Stopped (or replaced) before it was sent: never billed.
-                $outcome = [$cancelled === 'replaced' ? 'replaced' : 'cancelled', null, null];
-                $fields['ended_by'] = $cancelled === 'replaced' ? 'replaced' : 'client';
-            } elseif ($started - $this->requested_at > self::queueWaitSeconds()) {
-                $outcome = ['refused', 'upstream_busy', 10];
-                $fields['ended_by'] = 'queue_wait';
-            } elseif ($body === null) {
-                // The cache lost it.
-                $outcome = ['failed', 'upstream_unavailable', 30];
-                $fields['ended_by'] = 'body_lost';
-            } else {
-                $upstream = null;
-
-                // Picked up: an empty first message says so before the
-                // upstream is asked (its first byte can take seconds), so a
-                // client on the socket keeps waiting for it there.
-                $stream->start();
-
-                try {
-                    $upstream = app(AnthropicClient::class)->send($body);
-                } catch (\Throwable $e) {
-                    // The transport's own reason (a curl error), never a body.
-                    $outcome = ['failed', 'upstream_unavailable', 30];
-                    $fields += ['ended_by' => 'unreachable', 'upstream_error' => $e->getMessage()];
-                }
-
-                unset($body);
-
-                if ($upstream instanceof UpstreamResponse && $upstream->status() !== 200) {
-                    $error = json_decode($upstream->body(), true)['error'] ?? [];
-                    $error = is_array($error) ? $error : [];
-                    $upstream->close();
-                    [$error_type, $retry_after] = self::upstreamRefusal($upstream->status(), $error);
-                    $outcome = ['refused', $error_type, $retry_after];
-                    $fields += [
-                        'ended_by' => 'refused',
-                        'upstream_status' => $upstream->status(),
-                        'upstream_error' => $error['type'] ?? null,
-                        'request_id' => $upstream->header('request-id'),
-                    ];
-                } elseif ($upstream instanceof UpstreamResponse) {
-                    $sent = true;
-                    $request_id = $upstream->header('request-id');
-                    $summary = $this->relay($upstream, $stream, $locks, $meter, $reservation);
-                    $outcome = self::outcome($summary['ended_by']);
-
-                    // The store filled inside a chunk that also ended the
-                    // reply: the client did not get all of it.
-                    if ($stream->full()) {
-                        $outcome = self::outcome('too_long');
-                        $fields['ended_by'] = 'too_long';
-                    }
-                }
-            }
+            $fields = $this->reply($message, $company_user, $broadcaster, $started);
         } catch (\Throwable $e) {
-            // The class only: nothing of the turn.
-            Log::warning('assistant relay failed: '.get_class($e));
-            $outcome = ['failed', 'upstream_unavailable', null];
-        } finally {
-            // The cost is recorded and the reservation dropped before the
-            // locks go, so a turn that takes the freed lock never sees this
-            // one's reservation; each step swallows its own failure, so the
-            // locks are always released and the last message always sent.
-            $cost = 0;
+            // The class only: nothing of the conversation.
+            Log::warning('assistant reply failed: '.get_class($e));
+            $fields = $this->fail('upstream_unavailable', 30, ['ended_by' => 'error']);
+        }
 
-            if ($sent) {
-                try {
-                    $cost = $meter->record(
-                        $summary['usage'] ?? [],
-                        $summary['model'] ?? $this->model,
-                        $summary['writes_proposed'] ?? 0,
-                        $meter->cutOff($summary, $this->model, $this->input_tokens, $this->prefix_tokens),
-                        $summary['reads_proposed'] ?? 0,
-                    );
-                } catch (\Throwable $e) {
-                    nlog('assistant usage not recorded: '.get_class($e));
-                }
-            } else {
-                // Never served: not billed.
-                $meter->refund();
-            }
+        // None, it was stopped and tried again, or its conversation deleted.
+        $status = (string) (AssistantMessage::query()
+            ->where('id', $this->message_id)
+            ->where('attempt', $this->attempt)
+            ->value('status') ?? AssistantMessage::STOPPED);
+        $broadcaster->done($status);
 
-            try {
-                if (Cache::get("{$user_key}:turn") === $this->turn_id) {
-                    Cache::forget("{$user_key}:turn");
-                }
-            } catch (\Throwable $e) {
-                // It expires with the locks.
-            }
-
-            $meter->release($reservation);
-            AssistantLocks::release($locks);
-            $outcome = $stream->finish(...$outcome);
-
-            AssistantTurnLog::write($company_user, $this->client, array_merge([
+        if ($company_user instanceof CompanyUser) {
+            AssistantTurnLog::write($company_user, $this->client, [
                 'status' => 202,
-                'outcome' => $outcome[0],
-                'error_type' => $outcome[1],
-                'stop_reason' => $summary['stop_reason'] ?? null,
-                'ended_by' => $summary['ended_by'] ?? 'error',
-                'model' => $summary['model'] ?? null,
-                'cost_micros' => $cost,
-                'input_tokens' => $summary['usage']['input_tokens'] ?? null,
-                'cache_read_tokens' => $summary['usage']['cache_read_input_tokens'] ?? null,
-                'output_tokens' => $summary['usage']['output_tokens'] ?? null,
-                'cache_read_percent' => AssistantMeter::cacheReadPercent($summary['usage'] ?? []),
-                'writes_proposed' => $summary['writes_proposed'] ?? 0,
-                'reads_proposed' => $summary['reads_proposed'] ?? 0,
-                // From the request's start to the first upstream event
-                // handed on; null when none was.
-                'ttfb_ms' => isset($summary['first_byte_at']) ? (int) round(($summary['first_byte_at'] - $this->requested_at) * 1000) : null,
+                'outcome' => $status,
                 'queue_ms' => (int) round(($started - $this->requested_at) * 1000),
-                'request_id' => $request_id,
                 'seconds' => microtime(true) - $started,
-            ], $fields));
+            ] + $fields + ['error_type' => null]);
         }
     }
 
     /**
      * The job failed outside handle(): it timed out (its worker is about to
-     * be killed) or threw past it. Frees the turn's reservation and locks
-     * and ends it `failed`; its provisional charge stays, as a killed
-     * worker's does. Logs the exception's class only.
+     * be killed) or threw past it. Logs the exception's class only.
      */
     public function failed(?\Throwable $exception = null): void
     {
-        Log::warning('assistant turn job failed: '.($exception === null ? 'unknown' : get_class($exception)));
+        Log::warning('assistant job failed: '.($exception === null ? 'unknown' : get_class($exception)));
+
+        // Delivered again while it runs: the reply is the first one's. (A
+        // timeout is a kind of it.)
+        if ($exception instanceof MaxAttemptsExceededException && ! $exception instanceof TimeoutExceededException) {
+            return;
+        }
 
         try {
-            // It ran (or is about to be killed running): never swept as
-            // never run, and it keeps its charge.
-            AssistantTurn::claim($this->turn_id);
-            AssistantTurn::pickedUp($this->turn_id);
             MultiDB::setDb($this->db);
-            $locks = AssistantLocks::restore($this->lock_owners);
-            $company_user = CompanyUser::query()->find($this->company_user_id);
-
-            if ($company_user instanceof CompanyUser) {
-                AssistantMeter::restore($company_user, $this->meter_state)->release((string) ($this->meter_state['reservation_id'] ?? ''));
-            }
-
-            AssistantLocks::release($locks);
-
-            $turn = Cache::get(AssistantTurn::key($this->turn_id));
-
-            if ($company_user instanceof CompanyUser && is_array($turn) && ! ($turn['done'] ?? false)) {
-                (new AssistantTurnStream($this->turn_id, AssistantTurn::owner($company_user), AssistantTurn::channel($company_user->user), (int) ($turn['seq'] ?? 0)))
-                    ->finish('failed', 'upstream_unavailable');
-            }
-
-            if ($company_user instanceof CompanyUser) {
-                AssistantTurnLog::write($company_user, $this->client, ['status' => 202, 'outcome' => 'failed', 'error_type' => 'upstream_unavailable', 'ended_by' => 'job_failed']);
-            }
+            $this->fail('upstream_unavailable', 30);
         } catch (\Throwable $e) {
-            // They expire on their own.
+            // It is found overdue.
         }
     }
 
     /**
-     * Ends the turn of a job that never ran, as the sweep found it
-     * (SweepAssistantTurns): refused busy, its provisional charge refunded,
-     * its reservation and locks released. Does nothing to a turn whose job
-     * did start, or that was already ended.
+     * Sends the conversation, and saves the reply to its last message.
      *
-     * @return bool Whether this call ended it.
+     * @return array<string, mixed> For the turn's log line.
      */
-    public function abandon(): bool
+    private function reply(AssistantMessage $message, ?CompanyUser $company_user, AssistantBroadcaster $broadcaster, float $started): array
     {
-        if (! AssistantTurn::claim($this->turn_id)) {
+        if ($started - $this->requested_at > self::queueWaitSeconds()) {
+            return $this->fail('upstream_busy', 10, ['ended_by' => 'queue_wait']);
+        }
+
+        // The user left, withdrew their consent, or the assistant was turned
+        // off, while it waited for a worker.
+        $refusal = $company_user === null ? 'assistant_disabled' : AssistantGate::refusal($company_user);
+
+        if ($refusal !== null) {
+            return $this->fail($refusal, null, ['ended_by' => 'gate']);
+        }
+
+        $client_version = $this->client['client_version'] === '' ? null : $this->client['client_version'];
+        $tools = AssistantTools::forHash($message->conversation->tools_hash, $client_version);
+
+        if ($tools === null) {
+            return $this->fail('tools_changed', null, ['ended_by' => 'gate']);
+        }
+
+        $rows = AssistantMessage::query()
+            ->where('assistant_conversation_id', $message->assistant_conversation_id)
+            ->where('id', '<=', $message->id)
+            ->orderBy('id')
+            ->get();
+        $input_tokens = (int) $rows->sum('tokens');
+        // The server's own part of the input is paid for too.
+        $prefix_tokens = AssistantTranscript::estimateTokens(json_encode($tools).AssistantPrompt::text());
+
+        // Before Anthropic is asked, whose first byte can take seconds: an
+        // app on the socket waits for it there.
+        $broadcaster->started();
+
+        try {
+            $upstream = app(AnthropicClient::class)->send(self::body(AssistantTranscript::messages($rows), $tools));
+        } catch (\RuntimeException $e) {
+            // The transport's own reason (a curl error), never a body.
+            return $this->fail('upstream_unavailable', 30, ['ended_by' => 'unreachable', 'upstream_error' => $e->getMessage()]);
+        }
+
+        if ($upstream->status() !== 200) {
+            $error = json_decode($upstream->body(), true)['error'] ?? [];
+            $error = is_array($error) ? $error : [];
+            $upstream->close();
+
+            return $this->fail(...[...self::upstreamRefusal($upstream->status(), $error), [
+                'ended_by' => 'refused',
+                'upstream_status' => $upstream->status(),
+                'upstream_error' => $error['type'] ?? null,
+                'request_id' => $upstream->header('request-id'),
+            ]]);
+        }
+
+        $reply = new AssistantReply();
+        $summary = $this->relay($upstream, $reply, $broadcaster);
+        $cost = $this->finish($message, $rows->all(), $reply, $summary, $input_tokens, $prefix_tokens);
+
+        return [
+            'stop_reason' => $summary['stop_reason'],
+            'ended_by' => $summary['ended_by'],
+            'model' => $summary['model'],
+            'cost_micros' => $cost,
+            'input_tokens' => $summary['usage']['input_tokens'] ?? null,
+            'cache_read_tokens' => $summary['usage']['cache_read_input_tokens'] ?? null,
+            'output_tokens' => $summary['usage']['output_tokens'] ?? null,
+            'cache_read_percent' => AssistantMeter::cacheReadPercent($summary['usage']),
+            'writes_proposed' => $summary['writes_proposed'],
+            'reads_proposed' => $summary['reads_proposed'],
+            // From the request's start to the first upstream event; null
+            // when there was none.
+            'ttfb_ms' => isset($summary['first_byte_at']) ? (int) round(($summary['first_byte_at'] - $this->requested_at) * 1000) : null,
+            'request_id' => $upstream->header('request-id'),
+        ];
+    }
+
+    /**
+     * Reads the upstream's stream into [$reply]; every `flush_ms` saves and
+     * broadcasts its new text, and stops if the message no longer runs.
+     *
+     * @return array<string, mixed> AssistantRelay::run()'s summary.
+     */
+    private function relay(UpstreamResponse $upstream, AssistantReply $reply, AssistantBroadcaster $broadcaster): array
+    {
+        $flushed_at = microtime(true);
+
+        $relay = new AssistantRelay(
+            $upstream,
+            $this->requested_at + (int) config('assistant.stream_seconds'),
+            fn () => $this->stopped ? 'client' : null,
+            function () use ($reply, $broadcaster, &$flushed_at) {
+                if ((microtime(true) - $flushed_at) * 1000 < (int) config('assistant.flush_ms')) {
+                    return;
+                }
+
+                $flushed_at = microtime(true);
+                $this->stopped = ! $this->show($reply, $broadcaster);
+            },
+        );
+
+        return $relay->run(fn (string $event, string $data) => $reply->add($data));
+    }
+
+    /**
+     * Saves the reply's text so far, then broadcasts it: what the user was
+     * shown is always saved.
+     *
+     * @return bool Whether the message still runs.
+     */
+    private function show(AssistantReply $reply, AssistantBroadcaster $broadcaster): bool
+    {
+        $text = $reply->text();
+
+        if ($text === $this->shown) {
+            return AssistantMessage::isRunning($this->message_id, $this->attempt);
+        }
+
+        if (! AssistantMessage::saveText($this->message_id, $this->attempt, AssistantReply::textOutput($text))) {
             return false;
         }
 
-        try {
-            MultiDB::setDb($this->db);
-            $company_user = CompanyUser::query()->find($this->company_user_id) ?? $this->departed();
-            $this->endUnsent($company_user, AssistantLocks::restore($this->lock_owners), ['refused', 'upstream_busy', 10], 'never_run');
-        } catch (\Throwable $e) {
-            // The class only: nothing of the turn.
-            Log::warning('assistant turn not swept: '.get_class($e));
-        }
+        $this->shown = $text;
+        $broadcaster->text($text);
 
         return true;
     }
 
     /**
-     * Ends a turn that was never sent: refunds its provisional charge and
-     * releases its reservation, then its locks; drops its conversation;
-     * sends its last message with [$outcome]; and logs it. Each step
-     * swallows its own failure.
+     * Ends the message with the reply, and counts what it cost.
      *
-     * @param  CompanyUser|null $company_user The turn's (departed()'s for a user who left the company); null when not even its account is left.
-     * @param  array<string, \Illuminate\Contracts\Cache\Lock> $locks
-     * @param  array{0: string, 1: ?string, 2: ?int} $outcome
+     * @param  array<int, AssistantMessage> $rows The conversation's, this one last.
+     * @param  array<string, mixed> $summary AssistantRelay::run()'s.
+     * @return int What it cost, 0 when it is not counted.
      */
-    private function endUnsent(?CompanyUser $company_user, array $locks, array $outcome, string $ended_by): void
+    private function finish(AssistantMessage $message, array $rows, AssistantReply $reply, array $summary, int $input_tokens, int $prefix_tokens): int
     {
-        try {
-            AssistantTurn::takeBody($this->turn_id);
-        } catch (\Throwable $e) {
-            // It expires on its own.
+        $model = (string) config('assistant.model');
+        $finished = $summary['ended_by'] === 'upstream';
+        $values = ['stop_reason' => $reply->stopReason()];
+        $output = null;
+
+        if ($finished && $reply->isRefusal()) {
+            $status = AssistantMessage::REFUSED;
+        } elseif ($finished && ($output = $reply->output()) !== null) {
+            $status = AssistantMessage::DONE;
+        } elseif ($summary['ended_by'] === 'deadline' && $reply->text() !== '') {
+            $status = AssistantMessage::STOPPED;
+            $output = AssistantReply::textOutput($reply->text());
+        } else {
+            $status = AssistantMessage::FAILED;
+            $values += $finished ? [] : ['error_type' => 'upstream_unavailable'];
         }
 
-        if ($company_user instanceof CompanyUser) {
-            // refund() and release() swallow their own failures.
-            $meter = AssistantMeter::restore($company_user, $this->meter_state);
-            $meter->refund();
-            $meter->release((string) ($this->meter_state['reservation_id'] ?? ''));
+        if ($output !== null) {
+            $values += ['output' => $output, 'tokens' => $message->tokens + AssistantTranscript::estimateTokens($output)];
+        } else {
+            $values += ['output' => null];
+        }
 
-            try {
-                $user_key = AssistantLocks::userKey($company_user);
+        $cost = $finished
+            ? AssistantMeter::costMicros($summary['usage'], $summary['model'] ?? $model)
+            : AssistantMeter::cutOffMicros($summary, $model, $input_tokens, $prefix_tokens);
 
-                if (Cache::get("{$user_key}:turn") === $this->turn_id) {
-                    Cache::forget("{$user_key}:turn");
+        $counted = DB::transaction(function () use ($message, $rows, $status, $values, $summary, $cost) {
+            $ended = AssistantMessage::end($this->message_id, $this->attempt, $status, $values);
+
+            if ($ended) {
+                AssistantConversation::query()->where('id', $message->assistant_conversation_id)->update(['updated_at' => now()]);
+            }
+
+            if ($ended && $status === AssistantMessage::REFUSED) {
+                foreach (AssistantTranscript::afterRefusal($rows) as $id => $input) {
+                    AssistantMessage::query()->where('id', $id)->update(['input' => Crypt::encryptString($input)]);
                 }
-            } catch (\Throwable $e) {
-                // It expires with the locks.
             }
-        }
 
-        AssistantLocks::release($locks);
+            // Ended by something else: it was stopped, or deleted.
+            $status = $ended ? $status : AssistantMessage::STOPPED;
 
-        try {
-            $turn = Cache::get(AssistantTurn::key($this->turn_id));
-
-            if (is_array($turn) && ! ($turn['done'] ?? false)) {
-                // The owner as stored, so the turn stays its owner's to read.
-                $owner = [
-                    'account_key' => (string) ($turn['account_key'] ?? ''),
-                    'user_id' => (int) ($turn['user_id'] ?? 0),
-                    'company_id' => (int) ($turn['company_id'] ?? 0),
-                ];
-                $user = User::query()->find($this->ids['user_id']);
-
-                (new AssistantTurnStream($this->turn_id, $owner, $user instanceof User ? AssistantTurn::channel($user) : null, (int) ($turn['seq'] ?? 0)))
-                    ->finish(...$outcome);
+            // Anthropic's failure, not the user's doing.
+            if ($status === AssistantMessage::FAILED && in_array($summary['ended_by'], ['upstream_cut', 'upstream_error'], true)) {
+                return 0;
             }
-        } catch (\Throwable $e) {
-            // The client's own deadline ends it.
-        }
 
-        if ($company_user instanceof CompanyUser) {
-            AssistantTurnLog::write($company_user, $this->client, [
-                'status' => 202,
-                'outcome' => $outcome[0],
-                'error_type' => $outcome[1],
-                'ended_by' => $ended_by,
-                'cost_micros' => 0,
-                'queue_ms' => (int) round((microtime(true) - $this->requested_at) * 1000),
-            ]);
-        }
+            // The user pays for what they got: a whole reply, or what was
+            // shown of one cut short. The rest is kept apart.
+            AssistantMeter::record($this->ids, $cost, match ($status) {
+                AssistantMessage::DONE => true,
+                AssistantMessage::REFUSED => false,
+                default => $this->shown !== '' || ($ended && isset($values['output'])),
+            }, $summary);
+
+            return $cost;
+        }, 3);
+
+        // Whoever pays for it: the hourly limit is on what it costs us.
+        AssistantMeter::countHourly($cost);
+
+        return $counted;
     }
 
     /**
-     * The company user of a user who left the company after the turn was
-     * admitted (their company user row is deleted), rebuilt from the ids it
-     * was admitted with: enough to refund and release the turn. Null when
-     * the account is gone too.
+     * Ends the message `failed`: no reply, and nothing counted.
+     *
+     * @param  array<string, mixed> $fields For the turn's log line.
+     * @return array<string, mixed> Them, with the error.
      */
-    private function departed(): ?CompanyUser
+    private function fail(string $error_type, ?int $retry_after, array $fields = []): array
     {
-        $account = Account::query()->find($this->ids['account_id']);
-
-        if (! $account instanceof Account) {
-            return null;
-        }
-
-        $company_user = new CompanyUser();
-        $company_user->forceFill([
-            'account_id' => $account->id,
-            'company_id' => $this->ids['company_id'],
-            'user_id' => $this->ids['user_id'],
+        AssistantMessage::end($this->message_id, $this->attempt, AssistantMessage::FAILED, [
+            'output' => null,
+            'error_type' => $error_type,
+            'retry_after' => $retry_after,
         ]);
-        $company_user->setRelation('account', $account);
 
-        return $company_user;
+        return $fields + ['error_type' => $error_type, 'cost_micros' => 0];
     }
 
     /**
-     * Relays the upstream's stream into [$stream], beating the locks and
-     * extending the reservation as it goes.
+     * The JSON body for Anthropic. The conversation goes in as the text it
+     * was stored as.
      *
-     * @param  array<string, \Illuminate\Contracts\Cache\Lock> $locks
-     * @return array<string, mixed> AssistantRelay::run()'s summary.
+     * @param  string $messages JSON text (AssistantTranscript::messages()).
+     * @param  array<int, array<string, mixed>> $tools
      */
-    private function relay(UpstreamResponse $upstream, AssistantTurnStream $stream, array $locks, AssistantMeter $meter, string $reservation): array
+    private static function body(string $messages, array $tools): string
     {
-        $checked_at = 0.0;
-        $cancelled = null;
-        $beat_at = microtime(true);
-        $extended_at = microtime(true);
+        $fallback = (string) config('assistant.fallback_model');
 
-        $relay = new AssistantRelay(
-            $upstream,
-            $this->requested_at + (int) config('assistant.stream_seconds'),
-            function () use ($stream, &$checked_at, &$cancelled) {
-                if ($stream->full()) {
-                    return 'too_long';
-                }
+        $body = json_encode([
+            'model' => config('assistant.model'),
+            'max_tokens' => (int) config('assistant.max_tokens'),
+            'stream' => true,
+            // Tools, then the system prompt: both fixed, so one cached prefix
+            // serves every account. The top-level marker caches the history.
+            'tools' => $tools,
+            'tool_choice' => ['type' => 'auto'],
+            'system' => [[
+                'type' => 'text',
+                'text' => AssistantPrompt::text(),
+                'cache_control' => ['type' => 'ephemeral', 'ttl' => '1h'],
+            ]],
+            'cache_control' => ['type' => 'ephemeral'],
+            'thinking' => [
+                'type' => 'adaptive',
+                'block_binding' => ['prefix_mismatch_behavior' => config('assistant.prefix_mismatch_behavior')],
+            ],
+            'output_config' => ['effort' => config('assistant.effort')],
+        ] + ($fallback === '' ? [] : ['fallbacks' => [['model' => $fallback]]]), AssistantReply::FLAGS);
 
-                if ($cancelled === null && microtime(true) - $checked_at >= self::CANCEL_CHECK_SECONDS) {
-                    $checked_at = microtime(true);
-                    $cancelled = AssistantTurn::cancelReason($this->turn_id);
-                }
-
-                return $cancelled === null ? null : ($cancelled === 'replaced' ? 'replaced' : 'client');
-            },
-            function () use ($stream, $locks, $meter, $reservation, &$beat_at, &$extended_at) {
-                $stream->tick();
-
-                if (microtime(true) - $beat_at >= AssistantLocks::BEAT_EVERY_SECONDS) {
-                    $beat_at = microtime(true);
-                    AssistantLocks::beat($locks);
-                }
-
-                // The reservation lives as long as the turn beats.
-                if (microtime(true) - $extended_at >= AssistantMeter::EXTEND_SECONDS) {
-                    $extended_at = microtime(true);
-                    $meter->extend($reservation);
-                }
-            },
-        );
-
-        return $relay->run(fn (string $event, string $data) => $stream->push($event, $data));
-    }
-
-    /**
-     * The last message's status, `error_type` and `retry_after` for how the
-     * relay ended.
-     *
-     * @return array{0: string, 1: ?string, 2: ?int}
-     */
-    public static function outcome(string $ended_by): array
-    {
-        return match ($ended_by) {
-            // The upstream's own error event is in the events: the client
-            // reads it as it always has.
-            'upstream', 'upstream_error' => ['completed', null, null],
-            'replaced' => ['replaced', null, null],
-            'client' => ['cancelled', null, null],
-            'too_long' => ['failed', 'too_long', null],
-            // deadline, upstream_cut
-            default => ['failed', 'upstream_unavailable', null],
-        };
+        return substr($body, 0, -1).',"messages":'.$messages.'}';
     }
 
     /**
      * Maps an upstream refusal to the `error_type` and `retry_after` the
-     * client reads (as the HTTP refusals did: 503 upstream_busy, 413
-     * too_long, 502 upstream_unavailable).
+     * client reads.
      *
      * @param  array<string, mixed> $error
      * @return array{0: string, 1: int|null}

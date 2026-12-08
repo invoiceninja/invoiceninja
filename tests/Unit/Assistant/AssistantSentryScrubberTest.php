@@ -16,8 +16,11 @@ use App\Services\Assistant\AssistantSentryScrubber;
 use Illuminate\Http\Request;
 use Sentry\Breadcrumb;
 use Sentry\Event;
+use Sentry\ExceptionDataBag;
+use Sentry\Frame;
 use Sentry\Options;
 use Sentry\SentrySdk;
+use Sentry\Stacktrace;
 use Sentry\State\Scope;
 use Tests\TestCase;
 
@@ -101,12 +104,21 @@ class AssistantSentryScrubberTest extends TestCase
 
     public function testScrubsTheTurnsRoutes()
     {
-        $event = AssistantSentryScrubber::beforeSend($this->event('https://invoicing.co/api/v1/assistant/turns/0b5c1c1e-8a4e-4c4b-9f3a-0d9a1f0f2a11?after=3'));
+        $event = AssistantSentryScrubber::beforeSend($this->event('https://invoicing.co/api/v1/assistant/messages/VolejRejNm?after=3'));
         $this->assertArrayNotHasKey('data', $event->getRequest());
         $this->assertSame([], $event->getBreadcrumbs()[0]->getMetadata());
 
+        // The arguments of the calls in its stack trace, too.
+        foreach (['assistant/messages' => [], 'invoices' => ['text' => 'which invoices?']] as $path => $vars) {
+            $event = $this->event("https://invoicing.co/api/v1/{$path}");
+            $frame = new Frame('input', 'app/File.php', 1, null, null, ['text' => 'which invoices?']);
+            $event->setExceptions([new ExceptionDataBag(new \RuntimeException('lost'), new Stacktrace([$frame]))]);
+            AssistantSentryScrubber::beforeSend($event);
+            $this->assertSame($vars, $frame->getVars());
+        }
+
         $transaction = Event::createTransaction();
-        $transaction->setRequest(['url' => 'https://invoicing.co/api/v1/assistant/turns/0b5c1c1e-8a4e-4c4b-9f3a-0d9a1f0f2a11']);
+        $transaction->setRequest(['url' => 'https://invoicing.co/api/v1/assistant/messages/VolejRejNm']);
         $this->assertNull(AssistantSentryScrubber::beforeSendTransaction($transaction));
     }
 

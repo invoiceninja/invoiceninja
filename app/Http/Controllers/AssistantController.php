@@ -17,35 +17,37 @@ use App\Http\Requests\Assistant\StoreAssistantConsentRequest;
 use App\Http\Requests\Assistant\StoreAssistantWriteRequest;
 use App\Http\Requests\Assistant\UpdateAssistantWriteRequest;
 use App\Jobs\Assistant\StreamAssistantTurn;
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
 use App\Models\AssistantWrite;
 use App\Models\CompanyUser;
-use App\Services\Assistant\AssistantConversation;
+use App\Models\User;
+use App\Services\Assistant\AssistantBroadcaster;
 use App\Services\Assistant\AssistantGate;
-use App\Services\Assistant\AssistantLocks;
 use App\Services\Assistant\AssistantMeter;
-use App\Services\Assistant\AssistantPrompt;
 use App\Services\Assistant\AssistantTools;
-use App\Services\Assistant\AssistantTurn;
+use App\Services\Assistant\AssistantTranscript;
 use App\Services\Assistant\AssistantTurnLog;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /**
  * The in-app AI assistant.
  *
- * `messages` admits one model turn and queues it (StreamAssistantTurn): the
- * job makes the streaming call to Anthropic and delivers the reply on the
- * user's private socket channel, and `turns/{turn_id}` serves the same
- * messages from the cache to a client that missed some or has no socket.
- * The client runs the tool calls itself, through the MCP endpoint with the
- * user's own token, and asks the user before every change. `consent`
- * records the user's agreement, and `writes` logs each change the user
- * approved.
+ * `messages` adds a message to the user's conversation and queues its reply
+ * (StreamAssistantTurn), which is delivered on the user's private socket
+ * channel as it is written and read back here by id. A user has one message
+ * in progress at a time. The client runs the tool calls itself, through the
+ * MCP endpoint with the user's own token, and asks the user before every
+ * change. `consent` records the user's agreement, and `writes` logs each
+ * change the user approved.
  */
 class AssistantController extends BaseController
 {
@@ -58,275 +60,284 @@ class AssistantController extends BaseController
     private const CONSENT_PER_MINUTE = 10;
 
     /**
-     * Turn reads per user per minute: generous, as a client with no socket
-     * polls once a second.
+     * Message reads per user per minute: generous, as a client with no
+     * socket polls once a second.
      */
-    private const TURN_READS_PER_MINUTE = 120;
+    private const READS_PER_MINUTE = 120;
 
     /**
-     * Admits one model turn and queues it.
+     * Adds a message to a conversation (a new one without a
+     * `conversation_id`) and queues its reply.
      *
-     * The body is `{messages, tools_hash}`: the conversation so far, replayed
-     * exactly as the model produced it, and the tool set it started with. The
-     * server adds the model, system prompt and tools, so a client can not
-     * change them. Every refusal that can be decided here is answered here;
-     * an admitted turn is answered 202 with where its messages go.
+     * The message is the user's words, the results of the lookups the last
+     * reply asked for, or both.
      */
     public function messages(SendAssistantMessageRequest $request)
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
         $company_user = $user->co_user();
-        // Time to first byte is measured from here.
-        $request_started = microtime(true);
+        $requested_at = microtime(true);
+        $idempotency_key = strtolower($request->input('idempotency_key'));
 
-        // Every refusal writes the turn's log line too, so a refused turn is
-        // counted like a served one.
-        $refused = fn (JsonResponse $response, array $fields = []) => $this->refuseTurn($company_user, $request, $response, $fields);
+        // Every refusal writes the turn's log line too, so a refused message
+        // is counted like a served one.
+        $refused = fn (JsonResponse $response) => $this->refuseTurn($company_user, $request, $response);
+
+        // Sent again (its answer was lost): the same answer, whatever the
+        // limits say now.
+        $message = AssistantMessage::query()->ownedBy($company_user)->where('idempotency_key', $idempotency_key)->first();
+
+        if ($message instanceof AssistantMessage) {
+            return $this->accepted($message, $user);
+        }
 
         if ($refusal = $this->gate($company_user)) {
             return $refused($refusal);
         }
 
-        // Objects, never arrays: `{}` must replay as `{}`.
+        $conversation = null;
+
+        if ($request->filled('conversation_id')) {
+            $conversation = $this->findConversation($request->input('conversation_id'), $company_user);
+
+            if ($conversation === null) {
+                return $refused($this->conversationNotFound());
+            }
+        }
+
+        // The tools a conversation started with are never swapped for the
+        // current ones: the app starts a new conversation on the hashes it
+        // is sent.
+        $tools_hash = $request->input('tools_hash');
+
+        if (AssistantTools::forHash($tools_hash, AssistantTools::clientVersion()) === null
+            || ($conversation !== null && $conversation->tools_hash !== $tools_hash)) {
+            return $refused($this->toolsChanged(AssistantTools::clientVersion()));
+        }
+
+        // As it was sent: the request's own input is trimmed.
         $body = json_decode($request->getContent());
 
-        if (! $body instanceof \stdClass) {
-            return $refused($this->refuse(422, 'invalid_request', 'The body must be a JSON object.'));
-        }
-
-        // The tool sets this app version is offered: a tool newer than the
-        // app is left out, its hash is of the rest, and a call to it is
-        // refused like a call to an unknown tool.
-        $client_version = AssistantTools::clientVersion();
-        $names = AssistantTools::namesFor(is_string($body->tools_hash ?? null) ? $body->tools_hash : '', $client_version);
-
-        // A hash of no set this app is offered (the tools changed since the
-        // conversation began) is never served the current set in its place:
-        // the app starts a new conversation on the hashes it is sent.
-        if ($names === null) {
-            return $refused($this->toolsChanged($client_version));
-        }
-
-        $pinned_writes = array_intersect($names, AssistantTools::WRITE_TOOLS) !== [];
-
-        // Writes switched off: a conversation pinned to the write set is not
-        // served it (its hash is public), nor quietly switched to the read
-        // set its history may not fit. The app starts a new conversation.
-        if ($pinned_writes && ! AssistantGate::offersWrites()) {
-            return $refused($this->toolsChanged($client_version));
-        }
-
-        $tools = AssistantTools::definitions($pinned_writes, $client_version);
-
         try {
-            $messages = AssistantConversation::validate($body->messages ?? null, array_column($tools, 'name'));
-        } catch (\InvalidArgumentException $e) {
-            return $refused($this->invalid('messages', $e->getMessage()));
-        }
+            $message = DB::transaction(function () use ($company_user, $conversation, $idempotency_key, $tools_hash, $body) {
+                $this->lock($company_user);
 
-        $input_tokens = AssistantConversation::estimateTokens($request->getContent());
+                // The same request, twice at once.
+                $message = AssistantMessage::query()->ownedBy($company_user)->where('idempotency_key', $idempotency_key)->first();
 
-        if ($input_tokens > (int) config('assistant.max_input_tokens')) {
-            return $refused($this->refuse(413, 'too_long', 'This conversation is too long. Start a new one.'), ['input_tokens_estimate' => $input_tokens]);
-        }
-
-        try {
-            $upstream_body = $this->upstreamBody($messages, $tools);
-        } catch (\JsonException $e) {
-            // A number PHP reads as infinity.
-            return $refused($this->invalid('messages', 'The messages can not be sent.'));
-        }
-
-        $rate_key = 'assistant:'.$company_user->account->key;
-
-        if (RateLimiter::tooManyAttempts($rate_key, (int) config('assistant.requests_per_minute'))) {
-            return $refused($this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($rate_key)));
-        }
-
-        // Estimated input tokens per minute, counted once the turn is
-        // admitted (below). The first turn of a minute always passes
-        // (max_input_tokens bounds it), so a limit below one turn can not
-        // lock an account out.
-        $token_key = 'assistant:tokens:'.$company_user->account->key;
-        $token_limit = (int) config('assistant.input_tokens_per_minute');
-        $tokens_this_minute = $token_limit > 0 ? (int) RateLimiter::attempts($token_key) : 0;
-
-        if ($tokens_this_minute > 0 && $tokens_this_minute + $input_tokens > $token_limit) {
-            return $refused($this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($token_key)), ['input_tokens_estimate' => $input_tokens]);
-        }
-
-        $model = (string) config('assistant.model');
-        $meter = new AssistantMeter($company_user);
-        // The server's own part of the input (upstreamBody()) is billed too.
-        // Only the meter counts it: the limits above are on what is the
-        // client's to shorten.
-        $prefix_tokens = AssistantConversation::estimateTokens(json_encode($tools).AssistantPrompt::text());
-        $reserve = AssistantMeter::estimateMicros($input_tokens + $prefix_tokens);
-
-        $locks = AssistantLocks::acquire($company_user, (string) $request->header('X-Assistant-Session', ''));
-
-        if (is_string($locks)) {
-            return $refused(match ($locks) {
-                'server' => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10),
-                'account' => $this->refuse(409, 'stream_in_progress', 'Other replies are in progress on this account.', 10),
-                default => $this->refuse(409, 'stream_in_progress', 'Another reply is in progress.', 10),
-            });
-        }
-
-        try {
-            // Admitted, the turn is billed its input at once: a worker killed
-            // mid-stream never runs the `finally` that settles it.
-            [$reason, $reservation] = $meter->admit($reserve, AssistantMeter::provisionalMicros($input_tokens, $model, $prefix_tokens));
-        } catch (\Throwable $e) {
-            // Never sent: admit() took back any charge it made.
-            AssistantLocks::release($locks);
-
-            return $refused($this->refuse(503, 'upstream_busy', 'The assistant is busy.', 10));
-        }
-
-        if ($reason !== null) {
-            AssistantLocks::release($locks);
-
-            return $refused(match ($reason) {
-                'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay())),
-                'busy' => $this->refuse(409, 'stream_in_progress', 'Another reply on this account is still running.', 10),
-                default => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
-            });
-        }
-
-        $turn_id = null;
-
-        try {
-            // Counted only now: a turn refused for a held lock or allowance
-            // (409, 503) must not spend the minute's budget it was never
-            // served.
-            RateLimiter::hit($rate_key, 60);
-
-            if ($token_limit > 0) {
-                RateLimiter::increment($token_key, 60, $input_tokens);
-            }
-
-            // The conversation waits in the cache for the job, never in its
-            // payload.
-            $turn_id = AssistantTurn::create($company_user, $upstream_body);
-            Cache::put(AssistantLocks::userKey($company_user).':turn', $turn_id, AssistantLocks::seconds());
-
-            $job = new StreamAssistantTurn(
-                $turn_id,
-                (string) $company_user->company->db,
-                (int) $company_user->id,
-                [
-                    'account_id' => (int) $company_user->account_id,
-                    'company_id' => (int) $company_user->company_id,
-                    'user_id' => (int) $company_user->user_id,
-                ],
-                AssistantLocks::owners($locks),
-                $meter->state(),
-                $input_tokens,
-                $prefix_tokens,
-                $model,
-                $request_started,
-                AssistantTurnLog::client($request),
-            );
-
-            // Listed until its job picks it up, for the sweep to end it if it
-            // never does.
-            AssistantTurn::queued($job);
-
-            // From here the job owns the locks and the reservation.
-            if ($job->runsInline()) {
-                // The sync connection (no worker) would run the whole turn
-                // inside this request: it runs once the 202 is sent instead
-                // (the client polls it), and on past a client that hangs up.
-                $limit = (int) ini_get('max_execution_time');
-
-                app()->terminating(function () use ($limit) {
-                    ignore_user_abort(true);
-
-                    if ($limit > 0) {
-                        set_time_limit(AssistantLocks::seconds() + 30);
-                    }
-                });
-
-                dispatch($job)->afterResponse();
-            } else {
-                app(Dispatcher::class)->dispatch($job);
-            }
-        } catch (\Throwable $e) {
-            // Never queued, never sent: not billed.
-            $meter->refund();
-            $meter->release((string) $reservation);
-            AssistantLocks::release($locks);
-
-            if ($turn_id !== null) {
-                try {
-                    Cache::forget(AssistantLocks::userKey($company_user).':turn');
-                    AssistantTurn::pickedUp($turn_id);
-                    AssistantTurn::forget($turn_id);
-                } catch (\Throwable) {
-                    // They expire on their own.
+                if ($message instanceof AssistantMessage) {
+                    return $message;
                 }
-            }
 
-            // The class only: a cache's or a queue's error may carry the
-            // conversation.
-            return $refused($this->refuse(503, 'upstream_unavailable', 'The assistant could not be reached.', 30), ['queue_error' => get_class($e)]);
+                // Deleted since it was found.
+                if ($conversation !== null && ! AssistantConversation::query()->whereKey($conversation->id)->lockForUpdate()->exists()) {
+                    return $this->conversationNotFound();
+                }
+
+                if ($refusal = $this->notReady($company_user) ?? $this->limited($company_user)) {
+                    return $refusal;
+                }
+
+                $rows = $conversation === null ? collect() : $conversation->messages()->get();
+                $results = array_values((array) ($body->results ?? []));
+
+                $input = AssistantTranscript::input(
+                    $rows,
+                    $company_user,
+                    $results,
+                    Str::trim((string) ($body->context ?? '')),
+                    Str::trim((string) ($body->text ?? '')),
+                );
+
+                if ($input === null) {
+                    // Only results it already has: answered as it was then.
+                    return $results !== [] ? $rows->last() : $this->invalid('text', 'There is nothing to send.');
+                }
+
+                $tokens = AssistantTranscript::estimateTokens($input);
+
+                if ($refusal = $this->tooMuch($company_user, (int) $rows->sum('tokens') + $tokens)) {
+                    return $refusal;
+                }
+
+                $conversation ??= AssistantConversation::query()->create([
+                    'company_id' => $company_user->company_id,
+                    'user_id' => $company_user->user_id,
+                    'tools_hash' => $tools_hash,
+                ]);
+                $conversation->touch();
+
+                return $conversation->messages()->create([
+                    'company_id' => $company_user->company_id,
+                    'user_id' => $company_user->user_id,
+                    'idempotency_key' => $idempotency_key,
+                    'status' => AssistantMessage::QUEUED,
+                    'in_progress' => 1,
+                    'attempt' => 1,
+                    'input' => $input,
+                    'tokens' => $tokens,
+                    'queued_at' => now(),
+                ]);
+            }, 3);
+        } catch (\DomainException $e) {
+            return $refused($this->invalid('results', $e->getMessage()));
+        } catch (DecryptException $e) {
+            return $refused($this->conversationNotFound());
         }
 
-        return response()->json([
-            'turn_id' => $turn_id,
-            // The user's own channel, named for their own account.
-            'channel' => 'private-'.AssistantTurn::channel($user),
-            'event' => 'assistant.turn',
-        ], 202);
+        if ($message instanceof JsonResponse) {
+            return $refused($message);
+        }
+
+        if ($message->wasRecentlyCreated) {
+            $this->queue($message, $company_user, $request, $requested_at);
+        }
+
+        return $this->accepted($message, $user);
     }
 
     /**
-     * The messages of a turn after `after` (a seq; 0 for all), for a client
-     * that missed some on the socket or has none. A cheap cache read: not
-     * metered, not counted against the assistant's limits, only throttled.
+     * Where a message's reply has got to: its text so far, and the calls it
+     * asks the client to run once it is done.
      */
-    public function turn(Request $request, string $turn_id)
+    public function message(string $message_id)
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
         $company_user = $user->co_user();
-        $key = "assistant:turns:{$company_user->account->key}:{$company_user->user_id}";
+        $key = "assistant:reads:{$company_user->account->key}:{$company_user->user_id}";
 
-        if (RateLimiter::tooManyAttempts($key, self::TURN_READS_PER_MINUTE)) {
+        if (RateLimiter::tooManyAttempts($key, self::READS_PER_MINUTE)) {
             return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($key));
         }
 
         RateLimiter::hit($key, 60);
 
-        $turn = AssistantTurn::find($turn_id, $company_user);
+        $message = $this->findMessage($message_id, $company_user);
 
-        if ($turn === null) {
-            return $this->turnNotFound();
+        if ($message === null) {
+            return $this->conversationNotFound();
         }
 
-        return response()->json([
-            'turn_id' => $turn_id,
-            'messages' => AssistantTurn::messages($turn_id, $turn, (int) $request->query('after', '0')),
-            'done' => (bool) $turn['done'],
-        ]);
+        if ($message->isOverdue()) {
+            $this->failOverdue($message);
+            $message = $this->findMessage($message_id, $company_user);
+        }
+
+        return $message === null ? $this->conversationNotFound() : $this->messageResponse($message);
     }
 
     /**
-     * Stops a turn: its job ends it `cancelled` at its next look, billed what
-     * it ran. Idempotent.
+     * Writes the reply to the conversation's last message again, when it
+     * stopped or failed; any other is answered as it is.
      */
-    public function cancelTurn(string $turn_id)
+    public function retry(Request $request, string $message_id)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $company_user = $user->co_user();
+        $requested_at = microtime(true);
+        $refused = fn (JsonResponse $response) => $this->refuseTurn($company_user, $request, $response);
+
+        if ($refusal = $this->gate($company_user)) {
+            return $refused($refusal);
+        }
+
+        $message = $this->findMessage($message_id, $company_user);
+
+        if ($message === null) {
+            return $refused($this->conversationNotFound());
+        }
+
+        $refusal = DB::transaction(function () use ($company_user, $message) {
+            $this->lock($company_user);
+            $this->failOverdue($message);
+
+            // Deleted since it was found.
+            if (! AssistantConversation::query()->whereKey($message->assistant_conversation_id)->lockForUpdate()->exists()) {
+                return $this->conversationNotFound();
+            }
+
+            $message->refresh();
+
+            if (! in_array($message->status, [AssistantMessage::STOPPED, AssistantMessage::FAILED], true)
+                || $message->conversation->messages()->where('id', '>', $message->id)->exists()) {
+                return null;
+            }
+
+            if ($refusal = $this->notReady($company_user) ?? $this->limited($company_user)) {
+                return $refusal;
+            }
+
+            $tokens = AssistantTranscript::estimateTokens($message->input);
+
+            if ($refusal = $this->tooMuch($company_user, (int) $message->conversation->messages()->where('id', '<', $message->id)->sum('tokens') + $tokens)) {
+                return $refusal;
+            }
+
+            $message->conversation->touch();
+            $message->update([
+                'status' => AssistantMessage::QUEUED,
+                'in_progress' => 1,
+                'attempt' => $message->attempt + 1,
+                'output' => null,
+                'stop_reason' => null,
+                'error_type' => null,
+                'retry_after' => null,
+                'tokens' => $tokens,
+                'queued_at' => now(),
+            ]);
+
+            return null;
+        }, 3);
+
+        if ($refusal instanceof JsonResponse) {
+            return $refused($refusal);
+        }
+
+        if ($message->wasChanged('attempt')) {
+            $this->queue($message, $company_user, $request, $requested_at);
+        }
+
+        return $this->accepted($message, $user);
+    }
+
+    /**
+     * Stops a message's reply: the text shown so far is kept, and the user
+     * can send another at once. Idempotent.
+     */
+    public function stop(string $message_id)
+    {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $message = $this->findMessage($message_id, $user->co_user());
+
+        // Its job hangs up on Anthropic at its next look.
+        $ended = $message !== null && AssistantMessage::end($message->id, $message->attempt, AssistantMessage::STOPPED);
+        $message = $this->findMessage($message_id, $user->co_user());
+
+        if ($message === null) {
+            return $this->conversationNotFound();
+        }
+
+        if ($ended && $message->output !== null) {
+            $message->update(['tokens' => $message->tokens + AssistantTranscript::estimateTokens($message->output)]);
+        }
+
+        return $this->messageResponse($message);
+    }
+
+    /**
+     * Deletes a conversation. Idempotent.
+     */
+    public function deleteConversation(string $conversation_id)
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
-        if (AssistantTurn::find($turn_id, $user->co_user()) === null) {
-            return $this->turnNotFound();
-        }
-
-        AssistantTurn::cancel($turn_id, 'cancelled');
+        // Tried again if its job is saving a reply.
+        DB::transaction(fn () => $this->findConversation($conversation_id, $user->co_user())?->delete(), 3);
 
         return response()->noContent();
     }
@@ -373,9 +384,10 @@ class AssistantController extends BaseController
     }
 
     /**
-     * Withdraws the user's consent ("Turn off for me").
+     * Withdraws the user's consent ("Turn off for me") and deletes their
+     * conversations.
      */
-    public function withdrawConsent(Request $request)
+    public function withdrawConsent()
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
@@ -385,8 +397,14 @@ class AssistantController extends BaseController
             return $throttled;
         }
 
-        $company_user->assistant_consent = null;
-        $company_user->save();
+        DB::transaction(function () use ($company_user) {
+            $this->lock($company_user);
+            // As it is now, or a second try at this would save nothing.
+            $company_user->refresh();
+            $company_user->assistant_consent = null;
+            $company_user->save();
+            AssistantConversation::query()->ownedBy($company_user)->delete();
+        }, 3);
 
         return response()->json(['assistant' => AssistantGate::availability($company_user)]);
     }
@@ -491,25 +509,13 @@ class AssistantController extends BaseController
      */
     private function gate(CompanyUser $company_user): ?JsonResponse
     {
-        if (AssistantGate::switches()['off']) {
-            return $this->refuse(403, 'assistant_disabled', 'The assistant is turned off.');
-        }
+        $error_type = AssistantGate::refusal($company_user);
 
-        $reason = AssistantGate::unavailableReason($company_user);
-
-        if ($reason === 'plan') {
-            return $this->refuse(403, 'plan_required', 'The assistant needs a Pro or Enterprise plan.');
-        }
-
-        if ($reason !== null) {
-            return $this->refuse(403, 'assistant_disabled', 'The assistant is not available.');
-        }
-
-        if (! AssistantGate::hasConsent($company_user)) {
-            return $this->refuse(403, 'consent_required', 'Agree to the assistant\'s terms first.');
-        }
-
-        return null;
+        return $error_type === null ? null : $this->refuse(403, $error_type, match ($error_type) {
+            'plan_required' => 'The assistant needs a Pro or Enterprise plan.',
+            'consent_required' => 'Agree to the assistant\'s terms first.',
+            default => 'The assistant is not available.',
+        });
     }
 
     /**
@@ -556,47 +562,234 @@ class AssistantController extends BaseController
     }
 
     /**
-     * The JSON body for Anthropic. The conversation's blocks are the client's
-     * own objects, encoded back unchanged.
-     *
-     * @param  array<int, \stdClass> $messages
-     * @param  array<int, array<string, mixed>> $tools
+     * Makes the user's requests that change a conversation take turns. First
+     * in a transaction, so what it reads next is what the last one left.
      */
-    private function upstreamBody(array $messages, array $tools): string
+    private function lock(CompanyUser $company_user): void
     {
-        $fallback = (string) config('assistant.fallback_model');
-
-        return json_encode([
-            'model' => config('assistant.model'),
-            'max_tokens' => (int) config('assistant.max_tokens'),
-            'stream' => true,
-            // Tools, then the system prompt: both fixed, so one cached prefix
-            // serves every account. The top-level marker caches the history.
-            'tools' => $tools,
-            'tool_choice' => ['type' => 'auto'],
-            'system' => [[
-                'type' => 'text',
-                'text' => AssistantPrompt::text(),
-                'cache_control' => ['type' => 'ephemeral', 'ttl' => '1h'],
-            ]],
-            'cache_control' => ['type' => 'ephemeral'],
-            'thinking' => [
-                'type' => 'adaptive',
-                'block_binding' => ['prefix_mismatch_behavior' => config('assistant.prefix_mismatch_behavior')],
-            ],
-            'output_config' => ['effort' => config('assistant.effort')],
-        ] + ($fallback === '' ? [] : ['fallbacks' => [['model' => $fallback]]]) + [
-            'messages' => $messages,
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+        DB::table('company_user')
+            ->where('company_id', $company_user->company_id)
+            ->where('user_id', $company_user->user_id)
+            ->lockForUpdate()
+            ->first(['id']);
     }
 
     /**
-     * A turn that is not there for this user: another user's or company's,
-     * expired, or none — never told apart.
+     * The refusal of a message while another is in progress (or the consent
+     * was withdrawn since it was checked), or null.
      */
-    private function turnNotFound(): JsonResponse
+    private function notReady(CompanyUser $company_user): ?JsonResponse
     {
-        return $this->refuse(404, 'turn_not_found', 'This reply is no longer available.');
+        $current = $company_user->fresh();
+
+        if (! $current instanceof CompanyUser || ! AssistantGate::hasConsent($current)) {
+            return $this->refuse(403, 'consent_required', 'Agree to the assistant\'s terms first.');
+        }
+
+        $running = AssistantMessage::query()->ownedBy($company_user)->where('in_progress', 1)->first();
+
+        if ($running === null || $this->failOverdue($running)) {
+            return null;
+        }
+
+        return response()->json([
+            'message' => 'Another reply is in progress.',
+            'error_type' => 'message_in_progress',
+            'message_id' => $running->hashed_id,
+        ], 409);
+    }
+
+    /**
+     * Ends [$message] if its job was lost or killed.
+     *
+     * @return bool Whether this call ended it.
+     */
+    private function failOverdue(AssistantMessage $message): bool
+    {
+        if (! $message->isOverdue()) {
+            return false;
+        }
+
+        return AssistantMessage::end($message->id, $message->attempt, AssistantMessage::FAILED, [
+            'output' => null,
+            'error_type' => 'upstream_unavailable',
+        ]);
+    }
+
+    /**
+     * The refusal of a user past a limit on how often, or how much, they may
+     * send, or null.
+     */
+    private function limited(CompanyUser $company_user): ?JsonResponse
+    {
+        $key = $this->requestsKey($company_user);
+
+        if (RateLimiter::tooManyAttempts($key, (int) config('assistant.requests_per_minute'))) {
+            return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($key));
+        }
+
+        return match ((new AssistantMeter($company_user))->refusal()) {
+            'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) now()->diffInSeconds(now()->addDay()->startOfDay())),
+            'upstream_busy' => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
+            default => null,
+        };
+    }
+
+    /**
+     * The refusal of a conversation of [$tokens] (its estimate, which is sent
+     * whole every time), or null: then it is counted.
+     */
+    private function tooMuch(CompanyUser $company_user, int $tokens): ?JsonResponse
+    {
+        if ($tokens > (int) config('assistant.max_input_tokens')) {
+            return $this->refuse(413, 'too_long', 'This conversation is too long. Start a new one.');
+        }
+
+        $key = $this->tokensKey($company_user);
+        $limit = (int) config('assistant.input_tokens_per_minute');
+        $this_minute = $limit > 0 ? (int) RateLimiter::attempts($key) : 0;
+
+        // The first of a minute always passes (max_input_tokens bounds it),
+        // so a limit below one conversation can not lock an account out.
+        if ($this_minute > 0 && $this_minute + $tokens > $limit) {
+            return $this->refuse(429, 'rate_limited', 'Too many requests.', RateLimiter::availableIn($key));
+        }
+
+        // Counted only now: a message refused for anything else must not use
+        // up the minute.
+        RateLimiter::hit($this->requestsKey($company_user), 60);
+
+        if ($limit > 0) {
+            RateLimiter::increment($key, 60, $tokens);
+        }
+
+        return null;
+    }
+
+    private function requestsKey(CompanyUser $company_user): string
+    {
+        return 'assistant:'.$company_user->account->key;
+    }
+
+    private function tokensKey(CompanyUser $company_user): string
+    {
+        return 'assistant:tokens:'.$company_user->account->key;
+    }
+
+    /**
+     * Queues the job that writes [$message]'s reply.
+     */
+    private function queue(AssistantMessage $message, CompanyUser $company_user, Request $request, float $requested_at): void
+    {
+        $job = new StreamAssistantTurn(
+            $message->id,
+            $message->attempt,
+            (string) $company_user->company->db,
+            [
+                'account_id' => (int) $company_user->account_id,
+                'company_id' => (int) $company_user->company_id,
+                'user_id' => (int) $company_user->user_id,
+            ],
+            $requested_at,
+            AssistantTurnLog::client($request),
+        );
+
+        try {
+            if ($job->runsInline()) {
+                // The sync connection (no worker) would run the whole reply
+                // inside this request: it runs once the 202 is sent instead
+                // (the client polls it), and on past a client that hangs up.
+                $limit = (int) ini_get('max_execution_time');
+                $seconds = $job->timeout + 30;
+
+                app()->terminating(function () use ($limit, $seconds) {
+                    ignore_user_abort(true);
+
+                    if ($limit > 0) {
+                        set_time_limit($seconds);
+                    }
+                });
+
+                dispatch($job)->afterResponse();
+            } else {
+                app(Dispatcher::class)->dispatch($job);
+            }
+        } catch (\Throwable $e) {
+            // The app reads that it failed, and offers to try again.
+            AssistantMessage::end($message->id, $message->attempt, AssistantMessage::FAILED, ['error_type' => 'upstream_unavailable', 'retry_after' => 30]);
+            $this->logTurn($company_user, $request, ['status' => 202, 'outcome' => AssistantMessage::FAILED, 'error_type' => 'upstream_unavailable', 'queue_error' => get_class($e)]);
+        }
+    }
+
+    private function accepted(AssistantMessage $message, User $user): JsonResponse
+    {
+        return response()->json([
+            'conversation_id' => $this->encodePrimaryKey($message->assistant_conversation_id),
+            'message_id' => $message->hashed_id,
+            'attempt' => (int) $message->attempt,
+            'channel' => 'private-'.AssistantBroadcaster::channel($user),
+            'event' => 'assistant.turn',
+        ], 202);
+    }
+
+    private function messageResponse(AssistantMessage $message): JsonResponse
+    {
+        return response()->json([
+            'conversation_id' => $this->encodePrimaryKey($message->assistant_conversation_id),
+            'message_id' => $message->hashed_id,
+            'status' => $message->status,
+            'stop_reason' => $message->stop_reason,
+            'error_type' => $message->error_type,
+            'retry_after' => $message->retry_after,
+            'text' => AssistantTranscript::text($message),
+            'tool_calls' => AssistantTranscript::toolCalls($message),
+        ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    /**
+     * The user's conversation, or null when it is over, deleted or not theirs.
+     */
+    private function findConversation(string $id, CompanyUser $company_user): ?AssistantConversation
+    {
+        return AssistantConversation::query()
+            ->ownedBy($company_user)
+            ->where('updated_at', '>', AssistantConversation::cutoff())
+            ->find($this->decodeId($id));
+    }
+
+    /**
+     * The user's message, or null when its conversation is over, deleted or
+     * not theirs, or it can not be read (the server's key changed).
+     */
+    private function findMessage(string $id, CompanyUser $company_user): ?AssistantMessage
+    {
+        $message = AssistantMessage::query()
+            ->ownedBy($company_user)
+            ->whereHas('conversation', fn ($query) => $query->where('updated_at', '>', AssistantConversation::cutoff()))
+            ->find($this->decodeId($id));
+
+        try {
+            $message?->only(['input', 'output']);
+        } catch (DecryptException $e) {
+            return null;
+        }
+
+        return $message;
+    }
+
+    private function decodeId(string $id): int
+    {
+        $id = $this->decodePrimaryKey($id);
+
+        return is_numeric($id) ? (int) $id : 0;
+    }
+
+    /**
+     * Another user's or company's, deleted, or none: never told apart.
+     */
+    private function conversationNotFound(): JsonResponse
+    {
+        return $this->refuse(404, 'conversation_not_found', 'This conversation is no longer available.');
     }
 
     private function refuse(int $status, string $error_type, string $message, ?int $retry_after = null): JsonResponse
@@ -624,15 +817,13 @@ class AssistantController extends BaseController
     /**
      * Logs a refused turn (the same line a served one writes, with its
      * status and `error_type`) and returns the refusal.
-     *
-     * @param  array<string, mixed> $fields More figures for the line.
      */
-    private function refuseTurn(CompanyUser $company_user, Request $request, JsonResponse $response, array $fields = []): JsonResponse
+    private function refuseTurn(CompanyUser $company_user, Request $request, JsonResponse $response): JsonResponse
     {
-        $this->logTurn($company_user, $request, array_merge([
+        $this->logTurn($company_user, $request, [
             'status' => $response->getStatusCode(),
             'error_type' => $response->getData(true)['error_type'] ?? null,
-        ], $fields));
+        ]);
 
         return $response;
     }

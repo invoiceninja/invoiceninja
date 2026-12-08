@@ -19,7 +19,7 @@ use Sentry\State\Scope;
 /**
  * Keeps the assistant's conversations out of Sentry.
  *
- * A request to /api/v1/assistant/* carries the user's whole conversation
+ * A request to /api/v1/assistant/* carries the user's side of a conversation
  * (questions, record names, amounts), and its response the model's reply;
  * a request to the MCP endpoint, /api/v1/mcp, the tool calls the model
  * wrote, and its response whole records; the queued job that runs a turn
@@ -29,8 +29,9 @@ use Sentry\State\Scope;
  * routes and that job, and leaves every other event as it was:
  *
  * - an error event keeps its exception, URL and headers, but loses the
- *   request body the SDK attaches, and the data of its breadcrumbs (a log
- *   breadcrumb carries the log call's context);
+ *   request body the SDK attaches, the arguments in its stack traces, and
+ *   the data of its breadcrumbs (a log breadcrumb carries the log call's
+ *   context);
  * - a performance transaction is dropped whole: with the SDK's newer
  *   `data_collection` option its spans can carry request and response
  *   bodies, and nothing on this route needs tracing more than privacy.
@@ -84,6 +85,13 @@ class AssistantSentryScrubber
             fn (Breadcrumb $crumb) => new Breadcrumb($crumb->getLevel(), $crumb->getType(), $crumb->getCategory(), $crumb->getMessage(), [], $crumb->getTimestamp()),
             $event->getBreadcrumbs(),
         ));
+
+        // The arguments of the calls that led to it, where PHP keeps them.
+        foreach ($event->getExceptions() as $exception) {
+            foreach ($exception->getStacktrace()?->getFrames() ?? [] as $frame) {
+                $frame->setVars([]);
+            }
+        }
 
         return $event;
     }

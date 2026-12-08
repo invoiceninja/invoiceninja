@@ -140,7 +140,7 @@ class AssistantRelayTest extends TestCase
 
     public function testStopsForTheReasonItIsGiven()
     {
-        foreach (['replaced', 'client', 'too_long'] as $reason) {
+        foreach (['client', 'anything'] as $reason) {
             $upstream = $this->upstream(60, 'never');
             [$written, $summary] = $this->relay($upstream, 10, fn () => $reason);
 

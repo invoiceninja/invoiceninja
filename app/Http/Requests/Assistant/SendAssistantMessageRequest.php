@@ -13,7 +13,7 @@
 namespace App\Http\Requests\Assistant;
 
 use App\Http\Requests\Request;
-use App\Services\Assistant\AssistantConversation;
+use App\Services\Assistant\AssistantTranscript;
 use App\Services\Assistant\AssistantTurnLog;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -21,14 +21,14 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 class SendAssistantMessageRequest extends Request
 {
     /**
-     * A body larger than any conversation the token limit admits is refused
+     * A body larger than any message the token limit admits is refused
      * on its byte length, before the validator walks it.
      */
     public function prepareForValidation()
     {
         $bytes = strlen($this->getContent());
 
-        if ($bytes <= AssistantConversation::maxBodyBytes()) {
+        if ($bytes <= AssistantTranscript::maxBodyBytes()) {
             return;
         }
 
@@ -53,13 +53,18 @@ class SendAssistantMessageRequest extends Request
     }
 
     /**
-     * The shape only. The blocks are checked by AssistantConversation, on
-     * the body decoded to objects so they relay unchanged.
+     * The shape only: each result is checked against the conversation's calls
+     * (AssistantTranscript::input()), on the body as it was sent.
      */
     public function rules()
     {
         return [
-            'messages' => 'required|array',
+            'idempotency_key' => 'required|uuid',
+            'conversation_id' => 'sometimes|nullable|string',
+            'text' => 'sometimes|nullable|string',
+            'context' => 'sometimes|nullable|string',
+            'results' => 'sometimes|nullable|array',
+            'results.*' => 'array',
             'tools_hash' => 'required|string|max:64',
         ];
     }

@@ -9,8 +9,8 @@
  */
 
 /*
- * The in-app AI assistant. The server only relays model turns to Anthropic
- * and meters them: the client runs every tool call itself, through the MCP
+ * The in-app AI assistant. The server keeps the conversation, has the model
+ * reply to it and counts what that costs. The client runs every tool call itself, through the MCP
  * endpoint with the user's own token, and asks the user before any change.
  *
  * Values here are defaults. The runtime switches (off, per tool, per account,
@@ -22,6 +22,11 @@ return [
     'base_url' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
     'anthropic_version' => '2026-10-21',
     'betas' => ['thinking-binding-controls-2026-08-01', 'server-side-fallback-2026-07-01'],
+
+    // The keys of the only accounts that get the assistant, separated by
+    // commas: to try it in production, where nobody else sees it. Empty, any
+    // account may (on hosted, the beta and `ninja:assistant allow` decide).
+    'account_keys' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASSISTANT_ACCOUNT_KEYS', ''))), 'strlen')),
 
     'model' => env('ASSISTANT_MODEL', 'claude-opus-5-5'),
     'effort' => env('ASSISTANT_EFFORT', 'low'),
@@ -48,9 +53,9 @@ return [
 
     // The consent text the clients show. Raise it with a client release that
     // carries the new text: a user agrees again before the next message, and
-    // an app that only has an older text is told to update (1: the builds
-    // released before all of these tools).
-    'consent_version' => 2,
+    // an app that only has an older text is told to update (3: the first to
+    // store the conversation here).
+    'consent_version' => 3,
 
     // US dollars per million tokens, per model. A fallback attempt is billed
     // at the rate of the model that ran it.
@@ -60,15 +65,14 @@ return [
         'claude-opus-4-8' => ['input' => 5, 'output' => 25, 'cache_read' => 0.5, 'cache_write_5m' => 6.25, 'cache_write_1h' => 10],
     ],
 
-    // A turn cut off mid-reply (deadline, client gone, replaced, connection
-    // cut) reports little of its output, and hidden thinking streams empty
-    // deltas: each attempt is billed at least this many output tokens per
-    // second it ran (capped at max_tokens), or what was relayed if more.
+    // A reply stopped partway reports little of its output, and hidden
+    // thinking streams empty deltas: each attempt counts at least this many
+    // output tokens per second it ran (capped at max_tokens), or what was
+    // relayed if more.
     'cut_output_tokens_per_second' => 60,
-    // A turn stopped before its message_start is billed its input estimate
-    // with this share read from the cache, unless the account's own recent
-    // turns say otherwise (a conversation is replayed whole each turn, so
-    // most of it is a cache read).
+    // One stopped before its message_start counts its input estimate, this
+    // share of it read from the cache (a conversation is sent whole every
+    // time, so most of it is).
     'assumed_cache_read_share' => 0.8,
 
     // Daily allowance per account in US cents, by plan. One user may spend at
@@ -98,47 +102,37 @@ return [
     'global_daily_cents' => env('ASSISTANT_GLOBAL_DAILY_CENTS'),
     'hosted_global_cents' => ['hourly' => 5000, 'daily' => 50000],
 
-    // Turns running at once: across every server (set it to the assistant
-    // queue's worker count — a turn holds its worker for its whole reply),
-    // and per account. A turn is cut off `stream_seconds` after its request.
-    'max_streams' => (int) env('ASSISTANT_MAX_STREAMS', 20),
-    'max_streams_per_account' => 2,
+    // A reply is cut off this many seconds after its request.
     'stream_seconds' => 180,
 
-    // A turn runs in a queued job (App\Jobs\Assistant\StreamAssistantTurn)
+    // A reply is written by a queued job (App\Jobs\Assistant\StreamAssistantTurn)
     // on this queue (null: the connection's default). Its workers need a
     // timeout above `stream_seconds` + 30, and the connection's
-    // `retry_after` above that. Each turn holds its worker for its whole
-    // reply: on hosted, give it a queue of its own with `max_streams`
-    // workers. On the `sync` connection the turn runs after the 202 is sent,
-    // in the request's own process, and the client polls it.
+    // `retry_after` above that. Each reply holds its worker until it is
+    // written: on hosted, give it a queue of its own, whose workers are how
+    // many replies run at once. On the `sync` connection the reply runs after
+    // the 202 is sent, in the request's own process, and the client polls it.
     'queue' => env('ASSISTANT_QUEUE'),
-    // Seconds a turn may wait for a worker; one that waited longer is
-    // refused busy, unbilled. Null: 60 on hosted, 120 self-hosted (a cron
-    // worker may start only once a minute). At most 45 short of
-    // `stream_seconds`, which counts from the request.
+    // Seconds a message may wait for a worker; one that waited longer fails,
+    // busy. Null: 60 on hosted, 120 self-hosted (a cron worker may start only
+    // once a minute). At most 45 short of `stream_seconds`, which counts from
+    // the request.
     'queue_wait_seconds' => env('ASSISTANT_QUEUE_WAIT_SECONDS'),
-    // The job delivers the reply as numbered messages on the user's private
-    // channel (`assistant.turn`) and keeps them in the cache this long, for
-    // a client that missed some or has no socket.
-    'turn_cache_seconds' => 900,
-    // The most a turn's messages may take in the cache; past it the turn
-    // ends `failed` (`too_long`).
-    'turn_cache_max_bytes' => 2 * 1024 * 1024,
-    // Events are batched into a message this often...
-    'flush_ms' => 250,
-    // ...and a message's JSON kept under this (socket servers cap a message
-    // at 10 KB). A single event too big for one is sent as an `overflow`
-    // marker the client fetches.
-    'message_max_bytes' => 8192,
+    // How often a reply's new text is saved and broadcast on the user's
+    // private channel (`assistant.turn`), and whether it was stopped checked.
+    'flush_ms' => (int) env('ASSISTANT_FLUSH_MS', 500),
     // After a broadcast this slow nothing is broadcast for a minute: the
     // clients poll.
     'broadcast_slow_ms' => 2000,
 
+    // A conversation with no message for this long is over. They are deleted
+    // hourly, so within a day.
+    'conversation_hours' => 23,
+
     // A conversation larger than this is refused with `too_long` before it
     // costs anything: estimated at 4 bytes a token for ASCII and a token for
-    // each other character (a CJK character is about one), and a body over
-    // 4 bytes a token is refused before it is even validated. The tools and
+    // each other character (a CJK character is about one), and a request
+    // over 4 bytes a token is refused before it is even validated. The tools and
     // the prompt are not counted here either.
     'max_input_tokens' => 150000,
 ];

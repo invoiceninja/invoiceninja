@@ -493,18 +493,19 @@ class AssistantTools
     }
 
     /**
-     * The tool names of the set with this hash for a client of
-     * [$client_version], or null for an unknown hash.
+     * The set with this hash for a client of [$client_version], or null for
+     * one it is no longer offered: an unknown hash (the tools changed), or
+     * the set with the changes while they are off.
      *
      * @param  string $hash
      * @param  string|null $client_version
-     * @return array<int, string>|null
+     * @return array<int, array<string, mixed>>|null
      */
-    public static function namesFor(string $hash, ?string $client_version = null): ?array
+    public static function forHash(string $hash, ?string $client_version = null): ?array
     {
-        foreach ([true, false] as $include_writes) {
+        foreach (AssistantGate::offersWrites() ? [true, false] : [false] as $include_writes) {
             if (hash_equals(self::hash($include_writes, $client_version), $hash)) {
-                return array_column(self::definitions($include_writes, $client_version), 'name');
+                return self::definitions($include_writes, $client_version);
             }
         }
 

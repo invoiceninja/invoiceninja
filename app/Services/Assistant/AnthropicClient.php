@@ -14,7 +14,7 @@ namespace App\Services\Assistant;
  * Sends one streaming Messages API request to Anthropic.
  *
  * Plain curl rather than the SDK or Guzzle: the conversation's blocks are
- * relayed as the client sent them, and the reply must be relayed as each
+ * sent as they were stored, and the reply must be read as each
  * event arrives. Guzzle's streaming handler reads a chunked body through
  * PHP's dechunk filter, which holds bytes back until 8 KB or its read
  * timeout, and throws on that timeout; curl's multi interface hands over

@@ -47,16 +47,26 @@ class AssistantGate
             // (a deploy ahead of its migration) must not fail them.
             Log::warning('assistant availability unknown: '.get_class($e));
 
-            return [
-                'available' => false,
-                'reason' => 'error',
-                'consent_version' => (int) config('assistant.consent_version'),
-                'consented_version' => self::consentedVersion($company_user),
-                'tools_hash' => '',
-                'tools_hash_read' => '',
-                'tools' => [],
-            ];
+            return self::hidden('error', $company_user);
         }
+    }
+
+    /**
+     * The `assistant` field with nothing of what it can do.
+     *
+     * @return array<string, mixed>
+     */
+    private static function hidden(string $reason, CompanyUser $company_user): array
+    {
+        return [
+            'available' => false,
+            'reason' => $reason,
+            'consent_version' => (int) config('assistant.consent_version'),
+            'consented_version' => self::consentedVersion($company_user),
+            'tools_hash' => '',
+            'tools_hash_read' => '',
+            'tools' => [],
+        ];
     }
 
     /**
@@ -66,6 +76,12 @@ class AssistantGate
     private static function currentAvailability(CompanyUser $company_user): array
     {
         $reason = self::unavailableReason($company_user);
+
+        // Not told about what they were not let in to.
+        if ($reason === 'not_in_beta') {
+            return self::hidden($reason, $company_user);
+        }
+
         // The hashes are of the set this app version is offered (tools with
         // a newer min_client_version left out), the same set
         // /assistant/messages resolves them against for the same version.
@@ -100,12 +116,21 @@ class AssistantGate
      * something it could not get yet.
      *
      * @param  CompanyUser $company_user
-     * @return string|null mcp_off, no_key, flagged, unverified, not_in_beta, plan, company_off
+     * @param  array<string, mixed>|null $switches The switches to read, or null for the request's.
+     * @return string|null mcp_off, web_origin, no_key, flagged, unverified, not_in_beta, plan, company_off
      */
-    public static function unavailableReason(CompanyUser $company_user): ?string
+    public static function unavailableReason(CompanyUser $company_user, ?array $switches = null): ?string
     {
         $company = $company_user->company;
         $account = $company->account;
+
+        $only = config('assistant.account_keys');
+        $listed = in_array($account->key, $only, true);
+
+        // Before every other reason, some of which an app shows.
+        if ($only !== [] && ! $listed) {
+            return 'not_in_beta';
+        }
 
         if (! config('mcp.enabled')) {
             return 'mcp_off';
@@ -132,10 +157,10 @@ class AssistantGate
                 return 'unverified';
             }
 
-            $switches = self::requestSwitches();
+            $switches ??= self::requestSwitches();
             $override = $switches['accounts'][$account->key] ?? null;
 
-            if ($override === 'block' || ($switches['beta'] && $override !== 'allow')) {
+            if ($override === 'block' || ($switches['beta'] && ! $listed && $override !== 'allow')) {
                 return 'not_in_beta';
             }
         }
@@ -149,6 +174,31 @@ class AssistantGate
         }
 
         return null;
+    }
+
+    /**
+     * The `error_type` that refuses this user's turn or change right now, or
+     * null. The switches are read afresh: a queue worker lives long past one
+     * request.
+     *
+     * @param  CompanyUser $company_user
+     * @return string|null assistant_disabled, plan_required, consent_required
+     */
+    public static function refusal(CompanyUser $company_user): ?string
+    {
+        $switches = self::switches();
+
+        if ($switches['off']) {
+            return 'assistant_disabled';
+        }
+
+        $reason = self::unavailableReason($company_user, $switches);
+
+        if ($reason !== null) {
+            return $reason === 'plan' ? 'plan_required' : 'assistant_disabled';
+        }
+
+        return self::hasConsent($company_user) ? null : 'consent_required';
     }
 
     /**

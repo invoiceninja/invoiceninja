@@ -59,8 +59,8 @@ trait AssistantTestData
         RateLimiter::clear('assistant:'.$this->account->key);
         RateLimiter::clear('assistant:tokens:'.$this->account->key);
         RateLimiter::clear("assistant:consent:{$this->account->key}:{$this->user->id}");
-        RateLimiter::clear("assistant:turns:{$this->account->key}:{$this->user->id}");
-        Cache::forget('assistant:reserved:'.$this->account->key);
+        RateLimiter::clear("assistant:reads:{$this->account->key}:{$this->user->id}");
+        Cache::forget('assistant:socket_slow');
     }
 
     private function companyUser(): CompanyUser

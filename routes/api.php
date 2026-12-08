@@ -258,9 +258,11 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::put('company_users/{user}/flutter_settings', [CompanyUserController::class, 'updateFlutterSettings']);
 
     Route::post('assistant/messages', [AssistantController::class, 'messages'])->name('assistant.messages');
-    // Turn reads are throttled per user in the controller.
-    Route::get('assistant/turns/{turn_id}', [AssistantController::class, 'turn'])->name('assistant.turns.show');
-    Route::delete('assistant/turns/{turn_id}', [AssistantController::class, 'cancelTurn'])->name('assistant.turns.cancel');
+    // Reads are throttled per user in the controller.
+    Route::get('assistant/messages/{message_id}', [AssistantController::class, 'message'])->name('assistant.messages.show');
+    Route::post('assistant/messages/{message_id}/retry', [AssistantController::class, 'retry'])->name('assistant.messages.retry');
+    Route::delete('assistant/messages/{message_id}', [AssistantController::class, 'stop'])->name('assistant.messages.stop');
+    Route::delete('assistant/conversations/{conversation_id}', [AssistantController::class, 'deleteConversation'])->name('assistant.conversations.destroy');
     // Consent changes are throttled per user in the controller.
     Route::post('assistant/consent', [AssistantController::class, 'consent'])->name('assistant.consent');
     Route::delete('assistant/consent', [AssistantController::class, 'withdrawConsent'])->name('assistant.consent.withdraw');

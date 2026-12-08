@@ -16,14 +16,13 @@ namespace App\Services\Assistant;
  *
  * Each event goes to the caller as its name and its data text, byte for
  * byte as the upstream sent them (thinking signatures and tool input must
- * reach the client exactly); the upstream's `ping` events are not handed
- * on. The relay stops at the end of the upstream, when [$stopped] names a
- * reason (a newer turn of the same session replaced this one, the client
- * asked to stop, the turn's store is full), or at the deadline.
+ * be stored exactly); the upstream's `ping` events are not handed on. The
+ * relay stops at the end of the upstream, when [$stopped] names a reason
+ * (the user stopped it), or at the deadline.
  *
  * `ended_by` is one of: upstream (finished), upstream_error (the upstream's
  * own `error` event), upstream_cut (its connection ended mid-reply),
- * deadline, or the reason [$stopped] gave (replaced, client, too_long).
+ * deadline, or the reason [$stopped] gave (client).
  */
 class AssistantRelay
 {
@@ -66,8 +65,8 @@ class AssistantRelay
     /**
      * @param  UpstreamResponse $upstream
      * @param  float $deadline A microtime(true) after which the relay stops.
-     * @param  \Closure(): ?string $stopped Why the relay must stop now (replaced, client, too_long), or null.
-     * @param  \Closure(): void|null $tick Called on every turn of the loop (the locks' heartbeat, the batch flush).
+     * @param  \Closure(): ?string $stopped Why the relay must stop now (client), or null.
+     * @param  \Closure(): void|null $tick Called on every turn of the loop (to save and broadcast the text).
      */
     public function __construct(
         private UpstreamResponse $upstream,
