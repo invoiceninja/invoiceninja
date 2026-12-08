@@ -70,6 +70,66 @@ run on a dedicated Redis queue in a fresh worker with one ImageMagick thread.
 It archives its generated provider documents after each case and uses the portal
 fixtures to restore Invoice Ninja settings and clean up clients/quotes.
 
+## Quote state coverage
+
+Run the local portal and state suites together:
+
+```sh
+npm run test:e2e -- tests/e2e/client-portal-quotes.spec.ts tests/e2e/client-portal-quote-options.spec.ts tests/e2e/client-portal-quote-revisions.spec.ts tests/e2e/client-portal-quote-state.spec.ts --project=chromium
+```
+
+These suites use the loopback portal harness, including isolated sessions/cache,
+captured mail, explicit login settings, per-test company restoration and API cleanup.
+The connected suite above separately drives the real DocuNinja widget and provider.
+
+| State or transition | Assertions |
+| --- | --- |
+| Draft/Sent, no/some/all additions | Required lines retained; exact selected lines and amount; approval preserves selection key |
+| Native, canvas and DocuNinja approval | Correct final status, terms/PO handling, selected scope and invoice conversion |
+| Restart confirmation dismissed/accepted | Dismissal changes nothing; acceptance restores original offer and clears the snapshot |
+| Signing cancelled, then reselected | Cancel dismissal preserves state; confirmed cancellation restores options; the replacement scope signs successfully |
+| Slow local review/restart | Server save is held before redirect for longer than the polling interval; no false change alert |
+| Failed/network/non-redirecting Livewire transition | Polling resumes and subsequently detects an external edit |
+| Approval before restart, restart before approval | The second incompatible action returns 409 and leaves persisted state untouched |
+| Approved, signed-before-approval, converted, rejected, cancelled, expired, deleted or already restarted | Restart is rejected without changing quote/invitation attributes |
+| Approved/signed/converted, with and without snapshots | Harmless saves work; meaningful saves return 422 without modifying persisted state |
+| Line/header edits and equivalent payloads | Meaningful inputs change revision; UI/derived properties and unchanged Markdown/HTML do not |
+| Other tab, overlapping polls and polling errors | Lifecycle/selection changes detected; one alert and reload; recovery after non-OK responses |
+| Stale signing and approval requests | Old selection keys fail after restart, reselection or admin invalidation |
+| Duplicate completion and late cancellation | A completed quote keeps its approval, selection, signature and signed-document state |
+| Forged indexes/keys, missing confirmation/CSRF/session, wrong client | Invalid actions cannot confirm or change scope; authorization remains enforced |
+| Header-only admin invalidation and obsolete provider callbacks | Full offer restoration and rejection of obsolete signing completion are required regression assertions |
+
+State rejection tests compare raw quote and invitation attributes before and after
+the rejected request. Internal snapshots come from the guarded fixture control,
+because the public API intentionally omits them. Fixtures that set a draft,
+expired, deleted or signing-completed state are distinguished from actual browser
+approval and real provider signing. Queued provider PDF previews run asynchronously
+through Redis; the local Ninja harness captures mail and runs its other jobs locally.
+
+The ordering tests force each action to finish first, and the delayed-response
+tests exercise the browser polling race deterministically. They do not exhaust
+every possible simultaneous database interleaving. Chromium is the default browser;
+the configured Firefox/WebKit projects can be enabled for additional browser runs.
+The legacy optional DocuNinja smoke case may skip when its module flag is off;
+the explicitly enabled connected suite must run to validate provider integration.
+
+Regression failures must remain ordinary failing assertions, rather than being
+skipped or marked as expected failures to make the suite green.
+
+The expanded state tests currently expose these failing invariants:
+
+- An obsolete SDK completion callback after restart or admin invalidation still
+  returns 200 and restores `dn_completed`.
+- A header-only meaningful admin edit clears the snapshot without restoring
+  the original optional lines, leaving the previously selected subset.
+- Forged invalid option indexes in a Livewire update combined with
+  `continueApproval` report validation errors but can still confirm an empty
+  selection and change the persisted quote.
+
+These are application/SDK failures retained by the tests, rather than fixture
+exceptions or expected failures. Passing the normal signing flow does not cover them.
+
 Concurrent test processes must use different seeded account lanes. For example,
 if another run uses the default lane, run this suite with:
 
