@@ -216,7 +216,7 @@ class DeviceTokenTest extends TestCase
         $this->assertFalse($this->signup(self::WEB)->is_device);
     }
 
-    public function test_logout_ends_every_session(): void
+    public function test_logout_ends_every_session_of_the_user(): void
     {
         $second_company = $this->createCompany($this->user);
 
@@ -240,7 +240,7 @@ class DeviceTokenTest extends TestCase
 
         $old_tokens->each(fn (string $token) => $this->api($token)->postJson('/api/v1/refresh')->assertStatus(403));
 
-        $this->api($other_token)->getJson('/api/v1/statics')->assertStatus(403);
+        $this->api($other_token)->getJson('/api/v1/statics')->assertStatus(200);
         $this->api($other_company_token)->getJson('/api/v1/statics')->assertStatus(200);
     }
 

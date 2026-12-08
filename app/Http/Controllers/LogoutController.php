@@ -58,17 +58,13 @@ class LogoutController extends BaseController
     public function index(Request $request)
     {
         /** @var \App\Models\CompanyToken $ct */
-        $ct = CompanyToken::query()
+        $ct = CompanyToken::with('user')
                     ->where('token', $request->header('X-API-TOKEN'))
                     ->first();
 
-        // Include the user's other companies, a token for any of them can load the new ones from /refresh.
-        CompanyToken::query()
+        $ct->user
+            ->company_tokens()
             ->where('is_system', true)
-            ->where(function ($query) use ($ct) {
-                $query->where('company_id', $ct->company_id)
-                      ->orWhere('user_id', $ct->user_id);
-            })
             ->cursor()
             ->each(function ($company_token) {
                 /** @var \App\Models\CompanyToken $company_token */
