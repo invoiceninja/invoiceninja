@@ -51,10 +51,24 @@ npm run test:e2e -- tests/e2e/client-portal-quote-revisions.spec.ts --project=ch
 
 These cases cover persisted line/header changes, equivalent API payloads, unchanged
 Markdown/HTML, full selection/signing-state invalidation after meaningful admin
-changes to pending, approved and signed quotes, replacement offers and fresh approval,
+changes to unsigned quotes, pre-save rejection of meaningful changes to approved
+or signed quotes, replacement offers and fresh approval,
 stale approval keys, cross-tab updates, polling errors and authorization.
 Signing completion and approval are simulated
 as persisted state in one fixture operation; this suite does not call DocuNinja.
+
+The connected signing suite exercises the real widget, Redis preview jobs and
+completed-PDF callback, plus rejection of edits to signed quotes and stale provider callbacks:
+
+```sh
+PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e -- tests/e2e/client-portal-quote-docuninja.spec.ts --project=chromium --workers=1
+```
+
+It requires the admin-api package, configured DocuNinja endpoint/secret, a provisioned
+test-company lane (the command uses lane 7) and the sibling `../docuninja` development checkout. Preview jobs
+run on a dedicated Redis queue in a fresh worker with one ImageMagick thread.
+It archives its generated provider documents after each case and uses the portal
+fixtures to restore Invoice Ninja settings and clean up clients/quotes.
 
 Concurrent test processes must use different seeded account lanes. For example,
 if another run uses the default lane, run this suite with:

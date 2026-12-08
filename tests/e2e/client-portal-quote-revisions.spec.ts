@@ -1,6 +1,6 @@
 import type { Dialog, Page } from '@playwright/test';
 import { bulkAction, getCompany, getEntity, updateCompany } from './api-helpers';
-import { createAndLogInClient, dismissCookieConsent } from './client-portal-helpers';
+import { createAndLogInClient, dismissCookieConsent, selectEntityTableRow } from './client-portal-helpers';
 import { type ApiFixture, uniqueName } from './fixtures';
 import { documentDefaults, invitationKey, isoDate, type PortalEntity } from './portal-entity-helpers';
 import { expect, test, type PortalSecurity } from './portal-security-fixtures';
@@ -77,7 +77,7 @@ async function saveQuote(api: ApiFixture, quote: RevisionQuote, changes: Record<
 }
 
 async function acknowledgeChange(page: Page, quote: RevisionQuote, dialog: Dialog) {
-    expect(dialog.type()).toBe('confirm');
+    expect(dialog.type()).toBe('alert');
     expect(dialog.message()).toBe(changed_message);
     const navigation = page.waitForResponse(response =>
         response.request().isNavigationRequest()
@@ -298,8 +298,8 @@ test.describe('Quote revision hashing and polling', () => {
         expect(quoteState(security, quote).status_id).toBe(2);
     });
 
-    for (const initial_state of ['pending', 'approved', 'signed'] as const) {
-        test(`clears the entire ${initial_state} selection state and starts fresh with the admin replacement offer`, async ({ api, page, security }) => {
+    for (const initial_state of ['pending', 'approved', 'signed', 'signed_before_approval'] as const) {
+        test(`${initial_state === 'pending' ? 'resets unsigned selection state' : 'rejects meaningful edits before saving'} for ${initial_state} quotes`, async ({ api, page, security }) => {
             const quote = await createQuote(api, page);
             await reviewQuote(page, quote);
             const selection_key = await page.locator('input[name="selection_key"]').inputValue();
@@ -310,8 +310,8 @@ test.describe('Quote revision hashing and polling', () => {
                 await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
             }
             await page.goto('/client/quotes');
-            if (initial_state === 'signed') {
-                security.control('quote_signing_completed', { quote_id: quote.id });
+            if (initial_state === 'signed' || initial_state === 'signed_before_approval') {
+                security.control('quote_signing_completed', { quote_id: quote.id, pending_approval: initial_state === 'signed_before_approval' });
             }
             const request_hash = security.control<string>('quote_selection_context', { quote_id: quote.id });
             const continuation_url = `/client/quotes/approve/continue/${request_hash}`;
@@ -326,6 +326,18 @@ test.describe('Quote revision hashing and polling', () => {
                 { product_key: 'Replacement work', notes: 'New required work', cost: 200, quantity: 1 },
                 { product_key: 'New option', notes: 'New optional work', cost: 75, quantity: 1, is_optional: true },
             ];
+            if (initial_state !== 'pending') {
+                const stored_before = security.control('quote_stored_state', { quote_id: quote.id });
+                const response = await api.context.request.put(`/api/v1/quotes/${quote.id}`, {
+                    data: { line_items: replacement_lines, terms: 'Replacement terms', po_number: 'NEW-PO', partial: 10 },
+                });
+                expect(response.status()).toBe(422);
+                expect((await response.json()).errors).toBeTruthy();
+                expect(security.control('quote_stored_state', { quote_id: quote.id })).toEqual(stored_before);
+                expect(quoteState(security, quote)).toEqual(before);
+                expect((await page.request.get(continuation_url)).status()).toBe(200);
+                return;
+            }
             const saved = await saveQuote(api, quote, {
                 line_items: replacement_lines, terms: 'Replacement terms', po_number: 'NEW-PO', partial: 10,
             });
@@ -400,25 +412,104 @@ test.describe('Quote revision hashing and polling', () => {
         }
     });
 
-    test('requires acknowledgement and resets unsaved checkbox choices after navigation', async ({ api, page, security }) => {
-        const quote = await createQuote(api, page);
-        await page.getByRole('checkbox', { name: 'Optional A', exact: true }).check();
-        const current = await getEntity<RevisionQuote>(api.context, 'quotes', quote.id);
-        const changed = page.waitForEvent('dialog');
-        await saveQuote(api, quote, {
-            line_items: current.line_items.map((item, index) => index === 1 ? { ...item, cost: 50 } : item),
+    for (const { acknowledgement, bulk } of [
+        { acknowledgement: 'accept', bulk: false },
+        { acknowledgement: 'dismiss', bulk: false },
+        { acknowledgement: 'accept', bulk: true },
+    ] as const) {
+        test(`shows one alert for ${bulk ? 'multiple quotes' : 'overlapping polls'} and reloads after ${acknowledgement}`, async ({ api, page, security }) => {
+            await page.clock.install();
+            const quote = await createQuote(api, page, !bulk);
+            const polled_quotes = [quote];
+            if (bulk) {
+                await saveQuote(api, quote, { line_items: [{ product_key: 'Bulk work', cost: 100, quantity: 1 }] });
+                const second_quote = await api.createEntityFromBlank<RevisionQuote>('quotes', {
+                    client_id: quote.client_id, number: uniqueName('E2E-REV'), date: isoDate(), due_date: isoDate(30),
+                    line_items: [{ product_key: 'Other bulk work', cost: 50, quantity: 1 }],
+                });
+                await bulkAction(api.context, 'quotes', [second_quote.id], 'mark_sent');
+                polled_quotes.push(second_quote);
+                await page.goto('/client/quotes');
+                for (const polled_quote of polled_quotes) {
+                    await selectEntityTableRow(page, '.quotes-table', polled_quote.number ?? '');
+                }
+                await page.locator('form[action*="quotes"]').getByRole('button', { name: 'Approve', exact: true }).click();
+                await expect(page.locator('[data-ref="meta-title"]')).toHaveText('Approve');
+            } else {
+                await page.getByRole('checkbox', { name: 'Optional A', exact: true }).check();
+            }
+            await page.waitForLoadState('load');
+            let poll_count = 0;
+            let dialog_count = 0;
+            let navigation_count = 0;
+            let release_polls!: () => void;
+            let release_navigation!: () => void;
+            const poll_gate = new Promise<void>(resolve => { release_polls = resolve; });
+            const navigation_gate = new Promise<void>(resolve => { release_navigation = resolve; });
+            for (const polled_quote of polled_quotes) {
+                await page.route(`**/client/quotes/${polled_quote.id}?revision=1`, async route => {
+                    poll_count++;
+                    await poll_gate;
+                    await route.continue();
+                });
+                await page.route(`**/client/quotes/${polled_quote.id}`, async route => {
+                    if (route.request().isNavigationRequest()) {
+                        navigation_count++;
+                        await navigation_gate;
+                    }
+                    await route.continue();
+                });
+            }
+            page.on('dialog', async dialog => {
+                dialog_count++;
+                if (dialog_count > 1) await dialog.dismiss();
+            });
+
+            try {
+                await page.clock.pauseAt(new Date(Date.now() + 1000));
+                await page.clock.runFor(3000);
+                await expect.poll(() => poll_count).toBeGreaterThanOrEqual(1);
+                await page.clock.runFor(3000);
+                await expect.poll(() => poll_count).toBeGreaterThanOrEqual(2);
+                for (const polled_quote of polled_quotes) {
+                    const current = await getEntity<RevisionQuote>(api.context, 'quotes', polled_quote.id);
+                    await saveQuote(api, polled_quote, {
+                        line_items: current.line_items.map((item, index) => index === (bulk ? 0 : 1) ? { ...item, cost: bulk ? 75 : 50 } : item),
+                    });
+                }
+                const changed = page.waitForEvent('dialog');
+                release_polls();
+                const dialog = await changed;
+                expect(dialog.type()).toBe('alert');
+                expect(dialog.message()).toBe(changed_message);
+                const polls_before_acknowledgement = poll_count;
+                await dialog[acknowledgement]();
+                await expect.poll(() => navigation_count).toBe(1);
+                expect(dialog_count).toBe(1);
+                expect(poll_count).toBe(polls_before_acknowledgement);
+                const document_ready = page.waitForEvent('domcontentloaded');
+                release_navigation();
+                await document_ready;
+                await page.clock.resume();
+                if (bulk) {
+                    const quote_paths = polled_quotes.flatMap(item => [
+                        `/client/quotes/${item.id}`, `/client/quote/${invitationKey(item)}`,
+                    ]);
+                    await expect(page).toHaveURL(new RegExp(`(${quote_paths.join('|')})$`));
+                    await expect(page.getByRole('heading', { name: 'Approve / Reject', exact: true })).toBeVisible();
+                } else {
+                    await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}/options$`));
+                    await expect(page.getByRole('checkbox', { name: 'Optional A', exact: true })).not.toBeChecked();
+                    await page.getByRole('checkbox', { name: 'Optional A', exact: true }).check();
+                    await expect(page.getByTestId('quote-options-sticky-total')).toHaveText(/150\.00/);
+                }
+                expect(quoteState(security, quote).status_id).toBe(2);
+            } finally {
+                release_polls();
+                release_navigation();
+            }
         });
-        const dialog = await changed;
-        expect(dialog.message()).toBe(changed_message);
-        await dialog.dismiss();
-        await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}/options$`));
-        await expect(page.getByRole('checkbox', { name: 'Optional A', exact: true })).toBeChecked();
-        await acknowledgeChange(page, quote, await page.waitForEvent('dialog'));
-        await expect(page.getByRole('checkbox', { name: 'Optional A', exact: true })).not.toBeChecked();
-        await page.getByRole('checkbox', { name: 'Optional A', exact: true }).check();
-        await expect(page.getByTestId('quote-options-sticky-total')).toHaveText(/150\.00/);
-        expect(quoteState(security, quote).status_id).toBe(2);
-    });
+    }
 
     test('detects identical reselection in another tab and rejects the old approval key', async ({ api, page, security, context }) => {
         test.setTimeout(120_000);

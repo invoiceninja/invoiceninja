@@ -151,7 +151,7 @@ class PreviewController extends BaseController
                 return response()->json(['message' => ctrans('texts.invalid_design_object')], 400);
             }
 
-            $entity = Str::camel($request->input('entity'));
+            $entity = ucfirst(Str::camel($request->input('entity')));
 
             $class = "App\Models\\$entity";
 

@@ -145,7 +145,7 @@ class QuoteOptions
                 $quote->backup?->option_selection['key'] ?? null,
                 $quote->hasPendingOptionSelection(),
                 $quote->status_id,
-                $quote->sync?->dn_completed,
+                $quote->sync?->dn_completed ?? false,
             ];
         }
 
@@ -162,26 +162,29 @@ class QuoteOptions
     public function invalidateSelection(Quote $quote): Quote
     {
         return DB::transaction(function () use ($quote) {
-            $quote = $quote->newQuery()->withTrashed()->where('company_id', $quote->company_id)
-                ->whereKey($quote->id)->lockForUpdate()->firstOrFail();
+            $quote = Quote::query()
+                            ->withTrashed()
+                            ->where('company_id', $quote->company_id)
+                            ->where('id', $quote->id)
+                            ->firstOrFail();
+                            
             if (! $quote->hasOptionSelection()
                 || hash_equals($quote->backup->option_selection['revision'], $this->revision($quote))) {
                 return $quote;
+            }
+
+            if (in_array($quote->status_id, [Quote::STATUS_APPROVED, Quote::STATUS_CONVERTED], true)
+                || $quote->sync?->dn_completed === true) {
+                throw ValidationException::withMessages(['quote' => ctrans('texts.quote_options_locked')]);
             }
 
             $backup = $quote->backup;
             $backup->option_selection = null;
             $quote->backup = $backup;
 
-            if ($quote->isApproved()) {
-                $quote->status_id = Quote::STATUS_SENT;
-            }
-
             $sync = $quote->sync;
             if ($sync) {
-                $quote->getSignedPdfDocument()?->updateQuietly(['is_public' => false]);
                 $sync->invitations = [];
-                $sync->dn_completed = false;
                 $sync->dn_document_hashed_id = '';
                 $sync->dn_dirty = false;
                 $quote->sync = $sync;
@@ -207,16 +210,23 @@ class QuoteOptions
 
     public function assertEditable(Quote $quote, array $data): void
     {
-        if (! $quote->hasOptionSelection()) {
+        if (! in_array($quote->status_id, [Quote::STATUS_APPROVED, Quote::STATUS_CONVERTED], true)
+            && $quote->sync?->dn_completed !== true) {
             return;
         }
 
-        $this->assertConfirmed($quote);
         $candidate = clone $quote;
         $candidate->fill($data);
 
-        foreach ([...self::SCOPE_FIELDS, 'backup'] as $field) {
-            if ($candidate->getAttribute($field) != $quote->getAttribute($field)) {
+        // Use the existing line projection without comparing request metadata or calculated fields.
+        $line_candidate = clone $quote;
+        $line_candidate->line_items = $candidate->line_items;
+        if (! hash_equals($this->revision($quote), $this->revision($line_candidate))) {
+            throw ValidationException::withMessages(['line_items' => ctrans('texts.quote_options_locked')]);
+        }
+
+        foreach (self::SCOPE_FIELDS as $field) {
+            if ($field !== 'line_items' && $candidate->getAttribute($field) != $quote->getAttribute($field)) {
                 throw ValidationException::withMessages([$field => ctrans('texts.quote_options_locked')]);
             }
         }

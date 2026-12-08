@@ -7,7 +7,8 @@ import {
     waitForLivewire,
 } from './client-portal-helpers';
 import { getEntity } from './api-helpers';
-import { expect, test, uniqueName } from './fixtures';
+import { uniqueName } from './fixtures';
+import { expect, test } from './portal-security-fixtures';
 import {
     createSentQuote,
     expectInvitationUrl,
@@ -22,6 +23,11 @@ const QUOTE_STATUS = {
 } as const;
 
 test.describe('Client portal quotes', () => {
+    test.beforeEach(async ({ security }) => {
+        await security.settings({ enable_portal_key_login: true, portal_link_otp_after_days: 0,
+            enable_client_portal_password: false });
+    });
+
     test('lists a sent quote and opens it from the table', async ({
         api,
         page,

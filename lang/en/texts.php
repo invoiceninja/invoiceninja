@@ -2226,7 +2226,7 @@ $lang = array(
     'quote_options_selected' => ':selected of :total additions selected',
     'updating_total' => 'Updating total…',
     'quote_options_changed' => 'This quote has changed. Please reopen it and review your selections.',
-    'quote_options_locked' => 'The selected scope is confirmed. The client must restart their selections before the scope can be changed.',
+    'quote_options_locked' => 'This quote has been approved or signed. Its agreed details cannot be changed.',
     'quote_options_confirmed' => 'Your selections are confirmed. Continue below to complete approval.',
     'quote_options_restart' => 'Restart selections',
     'quote_options_restart_confirmation' => 'Restart your selections? This will restore the original quote and clear your confirmed choices.',
@@ -6631,6 +6631,8 @@ $lang = array(
     'portal_otp_expired_intro' => 'Start again to request a new code and continue to your document.',
     'portal_otp_refresh_help' => 'Refresh this page to update code expiry and resend availability.',
     'product_optional_help' => 'This product is optional and will be added to the quote total if selected by the client.',
+    'show_is_optional_in_quotes' => 'Show optional toggle in quotes',
+    'show_is_optional_in_quotes_help' => 'Allows quote items to be optional when the client is approving the quote.',
 );
 
 return $lang;

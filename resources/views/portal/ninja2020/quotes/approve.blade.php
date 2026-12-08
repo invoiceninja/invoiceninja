@@ -78,10 +78,9 @@
                             @if($quote->hasOptionSelection())
                                 <div class="p-6">
                                     <p class="mb-4 text-sm text-gray-600">{{ ctrans('texts.quote_options_confirmed') }}</p>
-                                    @if($quote->hasPendingOptionSelection() && ! $quote->sync?->dn_completed
-                                        && ! ($quote->company->docuninjaActive() && $quote->client->getSetting('require_quote_signature')))
+                                    @if($quote->hasPendingOptionSelection() && ! $quote->sync?->dn_completed)
                                         <form action="{{ route('client.quote.options.restart', $quote->hashed_id) }}" method="post"
-                                              onsubmit="return confirm(@js(ctrans('texts.quote_options_restart_confirmation')))">
+                                              onsubmit="if (!confirm(@js(ctrans('texts.quote_options_restart_confirmation')))) return false; Alpine.store('quote_polling').pending_transitions++;">
                                             @csrf
                                             <input type="hidden" name="restart_confirmed" value="1">
                                             <button type="submit" class="button button-secondary mb-4">{{ ctrans('texts.quote_options_restart') }}</button>

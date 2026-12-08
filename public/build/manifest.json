@@ -39,7 +39,7 @@
     "src": "node_modules/dialog-polyfill/dist/dialog-polyfill.esm.js"
   },
   "resources/js/app.js": {
-    "file": "assets/app-7feec974.js",
+    "file": "assets/app-62fc6969.js",
     "imports": [
       "_dialog-05be6357.js",
       "_index-893ebfa4.js",
@@ -462,7 +462,7 @@
     "src": "resources/js/setup/setup.js"
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-1dcd85e2.css",
+    "file": "assets/app-e1c301c3.css",
     "isEntry": true,
     "src": "resources/sass/app.scss"
   }

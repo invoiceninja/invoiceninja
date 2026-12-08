@@ -13,12 +13,18 @@ import {
     waitForLivewire,
     type PortalClient,
 } from './client-portal-helpers';
-import { expect, test, uniqueName, type ApiFixture } from './fixtures';
+import { uniqueName, type ApiFixture } from './fixtures';
+import { expect, test } from './portal-security-fixtures';
 import { documentDefaults, isoDate, type PortalEntity } from './portal-entity-helpers';
 
 const QUOTE_STATUS = { SENT: 2, APPROVED: 3, REJECTED: 5 } as const;
 const CONFIRMED_TEXT = 'Your selections are confirmed. Continue below to complete approval.';
 const CHANGED_TEXT = 'This quote has changed. Please reopen it and review your selections.';
+
+test.beforeEach(async ({ security }) => {
+    await security.settings({ enable_portal_key_login: true, portal_link_otp_after_days: 0,
+        enable_client_portal_password: false });
+});
 
 interface QuoteLineItem {
     product_key?: string;
@@ -530,8 +536,7 @@ test.describe('Quote options with DocuNinja signing', () => {
 
         await selectOptionsAndReviewWithDocuNinja(page, quote, [names.chimney], /140\.00/);
         await expect(page.getByText(CONFIRMED_TEXT)).toBeVisible();
-        // Restarting is not offered once DocuNinja signing is required.
-        await expect(page.getByRole('button', { name: 'Restart selections' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Restart selections' })).toBeVisible();
 
         await page.locator('#approve-button').click();
         await expectDocuNinjaSigning(page);

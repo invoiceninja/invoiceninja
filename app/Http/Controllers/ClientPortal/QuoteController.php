@@ -111,10 +111,6 @@ class QuoteController extends Controller
 
     public function restartOptions(ShowQuoteRequest $request, Quote $quote)
     {
-        if ($quote->company->docuninjaActive() && $quote->client->getSetting('require_quote_signature')) {
-            return redirect()->route('client.quote.show', $quote->hashed_id);
-        }
-
         $request->validate(['restart_confirmed' => ['required', 'accepted']]);
         app(QuoteOptions::class)->restart($quote);
 
