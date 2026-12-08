@@ -216,16 +216,12 @@ class DeviceTokenTest extends TestCase
         $this->assertFalse($this->signup(self::WEB)->is_device);
     }
 
-    public function test_logout_ends_every_session_of_the_user(): void
+    public function test_logout_ends_every_session_in_the_account(): void
     {
         $second_company = $this->createCompany($this->user);
 
         $this->login(self::DEVICE);
         $web_token = $this->login(self::WEB);
-
-        $old_tokens = CompanyToken::where('user_id', $this->user->id)->pluck('token');
-
-        $this->assertCount(4, $old_tokens);
 
         $other_user = $this->createUser();
         $this->attach($other_user, $this->company);
@@ -233,15 +229,24 @@ class DeviceTokenTest extends TestCase
 
         $this->login(self::DEVICE, $other_user);
 
-        $other_token = $this->tokens($other_user, $this->company)->value('token');
-        $other_company_token = $this->tokens($other_user, $second_company)->value('token');
+        $old_tokens = CompanyToken::where('account_id', $this->account->id)->pluck('token');
+
+        $this->assertCount(6, $old_tokens);
+
+        $this->account = Account::factory()->create();
+
+        $other_account_user = $this->createUser();
+
+        $this->account->default_company_id = $this->createCompany($other_account_user)->id;
+        $this->account->save();
+
+        $other_account_token = $this->login(self::DEVICE, $other_account_user);
 
         $this->api($web_token)->postJson('/api/v1/logout')->assertStatus(200);
 
         $old_tokens->each(fn (string $token) => $this->api($token)->postJson('/api/v1/refresh')->assertStatus(403));
 
-        $this->api($other_token)->getJson('/api/v1/statics')->assertStatus(200);
-        $this->api($other_company_token)->getJson('/api/v1/statics')->assertStatus(200);
+        $this->api($other_account_token)->getJson('/api/v1/statics')->assertStatus(200);
     }
 
     public function test_company_export_leaves_out_device_tokens(): void
