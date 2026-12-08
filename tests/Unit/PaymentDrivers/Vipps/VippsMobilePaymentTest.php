@@ -197,6 +197,61 @@ class VippsMobilePaymentTest extends TestCase
         $this->assertSame(self::WEBHOOK_SECRET, $driver->company_gateway->getConfigField('webhookSecret'));
     }
 
+    public function testWebhookRegistrationDoesNotSendIdempotencyKey(): void
+    {
+        [$driver] = $this->buildDriver(100.00);
+        $driver->company_gateway->setConfigField('webhookSecret', '');
+        Http::fake([
+            '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            '*/webhooks/v1/webhooks' => Http::response(['id' => 'wh-1', 'secret' => 'issued-secret']),
+        ]);
+
+        $driver->createWebhooks();
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/webhooks/v1/webhooks')
+            && ! $request->hasHeader('Idempotency-Key')
+            && $request->hasHeader('Authorization')
+            && $request->hasHeader('Ocp-Apim-Subscription-Key')
+            && $request->hasHeader('Merchant-Serial-Number'));
+    }
+
+    public function testRegisterWebhookCommandRegistersAndStoresSecret(): void
+    {
+        [$driver] = $this->buildDriver(100.00);
+        $driver->company_gateway->setConfigField('webhookSecret', '');
+        Http::fake([
+            '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            '*/webhooks/v1/webhooks' => Http::response(['id' => 'wh-1', 'secret' => 'issued-secret']),
+        ]);
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => $driver->company_gateway->hashed_id])
+            ->assertExitCode(0);
+
+        $this->assertSame('issued-secret', $driver->company_gateway->fresh()->getConfigField('webhookSecret'));
+    }
+
+    public function testRegisterWebhookCommandRefusesWhenSecretAlreadyStored(): void
+    {
+        [$driver] = $this->buildDriver(100.00);
+        Http::fake();
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => $driver->company_gateway->hashed_id])
+            ->assertExitCode(1);
+
+        Http::assertNothingSent();
+        $this->assertSame(self::WEBHOOK_SECRET, $driver->company_gateway->fresh()->getConfigField('webhookSecret'));
+    }
+
+    public function testRegisterWebhookCommandFailsForUnknownGateway(): void
+    {
+        Http::fake();
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => 'doesnotexist'])
+            ->assertExitCode(1);
+
+        Http::assertNothingSent();
+    }
+
     public function testRefundFailureIsReportedNotThrown(): void
     {
         $this->setClientCurrency('NOK');
