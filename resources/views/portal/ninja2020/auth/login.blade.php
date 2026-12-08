@@ -69,7 +69,7 @@
                             @enderror
                         </div>
                         <div class="mt-5">
-                            <button id="loginBtn" class="button button-primary button-block bg-blue-600">
+                            <button id="loginBtn" class="button button-primary button-block bg-primary">
                                 {{ trans('texts.login') }}
                             </button>
                         </div>
