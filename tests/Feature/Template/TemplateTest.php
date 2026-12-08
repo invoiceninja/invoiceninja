@@ -616,7 +616,7 @@ class TemplateTest extends TestCase
 
         $html = $design->service()->compose()->mock()->getHtml();
 
-        $this->assertStringContainsString('€8.00', $html);
+        $this->assertStringContainsString('€8.00', html_entity_decode($html));
     }
 
     private function companyExpense(): Expense
