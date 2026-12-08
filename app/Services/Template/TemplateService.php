@@ -1253,10 +1253,13 @@ class TemplateService
     {
         return collect($expenses)->map(function ($expense) use ($nested) {
             /** @var \App\Models\Expense $expense */
+            $currency = $expense->currency ?? $expense->company->currency();
+
             return [
                 'category' => $expense->category ? $expense->category->name : '',
-                'amount' => Number::formatMoney($expense->amount, $expense->client ?? $expense->company),
+                'amount' => Number::formatMoney($expense->amount, $expense->company, $currency),
                 'amount_raw' => $expense->amount,
+                'currency' => $currency->code,
                 'date' => $expense->date ? $this->translateDate($expense->date, ($expense->client ?? $expense->company)->date_format(), ($expense->client ?? $expense->company)->locale()) : '',
                 'private_notes' => (string) $expense->private_notes ?: '',
                 'public_notes' => (string) $expense->public_notes ?: '',

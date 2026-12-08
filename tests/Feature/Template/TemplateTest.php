@@ -578,6 +578,47 @@ class TemplateTest extends TestCase
         $this->assertSame(['de', 'EUR'], $formatting);
     }
 
+    public function testAnExpenseAmountIsInItsOwnCurrencyElseTheCompanys()
+    {
+        $settings = $this->client->settings;
+        $settings->currency_id = '3'; // EUR
+        $this->client->settings = $settings;
+        $this->client->save();
+
+        $own = $this->companyExpense();
+        $own->client_id = $this->client->id;
+        $own->currency_id = 2; // GBP
+        $own->amount = 100;
+        $own->save();
+
+        $none = $this->companyExpense();
+        $none->client_id = $this->client->id;
+        $none->currency_id = null;
+        $none->amount = 100;
+        $none->save();
+
+        $ts = (new TemplateService())->setCompany($this->company);
+        [$own, $none] = $ts->processExpenses([$own->fresh(), $none->fresh()]);
+
+        $this->assertSame('GBP', $own['currency']);
+        $this->assertSame('£100.00', $own['amount']);
+        $this->assertSame($this->company->currency()->code, $none['currency']);
+        $this->assertSame(Number::formatMoney(100, $this->company), $none['amount']);
+        $this->assertStringNotContainsString('€', $none['amount']);
+    }
+
+    public function testPreviewingAnExpenseTemplateHasEachExpensesCurrency()
+    {
+        $design = $this->expenseTemplate();
+        $body = $design->design;
+        $body->body = '<ninja>{% for expense in expenses %}{{ expense.amount_raw|format_currency(expense.currency) }}{% endfor %}</ninja>';
+        $design->design = $body;
+
+        $html = $design->service()->compose()->mock()->getHtml();
+
+        $this->assertStringContainsString('€8.00', $html);
+    }
+
     private function companyExpense(): Expense
     {
         return Expense::factory()->create([
