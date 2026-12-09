@@ -6633,6 +6633,19 @@ $lang = array(
     'product_optional_help' => 'This product is optional and will be added to the quote total if selected by the client.',
     'show_is_optional_in_quotes' => 'Show optional toggle in quotes',
     'show_is_optional_in_quotes_help' => 'Allows quote items to be optional when the client is approving the quote.',
+    'cancellation_reason_business_closing' => 'Business closing',
+    'cancellation_reason_double_entry_accounting' => 'Moving to a different accounting software',
+    'cancellation_reason_too_expensive' => 'Too expensive',
+    'cancellation_reason_missing_features' => 'Missing features',
+    'cancellation_reason_features_prompt' => 'What features are you missing?',
+    'cancellation_reason_too_hard' => 'Too hard to use',
+    'cancellation_reason_switching_tools' => 'Switching to a different tool',
+    'cancellation_reason_tool_prompt' => 'Which tool are you switching to?',
+    'cancellation_reason_payment_issues' => 'Payment issues',
+    'cancellation_reason_payment_issues_prompt' => 'What payment issues are you having?',
+    'cancellation_reason_temporary_need' => 'Only needed temporarily',
+    'cancellation_reason_other' => 'Other',
+    'cancellation_reason_other_prompt' => 'Please explain why you are cancelling your account.',
 );
 
 return $lang;
