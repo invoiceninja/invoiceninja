@@ -1,8 +1,4 @@
-<<<<<<<< HEAD:public/build/assets/accept-ea9337da.js
 import{s as t}from"./approval-77e094d5.js";import"./dialog-05be6357.js";import"./signature-e0ddc425.js";/**
-========
-import{s as t}from"./approval-094dbe8d.js";import"./dialog-05be6357.js";import"./signature-88288c77.js";/**
->>>>>>>> upstream/v5-develop:public/build/assets/accept-6cbd381b.js
  * Invoice Ninja (https://invoiceninja.com)
  *
  * @link https://github.com/invoiceninja/invoiceninja source repository
