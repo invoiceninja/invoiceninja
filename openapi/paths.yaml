@@ -5909,7 +5909,64 @@ paths:
           $ref: "#/components/responses/422"
         default:
           $ref: "#/components/responses/default"
-  
+  /api/v1/one_time_token/temporary_url:
+    post:
+      tags:
+        - one_time_token
+      summary: "Creates a short-lived signed portal URL"
+      description: "Stores the request for ten minutes and returns a URL, signed for five minutes, that logs the contact or invitation into the client or vendor portal. The company key is taken from the authenticated company."
+      operationId: postOneTimeTokenTemporaryUrl
+      parameters:
+        - $ref: "#/components/parameters/X-API-TOKEN"
+        - $ref: "#/components/parameters/X-Requested-With"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - context
+              properties:
+                context:
+                  description: 'What the link is for. ninja_plan requires an admin.'
+                  type: string
+                  example: portal
+                entity:
+                  description: 'Invitation entity. When set, key is required and contact_key is not.'
+                  type: string
+                  nullable: true
+                  enum: [invoice, quote, credit, recurring_invoice, purchase_order]
+                key:
+                  description: 'Invitation key for entity.'
+                  type: string
+                contact_key:
+                  description: 'Client or vendor contact key. Required when entity is omitted.'
+                  type: string
+      responses:
+        200:
+          description: "The signed portal URL"
+          headers:
+            X-MINIMUM-CLIENT-VERSION:
+              $ref: "#/components/headers/X-MINIMUM-CLIENT-VERSION"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+          content:
+            text/html:
+              schema:
+                type: string
+                example: 'https://example.com/client/invitation_login/hash?signature=signature'
+        401:
+          $ref: "#/components/responses/401"
+        403:
+          $ref: "#/components/responses/403"
+        422:
+          $ref: "#/components/responses/422"
+        default:
+          $ref: "#/components/responses/default"
+
   /api/v1/payment_terms:
     get:
       tags:

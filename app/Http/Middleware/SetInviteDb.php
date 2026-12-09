@@ -29,8 +29,29 @@ class SetInviteDb
      */
     public function handle($request, Closure $next)
     {
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $guard = auth()->guard('contact');
+        $contact_session = $request->session()->only([$guard->getName(), 'contact_auth_db']);
+        $guard->forgetUser();
+        // Preferences use request-only authentication and retain independent login/CSRF state.
+        $is_email_preferences = $request->routeIs('client.email_preferences', 'client.email_preferences.update');
+        if (!$is_email_preferences) {
+            $verified_invitations = array_filter(
+                $request->session()->get('portal_invitation_otp_verified', []),
+                static fn ($expires_at) => $expires_at > now()->timestamp
+            );
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put('portal_invitation_otp_verified', $verified_invitations);
+        }
+
+        $continue_request = function () use ($request, $next, $contact_session, $is_email_preferences) {
+            // Contact IDs are valid only in the database where authentication succeeded.
+            if (!$is_email_preferences && ($contact_session['contact_auth_db'] ?? null) === config('database.default')) {
+                $request->session()->put($contact_session);
+            }
+
+            return $next($request);
+        };
 
         $error = [
             'message' => 'I could not find the database for this object.',
@@ -70,7 +91,7 @@ class SetInviteDb
             if ($hashed_db && is_array($hashed_db) && ($hashed_db[0] == '01' || $hashed_db[0] == '02')) {
                 MultiDB::setDB(MultiDB::DB_PREFIX . str_pad($hashed_db[0], 2, '0', STR_PAD_LEFT));
 
-                return $next($request);
+                return $continue_request();
             }
         }
 
@@ -83,6 +104,6 @@ class SetInviteDb
             }
         }
 
-        return $next($request);
+        return $continue_request();
     }
 }

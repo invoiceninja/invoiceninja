@@ -308,13 +308,19 @@ class BaseDriver extends AbstractPaymentDriver
 
         /*Never create a payment with a duplicate transaction reference*/
         if (array_key_exists('transaction_reference', $data)) {
-            $_payment = Payment::where('transaction_reference', $data['transaction_reference'])
+            $transaction_references = is_array($data['transaction_reference'])
+                ? array_values($data['transaction_reference'])
+                : [$data['transaction_reference']];
+
+            $_payment = Payment::whereIn('transaction_reference', $transaction_references)
                                ->where('client_id', $this->client->id)
                                ->first();
 
             if ($_payment) {
                 return $_payment;
             }
+
+            $data['transaction_reference'] = $transaction_references[0];
         }
 
         $payment = PaymentFactory::create($this->client->company->id, $this->client->user->id);

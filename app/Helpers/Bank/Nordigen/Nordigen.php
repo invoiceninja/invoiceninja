@@ -422,6 +422,8 @@ class Nordigen
     {
         $transactionResponse = $this->client->account($accountId)->getAccountTransactions($dateFrom);
 
+        nlog(['nordigen_transactions' => $transactionResponse]);
+        
         $it = new TransactionTransformer($company);
         return $it->transform($transactionResponse);
     }

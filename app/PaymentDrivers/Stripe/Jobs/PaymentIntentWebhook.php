@@ -230,7 +230,7 @@ class PaymentIntentWebhook implements ShouldQueue
                 return;
             }
 
-            $this->updateCreditCardPayment($payment_hash, $client, $meta);
+            $this->updateCreditCardPayment($payment_hash, $client, $meta, $pi);
         } elseif (isset($pi['payment_method_types']) && in_array('card', $pi['payment_method_types'])) {
             $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
             $client = $invoice->client;
@@ -239,7 +239,7 @@ class PaymentIntentWebhook implements ShouldQueue
                 return;
             }
 
-            $this->updateCreditCardPayment($payment_hash, $client, $meta);
+            $this->updateCreditCardPayment($payment_hash, $client, $meta, $pi);
         } elseif (isset($pi['payment_method_types']) && in_array('promptpay', $pi['payment_method_types'])) {
             $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
             $client = $invoice->client;
@@ -273,7 +273,12 @@ class PaymentIntentWebhook implements ShouldQueue
             'payment_method' => $pi->payment_method,
             'payment_type' => self::ASYNC_PAYMENT_TYPES[$stripe_payment_type],
             'amount' => $payment_hash->amount_with_fee(),
-            'transaction_reference' => $pi->id,
+            'transaction_reference' => array_values(array_filter([
+                $pi->id,
+                $meta['transaction_reference'],
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => $payment_method_type,
         ];
 
@@ -348,7 +353,12 @@ class PaymentIntentWebhook implements ShouldQueue
             'payment_method' => $payment_hash->data->object->payment_method ?? $meta['payment_method'], //@phpstan-ignore-line
             'payment_type' => PaymentType::PROMPTPAY,
             'amount' => $payment_hash->data->amount_with_fee, //@phpstan-ignore-line
-            'transaction_reference' => $pi->id,
+            'transaction_reference' => array_values(array_filter([
+                $pi->id,
+                $meta['transaction_reference'],
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::PROMPTPAY,
         ];
 
@@ -364,7 +374,7 @@ class PaymentIntentWebhook implements ShouldQueue
         );
     }
 
-    private function updateCreditCardPayment($payment_hash, $client, $meta)
+    private function updateCreditCardPayment($payment_hash, $client, $meta, PaymentIntent $pi)
     {
         $company_gateway = CompanyGateway::query()->find($this->company_gateway_id);
         $payment_method_type = $meta['gateway_type_id'];
@@ -378,7 +388,12 @@ class PaymentIntentWebhook implements ShouldQueue
             'payment_method' => $payment_hash->data->object->payment_method,
             'payment_type' => PaymentType::parseCardType(strtolower($meta['card_details'])) ?: PaymentType::CREDIT_CARD_OTHER,
             'amount' => $payment_hash->data->amount_with_fee,
-            'transaction_reference' => $meta['transaction_reference'],
+            'transaction_reference' => array_values(array_filter([
+                $meta['transaction_reference'],
+                $pi->id,
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::CREDIT_CARD,
         ];
 

@@ -449,7 +449,7 @@ class BaseController extends Controller
                 }
             },
             'company.quotes' => function ($query) use ($updated_at, $user) {
-                $query->where('updated_at', '>=', $updated_at)->with('invitations', 'documents', 'tags');
+                $query->where('updated_at', '>=', $updated_at)->with('invitations', 'documents', 'tags', 'client.company', 'client.group_settings');
 
                 if (! $user->hasPermission('view_quote')) {
                     $query->whereNested(function ($query) use ($user) {

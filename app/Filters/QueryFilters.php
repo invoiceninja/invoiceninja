@@ -755,6 +755,27 @@ abstract class QueryFilters
             $query->whereIn('tags.id', $ids);
         });
     }
+
+    /**
+     * Sort by related location name when sorting on location_id (invoice project_id pattern).
+     */
+    protected function sortByLocationId(string $dir): Builder
+    {
+        if (! in_array('location_id', $this->tableColumns(), true)) {
+            return $this->builder;
+        }
+
+        $table = $this->builder->getQuery()->from;
+
+        return $this->builder
+            ->orderByRaw("ISNULL({$table}.location_id), {$table}.location_id " . $dir)
+            ->orderBy(
+                \App\Models\Location::select('name')
+                    ->whereColumn('locations.id', "{$table}.location_id"),
+                $dir
+            );
+    }
+    
     /**
      * Filter by due date range.
      *

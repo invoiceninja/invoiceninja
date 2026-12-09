@@ -344,6 +344,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('logout', [LogoutController::class, 'index'])->name('logout');
 
     Route::post('one_time_token', [OneTimeTokenController::class, 'create']);
+    Route::post('one_time_token/temporary_url', [OneTimeTokenController::class, 'temporaryUrl']);
 
     Route::resource('payments', PaymentController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('payments/refund', [PaymentController::class, 'refund'])->name('payments.refund');
@@ -563,7 +564,7 @@ Route::post('api/v1/yodlee/balance', [YodleeController::class, 'balanceWebhook']
 Route::get('api/v1/protected_download/{hash}', [ProtectedDownloadController::class, 'index'])
     ->name('protected_download')
     ->middleware(['protected_download.signature', 'throttle:300,1']);
-Route::post('api/v1/ppcp/webhook', [PayPalPPCPPaymentDriver::class, 'processWebhookRequest'])->middleware('throttle:1000,1');
+// Route::post('api/v1/ppcp/webhook', [PayPalPPCPPaymentDriver::class, 'processWebhookRequest'])->middleware('throttle:1000,1');
 
 Route::get('api/v1/calendar_connection/{provider}/authorize/{hash}', [CalendarConnectionController::class, 'redirectToProvider'])->name('calendar_connection.authorize')->middleware('throttle:10,1');
 

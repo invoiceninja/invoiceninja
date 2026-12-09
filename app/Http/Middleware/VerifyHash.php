@@ -25,13 +25,32 @@ class VerifyHash
      */
     public function handle($request, Closure $next)
     {
-        $paymentHash = $request->input('payment_hash');
+        $payment_hash = $request->input('payment_hash');
 
-        if (is_string($paymentHash) && $paymentHash !== '') {
-            $ph = PaymentHash::query()->with('fee_invoice')->where('hash', $paymentHash)->first();
+        if (is_string($payment_hash) && $payment_hash !== '') {
+            $ph = PaymentHash::query()->with('fee_invoice')->where('hash', $payment_hash)->firstOrFail();
 
-            if ($ph) {
-                auth()->guard('contact')->loginUsingId($ph->fee_invoice->invitations->first()->contact->id, true);
+            $guard = auth()->guard('contact');
+            $invoice = $ph->fee_invoice;
+            abort_unless($invoice, 404, 'Unable to verify payment hash');
+
+            if ($guard->check()) {
+                abort_unless(
+                    (int) $guard->user()->client_id === (int) $invoice->client_id
+                    && (int) $guard->user()->company_id === (int) $invoice->company_id,
+                    403
+                );
+            }
+            else {
+                // Old hashes cannot establish a new portal login.
+                abort_if(
+                    !$ph->created_at || $ph->created_at->lte(now()->subMinutes(30)),
+                    403,
+                    'Checkout session expired. Please sign in.'
+                );
+                $contact = $invoice->invitations->first()?->contact;
+                abort_unless($contact, 404, 'Unable to verify payment hash');
+                abort_unless($guard->loginUsingId($contact->id, true), 404, 'Unable to verify payment hash');
             }
 
             return $next($request);

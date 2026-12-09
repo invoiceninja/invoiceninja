@@ -2464,7 +2464,9 @@ class ZugferdXmlValidationTest extends TestCase
 
         $xml = $invoice->service()->getEInvoice();
 
-        $this->assertStringContainsString('VATEX-EU-O', $xml, 'Client-exempt should have VATEX-EU-O');
+        $this->assertStringContainsString('<ram:CategoryCode>E</ram:CategoryCode>', $xml);
+        $this->assertStringContainsString('Tax Exempt', $xml);
+        $this->assertStringNotContainsString('VATEX-EU-O', $xml);
     }
 
     // =========================================================================

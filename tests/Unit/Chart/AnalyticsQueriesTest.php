@@ -1083,6 +1083,30 @@ class AnalyticsQueriesTest extends TestCase
         }
     }
 
+    public function testMrrChartQueryUsesChartStartWhenRecurringDateIsNull(): void
+    {
+        $year = now()->year;
+
+        RecurringInvoice::factory()->create([
+            'client_id' => $this->test_client->id,
+            'user_id' => $this->user->id,
+            'company_id' => $this->test_company->id,
+            'amount' => 500.00,
+            'status_id' => RecurringInvoice::STATUS_ACTIVE,
+            'frequency_id' => RecurringInvoice::FREQUENCY_MONTHLY,
+            'date' => null,
+            'next_send_date' => now()->addMonthNoOverflow()->format('Y-m-d'),
+            'remaining_cycles' => 12,
+            'is_deleted' => false,
+            'exchange_rate' => 1,
+        ]);
+
+        $cs = $this->getService();
+        $results = $cs->getAggregateMrrChartQuery("{$year}-01-01", "{$year}-12-31");
+
+        $this->assertNotEmpty($results, 'MRR chart should include active subs without a start date across the chart range');
+    }
+
     public function testAggregateMrrChartConvertsExchangeRate(): void
     {
         // Foreign currency recurring invoice with exchange_rate 2:1

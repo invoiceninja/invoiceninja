@@ -56,29 +56,44 @@ class SEPA implements LivewireMethodInterface
 
     public function paymentResponse(PaymentResponseRequest $request)
     {
-        $gateway_response = json_decode($request->gateway_response);
+        $request->validate([
+            'gateway_response' => ['required', 'json'],
+        ]);
 
-        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->all());
-        $this->stripe->payment_hash->save();
+        $gateway_response = json_decode($request->input('gateway_response'));
+        $payment_intent_id = data_get($gateway_response, 'id');
 
-        if (property_exists($gateway_response, 'status') && ($gateway_response->status == 'processing' || $gateway_response->status == 'succeeded')) {
-            if ($request->store_card) {
-                $this->storePaymentMethod($gateway_response);
-            }
-
-            return $this->processSuccessfulPayment($gateway_response->id);
+        try {
+            $payment_intent = $this->stripe->verifyPaymentIntent(
+                $payment_intent_id,
+                ['succeeded', 'processing']
+            );
+        } catch (PaymentFailed $exception) {
+            return $this->processUnsuccessfulPayment();
         }
 
-        return $this->processUnsuccessfulPayment();
+        $this->stripe->payment_hash->withData(
+            'stripe_amount',
+            $payment_intent->amount
+        );
+
+        if ($request->shouldStoreToken()) {
+            $this->storePaymentMethod($payment_intent);
+        }
+
+        return $this->processSuccessfulPayment($payment_intent->id, [
+            data_get($payment_intent, 'latest_charge'),
+            data_get($payment_intent, 'charges.data.0.id'),
+        ]);
     }
 
-    public function processSuccessfulPayment(string $payment_intent)
+    public function processSuccessfulPayment(string $payment_intent, array $transaction_references = [])
     {
         $data = [
             'payment_method' => $payment_intent,
             'payment_type' => PaymentType::SEPA,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->stripe_amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent,
+            'transaction_reference' => array_values(array_filter(array_merge([$payment_intent], $transaction_references))),
             'gateway_type_id' => GatewayType::SEPA,
         ];
 

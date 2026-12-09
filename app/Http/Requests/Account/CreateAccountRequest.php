@@ -209,7 +209,7 @@ class CreateAccountRequest extends Request
             'utm_campaign'      => 'sometimes|nullable|string',
             'utm_term'          => 'sometimes|nullable|string',
             'utm_content'       => 'sometimes|nullable|string',
-            // 'cf-turnstile'      => 'required_if:token_name,web_client|string',
+            'cf-turnstile'      => new \InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent(),
         ];
     }
 

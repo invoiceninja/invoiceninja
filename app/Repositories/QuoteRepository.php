@@ -14,6 +14,7 @@ namespace App\Repositories;
 
 use App\Models\Quote;
 use App\Models\QuoteInvitation;
+use App\Jobs\Product\UpdateOrCreateProduct;
 use App\Services\Quote\QuoteOptions;
 use Illuminate\Support\Facades\DB;
 
@@ -24,19 +25,27 @@ class QuoteRepository extends BaseRepository
 {
     public function save($data, Quote $quote): ?Quote
     {
-        // if ($quote->exists && ($quote->hasOptions() || $quote->hasOptionSelection())) {
-        //     return DB::transaction(function () use ($data, $quote) {
-        //         $quote = Quote::withTrashed()->where('company_id', $quote->company_id)->lockForUpdate()->findOrFail($quote->id);
-        //         $service = app(QuoteOptions::class);
-        //         $service->assertEditable($quote, $data);
-        //         $quote = $this->alternativeSave($data, $quote);
-        //         $service->assertConfirmed($quote->fresh());
+        if (! $quote->id) {
+            return $this->alternativeSave($data, $quote);
+        }
 
-        //         return $quote;
-        //     });
-        // }
+        $dispatch_products = DB::transactionLevel() === 0;
 
-        return $this->alternativeSave($data, $quote);
+        $quote = Quote::query()
+                        ->withTrashed()
+                        ->where('company_id', $quote->company_id)
+                        ->where('id', $quote->id)
+                        ->firstOrFail();
+
+        $service = app(QuoteOptions::class);
+        $service->assertEditable($quote, $data);
+        $quote = $this->alternativeSave($data, $quote);
+
+        if ($quote?->hasOptionSelection() && ! hash_equals($quote->backup->option_selection['revision'], $service->revision($quote))) {
+            $quote = $service->invalidateSelection($quote);
+        }
+
+        return $quote;
     }
 
     public function getInvitationByKey($key): ?QuoteInvitation

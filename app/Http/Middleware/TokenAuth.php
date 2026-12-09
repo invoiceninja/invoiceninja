@@ -33,15 +33,18 @@ class TokenAuth
     public function handle($request, Closure $next)
     {
 
-        if (config('ninja.db.multi_db_enabled')
-           && $request->header('X-API-TOKEN')
-            && ($company_token = MultiDB::getCompanyToken($request->header('X-API-TOKEN')))) {
-        } elseif ($request->header('X-API-TOKEN') && ($company_token = CompanyToken::with([
+        $api_token = $request->header('X-API-TOKEN');
+
+        if (! is_string($api_token) || $api_token === '' || strlen($api_token) > 191) {
+            return response()->json(['message' => 'Invalid token'], 403);
+        }
+        elseif (config('ninja.db.multi_db_enabled') && ($company_token = MultiDB::getCompanyToken($api_token))) {
+        } elseif ($company_token = CompanyToken::with([
             'user.account',
             'company',
             'account',
             'cu',
-        ])->where('token', $request->header('X-API-TOKEN'))->first())) {
+        ])->where('token', $api_token)->first()) {
         } else {
             return response()->json(['message' => 'Invalid token'], 403);
         }

@@ -1,5 +1,17 @@
-@extends('portal.ninja2020.layout.clean') @section('meta_title',
-ctrans('texts.preferences')) @section('body')
+<!doctype html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ ctrans('texts.preferences') }} — {{ $company->present()->name() }}</title>
+    @vite(['resources/js/app.js', 'resources/sass/app.scss'])
+    @livewireStyles
+</head>
+<body class="antialiased">
+@if(session()->has('message'))
+    <div role="status" class="py-1 text-sm text-center">{{ session('message') }}</div>
+@endif
 <div class="flex h-screen" x-data="{ modalOpen: false, actionType: '' }">
     <div class="m-auto md:w-1/3 lg:w-1/5">
         <div class="flex flex-col items-center">
@@ -90,4 +102,6 @@ ctrans('texts.preferences')) @section('body')
         </div>
     </div>
 </div>
-@stop
+@livewireScriptConfig
+</body>
+</html>

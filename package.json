@@ -7,6 +7,7 @@
     "production": "vite build",
     "test:e2e": "playwright test --project=chromium --workers=1",
     "test:e2e:mobile": "PLAYWRIGHT_MOBILE=1 playwright test --project=mobile-chromium --project=mobile-webkit --workers=1",
+    "test:e2e:mobile:docuninja": "PLAYWRIGHT_MOBILE=1 PLAYWRIGHT_LIVE_DOCUNINJA=1 playwright test tests/e2e/client-portal-mobile-docuninja.spec.ts --project=mobile-chromium --project=mobile-webkit --workers=1",
     "test:e2e:mobile:legacy": "PLAYWRIGHT_LEGACY_DIALOGS=1 npm run test:e2e:mobile",
     "test:e2e:headed": "playwright test --project=chromium --workers=1 --headed",
     "test:e2e:ui": "playwright test --project=chromium --workers=1 --ui",

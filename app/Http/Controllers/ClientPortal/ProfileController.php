@@ -66,15 +66,6 @@ class ProfileController extends Controller
     {
         $client = $client_contact->client;
 
-        //update avatar if needed
-        if ($request->file('logo')) {
-            $path = (new UploadAvatar($request->file('logo'), $client->client_hash))->handle();
-
-            if ($path) {
-                $client->logo = $path;
-            }
-        }
-
         $client->fill($request->only(['name', 'phone', 'vat_number', 'phone','website', 'address1', 'address2','city', 'state', 'postal_code', 'country_id','shipping_address1', 'shipping_address2', 'shipping_city', 'shipping_state', 'shipping_postal_code', 'shipping_country_id']));
         $client->save();
 

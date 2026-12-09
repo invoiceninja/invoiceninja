@@ -246,7 +246,7 @@ class Account extends BaseModel
 
     public function getPlan()
     {
-        if (Carbon::parse($this->plan_expires)->lt(now())) {
+        if (!$this->plan_expires || Carbon::parse($this->plan_expires)->lt(now())) {
             return '';
         }
 
@@ -329,12 +329,12 @@ class Account extends BaseModel
 
     public function isPaidHostedClient(): bool
     {
-        if (!Ninja::isNinja()) {
+        if (!Ninja::isNinja() || !$this->plan_expires) {
             return false;
         }
 
         // 09-03-2023 - winds forward expiry checks to ensure we don't cut off users prior to billing cycle being commenced
-        if ($this->plan_expires && Carbon::parse($this->plan_expires)->lt(now()->subHours(23))) {
+        if (Carbon::parse($this->plan_expires)->lt(now()->subHours(23))) {
             return false;
         }
 
@@ -347,7 +347,7 @@ class Account extends BaseModel
             return false;
         }
 
-        if ($this->plan_expires && Carbon::parse($this->plan_expires)->lt(now()->subHours(12))) {
+        if (!$this->plan_expires || Carbon::parse($this->plan_expires)->lt(now()->subHours(12))) {
             return true;
         }
 
@@ -451,7 +451,7 @@ class Account extends BaseModel
 
         if ($plan) {
             if ($this->plan_expires == null) {
-                $plan_active = true;
+                $plan_active = false;
             } else {
                 $plan_expires = Carbon::parse($this->plan_expires);
                 if ($plan_expires->greaterThan(now())) {

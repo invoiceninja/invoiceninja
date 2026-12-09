@@ -1,4 +1,4 @@
-import{s as t}from"./approval-094dbe8d.js";import"./dialog-05be6357.js";import"./signature-88288c77.js";/**
+import{s as t}from"./approval-77e094d5.js";import"./dialog-05be6357.js";import"./signature-e0ddc425.js";/**
  * Invoice Ninja (https://invoiceninja.com)
  *
  * @link https://github.com/invoiceninja/invoiceninja source repository

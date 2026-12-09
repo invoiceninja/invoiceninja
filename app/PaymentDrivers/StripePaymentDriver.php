@@ -264,13 +264,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
         }
         if ($this->client
            && $this->client->currency()
-           && in_array($this->client->currency()->code, ['EUR', 'DKK', 'GBP', 'NOK', 'SEK', 'AUD', 'NZD', 'CAD', 'PLN', 'CHF'])
-           && isset($this->client->country)
-           && in_array($this->client->country->iso_3166_3, ['AUT','BEL','DNK','FIN','FRA','DEU','IRL','ITA','NLD','NOR','ESP','SWE','GBR'])) {
-            $types[] = GatewayType::KLARNA;
-        }
-        if ($this->client
-           && $this->client->currency()
            && in_array($this->client->currency()->code, ['EUR', 'DKK', 'GBP', 'NOK', 'SEK', 'AUD', 'NZD', 'CAD', 'PLN', 'CHF', 'USD'])
            && isset($this->client->country)
            && in_array($this->client->country->iso_3166_3, ['AUT','BEL','DNK','FIN','FRA','DEU','IRL','ITA','NLD','NOR','ESP','SWE','GBR','USA'])) {
@@ -499,6 +492,37 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
             $payment_intent_id,
             $this->stripe_connect_auth
         );
+    }
+
+    public function verifyPaymentIntent(
+        mixed $payment_intent_id,
+        array $allowed_statuses = ['succeeded']
+    ): PaymentIntent {
+        if (! is_string($payment_intent_id) || $payment_intent_id === '') {
+            throw new PaymentFailed('Payment could not be verified.', 400);
+        }
+
+        $payment_intent = $this->getPaymentIntent($payment_intent_id);
+
+        $currency = $this->client->currency();
+
+        $expected_amount = $this->convertToStripeAmount(
+            $this->payment_hash->amount_with_fee(),
+            $currency->precision,
+            $currency
+        );
+
+        if (! $payment_intent
+            || data_get($payment_intent, 'id') !== $payment_intent_id
+            || ($payment_intent->metadata->payment_hash ?? null) !== $this->payment_hash->hash
+            || ! in_array(data_get($payment_intent, 'status'), $allowed_statuses, true)
+            || data_get($payment_intent, 'currency') !== strtolower($currency->code)
+            || ! is_numeric(data_get($payment_intent, 'amount'))
+            || ! \App\Utils\BcMath::equal($payment_intent->amount, $expected_amount)) {
+            throw new PaymentFailed('Payment could not be verified.', 400);
+        }
+
+        return $payment_intent;
     }
 
     /**

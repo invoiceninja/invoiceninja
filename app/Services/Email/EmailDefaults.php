@@ -307,7 +307,10 @@ class EmailDefaults
 
         $cc_addresses = [];
 
-        if ($entity->client ?? null) {
+        /* A client on a purchase order is for cost tracking. Recipients stay on the vendor. */
+        if ($entity instanceof PurchaseOrder) {
+            $cc_addresses = $entity->vendor ? $entity->vendor->cc_contacts() : [];
+        } elseif ($entity->client ?? null) {
             $cc_addresses = $entity->client->cc_contacts();
         } elseif ($entity->vendor ?? null) {
             $cc_addresses = $entity->vendor->cc_contacts();

@@ -43,9 +43,9 @@ class EmailPayment implements ShouldQueue
      * Create a new job instance.
      *
      * @param Payment $payment
-     * @param $email_builder
-     * @param $contact
-     * @param $company
+     * @param Company $company
+     * @param ?ClientContact $contact
+     * 
      */
     public function __construct(public Payment $payment, private Company $company, private ?ClientContact $contact)
     {
@@ -64,45 +64,53 @@ class EmailPayment implements ShouldQueue
 
         $this->payment->load('invoices');
 
-        if (!$this->contact) {
-            $this->contact = $this->payment->client->contacts()->orderBy('is_primary', 'desc')->orderBy('send_email', 'desc')->first();
-        }
-
-        if (!$this->contact) {
-            return;
-        }
-
         if ($this->company->is_disabled) {
             nlog("company disabled");
             return;
         }
-
-        $this->contact->load('client');
 
         if ($this->payment->client->getSetting('payment_email_all_contacts') && $this->payment->invoices->count() >= 1) {
             $this->emailAllContacts();
             return;
         }
 
-        $email_builder = (new PaymentEmailEngine($this->payment, $this->contact))->build();
-
-        $invitation = null;
-
-        $nmo = new NinjaMailerObject();
+        $invitation = false;
 
         if ($this->payment->invoices->isNotEmpty()) {
 
-            $invitation = $this->payment->invoices->first()->invitations()->where('client_contact_id', $this->contact->id)->first();
+           // $invitation = $this->payment->invoices->first()->invitations()->where('client_contact_id', $this->contact->id)->first();
+           $invoice = $this->payment->invoices()->latest('invoices.id')->first();
+           
+           $invitation = $invoice?->invitations()
+               ->orderBy('id')
+               ->with('contact')
+               ->get()
+               ->first(fn ($invite) =>
+                   $invite->contact
+                   && $invite->contact->send_email
+                   && filter_var($invite->contact->email, FILTER_VALIDATE_EMAIL)
+               );
 
             if (!$invitation) {
                 $invitation = $this->payment->invoices->first()->invitations()->first();
             }
 
-            if ($invitation) {
-                $nmo->invitation = $invitation;
+            $this->contact = $this->contact ?: $invitation?->contact;
+
+        }
+            
+        if (!$this->contact ) {
+            $this->contact = $this->payment->client->contacts()->orderBy('is_primary', 'desc')->orderBy('send_email', 'desc')->first(); // @phpstan-ignore-line
+
+            if (!$this->contact) {
+                return;
             }
         }
 
+        $email_builder = (new PaymentEmailEngine($this->payment, $this->contact))->build();
+
+        $nmo = new NinjaMailerObject();
+        $nmo->invitation = $invitation;
         $nmo->mailable = new TemplateEmail($email_builder, $this->contact, $invitation);
         $nmo->to_user = $this->contact;
         $nmo->settings = $this->settings;

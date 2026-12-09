@@ -36,6 +36,192 @@ Run the suite with:
 npm run test:e2e
 ```
 
+Portal security and authentication regressions:
+
+```sh
+npm run test:e2e -- tests/e2e/client-portal-security.spec.ts
+npm run test:e2e -- tests/e2e/client-portal-otp-presentation.spec.ts
+```
+
+Quote revision hashing and browser polling regressions use the same loopback harness:
+
+```sh
+npm run test:e2e -- tests/e2e/client-portal-quote-revisions.spec.ts --project=chromium
+```
+
+These cases cover persisted line/header changes, equivalent API payloads, unchanged
+Markdown/HTML, full selection/signing-state invalidation after meaningful admin
+changes to unsigned quotes, pre-save rejection of meaningful changes to approved
+or signed quotes, replacement offers and fresh approval,
+stale approval keys, cross-tab updates, polling errors and authorization.
+Signing completion and approval are simulated
+as persisted state in one fixture operation; this suite does not call DocuNinja.
+
+The connected signing suite exercises the real widget, Redis preview jobs and
+completed-PDF callback, plus rejection of edits to signed quotes and stale provider callbacks:
+
+```sh
+PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e -- tests/e2e/client-portal-quote-docuninja.spec.ts --project=chromium --workers=1
+```
+
+Mobile signing smoke (Pixel 5 + iPhone 13 emulation, touch interactions, viewport checks on `#sign` and primary controls):
+
+```sh
+PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e:mobile -- tests/e2e/client-portal-mobile-docuninja.spec.ts
+```
+
+Or:
+
+```sh
+npm run test:e2e:mobile:docuninja
+```
+
+It requires the admin-api package, configured DocuNinja endpoint/secret, a provisioned
+test-company lane (the command uses lane 7) and a DocuNinja checkout for preview jobs
+(`../docuninja` by default, or `PLAYWRIGHT_DOCUNINJA_ROOT`). Preview jobs
+run on a dedicated Redis queue in a fresh worker with one ImageMagick thread.
+It archives its generated provider documents after each case and uses the portal
+fixtures to restore Invoice Ninja settings and clean up clients/quotes.
+
+## Quote state coverage
+
+Run the local portal and state suites together:
+
+```sh
+npm run test:e2e -- tests/e2e/client-portal-quotes.spec.ts tests/e2e/client-portal-quote-options.spec.ts tests/e2e/client-portal-quote-revisions.spec.ts tests/e2e/client-portal-quote-state.spec.ts tests/e2e/client-portal-quote-transitions.spec.ts --project=chromium
+```
+
+These suites use the loopback portal harness, including isolated sessions/cache,
+captured mail, explicit login settings, per-test company restoration and API cleanup.
+The connected suite above separately drives the real DocuNinja widget and provider.
+
+| State or transition | Assertions |
+| --- | --- |
+| Draft/Sent, no/some/all additions | Required lines retained; exact selected lines and amount; approval preserves selection key |
+| Native, canvas and DocuNinja approval | Correct final status, terms/PO handling, selected scope and invoice conversion |
+| Restart confirmation dismissed/accepted | Dismissal changes nothing; acceptance restores original offer and clears the snapshot |
+| Signing cancelled, then reselected | Cancel dismissal preserves state; confirmed cancellation restores options; the replacement scope signs successfully |
+| Slow local review/restart | Server save is held before redirect for longer than the polling interval; no false change alert |
+| Slow native approval/rejection | Ordinary, canvas, terms and PO/signature/terms submissions, with/without options, and bulk approval produce no alert while the response is held after saving |
+| Dismissed native dialogs | Signature, terms and PO dismissal leave polling active; subsequent external edits still trigger the change alert |
+| Failed/network/non-redirecting Livewire transition | Polling resumes and subsequently detects an external edit |
+| Approval before restart, restart before approval | The second incompatible action returns 409 and leaves persisted state untouched |
+| Approved, signed-before-approval, converted, rejected, cancelled, expired, deleted or already restarted | Restart is rejected without changing quote/invitation attributes |
+| Approved/signed/converted, with and without snapshots | Harmless saves work; meaningful saves return 422 without modifying persisted state |
+| Line/header edits and equivalent payloads | Meaningful inputs change revision; UI/derived properties and unchanged Markdown/HTML do not |
+| Other tab, overlapping polls and polling errors | Lifecycle/selection changes detected; one alert and reload; recovery after non-OK responses |
+| Stale signing and approval requests | Old selection keys fail after restart, reselection or admin invalidation |
+| Duplicate completion and late cancellation | A completed quote keeps its approval, selection, signature and signed-document state |
+| Forged indexes/keys, missing confirmation/CSRF/session, wrong client | Invalid actions cannot confirm or change scope; authorization remains enforced |
+| Header-only admin invalidation and obsolete provider callbacks | Full offer restoration and rejection of obsolete signing completion are required regression assertions |
+
+State rejection tests compare raw quote and invitation attributes before and after
+the rejected request. Internal snapshots come from the guarded fixture control,
+because the public API intentionally omits them. Fixtures that set a draft,
+expired, deleted or signing-completed state are distinguished from actual browser
+approval and real provider signing. Queued provider PDF previews run asynchronously
+through Redis; the local Ninja harness captures mail and runs its other jobs locally.
+
+The ordering tests force each action to finish first, and the delayed-response
+tests exercise the browser polling race deterministically. They do not exhaust
+every possible simultaneous database interleaving. Chromium is the default browser;
+the configured Firefox/WebKit projects can be enabled for additional browser runs.
+The legacy optional DocuNinja smoke case may skip when its module flag is off;
+the explicitly enabled connected suite must run to validate provider integration.
+
+The native-transition suite uses actual approval/rejection buttons and holds the
+server response after the state change for longer than the three-second polling
+interval. A native `form.submit()` bypasses DOM submit listeners, so the quote
+polling pause belongs immediately before that call. Merely opening a confirmation
+dialog must not pause polling. DocuNinja completion, Livewire review/cancellation
+and the native restart form have their own existing transition guards.
+
+Regression failures must remain ordinary failing assertions, rather than being
+skipped or marked as expected failures to make the suite green.
+
+The expanded state tests currently expose these failing invariants:
+
+- An obsolete SDK completion callback after restart or admin invalidation still
+  returns 200 and restores `dn_completed`.
+- A header-only meaningful admin edit clears the snapshot without restoring
+  the original optional lines, leaving the previously selected subset.
+
+These are application/SDK failures retained by the tests, rather than fixture
+exceptions or expected failures. Passing the normal signing flow does not cover them.
+
+Concurrent test processes must use different seeded account lanes. For example,
+if another run uses the default lane, run this suite with:
+
+```sh
+PLAYWRIGHT_ACCOUNT_OFFSET=1 npm run test:e2e -- tests/e2e/client-portal-security.spec.ts tests/e2e/client-portal-otp-presentation.spec.ts
+```
+
+The offset is zero-based and requires enough seeded accounts. Per-case temporary
+cache/session directories do not isolate shared company database settings. When
+running two processes, also give them separate Playwright output/report locations.
+
+This suite starts its own loopback PHP server against the local seeded
+`db-ninja-01` database and uses the existing account-lane/API cleanup fixtures.
+It exercises the real routes, middleware, sessions, password forms and OTP UI.
+Mail jobs are captured before delivery, and checkout uses a custom offline
+gateway without submitting a payment. Cache, limiter, session and generated
+storage files live in a temporary directory. No `.env` files or cached routes
+are changed. Company settings and the portal domain are restored after each
+test. No existing server or external gateway credentials are needed.
+
+Coverage includes client/vendor key-login flags in both database modes,
+`client_hash` password bypass regression, signed admin contact/document URLs,
+magic-link expiry, public unsubscribe, invitation age boundaries, CSRF,
+resend/expiry/retry timers, single-use OTPs, replacement across challenges,
+independent mailbox/IP quotas, and intended-URL recovery after password login
+or first password setup. Server time advances through the fixture file and the
+browser clock advances separately, so quota/expiry checks require no minute-long
+sleeps. Security assertions are not skipped when fixtures are unavailable.
+
+The document scenarios cover invoice, quote, credit and recurring-invoice entry
+with disabled/fresh/threshold/old/undated policies, all three password modes,
+query preservation, proof reuse/expiry, deleted targets, disabled companies,
+unsigned `silent` and signed admin inspection. The tenant-isolation scenario
+requires a distinct migrated `db-ninja-02`. It creates and removes an isolated
+account, owner, company, membership, client, contact, invoice and invitation there,
+deliberately reusing the first database's contact ID to detect accidental session
+restoration across
+databases. It never overwrites an existing contact to manufacture that collision.
+
+The presentation suite checks desktop and mobile layouts, code paste/autofill,
+validation errors and expired-link recovery, and saves screenshots in the test results.
+
+Email preference cases exercise the four client document types and purchase orders
+without creating portal authentication. They cover subscription updates, stable
+CSRF tokens, feedback, notification suppression, invalid actions, unavailable targets
+and an existing login belonging to another contact. The second-database case reuses
+a contact ID and verifies that preference access neither replaces the original
+session nor authorizes entry to the other database. Remember cookies are removed
+when testing preservation of an existing session.
+
+Payment receipt cases use the real `Payment::getLink()` producer and relative
+signature validation. They verify the existing payment page renders and refreshes
+without persistent contact authentication in both database modes. They also cover
+protected navigation, preservation of a different existing login, unsigned/tampered
+links with key login on/off, mismatched clients and deleted payments. The local
+`payment_link` control uses the model's existing `MakesHash` helper.
+Two additional receipt cases map a real database-2 tenant to a separate local
+portal host and use the existing domain middleware to select its database.
+They require rejection on the wrong tenant host and preserve an existing
+database-1 login across tenant domains despite matching contact IDs. The isolated
+tenant fixture removes its payment alongside its other records after the case.
+
+Set `PORTAL_SECURITY_DEBUG=1` to retain the temporary request/error logs and
+captured test OTPs for a failed run; the runner prints the directory. Remove that
+directory when finished. The harness is under `tests/Support/PortalSecurity`,
+outside the public web root, and adds no application routes.
+Its `entries.jsonl` diagnostics record policy, dates and proof counts without
+including invitation keys, signatures, addresses or OTPs. The separate outbox is
+still sensitive test data and should remain local.
+The harness also counts captured mail jobs through `mail.jsonl`, recording only
+their mailable class, so preference notification suppression can be checked without
+delivering mail.
+
 Default payment method authorization regression tests:
 
 ```sh

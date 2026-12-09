@@ -28,6 +28,7 @@ use InvoiceNinja\EInvoice\Models\Peppol\InvoiceLineType\InvoiceLine;
 use InvoiceNinja\EInvoice\Models\Peppol\CreditNoteLineType\CreditNoteLine;
 use Illuminate\Validation\ValidationException;
 use horstoeko\zugferd\ZugferdProfiles;
+use horstoeko\zugferd\ZugferdSettings;
 use App\Helpers\Invoice\InvoiceSumInclusive;
 use horstoeko\zugferd\ZugferdDocumentBuilder;
 use horstoeko\zugferd\codelists\ZugferdDocumentType;
@@ -44,8 +45,6 @@ class ZugferdEDocument extends AbstractService
     private InvoiceSum|InvoiceSumInclusive $calc;
 
     private ?string $tax_code = null;
-
-    private ?string $exemption_reason_code = null;
 
     private ?string $temp_file_path = null;
 
@@ -86,6 +85,8 @@ class ZugferdEDocument extends AbstractService
             "XInvoice-Basic" => ZugferdProfiles::PROFILE_BASIC,
             default => ZugferdProfiles::PROFILE_EN16931,
         };
+
+        ZugferdSettings::setQuantityDecimals(6);
 
         $this->xdocument = ZugferdDocumentBuilder::CreateNew($profile);
 
@@ -265,7 +266,7 @@ class ZugferdEDocument extends AbstractService
         foreach ($tax_groups as $group) {
             $base_amount = round($group['base_amount'], 2);
 
-            if ($base_amount < 0 || ($base_amount == 0 && $group['tax_category'] !== ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX)) {
+            if ($base_amount == 0 && $group['tax_category'] !== ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX) {
                 continue;
             }
 
@@ -347,40 +348,11 @@ class ZugferdEDocument extends AbstractService
 
     private function bootFlags(): self
     {
-
         $this->calc = $this->document->calc();
 
-        $br = new \App\DataMapper\Tax\BaseRule();
-        $eu_states = $br->eu_country_codes;
-
-        $item = $this->document->line_items[0] ?? null;
-
-        if (is_null($item)) {
-            $this->tax_code = ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX;
-            return $this;
-        }
-
-        if (!in_array($this->document->client->country->iso_3166_2, $eu_states)) {
-            $this->tax_code = ZugferdDutyTaxFeeCategories::FREE_EXPORT_ITEM_TAX_NOT_CHARGED;
-            $this->exemption_reason_code = "VATEX-EU-G";
-        } elseif ($this->client->is_tax_exempt || $item->tax_id == '5' || $item->tax_id == '8') {
-            $this->tax_code =  ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX;
-            // $this->exemption_reason_code = "VATEX-EU-NOT-TAX";
-            $this->exemption_reason_code = "VATEX-EU-O";
-            // nlog("exemption_reason_code: {$this->exemption_reason_code}");
-        } elseif ($item->tax_id == '9') { //reverse charge
-            $this->tax_code = ZugferdDutyTaxFeeCategories::VAT_REVERSE_CHARGE;
-            $this->exemption_reason_code = "VATEX-EU-AE";
-        } elseif ($item->tax_id == '10') { //intra-community
-            $this->tax_code = ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES;
-            $this->exemption_reason_code = "VATEX-EU-IC";
-        } else {
-            $this->tax_code = ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX;
-            $this->exemption_reason_code = "VATEX-EU-O";
-        }
+        $eu_states = (new \App\DataMapper\Tax\BaseRule())->eu_country_codes;
 
         return $this->resolveOutsideScopeTax($eu_states);
-
     }
 
     private function resolveOutsideScopeTax(array $eu_states): self
@@ -437,7 +409,6 @@ class ZugferdEDocument extends AbstractService
         }
 
         $this->tax_code = ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX;
-        $this->exemption_reason_code = 'VATEX-EU-O';
 
         return $this;
     }
@@ -620,13 +591,23 @@ class ZugferdEDocument extends AbstractService
             ? round($undiscounted_line_total / $quantity, 2)
             : $undiscounted_line_total;
 
+        $cost = round((float) $item->cost, 2);
+
+        if (
+            ! $this->document->uses_inclusive_taxes
+            && $quantity != 0
+            && abs(round($cost * $quantity, 2) - $undiscounted_line_total) < 0.001
+        ) {
+            $price_amount = $cost;
+        }
+
         $price_base_quantity = null;
 
         if (
             $quantity != 0
             && abs(round($price_amount * $quantity, 2) - $undiscounted_line_total) > 0.001
         ) {
-            $price_amount = $undiscounted_line_total;
+            $price_amount = $quantity < 0 ? -$undiscounted_line_total : $undiscounted_line_total;
             $price_base_quantity = abs($quantity);
         }
 
@@ -1087,18 +1068,58 @@ class ZugferdEDocument extends AbstractService
         }
 
         $tax_id = (string) ($item->tax_id ?? '');
-        $has_explicit_tax_category = in_array($tax_id, [
+        $rate = (float) $item->tax_rate1;
+
+        if ($rate === 0.0
+            && $this->client->vat_number
+            && $this->client->has_valid_vat_number
+            && in_array((int) $tax_id, [
+                Product::PRODUCT_TYPE_PHYSICAL,
+                Product::PRODUCT_TYPE_SERVICE,
+                Product::PRODUCT_TYPE_DIGITAL,
+            ], true)
+            && !in_array($this->company->country()->iso_3166_2, ['ES-CN', 'ES-CE', 'ES-ML'], true)
+            && !in_array($this->client->country->iso_3166_2, ['ES-CN', 'ES-CE', 'ES-ML'], true)
+            && $this->getTaxType('') === ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES) {
+            return [
+                (int) $tax_id === Product::PRODUCT_TYPE_PHYSICAL
+                    ? ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES
+                    : ZugferdDutyTaxFeeCategories::VAT_REVERSE_CHARGE,
+                0.0,
+            ];
+        }
+
+        $explicit = in_array($tax_id, [
             (string) Product::PRODUCT_TYPE_EXEMPT,
             (string) Product::PRODUCT_TYPE_ZERO_RATED,
             (string) Product::PRODUCT_TYPE_REVERSE_TAX,
             (string) Product::PRODUCT_INTRA_COMMUNITY,
         ], true);
 
-        if (strlen($item->tax_name1 ?? '') > 1 || $has_explicit_tax_category) {
-            return [$this->getTaxType($item->tax_id ?? '2'), (float) $item->tax_rate1];
+        if (strlen($item->tax_name1 ?? '') > 1 || $explicit) {
+            return [$this->getTaxType($tax_id), $rate];
         }
 
-        return [$this->tax_code ?? ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX, 0.0];
+        // No tax name and no explicit tax id: infer from the parties, not from line 1.
+        // A caller that classifies a line before run() has no parties to infer from.
+        if (!isset($this->company)) {
+            return [ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX, $rate];
+        }
+
+        $inferred = $this->getTaxType('');
+
+        // Country inference returns K whenever the buyer is in another EU state.
+        // Without the validated-VAT block above, that supply is exempt, not intra-community.
+        if ($inferred === ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES) {
+            $inferred = ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX;
+        }
+
+        // A domestic zero rate is exempt. Category S at 0% fails BR-S-05.
+        if ($rate === 0.0 && $inferred === ZugferdDutyTaxFeeCategories::STANDARD_RATE) {
+            $inferred = ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX;
+        }
+
+        return [$inferred, $rate];
     }
 
     /**
@@ -1206,10 +1227,7 @@ class ZugferdEDocument extends AbstractService
             }
         }
 
-        return [
-            $this->tax_code ?? ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX,
-            0.0,
-        ];
+        return [ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX, 0.0];
     }
 
     /**
@@ -1320,7 +1338,6 @@ class ZugferdEDocument extends AbstractService
             ZugferdDutyTaxFeeCategories::VAT_REVERSE_CHARGE => 'VATEX-EU-AE',
             ZugferdDutyTaxFeeCategories::VAT_EXEMPT_FOR_EEA_INTRACOMMUNITY_SUPPLY_OF_GOODS_AND_SERVICES => 'VATEX-EU-IC',
             ZugferdDutyTaxFeeCategories::SERVICE_OUTSIDE_SCOPE_OF_TAX => 'VATEX-EU-O',
-            ZugferdDutyTaxFeeCategories::EXEMPT_FROM_TAX => $this->exemption_reason_code === 'VATEX-EU-G' ? null : $this->exemption_reason_code,
             default => null,
         };
     }

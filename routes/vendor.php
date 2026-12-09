@@ -50,5 +50,6 @@ Route::group(['middleware' => ['auth:vendor', 'vendor_locale', 'domain_db'], 'pr
     
 });
 
+Route::get('vendor/invitation_login/{hash}', [App\Http\Controllers\VendorPortal\InvitationController::class, 'signedUrlResover'])->name('vendor.invitation_login')->middleware('signed:relative');
 
 Route::fallback([BaseController::class, 'notFoundVendor']);

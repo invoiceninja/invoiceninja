@@ -387,6 +387,7 @@ class AutoBillInvoice extends AbstractService
                 if ($payment_balance > $this->invoice->partial) {
                     $payload = ['client_id' => $this->invoice->client_id, 'invoices' => [['invoice_id' => $this->invoice->id,'amount' => $this->invoice->partial]]];
                     $payment_repo->save($payload, $payment);
+                    $this->client->service()->updatePaymentBalance();
 
                     $this->invoice = $this->invoice->fresh();
 
@@ -394,6 +395,7 @@ class AutoBillInvoice extends AbstractService
                 } else {
                     $payload = ['client_id' => $this->invoice->client_id, 'invoices' => [['invoice_id' => $this->invoice->id,'amount' => $payment_balance]]];
                     $payment_repo->save($payload, $payment);
+                    $this->client->service()->updatePaymentBalance();
                 }
             } else {
                 //more than needed
@@ -401,6 +403,7 @@ class AutoBillInvoice extends AbstractService
 
                     $payload = ['client_id' => $this->invoice->client_id, 'invoices' => [['invoice_id' => $this->invoice->id,'amount' => $this->invoice->balance]]];
                     $payment_repo->save($payload, $payment);
+                    $this->client->service()->updatePaymentBalance();
 
                     $this->invoice = $this->invoice->fresh();
 
@@ -410,6 +413,7 @@ class AutoBillInvoice extends AbstractService
 
                     $payload = ['client_id' => $this->invoice->client_id, 'invoices' => [['invoice_id' => $this->invoice->id,'amount' => $payment_balance]]];
                     $payment_repo->save($payload, $payment);
+                    $this->client->service()->updatePaymentBalance();
 
                     $this->invoice = $this->invoice->fresh();
 

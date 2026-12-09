@@ -554,14 +554,20 @@ class CompanySettings extends BaseSettings
     public bool $global_tag_inheritance = false;
     public bool $documents_public_by_default = true;
     public string $hidden_payment_types = ''; //comma separated payment type ids
+    public bool $enable_portal_key_login = false;
+    public int $portal_link_otp_after_days = 0;
     public string $invoice_filename_pattern = ''; //eg $company.name - $entity - $number, blank uses the default name
     public string $quote_filename_pattern = '';
     public string $credit_filename_pattern = '';
     public string $purchase_order_filename_pattern = '';
     public bool $filename_slug = false; //lowercase file names with dashes, eg acme-ltd-invoice-0042.pdf
     
+    public bool $show_is_optional_in_quotes = false;
 
     public static $casts = [
+        'show_is_optional_in_quotes' => 'bool',
+        'portal_link_otp_after_days' => 'int',
+        'enable_portal_key_login' => 'bool',
         'invoice_filename_pattern' => 'string',
         'quote_filename_pattern' => 'string',
         'credit_filename_pattern' => 'string',
@@ -930,6 +936,9 @@ class CompanySettings extends BaseSettings
         'lock_invoices' => 'string',
         'auto_convert_quote' => 'bool',
         'auto_archive_quote' => 'bool',
+        'enable_portal_key_login' => 'bool',
+        'portal_link_otp_after_days' => 'int',
+        'show_is_optional_in_quotes' => 'bool',
     ];
 
     /**

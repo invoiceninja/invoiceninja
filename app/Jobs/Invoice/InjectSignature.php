@@ -11,11 +11,13 @@
 namespace App\Jobs\Invoice;
 
 use App\Models\PurchaseOrder;
+use App\Models\Quote;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 
 class InjectSignature implements ShouldQueue
 {
@@ -23,6 +25,8 @@ class InjectSignature implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
+
+    private ?string $selection_key = null;
 
     /**
      * Create a new job instance.
@@ -32,7 +36,10 @@ class InjectSignature implements ShouldQueue
      * @param string $signature
      * @param string $ip
      */
-    public function __construct(public \App\Models\Invoice|\App\Models\Quote|\App\Models\Credit|\App\Models\PurchaseOrder $entity, private int $contact_id, private string $signature, private ?string $ip) {}
+    public function __construct(public \App\Models\Invoice|\App\Models\Quote|\App\Models\Credit|\App\Models\PurchaseOrder $entity, private int $contact_id, private string $signature, private ?string $ip)
+    {
+        $this->selection_key = $entity instanceof Quote ? ($entity->backup?->option_selection['key'] ?? null) : null;
+    }
 
     /**
      * Execute the job.
@@ -40,6 +47,22 @@ class InjectSignature implements ShouldQueue
      * @return void
      */
     public function handle()
+    {
+        if ($this->selection_key !== null) {
+            DB::transaction(function () {
+                $quote = $this->entity->newQuery()->withTrashed()->whereKey($this->entity->id)->lockForUpdate()->first();
+                if (($quote?->backup?->option_selection['key'] ?? null) === $this->selection_key) {
+                    $this->entity = $quote;
+                    $this->injectSignature();
+                }
+            });
+            return;
+        }
+
+        $this->injectSignature();
+    }
+
+    private function injectSignature(): void
     {
         $invitation = false;
 

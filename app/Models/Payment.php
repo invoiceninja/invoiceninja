@@ -25,6 +25,7 @@ use App\Utils\Traits\Payment\Refundable;
 use App\Events\Payment\PaymentWasRefunded;
 use App\Models\Traits\HasTags;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\URL;
 
 /**
  * App\Models\Payment
@@ -490,7 +491,10 @@ class Payment extends BaseModel
             $domain = strlen($this->company->portal_domain ?? '') > 5 ? $this->company->portal_domain : config('ninja.app_url');
         }
 
-        return $domain . '/client/payment/' . $this->client->contacts()->first()->contact_key . '/' . $this->hashed_id . '?next=/client/payments/' . $this->hashed_id;
+        return rtrim($domain, '/') . URL::signedRoute('client.payment_receipt', [
+            'contact_key' => $this->client->contacts()->first()->contact_key,
+            'payment_id' => $this->hashed_id,
+        ], absolute: false);
     }
 
     public function translate_entity(): string

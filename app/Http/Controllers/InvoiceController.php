@@ -127,7 +127,7 @@ class InvoiceController extends BaseController
     public function index(InvoiceFilters $filters)
     {
         return $this->withinTimeLimit(45, function () use ($filters) {
-            $invoices = Invoice::filter($filters)->with('tags');
+            $invoices = Invoice::filter($filters)->with(['tags','client.group_settings.documents']);
 
             /** Fixes for N+1 eager loading */
             foreach ($this->getRequestIncludes([]) as $include) {

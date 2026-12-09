@@ -884,6 +884,17 @@
           description: 'Comma separated payment type ids hidden from the manual payment type pickers'
           type: string
           example: '3,25'
+        enable_portal_key_login:
+          description: 'Allows permanent client/vendor contact-key links to establish remembered portal access when existing password rules also permit it'
+          type: boolean
+          example: false
+        portal_link_otp_after_days:
+          description: 'Days after invitation send date after which email verification is required; zero disables'
+          type: integer
+          minimum: 0
+          example: 0
+        show_is_optional_in_quotes:
+          description: 'When true, optional quote line items are labeled as optional on PDFs and in the client portal'
         invoice_filename_pattern:
           description: 'The file name of an invoice PDF and e-invoice, using the email template variables such as $number, $entity, $date and $client.name (dates are written Y-m-d). Must contain $number and be at most 150 characters; blank uses the default name'
           type: string

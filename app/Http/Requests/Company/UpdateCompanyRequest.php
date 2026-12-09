@@ -13,15 +13,11 @@
 namespace App\Http\Requests\Company;
 
 use App\DataMapper\CompanySettings;
-use App\Http\Requests\EInvoice\Peppol\AddTaxIdentifierRequest;
 use App\Http\Requests\Request;
 use App\Http\ValidationRules\Company\ValidExpenseMailbox;
 use App\Http\ValidationRules\Company\ValidSubdomain;
 use App\Http\ValidationRules\EInvoice\ValidCompanyScheme;
 use App\Http\ValidationRules\ValidSettingsRule;
-use App\Rules\CommaSeparatedEmails;
-use App\Rules\EInvoice\FranceReportingEnabled;
-use App\Services\EDocument\Standards\France\ReportingProfile;
 use App\Services\Pdf\Purify;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
@@ -104,6 +100,8 @@ class UpdateCompanyRequest extends Request
         $rules['settings.e_invoice_forward_email'] = 'sometimes|nullable|email';
         $rules['settings.e_expense_forward_email'] = 'sometimes|nullable|email';
         $rules['settings.skip_automatic_email_with_peppol'] = 'sometimes|boolean';
+        $rules['settings.enable_portal_key_login'] = 'sometimes|boolean';
+        $rules['settings.portal_link_otp_after_days'] = 'sometimes|integer|gte:0';
         $rules['settings.invoice_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';

@@ -53,7 +53,9 @@ class BankTransfer implements LivewireMethodInterface
     {
         return match ($this->stripe->client->currency()->code) { //@phpstan-ignore-line
             'GBP' =>  ['type' => 'gb_bank_transfer'],
-            'EUR' => ['type' => 'eu_bank_transfer', 'eu_bank_transfer' => ['country' => $this->stripe->client->country->iso_3166_2]],
+            'EUR' => ['type' => 'eu_bank_transfer', 'eu_bank_transfer' => ['country' => $this->stripe->client->country->iso_3166_2 === 'ES'
+                                                                                ? 'IE'
+                                                                                : $this->stripe->client->country->iso_3166_2,]],
             'JPY' => ['type' => 'jp_bank_transfer'],
             'MXN' => ['type' => 'mx_bank_transfer'],
             'USD' => ['type' => 'us_bank_transfer'],
@@ -242,7 +244,11 @@ class BankTransfer implements LivewireMethodInterface
             'payment_method' => $payment_intent->payment_method,
             'payment_type' => PaymentType::STRIPE_BANK_TRANSFER,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->stripe_amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent->id,
+            'transaction_reference' => array_values(array_filter([
+                $payment_intent->id,
+                data_get($payment_intent, 'latest_charge'),
+                data_get($payment_intent, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::DIRECT_DEBIT,
 
         ];

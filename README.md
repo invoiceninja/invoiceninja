@@ -36,7 +36,7 @@ All Pro and Enterprise features from the hosted app are included in the source-a
 ### Mobile Apps
 * [iPhone](https://apps.apple.com/app/id1503970375?platform=iphone)
 * [Android](https://play.google.com/store/apps/details?id=com.invoiceninja.app)
-* [F-Droid](https://f-droid.org/en/packages/com.invoiceninja.app)
+* [F-Droid](https://f-droid.org/en/packages/com.invoiceninja.admin/)
 
 ### Desktop Apps
 * [macOS](https://apps.apple.com/app/id1503970375?platform=mac)

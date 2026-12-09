@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string $amount
  * @property string|null $filename
  * @property string|null $disk
- * @property-read \App\Models\Activity $activity
+ * @property \App\Models\Activity $activity
  * @property-read mixed $hashed_id
  * 
  * @method static \Illuminate\Database\Eloquent\Builder|BaseModel exclude($columns)
@@ -50,7 +50,12 @@ class Backup extends BaseModel
     {
         return self::class;
     }
-
+    
+    /**
+     * activity
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function activity()
     {
         return $this->belongsTo(Activity::class);
@@ -135,5 +140,31 @@ class Backup extends BaseModel
         } catch (\Exception $e) {
             nlog('BACKUPEXCEPTION deleting backup file with error ' . $e->getMessage());
         }
+    }
+
+    public function relocateStoragePath(string $old_prefix, string $new_prefix): void
+    {
+        $from = (string) $this->filename;
+        
+        if ($from === '' || ! str_contains($from, $old_prefix)) {
+            return;
+        }
+
+        $to = str_replace($old_prefix, $new_prefix, $from);
+
+        if ($to === $from) {
+            return;
+        }
+
+        $disk = Ninja::isHosted() ? $this->disk : config('filesystems.default');
+
+        $storage = Storage::disk($disk);
+        
+        if ($storage->exists($from)) {
+            $storage->move($from, $to);
+            $this->filename = $to;
+            $this->saveQuietly();
+        }
+        
     }
 }

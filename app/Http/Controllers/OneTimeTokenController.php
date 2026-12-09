@@ -14,11 +14,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\OneTimeToken\OneTimeRouterRequest;
 use App\Http\Requests\OneTimeToken\OneTimeTokenRequest;
+use App\Http\Requests\OneTimeToken\OneTimeUrlRequest;
 use App\Libraries\MultiDB;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class OneTimeTokenController extends BaseController
@@ -104,5 +106,29 @@ class OneTimeTokenController extends BaseController
     private function sendTo($context)
     {
         return redirect();
+    }
+    
+    /**
+     * temporaryUrl
+     *
+     * @param  OneTimeUrlRequest $request
+     * @return string
+     */
+    public function temporaryUrl(OneTimeUrlRequest $request)
+    {
+
+        $company = auth()->user()->company();
+
+        $hash = Str::random(64);
+
+        Cache::put($hash, $request->all(), 600);
+
+        $signed_path = URL::temporarySignedRoute($request->input('route_context') . '.invitation_login', now()->addMinutes(5), [
+            'hash' => $hash
+        ],
+        false);
+
+        return rtrim($company->domain(), '/') . $signed_path;
+        
     }
 }

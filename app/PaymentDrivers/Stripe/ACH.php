@@ -109,7 +109,11 @@ class ACH implements LivewireMethodInterface
                 throw new PaymentFailed('Unable to retrieve bank account details.');
             }
 
-            if ($payment_method->customer !== $setup_intent->customer) {
+            $pending_microdeposits = $setup_intent->status === 'requires_action'
+            && ($setup_intent->next_action->type ?? null) === 'verify_with_microdeposits';
+        
+            if ($payment_method->customer !== $setup_intent->customer
+                && !($payment_method->customer === null && $pending_microdeposits)) {
                 throw new PaymentFailed('Stripe customer mismatch.');
             }
 
@@ -610,7 +614,11 @@ class ACH implements LivewireMethodInterface
         $data = [
             'gateway_type_id' => $cgt->gateway_type_id,
             'payment_type' => PaymentType::ACH,
-            'transaction_reference' => $response->latest_charge ?? $response->charges->data[0]->id,
+            'transaction_reference' => array_values(array_filter([
+                data_get($response, 'latest_charge'),
+                data_get($response, 'charges.data.0.id'),
+                $response->id,
+            ])),
             'amount' => $amount,
         ];
 
@@ -714,7 +722,11 @@ class ACH implements LivewireMethodInterface
 
             $this->storePaymentMethod($method, GatewayType::BANK_TRANSFER, $customer);
 
-            return $this->processPendingPayment($state, true);
+            return $this->processPendingPayment($state, true, array_values(array_filter([
+                $payment_intent->id,
+                data_get($payment_intent, 'latest_charge'),
+                data_get($payment_intent, 'charges.data.0.id'),
+            ])));
         }
 
         if ($response->next_action) {
@@ -857,7 +869,7 @@ class ACH implements LivewireMethodInterface
         }
     }
 
-    public function processPendingPayment($state, $client_present = true)
+    public function processPendingPayment($state, $client_present = true, array $transaction_references = [])
     {
         $this->stripe->init();
 
@@ -865,7 +877,10 @@ class ACH implements LivewireMethodInterface
             'payment_method' => $state['source'],
             'payment_type' => PaymentType::ACH,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $state['charge']->id,
+            'transaction_reference' => $transaction_references ?: array_values(array_filter([
+                $state['charge']->id,
+                data_get($state['charge'], 'payment_intent'),
+            ])),
             'gateway_type_id' => GatewayType::BANK_TRANSFER,
         ];
 
