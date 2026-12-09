@@ -102,7 +102,7 @@ class QuoteController extends Controller
 
     public function options(ShowQuoteRequest $request, Quote $quote)
     {
-        if (! $quote->hasOptions() || ! in_array($quote->status_id, [Quote::STATUS_DRAFT, Quote::STATUS_SENT]) || $quote->invoice_id || $quote->is_deleted) {
+        if ($quote->hasOptionSelection() || ! $quote->hasOptions() || ! in_array($quote->status_id, [Quote::STATUS_DRAFT, Quote::STATUS_SENT]) || $quote->invoice_id || $quote->is_deleted) {
             return redirect()->route('client.quote.show', $quote->hashed_id);
         }
 
@@ -161,7 +161,7 @@ class QuoteController extends Controller
                     409
                 );
             }
-            $option_quote = $quotes->first(fn ($quote) => $quote->hasOptions());
+            $option_quote = $quotes->first(fn ($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection());
             if ($option_quote) {
                 return redirect()->route('client.quote.options', $option_quote->hashed_id);
             }
@@ -409,13 +409,13 @@ class QuoteController extends Controller
         }
 
         $quotes->each(fn ($quote) => app(QuoteOptions::class)->assertConfirmed($quote));
-        if (! $process && ($option_quote = $quotes->first(fn ($quote) => $quote->hasOptions()))) {
+        if (! $process && ($option_quote = $quotes->first(fn ($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection()))) {
             return redirect()->route('client.quote.options', $option_quote->hashed_id);
         }
 
         if ($process) {
             foreach ($quotes as $index => $quote) {
-                abort_if($quote->hasOptions(), 409, ctrans('texts.quote_options_changed'));
+                abort_if($quote->hasOptions() && ! $quote->hasOptionSelection(), 409, ctrans('texts.quote_options_changed'));
 
                 if ($quote->hasOptionSelection()) {
                     $quote = DB::transaction(function () use ($quote, $selection_key) {
@@ -428,6 +428,9 @@ class QuoteController extends Controller
                             409
                         );
                         app(QuoteOptions::class)->assertConfirmed($quote);
+                        if (($quote->backup->option_selection['version'] ?? 1) === 2) {
+                            $quote = app(QuoteOptions::class)->apply($quote);
+                        }
                         $quote->service()->approve(auth()->guard('contact')->user())->save();
 
                         return $quote;
@@ -467,6 +470,7 @@ class QuoteController extends Controller
         /** @var \App\Models\QuoteInvitation|null $invitation */
         $invitation = $quotes->first()->invitations()->first();
         if ($invitation) {
+            $invitation->setRelation('quote', app(QuoteOptions::class)->selectedQuote($quotes->first()));
             $variables = (new HtmlEngine($invitation))->generateLabelsAndValues();
         }
 

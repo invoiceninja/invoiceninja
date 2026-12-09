@@ -285,7 +285,7 @@ test.describe('Quote revision hashing and polling', () => {
         expect(after.document_revision).not.toBe(before.document_revision);
         expect(after.backup?.option_selection).toBeUndefined();
         expect(after.status_id).toBe(2);
-        expect(after.amount).toBe(165);
+        expect(after.amount).toBe(125);
         expect(Number(saved.line_items[0].cost)).toBe(125);
 
         const stale_response = await page.request.post(approval_url!, {
@@ -374,7 +374,7 @@ test.describe('Quote revision hashing and polling', () => {
             expect(fresh.backup?.option_selection?.key).not.toBe(selection_key);
             expect(fresh.backup?.option_selection?.line_items?.map(item => item.product_key))
                 .toEqual(replacement_lines.map(item => item.product_key));
-            expect(fresh.amount).toBe(275);
+            expect(fresh.amount).toBe(200);
             await page.locator('#approve-button').click();
             await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
         });

@@ -210,7 +210,7 @@ test.describe('Quote options without DocuNinja', () => {
         await expect(page.getByTestId('quote-options-total')).toHaveText(/140\.00/);
         await expect(page.getByText(declined_name, { exact: true })).toHaveCount(0);
         const reviewed = await getEntity<PortalEntity>(api.context, 'quotes', quote.id);
-        expect(Number(reviewed.amount)).toBe(140);
+        expect(Number(reviewed.amount)).toBe(100);
         expect(Number(reviewed.status_id)).toBe(2);
 
         await page.locator('#approve-button').click();
@@ -307,7 +307,7 @@ test.describe('Quote options without DocuNinja', () => {
 
         const rejected = await getEntity<PortalEntity>(api.context, 'quotes', quote.id);
         expect(Number(rejected.status_id)).toBe(5);
-        expect(Number(rejected.amount)).toBe(140);
+        expect(Number(rejected.amount)).toBe(100);
     });
 
     test('continues with no optional additions and keeps every required line', async ({ api, page }) => {
@@ -327,7 +327,7 @@ test.describe('Quote options without DocuNinja', () => {
         await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}$`));
         await page.waitForLoadState('load');
 
-        const reviewed = await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 1);
+        const reviewed = await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
         expect(reviewed.line_items?.[0].product_key).toBe(names.required);
 
         await page.locator('#approve-button').click();
@@ -341,7 +341,7 @@ test.describe('Quote options without DocuNinja', () => {
 
         await selectOptionsAndReview(page, quote, [names.chimney], /140\.00/);
         await expect(page.getByText(CONFIRMED_TEXT)).toBeVisible();
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
 
         await page.goto(`/client/quotes/${quote.id}`);
         await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}$`));
@@ -350,7 +350,7 @@ test.describe('Quote options without DocuNinja', () => {
         await expect(page.getByText(names.chimney, { exact: true })).toBeVisible();
         await expect(page.getByText(names.trim, { exact: true })).toHaveCount(0);
         await expect(page.locator('#approve-button')).toBeVisible();
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
     });
 
     test('restarts a reviewed selection after confirmation and allows a different choice', async ({ api, page }) => {
@@ -365,7 +365,7 @@ test.describe('Quote options without DocuNinja', () => {
         page.once('dialog', dialog => dialog.dismiss());
         await restart_button.click();
         await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}$`));
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
 
         page.once('dialog', dialog => dialog.accept());
         await restart_button.click();
@@ -381,8 +381,9 @@ test.describe('Quote options without DocuNinja', () => {
         await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}$`));
         await page.waitForLoadState('load');
 
-        const reselected = await expectQuote(api, quote, QUOTE_STATUS.SENT, 120, 2);
-        expect(reselected.line_items?.map(item => item.product_key)).toEqual([names.required, names.trim]);
+        const reselected = await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
+        expect(reselected.line_items?.map(item => item.product_key)).toEqual([names.required, names.chimney, names.trim]);
+        await expect(page.getByTestId('quote-options-total')).toHaveText(/120\.00/);
 
         await page.locator('#approve-button').click();
         await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
@@ -413,7 +414,7 @@ test.describe('Quote options without DocuNinja', () => {
         await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
 
         await selectOptionsAndReview(page, quote, [names.chimney], /150\.00/);
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 150, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
     });
 
     test('saves the purchase order number entered while approving a reviewed quote', async ({ api, page }) => {
@@ -443,7 +444,7 @@ test.describe('Quote options without DocuNinja', () => {
         await selectOptionsAndReview(page, quote, [names.chimney], /140\.00/);
         await page.locator('#approve-button').click();
         await expect(page.locator('#displayTermsModal')).toBeVisible();
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
         await page.locator('#accept-terms-button').click();
 
         await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
@@ -540,7 +541,7 @@ test.describe('Quote options with DocuNinja signing', () => {
 
         await page.locator('#approve-button').click();
         await expectDocuNinjaSigning(page);
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
 
         await captureDocuNinjaSignature(page, quote);
         await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible({ timeout: 30_000 });
@@ -559,7 +560,7 @@ test.describe('Quote options with DocuNinja signing', () => {
         await page.goto(`/client/quotes/${quote.id}`);
         await expect(page).toHaveURL(new RegExp(`/client/quotes/${quote.id}$`));
         await expectDocuNinjaSigning(page);
-        await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
+        await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
 
         await captureDocuNinjaSignature(page, quote);
         await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible({ timeout: 30_000 });
@@ -580,8 +581,8 @@ test.describe('Quote options with DocuNinja signing', () => {
         await page.locator('#input-next-step').click();
         await expectDocuNinjaSigning(page);
 
-        const pending = await expectQuote(api, quote, QUOTE_STATUS.SENT, 140, 2);
-        expect(pending.po_number).toBe(po_number);
+        const pending = await expectQuote(api, quote, QUOTE_STATUS.SENT, 100, 3);
+        expect(pending.po_number ?? '').toBe(quote.po_number ?? '');
 
         await captureDocuNinjaSignature(page, quote);
         await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible({ timeout: 30_000 });

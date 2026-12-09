@@ -112,7 +112,7 @@ for (const with_options of [false, true]) {
             expect(alerts).toEqual([]);
             const current = await getEntity<PortalEntity & { po_number: string }>(api.context, 'quotes', quote.id);
             expect(Number(current.status_id)).toBe(mode === 'reject' ? 5 : 3);
-            expect(Number(current.amount)).toBe(with_options ? 140 : 100);
+            expect(Number(current.amount)).toBe(with_options && mode !== 'reject' ? 140 : 100);
             if (mode.includes('po')) expect(current.po_number).toBe('PO-LOCAL-TRANSITION');
         });
     }

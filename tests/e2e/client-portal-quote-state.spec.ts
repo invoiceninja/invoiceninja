@@ -79,9 +79,10 @@ for (const initial_status of ['draft', 'sent']) {
             expect(Number(pending.status_id)).toBe(initial_status === 'draft' ? 1 : 2);
             const pending_selection = security.control<{ backup: StateQuote['backup'] }>('quote_revision', { quote_id: quote.id }).backup?.option_selection;
             expect(pending_selection?.key).toBeTruthy();
-            expect(Number(pending.amount)).toBe(expected_amount);
-            expect(pending.line_items.map(item => item.product_key)).toEqual(['Required work', ...selected_options]);
-            expect(pending.line_items.every(item => !item.is_optional)).toBe(true);
+            expect(Number(pending.amount)).toBe(100);
+            await expect(page.getByTestId('quote-options-total')).toContainText(expected_amount.toFixed(2));
+            expect(pending.line_items.map(item => item.product_key)).toEqual(['Required work', 'Optional A', 'Optional B']);
+            expect(pending.line_items.filter(item => item.is_optional)).toHaveLength(2);
             await page.locator('#approve-button').click();
             await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
             const approved = await getEntity<StateQuote>(api.context, 'quotes', quote.id);

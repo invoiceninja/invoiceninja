@@ -63,6 +63,7 @@
                 </div>
                 @foreach($quotes as $quote)
                     @include('portal.ninja2020.quotes.includes.poll')
+                    @php($selected_quote = app(App\Services\Quote\QuoteOptions::class)->selectedQuote($quote))
                     <div class="bg-white shadow overflow-hidden sm:rounded-lg mb-4">
                         <div class="px-4 py-5 border-b border-gray-200 sm:px-6">
                             <h3 class="text-lg leading-6 font-medium text-gray-900">
@@ -86,7 +87,7 @@
                                             <button type="submit" class="button button-secondary mb-4">{{ ctrans('texts.quote_options_restart') }}</button>
                                         </form>
                                     @endif
-                                    @include('portal.ninja2020.quotes.includes.financials', ['line_items' => $quote->line_items, 'interactive' => false])
+                                    @include('portal.ninja2020.quotes.includes.financials', ['quote' => $selected_quote, 'line_items' => $selected_quote->line_items, 'interactive' => false])
                                 </div>
                             @endif
                             <dl>
@@ -111,7 +112,7 @@
                                         {{ ctrans('texts.amount') }}
                                     </dt>
                                     <dd class="mt-1 text-sm leading-5 text-gray-900 sm:mt-0 sm:col-span-2">
-                                        {{ App\Utils\Number::formatMoney($quote->amount, $quote->client) }}
+                                        {{ App\Utils\Number::formatMoney($selected_quote->amount, $quote->client) }}
                                     </dd>
                                 </div>
                             </dl>

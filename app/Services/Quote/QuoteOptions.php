@@ -115,6 +115,11 @@ class QuoteOptions
             $scope[$field] = (string) $scope[$field];
         }
 
+        if (! $for_polling && ($quote->backup?->option_selection['version'] ?? 1) === 2
+            && ($quote->backup->option_selection['state'] ?? null) === QuoteBackup::STATE_PENDING_ACCEPTANCE) {
+            $scope['number'] = '';
+        }
+
         $line_casts = array_intersect_key(
             \App\DataMapper\InvoiceItem::$casts,
             array_flip([
@@ -232,7 +237,7 @@ class QuoteOptions
         }
     }
 
-    public function apply(Quote $quote, array $selected_options, string $revision): Quote
+    public function confirmSelection(Quote $quote, array $selected_options, string $revision): Quote
     {
         return DB::transaction(function () use ($quote, $selected_options, $revision) {
             $contact = auth()->guard('contact')->user();
@@ -253,21 +258,12 @@ class QuoteOptions
 
             $this->assertRevision($quote, $revision);
             $selected_options = $this->validateSelection($quote, $selected_options);
-            $preview = $this->preview($quote, $selected_options);
             $backup = $quote->backup ?? new QuoteBackup();
             $original_line_items = json_decode($quote->getRawOriginal('line_items'), true, 512, JSON_THROW_ON_ERROR);
             $original_partial = (float) $quote->partial;
             $original_po_number = $quote->po_number;
-            $quote->line_items = $preview->line_items;
-            $quote->partial = $preview->partial;
-
-            if (! $quote->design_id) {
-                $quote->design_id = (int) $quote->decodePrimaryKey($quote->client->getSetting('quote_design_id'));
-            }
-
-            $quote = (new ApplyNumber($quote->client))->run($quote, for_approval: true);
-            $quote = $quote->calc()->getInvoice()->refresh();
             $backup->option_selection = [
+                'version' => 2,
                 'state' => QuoteBackup::STATE_PENDING_ACCEPTANCE,
                 'line_items' => $original_line_items,
                 'partial' => $original_partial,
@@ -276,8 +272,9 @@ class QuoteOptions
                 'contact_id' => $contact->id,
                 'confirmed_at' => now()->toIso8601String(),
                 'key' => Str::random(64),
-                'revision' => $this->revision($quote),
             ];
+            $quote->backup = $backup;
+            $backup->option_selection['revision'] = $this->revision($quote);
             $quote->backup = $backup;
             $sync = $quote->sync;
             if ($sync && $sync->invitations) {
@@ -288,6 +285,50 @@ class QuoteOptions
 
             return $quote->refresh();
         });
+    }
+
+    public function selectedQuote(Quote $quote): Quote
+    {
+        if (! $quote->hasPendingOptionSelection()
+            || ($quote->backup->option_selection['version'] ?? 1) !== 2) {
+            return clone $quote;
+        }
+
+        $this->assertConfirmed($quote);
+        $selection = $quote->backup->option_selection;
+        $preview = $this->preview($quote, $selection['selected_options']);
+        $preview->po_number = $selection['approval_po_number'] ?? $quote->po_number;
+
+        return $preview;
+    }
+
+    public function apply(Quote $quote): Quote
+    {
+        $selection_key = $quote->backup->option_selection['key'];
+        $quote = Quote::query()
+            ->where('company_id', $quote->company_id)
+            ->where('client_id', $quote->client_id)
+            ->lockForUpdate()->findOrFail($quote->id);
+        abort_unless(
+            $quote->hasPendingOptionSelection()
+            && ($quote->backup->option_selection['version'] ?? 1) === 2
+            && $quote->backup->option_selection['key'] === $selection_key
+            && ! $quote->is_deleted && ! $quote->invoice_id && ! $quote->hasLapsedValidUntil(),
+            409
+        );
+
+        $preview = $this->selectedQuote($quote);
+        $quote->line_items = $preview->line_items;
+        $quote->partial = $preview->partial;
+        $quote->po_number = $preview->po_number;
+
+        if (! $quote->design_id) {
+            $quote->design_id = (int) $quote->decodePrimaryKey($quote->client->getSetting('quote_design_id'));
+        }
+
+        $quote = (new ApplyNumber($quote->client))->run($quote, for_approval: true);
+
+        return $quote->calc()->getInvoice()->refresh();
     }
 
     public function captureApprovalInput(Quote $quote, ?string $user_input, string $selection_key): Quote
@@ -319,14 +360,18 @@ class QuoteOptions
             }
 
             $po_number = substr($user_input, 0, 180);
-            if ($quote->po_number === $po_number) {
+            if (($quote->backup->option_selection['approval_po_number'] ?? $quote->po_number) === $po_number) {
                 return $quote;
             }
 
             abort_if($quote->sync?->dn_completed, 409);
-            $quote->po_number = $po_number;
             $backup = $quote->backup;
-            $backup->option_selection['revision'] = $this->revision($quote);
+            if (($backup->option_selection['version'] ?? 1) === 2) {
+                $backup->option_selection['approval_po_number'] = $po_number;
+            } else {
+                $quote->po_number = $po_number;
+                $backup->option_selection['revision'] = $this->revision($quote);
+            }
             $quote->backup = $backup;
             $sync = $quote->sync;
             if ($sync && $sync->invitations) {
@@ -357,15 +402,24 @@ class QuoteOptions
             $this->assertConfirmed($quote);
             $backup = $quote->backup;
             $selection = $backup->option_selection;
-            $quote->line_items = json_decode(json_encode($selection['line_items'], JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
-            $quote->partial = $selection['partial'];
-            $quote->po_number = $selection['po_number'];
+            $deferred = ($selection['version'] ?? 1) === 2;
+            if (! $deferred) {
+                $quote->line_items = json_decode(json_encode($selection['line_items'], JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+                $quote->partial = $selection['partial'];
+                $quote->po_number = $selection['po_number'];
+            }
             $backup->option_selection = null;
             $quote->backup = $backup;
             $sync = $quote->sync;
             if ($sync && $sync->invitations) {
                 $sync->dn_dirty = true;
                 $quote->sync = $sync;
+            }
+
+            if ($deferred) {
+                $quote->saveQuietly();
+
+                return $quote->refresh();
             }
 
             return $quote->calc()->getInvoice()->refresh();

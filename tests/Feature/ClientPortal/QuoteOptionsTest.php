@@ -3,6 +3,9 @@
 namespace Tests\Feature\ClientPortal;
 
 use App\DataMapper\InvoiceItem;
+use App\Events\Quote\QuoteWasApproved;
+use App\Models\Invoice;
+use Illuminate\Support\Facades\Event;
 use App\DataMapper\QuoteBackup;
 use App\DataMapper\QuoteSync;
 use App\Livewire\QuoteOptions;
@@ -610,6 +613,7 @@ class QuoteOptionsTest extends TestCase
 
     public function testReviewPersistsPendingScopeAndFinalApprovalUsesTheRegularPath(): void
     {
+        $original_fields = $this->quote->only(['line_items', 'amount', 'partial', 'po_number', 'number', 'design_id', 'status_id']);
         $original_line_items = json_decode($this->quote->getRawOriginal('line_items'), true);
 
         Livewire::test(QuoteOptions::class, ['quote_id' => $this->quote->hashed_id])
@@ -621,9 +625,13 @@ class QuoteOptionsTest extends TestCase
         $quote = $this->quote->fresh();
         $selection = $quote->backup->option_selection;
         $this->assertSame(Quote::STATUS_SENT, $quote->status_id);
-        $this->assertEquals(154, $quote->amount);
-        $this->assertCount(2, $quote->line_items);
-        $this->assertFalse($quote->hasOptions());
+        $this->assertEquals($original_fields, $quote->only(array_keys($original_fields)));
+        $this->assertEquals(110, $quote->amount);
+        $this->assertCount(3, $quote->line_items);
+        $this->assertTrue($quote->hasOptions());
+        $preview = app(QuoteOptionsService::class)->selectedQuote($quote);
+        $this->assertEquals(154, $preview->amount);
+        $this->assertCount(2, $preview->line_items);
         $this->assertSame(QuoteBackup::STATE_PENDING_ACCEPTANCE, $selection['state']);
         $this->assertSame($original_line_items, $selection['line_items']);
 
@@ -657,7 +665,10 @@ class QuoteOptionsTest extends TestCase
 
         $quote = $this->quote->fresh();
         $this->assertEquals(110, $quote->amount);
-        $this->assertCount(1, $quote->line_items);
+        $this->assertCount(3, $quote->line_items);
+        $preview = app(QuoteOptionsService::class)->selectedQuote($quote);
+        $this->assertCount(1, $preview->line_items);
+        $this->assertEquals(110, $preview->amount);
         $this->assertSame([], $quote->backup->option_selection['selected_options']);
         $this->assertSame(QuoteBackup::STATE_PENDING_ACCEPTANCE, $quote->backup->option_selection['state']);
     }
@@ -682,7 +693,7 @@ class QuoteOptionsTest extends TestCase
         $quote = $quote->fresh();
         $this->assertSame(Quote::STATUS_REJECTED, $quote->status_id);
         $this->assertSame($selection, $quote->backup->option_selection);
-        $this->assertCount(2, $quote->line_items);
+        $this->assertCount(3, $quote->line_items);
     }
 
     public function testDirectApprovalCannotSkipOptionReview(): void
@@ -779,7 +790,7 @@ class QuoteOptionsTest extends TestCase
         $service = app(QuoteOptionsService::class);
         $this->expectException(HttpException::class);
         try {
-            $service->apply($this->quote, [1], $service->revision($this->quote));
+            $service->confirmSelection($this->quote, [1], $service->revision($this->quote));
         } finally {
             $this->assertNull($this->quote->fresh()->backup);
             $this->assertCount(3, $this->quote->fresh()->line_items);
@@ -808,29 +819,85 @@ class QuoteOptionsTest extends TestCase
         ])->assertStatus(409);
 
         $this->assertSame($selection, $quote->fresh()->backup->option_selection);
-        $this->assertCount(2, $quote->fresh()->line_items);
+        $this->assertCount(3, $quote->fresh()->line_items);
     }
 
-    public static function approvalMethods(): array
+    public static function adminApprovalPaths(): array
     {
         return [
-            'standard approval' => ['approve'],
-            'approval without conversion' => ['approveWithNoCoversion'],
+            'admin approval service' => ['service'],
+            'admin update triggered approval' => ['triggered'],
+            'admin service loaded before client review' => ['stale'],
         ];
     }
 
-    #[DataProvider('approvalMethods')]
-    public function testApprovalServicesMarkTheSelectionAccepted(string $method): void
+    #[DataProvider('adminApprovalPaths')]
+    public function testAdminApprovalDiscardsPendingChoicesWithoutChangingTheSavedQuote(string $path): void
     {
+        $this->enableApprovalInput();
+        $this->quote->po_number = 'SAVED-PO';
+        $this->quote->backup = new QuoteBackup(
+            guid: 'reserved-guid', rules: ['optional' => ['enabled' => true]], steps: ['review'],
+        );
+        $this->quote->saveQuietly();
+        $service = $this->quote->fresh()->service();
+        $quote = $this->selectOptions();
+        $quote = app(QuoteOptionsService::class)->captureApprovalInput(
+            $quote, 'PENDING-PO', $quote->backup->option_selection['key'],
+        );
+        $selection_key = $quote->backup->option_selection['key'];
+        $original = $quote->only(['line_items', 'amount', 'partial', 'po_number', 'number', 'design_id']);
+        $revision = app(QuoteOptionsService::class)->revision($quote, for_polling: true);
+
+        if ($path === 'triggered') {
+            $quote->service()->triggeredActions(new \Illuminate\Http\Request(['approve' => 'true']));
+        } elseif ($path === 'stale') {
+            $service->approveWithNoCoversion()->save();
+        } else {
+            $quote->service()->approveWithNoCoversion()->save();
+        }
+
+        $quote->refresh();
+        $this->assertSame(Quote::STATUS_APPROVED, $quote->status_id);
+        $this->assertEquals($original, $quote->only(array_keys($original)));
+        $this->assertEquals(110, $quote->amount);
+        $this->assertSame('SAVED-PO', $quote->po_number);
+        $this->assertNull($quote->backup->option_selection);
+        $this->assertSame('reserved-guid', $quote->backup->guid);
+        $this->assertSame(['optional' => ['enabled' => true]], $quote->backup->rules);
+        $this->assertSame(['review'], $quote->backup->steps);
+        $this->assertNull($quote->invoice_id);
+        $this->assertNotSame($revision, app(QuoteOptionsService::class)->revision($quote, for_polling: true));
+
+        $this->post(route('client.quotes.bulk'), [
+            '_token' => csrf_token(), 'quotes' => [$quote->hashed_id],
+            'action' => 'approve', 'process' => 'true', 'selection_key' => $selection_key,
+        ])->assertStatus(409);
+        $this->assertEquals($original, $quote->fresh()->only(array_keys($original)));
+        $this->assertNull($quote->fresh()->backup->option_selection);
+    }
+
+    public function testClientApprovalAppliesAndAcceptsThePendingChoices(): void
+    {
+        $this->enableApprovalInput();
         $quote = $this->selectOptions();
         $original_line_items = $quote->backup->option_selection['line_items'];
 
-        $quote->service()->{$method}($this->contact)->save();
+        $this->post(route('client.quotes.bulk'), [
+            '_token' => csrf_token(), 'quotes' => [$quote->hashed_id],
+            'action' => 'approve', 'process' => 'true',
+            'selection_key' => $quote->backup->option_selection['key'],
+            'user_input' => 'CLIENT-PO',
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $quote = $quote->fresh();
+        $quote->refresh();
         $this->assertSame(Quote::STATUS_APPROVED, $quote->status_id);
+        $this->assertEquals(154, $quote->amount);
+        $this->assertCount(2, $quote->line_items);
+        $this->assertSame('CLIENT-PO', $quote->po_number);
         $this->assertSame(QuoteBackup::STATE_ACCEPTED, $quote->backup->option_selection['state']);
         $this->assertSame($original_line_items, $quote->backup->option_selection['line_items']);
+        app(QuoteOptionsService::class)->assertConfirmed($quote);
     }
 
     public function testQuotesWithoutOptionsKeepTheirTraditionalApprovalInput(): void
@@ -853,7 +920,7 @@ class QuoteOptionsTest extends TestCase
         $this->assertNull($quote->backup);
     }
 
-    public function testConfiguredApprovalInputIsSavedBeforeEnteringDocuNinja(): void
+    public function testConfiguredApprovalInputIsStagedBeforeEnteringDocuNinja(): void
     {
         $this->enableDocuNinja();
         $this->enableApprovalInput();
@@ -869,7 +936,9 @@ class QuoteOptionsTest extends TestCase
         ])->assertOk()->assertViewIs('portal.ninja2020.components.docuninja');
 
         $quote = $quote->fresh();
-        $this->assertSame('SIGNING-PO', $quote->po_number);
+        $this->assertSame($selection['po_number'], $quote->po_number);
+        $this->assertSame('SIGNING-PO', $quote->backup->option_selection['approval_po_number']);
+        $this->assertSame('SIGNING-PO', app(QuoteOptionsService::class)->selectedQuote($quote)->po_number);
         $this->assertSame(Quote::STATUS_SENT, $quote->status_id);
         $this->assertSame(QuoteBackup::STATE_PENDING_ACCEPTANCE, $quote->backup->option_selection['state']);
         $this->assertSame($selection['key'], $quote->backup->option_selection['key']);
@@ -911,7 +980,8 @@ class QuoteOptionsTest extends TestCase
         $quote = $service->captureApprovalInput($quote, 'CHANGED-PO', $key);
 
         $this->assertTrue($quote->sync->dn_dirty);
-        $this->assertSame('CHANGED-PO', $quote->po_number);
+        $this->assertSame('CHANGED-PO', $quote->backup->option_selection['approval_po_number']);
+        $this->assertSame($selection['po_number'], $quote->po_number);
     }
 
     public function testChangedApprovalInputCannotReplaceAnAlreadySignedPoNumber(): void
@@ -1017,11 +1087,14 @@ class QuoteOptionsTest extends TestCase
         $this->assertTrue($quote->hasOptionSelection());
         $this->assertSame([], $quote->backup->option_selection['selected_options']);
         $this->assertCount(3, $quote->backup->option_selection['line_items']);
-        $this->assertCount(1, $quote->line_items);
+        $this->assertCount(3, $quote->line_items);
+        $preview = app(QuoteOptionsService::class)->selectedQuote($quote);
+        $this->assertCount(1, $preview->line_items);
+        $this->assertEquals(110, $preview->amount);
         $this->assertEquals(110, $quote->amount);
     }
 
-    public function testDraftQuoteNumberIsAssignedBeforeTheConfirmedScopeIsLocked(): void
+    public function testDraftQuoteNumberFollowsTheExistingViewAndApprovalLifecycle(): void
     {
         $client = $this->quote->client;
         $settings = $client->settings;
@@ -1036,10 +1109,11 @@ class QuoteOptionsTest extends TestCase
         $quote = $this->selectOptions();
         $selection_key = $quote->backup->option_selection['key'];
 
-        $this->assertNotEmpty($quote->number);
+        $this->assertEmpty($quote->number);
         $this->assertSame(Quote::STATUS_DRAFT, $quote->status_id);
-        $confirmed_number = $quote->number;
         $this->get(route('client.quote.show', $quote->hashed_id))->assertOk();
+        $confirmed_number = $quote->fresh()->number;
+        $this->assertNotEmpty($confirmed_number);
         $this->post(route('client.quotes.bulk'), [
             '_token' => csrf_token(),
             'quotes' => [$quote->hashed_id], 'action' => 'approve', 'process' => 'true',
@@ -1093,7 +1167,7 @@ class QuoteOptionsTest extends TestCase
         $this->assertSame(Quote::STATUS_SENT, $quote->fresh()->status_id);
     }
 
-    public function testRestartRequiresExplicitConfirmationAndRestoresTheOriginalOffer(): void
+    public function testRestartRequiresExplicitConfirmationAndPreservesTheOriginalOffer(): void
     {
         $service = app(QuoteOptionsService::class);
         $this->quote->partial = 200;
@@ -1126,7 +1200,8 @@ class QuoteOptionsTest extends TestCase
         $this->assertEquals($original_line_items, json_decode($quote->getRawOriginal('line_items'), true));
 
         $quote = $this->selectOptions([2], $quote);
-        $this->assertEquals(132, $quote->amount);
+        $this->assertEquals(110, $quote->amount);
+        $this->assertEquals(132, app(QuoteOptionsService::class)->selectedQuote($quote)->amount);
         $this->assertSame([2], $quote->backup->option_selection['selected_options']);
         $this->assertCount(3, $quote->backup->option_selection['line_items']);
     }
@@ -1164,7 +1239,7 @@ class QuoteOptionsTest extends TestCase
             '_token' => csrf_token(), 'restart_confirmed' => '1',
         ])->assertUnprocessable()->assertJsonValidationErrors('selected_options');
 
-        $this->assertCount(2, $quote->fresh()->line_items);
+        $this->assertCount(3, $quote->fresh()->line_items);
         $this->assertSame('Changed outside the workflow', $quote->fresh()->terms);
     }
 
@@ -1186,7 +1261,7 @@ class QuoteOptionsTest extends TestCase
             '_token' => csrf_token(), 'restart_confirmed' => '1',
         ])->assertStatus(409);
 
-        $this->assertCount(2, $quote->fresh()->line_items);
+        $this->assertCount(3, $quote->fresh()->line_items);
     }
 
     public function testRestartCannotBeRequestedByAnotherClient(): void
@@ -1245,7 +1320,7 @@ class QuoteOptionsTest extends TestCase
         $second->call('continueApproval')->assertStatus(409);
 
         $this->assertSame($selection, $this->quote->fresh()->backup->option_selection);
-        $this->assertEquals(154, $this->quote->fresh()->amount);
+        $this->assertEquals(110, $this->quote->fresh()->amount);
         $this->assertSame(Quote::STATUS_SENT, $this->quote->fresh()->status_id);
     }
 
@@ -1262,7 +1337,7 @@ class QuoteOptionsTest extends TestCase
             'action' => 'approve', 'process' => 'true', 'selection_key' => $selection_key,
         ])->assertOk()->assertViewIs('portal.ninja2020.components.docuninja');
 
-        $this->assertEquals(154, $this->quote->fresh()->amount);
+        $this->assertEquals(110, $this->quote->fresh()->amount);
         $this->assertSame(Quote::STATUS_SENT, $this->quote->fresh()->status_id);
         $request_hash = $response->viewData('request_hash');
         $invitation = $this->quote->invitations()->first();
@@ -1303,7 +1378,7 @@ class QuoteOptionsTest extends TestCase
         ])->assertOk()->assertViewIs('portal.ninja2020.components.docuninja');
 
         $this->assertNotSame($response->viewData('request_hash'), $resumed_response->viewData('request_hash'));
-        $this->assertEquals(154, $this->quote->fresh()->amount);
+        $this->assertEquals(110, $this->quote->fresh()->amount);
         $this->assertSame(Quote::STATUS_SENT, $this->quote->fresh()->status_id);
         $this->assertSame($selection_key, $this->quote->fresh()->backup->option_selection['key']);
     }
@@ -1335,12 +1410,13 @@ class QuoteOptionsTest extends TestCase
         ])->assertStatus(409);
 
         $quote = $quote->fresh();
-        $this->assertEquals(132, $quote->amount);
+        $this->assertEquals(110, $quote->amount);
+        $this->assertEquals(132, app(QuoteOptionsService::class)->selectedQuote($quote)->amount);
         $this->assertSame(Quote::STATUS_SENT, $quote->status_id);
         $this->assertSame($new_selection_key, $quote->backup->option_selection['key']);
     }
 
-    public function testSigningRefreshesOnceWithItsInvitationContactAndSavedSelectedScope(): void
+    public function testSigningRefreshesOnceWithItsInvitationContactAndProjectedSelectedScope(): void
     {
         $this->requireDocuNinjaApi();
         $finder = new ExecutableFinder();
@@ -1439,7 +1515,8 @@ class QuoteOptionsTest extends TestCase
         $quote = app(QuoteOptionsService::class)->restart($quote->fresh());
         $this->assertTrue($quote->sync->dn_dirty);
         $quote = $this->selectOptions([2], $quote);
-        $this->assertEquals(132, $quote->amount);
+        $this->assertEquals(110, $quote->amount);
+        $this->assertEquals(132, app(QuoteOptionsService::class)->selectedQuote($quote)->amount);
         $this->get(route('client.quote.show', $quote->hashed_id))->assertOk();
         $this->post(route('client.quotes.bulk'), [
             '_token' => csrf_token(), 'quotes' => [$quote->hashed_id], 'action' => 'approve', 'process' => 'true',
@@ -1590,7 +1667,8 @@ class QuoteOptionsTest extends TestCase
         $this->assertSame($selection['key'], $continuation['request']['selection_key']);
         $this->assertSame($this->contact->id, $continuation['client_contact_id']);
         $this->assertSame($quote->invitations()->first()->id, $response->viewData('invitation_id'));
-        $this->assertSame('CONFIRMED-PO', $quote->fresh()->po_number);
+        $this->assertSame($selection['po_number'], $quote->fresh()->po_number);
+        $this->assertSame('CONFIRMED-PO', $quote->fresh()->backup->option_selection['approval_po_number']);
         $this->assertSame($selection, $quote->fresh()->backup->option_selection);
         $this->assertSame(Quote::STATUS_SENT, $quote->fresh()->status_id);
         Http::assertNothingSent();
@@ -1640,7 +1718,8 @@ class QuoteOptionsTest extends TestCase
             'selection_key' => $selection['key'], 'user_input' => 'CHANGED-PO',
         ])->assertOk()->assertViewIs('portal.ninja2020.components.docuninja');
 
-        $this->assertSame('CONFIRMED-PO', $quote->fresh()->po_number);
+        $this->assertSame($selection['po_number'], $quote->fresh()->po_number);
+        $this->assertSame('CONFIRMED-PO', $quote->fresh()->backup->option_selection['approval_po_number']);
         $this->assertSame($selection, $quote->fresh()->backup->option_selection);
     }
 
@@ -1896,6 +1975,35 @@ class QuoteOptionsTest extends TestCase
         ]);
     }
 
+    public function testFailedApprovalRollsBackTheDeferredSelectionAndConversion(): void
+    {
+        $client = $this->quote->client;
+        $settings = $client->settings;
+        $settings->auto_convert_quote = true;
+        $client->settings = $settings;
+        $client->save();
+        $quote = $this->selectOptions();
+        $original = $quote->only(['line_items', 'amount', 'partial', 'po_number', 'number', 'design_id', 'status_id', 'backup']);
+        $invoice_count = Invoice::query()->where('client_id', $quote->client_id)->count();
+        Event::listen(QuoteWasApproved::class, function () {
+            throw new \RuntimeException('Approval failed.');
+        });
+        $this->withoutExceptionHandling();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Approval failed.');
+        try {
+            $this->post(route('client.quotes.bulk'), [
+                '_token' => csrf_token(), 'quotes' => [$quote->hashed_id],
+                'action' => 'approve', 'process' => 'true',
+                'selection_key' => $quote->backup->option_selection['key'],
+            ]);
+        } finally {
+            $this->assertEquals($original, $quote->fresh()->only(array_keys($original)));
+            $this->assertSame($invoice_count, Invoice::query()->where('client_id', $quote->client_id)->count());
+        }
+    }
+
     private function requireDocuNinjaApi(): void
     {
         if (! class_exists(\InvoiceNinja\AdminApi\Services\DocuNinja\DocuNinja::class)) {
@@ -1910,7 +2018,7 @@ class QuoteOptionsTest extends TestCase
         $quote = ($quote ?? $this->quote)->fresh();
         $service = app(QuoteOptionsService::class);
 
-        return $service->apply($quote, $selected_options, $service->revision($quote));
+        return $service->confirmSelection($quote, $selected_options, $service->revision($quote));
     }
 
     private function enableApprovalInput(): void

@@ -198,9 +198,11 @@ test('signs a quote without optional items through the embedded signer', async (
 test('accepts terms and a purchase order before real signing', async ({ api, page }) => {
     test.setTimeout(240_000);
     const quote = await createSigningQuote(api, page, { show_accept_quote_terms: true, accept_client_input_quote_approval: true });
+    const original_po = (await getEntity<SigningQuote & { po_number: string }>(api.context, 'quotes', quote.id)).po_number;
     await openSigner(api, page, quote, 'E2E-SIGNED-PO', true);
-    expect((await getEntity<SigningQuote & { po_number: string }>(api.context, 'quotes', quote.id)).po_number).toBe('E2E-SIGNED-PO');
+    expect((await getEntity<SigningQuote & { po_number: string }>(api.context, 'quotes', quote.id)).po_number).toBe(original_po);
     await completeSignature(api, page, quote);
+    expect((await getEntity<SigningQuote & { po_number: string }>(api.context, 'quotes', quote.id)).po_number).toBe('E2E-SIGNED-PO');
 });
 
 test('converts the selected scope after a real signature', async ({ api, page }) => {
