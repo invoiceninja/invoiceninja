@@ -68,10 +68,10 @@ class AccountController extends BaseController
     public function store(CreateAccountRequest $request)
     {
 
-        if ($request->has('cf-turnstile-response') && config('ninja.cloudflare.turnstile.secret')) {
+        if ($request->input('cf-turnstile') && config('ninja.cloudflare.turnstile.secret')) {
             $r = \Illuminate\Support\Facades\Http::post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
                 'secret' => config('ninja.cloudflare.turnstile.secret'),
-                'response' => $request->input('cf-turnstile-response'),
+                'response' => $request->input('cf-turnstile'),
                 'remoteip' => $request->getClientIp(),
             ]);
 
