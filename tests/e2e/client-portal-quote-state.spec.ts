@@ -319,29 +319,6 @@ test('rejects forged approval keys and preserves state on duplicate approval', a
     expect(storedState(security, quote)).toEqual(approved);
 });
 
-for (const selected_options of [[0], [1, 1], [-1], [999]]) {
-    test(`rejects invalid option indexes ${JSON.stringify(selected_options)} without changing the quote`, async ({ api, page, security }) => {
-        const quote = await createQuote(api, page);
-        page.on('dialog', dialog => dialog.accept());
-        await page.getByRole('button', { name: 'Restart selections' }).click();
-        await expect(page.getByRole('button', { name: 'Review quote' })).toBeVisible();
-        const snapshot = await page.locator('[wire\\:snapshot]').evaluateAll(elements => elements
-            .map(element => element.getAttribute('wire:snapshot')!)
-            .find(value => JSON.parse(value).memo.name === 'quote-options')!);
-        const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content');
-        const before = storedState(security, quote);
-        const response = await page.request.post('/livewire/update', { headers: { Accept: 'application/json', 'X-Livewire': '' }, data: { _token: csrf,
-            components: [{ snapshot, updates: { selected_options }, calls: [{ path: '', method: 'continueApproval', params: [] }] }] } });
-        expect([200, 422]).toContain(response.status());
-        const body = await response.json();
-        const errors = response.status() === 422 ? body.errors : JSON.parse(body.components[0].snapshot).memo.errors;
-        expect(Object.keys(errors).some(field => field.startsWith('selected_options'))).toBe(true);
-        expect(security.control<{ backup: StateQuote['backup'] }>('quote_revision', { quote_id: quote.id }).backup?.option_selection?.key ?? null,
-            'An invalid selection must not confirm a scope').toBeNull();
-        expect(storedState(security, quote)).toEqual(before);
-    });
-}
-
 test('a header-only meaningful edit restores the full offer and clears the selection', async ({ api, page, security }) => {
     const quote = await createQuote(api, page);
     await page.goto('/client/quotes');

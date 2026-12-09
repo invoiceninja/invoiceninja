@@ -555,7 +555,7 @@ test.describe('Quote revision hashing and polling', () => {
         }
     });
 
-    test('detects approval in another tab without a document revision change', async ({ api, page, security, context }) => {
+    test('detects approval in another tab through polling and reloads the stale review page', async ({ api, page, security, context }) => {
         const quote = await createQuote(api, page);
         await reviewQuote(page, quote);
         const before = quoteState(security, quote);
@@ -568,8 +568,11 @@ test.describe('Quote revision hashing and polling', () => {
             await other_page.locator('#approve-button').click();
             await expect(other_page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
             const after = quoteState(security, quote);
-            expect(after.document_revision).toBe(before.document_revision);
             expect(after.poll_revision).not.toBe(before.poll_revision);
+            expect(after.status_id).toBe(3);
+            expect(after.document_revision).not.toBe(before.document_revision);
+            expect(after.amount).toBe(140);
+            expect(after.backup?.option_selection?.key).toBe(before.backup?.option_selection?.key);
             await acknowledgeChange(page, quote, await changed);
             await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
             expect(quoteState(security, quote).backup?.option_selection?.key).toBe(before.backup?.option_selection?.key);

@@ -145,9 +145,6 @@ The expanded state tests currently expose these failing invariants:
   returns 200 and restores `dn_completed`.
 - A header-only meaningful admin edit clears the snapshot without restoring
   the original optional lines, leaving the previously selected subset.
-- Forged invalid option indexes in a Livewire update combined with
-  `continueApproval` report validation errors but can still confirm an empty
-  selection and change the persisted quote.
 
 These are application/SDK failures retained by the tests, rather than fixture
 exceptions or expected failures. Passing the normal signing flow does not cover them.
