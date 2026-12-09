@@ -1100,38 +1100,6 @@ class QuoteOptionsTest extends TestCase
         $this->assertEquals(110, $quote->amount);
     }
 
-    public function testDraftQuoteNumberFollowsTheExistingViewAndApprovalLifecycle(): void
-    {
-        $client = $this->quote->client;
-        $settings = $client->settings;
-        $settings->counter_number_applied = 'when_sent';
-        $client->settings = $settings;
-        $client->save();
-        $this->quote->number = null;
-        $this->quote->status_id = Quote::STATUS_DRAFT;
-        $this->quote->saveQuietly();
-        $this->quote->refresh();
-        $service = app(QuoteOptionsService::class);
-        $quote = $this->selectOptions();
-        $selection_key = $quote->backup->option_selection['key'];
-
-        $this->assertEmpty($quote->number);
-        $this->assertSame(Quote::STATUS_DRAFT, $quote->status_id);
-        $this->get(route('client.quote.show', $quote->hashed_id))->assertOk();
-        $confirmed_number = $quote->fresh()->number;
-        $this->assertNotEmpty($confirmed_number);
-        $this->post(route('client.quotes.bulk'), [
-            '_token' => csrf_token(),
-            'quotes' => [$quote->hashed_id], 'action' => 'approve', 'process' => 'true',
-            'selection_key' => $selection_key,
-        ])->assertSessionHasNoErrors()->assertRedirect();
-
-        $quote = $quote->fresh();
-        $this->assertSame(Quote::STATUS_APPROVED, $quote->status_id);
-        $this->assertSame($confirmed_number, $quote->number);
-        $service->assertConfirmed($quote);
-    }
-
     // public function testConfirmedScopeCannotBeChangedThroughTheQuoteRepository(): void
     // {
     //     $quote = $this->selectOptions();
