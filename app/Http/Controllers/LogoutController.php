@@ -58,11 +58,11 @@ class LogoutController extends BaseController
     public function index(Request $request)
     {
         /** @var \App\Models\CompanyToken $ct */
-        $ct = CompanyToken::with('company.tokens')
+        $ct = CompanyToken::with('account')
                     ->where('token', $request->header('X-API-TOKEN'))
                     ->first();
 
-        $ct->company
+        $ct->account
             ->tokens()
             ->where('is_system', true)
             ->cursor()

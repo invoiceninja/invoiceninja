@@ -16,6 +16,10 @@
           description: 'Dedicated settings object for the flutter applications, updated with PUT /api/v1/company_users/{user}/flutter_settings'
           type: object
           readOnly: true
+        assistant:
+          description: 'Whether the in-app AI assistant is available to the user in this company: available, the first reason it is not (reason), the consent text version required (consent_version), the version the user agreed to (consented_version), the tool set offered (tools_hash), its reads-only subset (tools_hash_read) and the names of the tools offered (tools). Returned on login and refresh only'
+          type: object
+          readOnly: true
         is_owner:
           description: 'Determines whether the user owns this company'
           type: boolean

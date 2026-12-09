@@ -177,7 +177,7 @@ class PreviewController extends BaseController
             $t->replace(Ninja::transformTranslations($settings));
             $invitation = $entity_obj->invitations()->first();
 
-            $ps = new PdfService($invitation, 'product', [
+            $ps = new PdfService($invitation, $request->input('entity') === 'purchase_order' ? PdfService::PURCHASE_ORDER : PdfService::PRODUCT, [
                 'client' => $entity_obj->client ?? false,
                 'vendor' => $entity_obj->vendor ?? false,
                 $request->input('entity') . "s" => [$entity_obj],
@@ -329,7 +329,7 @@ class PreviewController extends BaseController
             return response()->json(['message' => 'Invalid custom design object'], 400);
         }
 
-        $ps = new PdfService($invitation, 'product', [
+        $ps = new PdfService($invitation, $entity_string === 'purchase_order' ? PdfService::PURCHASE_ORDER : PdfService::PRODUCT, [
             // @todo Remove after next release - invitations have no client/vendor relation, these always resolve to false and are never read by the PDF pipeline
             // 'client' => $invitation->client ?? false,
             // 'vendor' => $invitation->vendor ?? false,

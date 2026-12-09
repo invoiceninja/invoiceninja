@@ -179,6 +179,7 @@ class Account extends BaseModel
     public const FEATURE_DOCUMENTS = 'documents';
     public const FEATURE_USER_PERMISSIONS = 'permissions';
     public const FEATURE_SUBSCRIPTIONS = 'subscriptions';
+    public const FEATURE_AI_ASSISTANT = 'ai_assistant';
 
     public const RESULT_FAILURE = 'failure';
     public const RESULT_SUCCESS = 'success';
@@ -305,6 +306,10 @@ class Account extends BaseModel
             case self::FEATURE_DOCUMENTS:
             case self::FEATURE_USER_PERMISSIONS:
                 return $self_host || !empty($plan_details) && $plan_details['plan'] == self::PLAN_ENTERPRISE && !$plan_details['trial'];
+
+                // Pro and Enterprise, trials included
+            case self::FEATURE_AI_ASSISTANT:
+                return $self_host || !empty($plan_details);
 
             default:
                 return false;

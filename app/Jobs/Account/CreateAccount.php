@@ -104,7 +104,7 @@ class CreateAccount
         $this->setLoginCache($spaa9f78);
 
         $spafe62e = $this->request['token_name'] ?? request()->server('HTTP_USER_AGENT');
-        $sp2d97e8 = (new CreateCompanyToken($sp035a66, $spaa9f78, $spafe62e))->handle();
+        $sp2d97e8 = (new CreateCompanyToken($sp035a66, $spaa9f78, $spafe62e, Ninja::isDevice()))->handle();
 
         if ($spaa9f78) {
             event(new AccountCreated($spaa9f78, $sp035a66, Ninja::eventVars()));

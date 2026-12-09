@@ -102,6 +102,10 @@ class UpdateCompanyRequest extends Request
         $rules['settings.skip_automatic_email_with_peppol'] = 'sometimes|boolean';
         $rules['settings.enable_portal_key_login'] = 'sometimes|boolean';
         $rules['settings.portal_link_otp_after_days'] = 'sometimes|integer|gte:0';
+        $rules['settings.invoice_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
         // $rules['settings.france_reporting_enabled'] = [
         //     'bail',
         //     'sometimes',

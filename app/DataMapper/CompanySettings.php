@@ -73,6 +73,8 @@ class CompanySettings extends BaseSettings
 
     public $default_task_rate = 0; // @TODO Where do we inject this?
 
+    public $default_task_description = '';
+
     public $payment_terms = ''; //@implemented
 
     public $send_reminders = true; //@TODO
@@ -489,6 +491,8 @@ class CompanySettings extends BaseSettings
 
     public $enable_e_invoice = false;
 
+    public $enable_ai_assistant = false;
+
     public $e_invoice_forward_email = '';
 
     public $e_expense_forward_email = '';
@@ -552,6 +556,11 @@ class CompanySettings extends BaseSettings
     public string $hidden_payment_types = ''; //comma separated payment type ids
     public bool $enable_portal_key_login = false;
     public int $portal_link_otp_after_days = 0;
+    public string $invoice_filename_pattern = ''; //eg $company.name - $entity - $number, blank uses the default name
+    public string $quote_filename_pattern = '';
+    public string $credit_filename_pattern = '';
+    public string $purchase_order_filename_pattern = '';
+    public bool $filename_slug = false; //lowercase file names with dashes, eg acme-ltd-invoice-0042.pdf
     
     public bool $show_is_optional_in_quotes = false;
 
@@ -559,6 +568,11 @@ class CompanySettings extends BaseSettings
         'show_is_optional_in_quotes' => 'bool',
         'portal_link_otp_after_days' => 'int',
         'enable_portal_key_login' => 'bool',
+        'invoice_filename_pattern' => 'string',
+        'quote_filename_pattern' => 'string',
+        'credit_filename_pattern' => 'string',
+        'purchase_order_filename_pattern' => 'string',
+        'filename_slug' => 'bool',
         'hidden_payment_types' => 'string',
         'documents_public_by_default' => 'bool',
         'global_tag_inheritance' => 'bool',
@@ -594,6 +608,7 @@ class CompanySettings extends BaseSettings
         'payment_receipt_design_id'          => 'string',
         'payment_refund_design_id'           => 'string',
         'enable_e_invoice'                   => 'bool',
+        'enable_ai_assistant'                => 'bool',
         'classification'                     => 'string',
         'default_expense_payment_type_id'    => 'string',
         'e_invoice_type'                     => 'string',
@@ -747,6 +762,7 @@ class CompanySettings extends BaseSettings
         'custom_message_paid_invoice' => 'string',
         'custom_message_unapproved_quote' => 'string',
         'default_task_rate' => 'float',
+        'default_task_description' => 'string',
         'email_signature' => 'string',
         'email_subject_invoice' => 'string',
         'email_subject_quote' => 'string',
@@ -866,6 +882,7 @@ class CompanySettings extends BaseSettings
         'show_currency_code' => 'bool',
         'website' => 'string',
         'default_task_rate' => 'float',
+        'default_task_description' => 'string',
 
         // Basic settings available to free hosted accounts.
         'qr_iban' => 'string',
@@ -890,6 +907,11 @@ class CompanySettings extends BaseSettings
         'valid_until' => 'string',
         'default_expense_payment_type_id' => 'string',
         'hidden_payment_types' => 'string',
+        'invoice_filename_pattern' => 'string',
+        'quote_filename_pattern' => 'string',
+        'credit_filename_pattern' => 'string',
+        'purchase_order_filename_pattern' => 'string',
+        'filename_slug' => 'bool',
         'client_manual_payment_notification' => 'bool',
         'client_online_payment_notification' => 'bool',
         'send_email_on_mark_paid' => 'bool',

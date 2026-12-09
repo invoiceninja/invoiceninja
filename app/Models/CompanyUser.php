@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $ninja_portal_url
  * @property object|null $react_settings
  * @property object|null $flutter_settings
+ * @property object|null $assistant_consent
  * @property-read \App\Models\Account $account
  * @property-read \App\Models\Company $company
  * @property-read \App\Models\CompanyUser $cu
@@ -103,6 +104,7 @@ class CompanyUser extends Pivot
         'permissions' => 'string',
         'react_settings' => 'object',
         'flutter_settings' => 'object',
+        'assistant_consent' => 'object',
     ];
 
     protected $fillable = [

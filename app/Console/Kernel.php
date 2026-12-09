@@ -29,6 +29,8 @@ use App\Jobs\Util\QuoteReminderJob;
 use App\Jobs\Ninja\AdjustEmailQuota;
 use App\Jobs\Ninja\CompanySizeCheck;
 use App\Jobs\Ninja\SystemMaintenance;
+use App\Jobs\Ninja\PruneAssistantData;
+use App\Jobs\Assistant\PruneAssistantConversations;
 use App\Jobs\Quote\QuoteCheckExpired;
 use App\Jobs\Util\UpdateExchangeRates;
 use App\Jobs\Ninja\BankTransactionSync;
@@ -59,6 +61,12 @@ class Kernel extends ConsoleKernel
 
         /* Clear the batch job failed table daily */
         $schedule->command('queue:prune-batches')->daily()->name('queue-prune-batched')->onOneServer();
+
+        /* Remove the AI assistant's usage and write log after 13 months */
+        $schedule->job(new PruneAssistantData())->daily()->withoutOverlapping()->name('prune-assistant-data')->onOneServer();
+
+        /* Delete the AI assistant's conversations within a day of their last message */
+        $schedule->job(new PruneAssistantConversations())->hourly()->withoutOverlapping()->name('prune-assistant-conversations')->onOneServer();
 
         /* Returns the number of jobs in the queue */
         $schedule->job(new QueueSize())->everyFiveMinutes()->withoutOverlapping()->name('queue-size-job')->onOneServer();

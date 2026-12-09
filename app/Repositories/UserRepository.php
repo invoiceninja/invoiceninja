@@ -59,6 +59,13 @@ class UserRepository extends BaseRepository
      */
     public function save(array $data, User $user, $unset_company_user = false, $is_migrating = false)
     {
+        // A user's assistant consent is theirs to give (AssistantController):
+        // attach() writes every pivot key it is handed, $fillable or not, so
+        // another user can never record it for them here.
+        if (isset($data['company_user']) && is_array($data['company_user'])) {
+            unset($data['company_user']['assistant_consent']);
+        }
+
         $details = $data;
 
         /*

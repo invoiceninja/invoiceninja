@@ -21,6 +21,7 @@ use App\Models\Company;
 use App\Models\Country;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\Language;
 use App\Models\Currency;
 use App\Models\PurchaseOrder;
 use App\Models\QuoteInvitation;
@@ -67,6 +68,7 @@ class PdfMock
         $pdf_config->entity_design_id = $pdf_config->settings->{"{$pdf_config->entity_string}_design_id"} ?? 'Wpmbk5ezJn';
         $pdf_config->setPdfVariables();
         $pdf_config->setCurrency(Currency::find($this->settings->currency_id ?? 1));
+        $pdf_config->locale = Language::find($this->settings->language_id ?? null)->locale ?? $this->company->locale();
         $pdf_config->setCountry(Country::find($this->settings->country_id ?: 840));
         $pdf_config->currency_entity = $this->mock->client ?? $this->mock->vendor;
 

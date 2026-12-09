@@ -29681,6 +29681,10 @@ components:
           type: number
           format: float
           example: 10.00
+        default_task_description:
+          description: "The description new tasks start with"
+          type: string
+          example: "Steps taken:"
         send_reminders:
           description: "Toggles whether reminders are sent"
           type: boolean
@@ -30218,6 +30222,10 @@ components:
           description: "Determines if e-invoicing is enabled"
           type: boolean
           example: false
+        enable_ai_assistant:
+          description: "Determines if the people in this company can use the in-app AI assistant"
+          type: boolean
+          example: false
         default_expense_payment_type_id:
           description: "The default payment type for expenses"
           type: string
@@ -30501,6 +30509,26 @@ components:
           description: 'Comma separated payment type ids hidden from the manual payment type pickers'
           type: string
           example: '3,25'
+        invoice_filename_pattern:
+          description: 'The file name of an invoice PDF and e-invoice, using the email template variables such as $number, $entity, $date and $client.name (dates are written Y-m-d). Must contain $number and be at most 150 characters; blank uses the default name'
+          type: string
+          example: '$company.name - $entity - $number'
+        quote_filename_pattern:
+          description: 'The file name of a quote PDF, see invoice_filename_pattern'
+          type: string
+          example: '$number'
+        credit_filename_pattern:
+          description: 'The file name of a credit PDF, see invoice_filename_pattern'
+          type: string
+          example: '$number'
+        purchase_order_filename_pattern:
+          description: 'The file name of a purchase order PDF, see invoice_filename_pattern. Uses $vendor.name and the other vendor variables'
+          type: string
+          example: '$vendor.name - $number'
+        filename_slug:
+          description: 'When true, file names from a pattern are lowercase with dashes, eg acme-ltd-invoice-0042.pdf'
+          type: boolean
+          example: false
         enable_portal_key_login:
           description: 'Allows permanent client/vendor contact-key links to establish remembered portal access when existing password rules also permit it'
           type: boolean
@@ -30818,6 +30846,10 @@ components:
           type: number
           format: float
           example: 10.00
+        default_task_description:
+          description: 'The description new tasks start with'
+          type: string
+          example: 'Steps taken:'
         send_reminders:
           description: 'Toggles whether reminders are sent'
           type: boolean
@@ -31326,6 +31358,10 @@ components:
           description: 'Determines if e-invoicing is enabled'
           type: boolean
           example: false
+        enable_ai_assistant:
+          description: 'Determines if the people in this company can use the in-app AI assistant'
+          type: boolean
+          example: false
         default_expense_payment_type_id:
           description: 'The default payment type for expenses'
           type: string
@@ -31578,6 +31614,26 @@ components:
           description: 'Comma separated payment type ids hidden from the manual payment type pickers'
           type: string
           example: '3,25'
+        invoice_filename_pattern:
+          description: 'The file name of an invoice PDF and e-invoice, using the email template variables such as $number, $entity, $date and $client.name (dates are written Y-m-d). Must contain $number and be at most 150 characters; blank uses the default name'
+          type: string
+          example: '$company.name - $entity - $number'
+        quote_filename_pattern:
+          description: 'The file name of a quote PDF, see invoice_filename_pattern'
+          type: string
+          example: '$number'
+        credit_filename_pattern:
+          description: 'The file name of a credit PDF, see invoice_filename_pattern'
+          type: string
+          example: '$number'
+        purchase_order_filename_pattern:
+          description: 'The file name of a purchase order PDF, see invoice_filename_pattern. Uses $vendor.name and the other vendor variables'
+          type: string
+          example: '$vendor.name - $number'
+        filename_slug:
+          description: 'When true, file names from a pattern are lowercase with dashes, eg acme-ltd-invoice-0042.pdf'
+          type: boolean
+          example: false
         france_reporting_enabled:
           description: 'When true, French tax reporting extras are enabled'
           type: boolean
@@ -34435,6 +34491,10 @@ components:
           readOnly: true
         flutter_settings:
           description: 'Dedicated settings object for the flutter applications, updated with PUT /api/v1/company_users/{user}/flutter_settings'
+          type: object
+          readOnly: true
+        assistant:
+          description: 'Whether the in-app AI assistant is available to the user in this company: available, the first reason it is not (reason), the consent text version required (consent_version), the version the user agreed to (consented_version), the tool set offered (tools_hash), its reads-only subset (tools_hash_read) and the names of the tools offered (tools). Returned on login and refresh only'
           type: object
           readOnly: true
         is_owner:

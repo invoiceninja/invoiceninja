@@ -356,7 +356,7 @@ class EmailDefaults
 
             $this->email->email_object->attachments[] = [
                 'file' => base64_encode($pdf),
-                'name' => $entity->numberFormatter() . '.pdf',
+                'name' => $entity->getDownloadFileName(),
             ];
 
             if ($entity instanceof Invoice && $entity->sync?->dn_completed) {
@@ -366,7 +366,7 @@ class EmailDefaults
                 if ($signed_pdf) {
                     $this->email->email_object->attachments[] = [
                         'file' => base64_encode($signed_pdf),
-                        'name' => $entity->numberFormatter() . '-signed.pdf',
+                        'name' => \Illuminate\Support\Str::beforeLast($entity->getDownloadFileName(), '.pdf') . '-signed.pdf',
                     ];
                 
                     $signed_document_id = $document->id;
@@ -382,7 +382,7 @@ class EmailDefaults
             $ubl_string = (new CreateUbl($this->email->email_object->entity))->handle();
 
             if ($ubl_string) {
-                $this->email->email_object->attachments = array_merge($this->email->email_object->attachments, [['file' => base64_encode($ubl_string), 'name' => $this->email->email_object->entity->getFileName('xml')]]);
+                $this->email->email_object->attachments = array_merge($this->email->email_object->attachments, [['file' => base64_encode($ubl_string), 'name' => $this->email->email_object->entity->getDownloadFileName('xml')]]);
             }
         }
         /** E-Invoice xml file */
@@ -397,7 +397,7 @@ class EmailDefaults
             }
 
             if ($xml_string) {
-                $this->email->email_object->attachments = array_merge($this->email->email_object->attachments, [['file' => base64_encode($xml_string), 'name' => explode(".", $this->email->email_object->entity->getFileName('xml'))[0] . "-e_invoice.xml"]]);
+                $this->email->email_object->attachments = array_merge($this->email->email_object->attachments, [['file' => base64_encode($xml_string), 'name' => $this->email->email_object->entity->customFileName('xml') ?? pathinfo($this->email->email_object->entity->getFileName('xml'), PATHINFO_FILENAME) . "-e_invoice.xml"]]);
             }
 
         }

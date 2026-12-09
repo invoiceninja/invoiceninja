@@ -1845,6 +1845,8 @@ class CompanyImport implements ShouldQueue
             unset($cu_array['user_id']);
             unset($cu_array['user']);
             unset($cu_array['account']);
+            // Consent to the AI assistant was given to the server it came from.
+            unset($cu_array['assistant_consent']);
 
             // $cu_array['settings'] = json_encode($cu_array['settings']);
             // $cu_array['notifications'] = json_encode($cu_array['notifications']);
