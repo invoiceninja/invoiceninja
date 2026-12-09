@@ -254,7 +254,12 @@ class TaskFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN tasks.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(tasks.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(tasks.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         return $this->builder->orderBy($sort_col[0], $dir);
@@ -295,6 +300,46 @@ class TaskFilters extends QueryFilters
         return $this->builder;
     }
 
+
+    /**
+     * Tasks whose calculated start date falls within an inclusive calendar window.
+     * Also includes running tasks that started before the window.
+     *
+     * Pass the window bounds as Y-m-d,Y-m-d — typically first and last day of month X.
+     */
+    public function activity_dates(string $activity_dates = ''): Builder
+    {
+        if (strlen($activity_dates) === 0) {
+            return $this->builder;
+        }
+
+        $date_parts = explode(',', $activity_dates);
+
+        if (count($date_parts) !== 2) {
+            return $this->builder;
+        }
+
+        try {
+            $window_start = \Illuminate\Support\Carbon::parse(trim($date_parts[0]))->toDateString();
+            $window_end = \Illuminate\Support\Carbon::parse(trim($date_parts[1]))->toDateString();
+        } catch (\Exception) {
+            return $this->builder;
+        }
+
+        if ($window_start > $window_end) {
+            return $this->builder;
+        }
+
+        return $this->builder
+            ->where('calculated_start_date', '!=', '0000-00-00')
+            ->where(function ($query) use ($window_start, $window_end) {
+                $query->whereBetween('calculated_start_date', [$window_start, $window_end])
+                    ->orWhere(function ($running_query) use ($window_start) {
+                        $running_query->where('is_running', true)
+                            ->where('calculated_start_date', '<', $window_start);
+                    });
+            });
+    }
 
     /**
      * Filters the query by the users company ID.

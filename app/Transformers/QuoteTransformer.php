@@ -39,7 +39,7 @@ class QuoteTransformer extends EntityTransformer
 
     public function includeLocation(Quote $quote)
     {
-        $transformer = new LocationTransformer($this->serializer);
+        $transformer = new LocationTransformer($this->serializer, $this->user);
 
         if (!$quote->location) {
             return null;
@@ -50,21 +50,21 @@ class QuoteTransformer extends EntityTransformer
 
     public function includeActivities(Quote $quote)
     {
-        $transformer = new ActivityTransformer($this->serializer);
+        $transformer = new ActivityTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->activities, $transformer, Activity::class);
     }
 
     public function includeHistory(Quote $quote)
     {
-        $transformer = new InvoiceHistoryTransformer($this->serializer);
+        $transformer = new InvoiceHistoryTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->history, $transformer, Backup::class);
     }
 
     public function includeInvitations(Quote $quote)
     {
-        $transformer = new QuoteInvitationTransformer($this->serializer);
+        $transformer = new QuoteInvitationTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->invitations, $transformer, QuoteInvitation::class);
     }
@@ -87,14 +87,18 @@ class QuoteTransformer extends EntityTransformer
 
     public function includeDocuments(Quote $quote)
     {
-        $transformer = new DocumentTransformer($this->serializer);
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->documents, $transformer, Document::class);
     }
 
     public function includeClient(Quote $quote): Item
     {
-        $transformer = new ClientTransformer($this->serializer);
+        $transformer = new ClientTransformer($this->serializer, $this->user);
+
+        if($this->user?->cannot('view', $quote->client)) {
+            $transformer = new ClientProfileTransformer($this->serializer, $this->user);
+        }
 
         return $this->includeItem($quote->client, $transformer, Client::class);
     }
@@ -115,7 +119,7 @@ class QuoteTransformer extends EntityTransformer
             'updated_at' => (int) $quote->updated_at,
             'archived_at' => (int) $quote->deleted_at,
             'created_at' => (int) $quote->created_at,
-            'number' => $quote->number ?: '',
+            'number' => (string) ($quote->number ?? ''),
             'discount' => (float) $quote->discount,
             'po_number' => $quote->po_number ?: '',
             'date' => $quote->date ?: '',
@@ -142,10 +146,7 @@ class QuoteTransformer extends EntityTransformer
             'footer' => $quote->footer ?: '',
             'partial' => (float) ($quote->partial ?: 0.0),
             'partial_due_date' => $quote->partial_due_date ? $quote->partial_due_date->format('Y-m-d') : '',
-            'custom_value1' => (string) $quote->custom_value1 ?: '',
-            'custom_value2' => (string) $quote->custom_value2 ?: '',
-            'custom_value3' => (string) $quote->custom_value3 ?: '',
-            'custom_value4' => (string) $quote->custom_value4 ?: '',
+            ...$this->transformCustomValues($quote),
             'has_tasks' => (bool) $quote->has_tasks,
             'has_expenses' => (bool) $quote->has_expenses,
             'custom_surcharge1' => (float) $quote->custom_surcharge1,

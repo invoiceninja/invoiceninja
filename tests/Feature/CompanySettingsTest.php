@@ -115,6 +115,95 @@ class CompanySettingsTest extends TestCase
         $this->assertSame(['$invoice.number'], $savedSettings->pdf_variables->invoice_details);
     }
 
+    public function testCompanyCanSaveHiddenPaymentTypes(): void
+    {
+        $settings = $this->company->settings;
+        unset($settings->hidden_payment_types);
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $this->assertSame('', $this->company->fresh()->getSetting('hidden_payment_types'));
+
+        $settings->hidden_payment_types = '3,25';
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+
+        $response->assertStatus(200);
+
+        $this->assertSame('3,25', $response->json('data.settings.hidden_payment_types'));
+        $this->assertSame('3,25', $this->company->fresh()->settings->hidden_payment_types);
+    }
+
+    public function testCompanyCanSaveFileNamePatterns(): void
+    {
+        $settings = $this->company->settings;
+        $settings->invoice_filename_pattern = '$company.name - $entity - $number';
+        $settings->purchase_order_filename_pattern = '$vendor.name - $number';
+        $settings->filename_slug = true;
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+
+        $response->assertStatus(200);
+
+        $this->assertSame('$company.name - $entity - $number', $response->json('data.settings.invoice_filename_pattern'));
+        $this->assertSame('$vendor.name - $number', $this->company->fresh()->settings->purchase_order_filename_pattern);
+        $this->assertTrue($this->company->fresh()->settings->filename_slug);
+    }
+
+    public function testHiddenPaymentTypesMustBeAString(): void
+    {
+        $settings = $this->company->settings;
+        $settings->hidden_payment_types = 25;
+
+        $this->expectException(ValidationException::class);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+    }
+
+    public function testCompanyCanSaveDefaultTaskDescription(): void
+    {
+        $settings = $this->company->settings;
+        unset($settings->default_task_description);
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $this->assertSame('', $this->company->fresh()->getSetting('default_task_description'));
+
+        $settings->default_task_description = 'Steps taken:';
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+
+        $response->assertStatus(200);
+
+        $this->assertSame('Steps taken:', $response->json('data.settings.default_task_description'));
+        $this->assertSame('Steps taken:', $this->company->fresh()->settings->default_task_description);
+    }
+
+    public function testDefaultTaskDescriptionMustBeAString(): void
+    {
+        $settings = $this->company->settings;
+        $settings->default_task_description = 25;
+
+        $this->expectException(ValidationException::class);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-Token' => $this->token,
+        ])->putJson('/api/v1/companies/'.$this->encodePrimaryKey($this->company->id), ['settings' => (array) $settings]);
+    }
+
     public function testIntegerEdgeCases()
     {
         $settings = $this->company->settings;

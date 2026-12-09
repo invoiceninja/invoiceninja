@@ -34,6 +34,7 @@ use App\Models\PurchaseOrder;
 use Illuminate\Support\Carbon;
 use App\Jobs\Entity\ZipEntity;
 use App\Utils\Traits\MakesHash;
+use App\Utils\Traits\FiltersQuoteStatus;
 use App\Models\RecurringInvoice;
 use App\Transformers\TaskTransformer;
 use App\Transformers\PaymentTransformer;
@@ -44,6 +45,7 @@ use League\Fractal\Serializer\ArraySerializer;
 class BaseExport
 {
     use MakesHash;
+    use FiltersQuoteStatus;
 
     public Company $company;
 
@@ -1157,60 +1159,13 @@ class BaseExport
      */
     protected function addQuoteStatusFilter(Builder $query, string $status): Builder
     {
-
-        $status_parameters = explode(',', $status);
-
-        if (in_array('all', $status_parameters)) {
+        if ($status === '' || in_array('all', explode(',', $status), true)) {
             return $query;
         }
 
-        $query->where(function ($query) use ($status_parameters) {
-            if (in_array('sent', $status_parameters)) {
-                $query->orWhere(function ($q) {
-                    $q->where('status_id', Quote::STATUS_SENT)
-                    ->whereNull('due_date')
-                    ->orWhere('due_date', '>=', now()->toDateString());
-                });
-            }
+        $today = now($this->company->timezone()?->name ?: config('app.timezone'))->toDateString();
 
-            $quote_filters = [];
-
-            if (in_array('draft', $status_parameters)) {
-                $quote_filters[] = Quote::STATUS_DRAFT;
-            }
-
-            if (in_array('approved', $status_parameters)) {
-                $quote_filters[] = Quote::STATUS_APPROVED;
-            }
-
-            if (count($quote_filters) > 0) {
-                $query->orWhereIn('status_id', $quote_filters);
-            }
-
-            if (in_array('expired', $status_parameters)) {
-                $query->orWhere(function ($q) {
-                    $q->where('status_id', Quote::STATUS_SENT)
-                    ->whereNotNull('due_date')
-                    ->where('due_date', '<=', now()->toDateString());
-                });
-            }
-
-            if (in_array('upcoming', $status_parameters)) {
-                $query->orWhere(function ($q) {
-                    $q->where('status_id', Quote::STATUS_SENT)
-                    ->where('due_date', '>=', now()->toDateString())
-                    ->orderBy('due_date', 'DESC');
-                });
-            }
-
-            if (in_array('converted', $status_parameters)) {
-                $query->orWhere(function ($q) {
-                    $q->whereNotNull('invoice_id');
-                });
-            }
-        });
-
-        return $query;
+        return $this->filterQuoteStatus($query, $status, $today);
     }
 
     /**
@@ -1238,11 +1193,7 @@ class BaseExport
             }
 
             if (in_array('sent', $status_parameters)) {
-                $query->orWhere(function ($q) {
-                    $q->where('status_id', PurchaseOrder::STATUS_SENT)
-                    ->whereNull('due_date')
-                    ->orWhere('due_date', '>=', now()->toDateString());
-                });
+                $po_status[] = PurchaseOrder::STATUS_SENT;
             }
 
             if (in_array('accepted', $status_parameters)) {
@@ -1402,7 +1353,7 @@ class BaseExport
 
                 $this->start_date = $fin_year_start->format('Y-m-d');
                 $this->end_date = $fin_year_start->copy()->addYear()->subDay()->format('Y-m-d');
-                return $query->whereBetween($this->date_key, [$this->start_date, $this->end_date])->orderBy($this->date_key, 'ASC');
+                return $query->whereBetween($this->date_key, [$this->start_date, Carbon::parse($this->end_date)->endOfDay()])->orderBy($this->date_key, 'ASC');
             case 'last_year':
 
                 $first_month_of_year = $this->company->first_month_of_year ?? 1;
@@ -1415,11 +1366,11 @@ class BaseExport
 
                 $this->start_date = $fin_year_start->format('Y-m-d');
                 $this->end_date = $fin_year_start->copy()->addYear()->subDay()->format('Y-m-d');
-                return $query->whereBetween($this->date_key, [$this->start_date, $this->end_date])->orderBy($this->date_key, 'ASC');
+                return $query->whereBetween($this->date_key, [$this->start_date, Carbon::parse($this->end_date)->endOfDay()])->orderBy($this->date_key, 'ASC');
             case 'custom':
                 $this->start_date = $custom_start_date->format('Y-m-d');
                 $this->end_date = $custom_end_date->format('Y-m-d');
-                return $query->whereBetween($this->date_key, [$custom_start_date, $custom_end_date])->orderBy($this->date_key, 'ASC');
+                return $query->whereBetween($this->date_key, [$custom_start_date, $custom_end_date->copy()->endOfDay()])->orderBy($this->date_key, 'ASC');
             default:
                 $this->start_date = now()->startOfYear()->format('Y-m-d');
                 $this->end_date = now()->format('Y-m-d');
@@ -1915,7 +1866,9 @@ class BaseExport
 
     protected function streamQuery(Builder $query): \Illuminate\Support\LazyCollection
     {
-        return (clone $query)->lazy(self::EXPORT_CHUNK_SIZE);
+        return (clone $query)
+        ->orderBy($query->getModel()->getQualifiedKeyName())
+        ->lazy(self::EXPORT_CHUNK_SIZE);
     }
 
     /**

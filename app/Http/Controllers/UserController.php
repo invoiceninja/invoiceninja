@@ -25,6 +25,7 @@ use App\Events\User\UserWasUpdated;
 use App\Jobs\User\UserEmailChanged;
 use App\Repositories\UserRepository;
 use App\Transformers\UserTransformer;
+use App\Transformers\EntityTransformer;
 use App\Jobs\Company\CreateCompanyToken;
 use App\Http\Requests\User\BulkUserRequest;
 use App\Http\Requests\User\EditUserRequest;
@@ -63,6 +64,17 @@ class UserController extends BaseController
         parent::__construct();
 
         $this->user_repo = $user_repo;
+    }
+
+    protected function getRequestIncludes($data, ?EntityTransformer $transformer = null): array
+    {
+        $includes = parent::getRequestIncludes($data, $transformer);
+
+        // User responses expose membership fields without expanding membership relations.
+        return array_values(array_unique(array_map(
+            static fn (string $include) => str_starts_with($include, 'company_user.') ? 'company_user' : $include,
+            $includes
+        )));
     }
 
     /**
@@ -178,9 +190,10 @@ class UserController extends BaseController
             $user->oauth_provider_id = null;
             $user->oauth_user_refresh_token = null;
             $user->oauth_user_token = null;
+            $user->confirmation_code = $this->createDbHash($logged_in_user->company()->db);
             $user->save();
 
-            UserEmailChanged::dispatch($new_user, json_decode($old_user), $logged_in_user->company(), $request->hasHeader('X-React'));
+            UserEmailChanged::dispatch($user->fresh(), json_decode($old_user), $logged_in_user->company(), $request->hasHeader('X-React'));
         }
 
         event(new UserWasUpdated($user, $logged_in_user, $logged_in_user->company(), Ninja::eventVars($logged_in_user->id)));

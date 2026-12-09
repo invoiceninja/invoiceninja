@@ -68,10 +68,10 @@ class AccountController extends BaseController
     public function store(CreateAccountRequest $request)
     {
 
-        if ($request->has('cf-turnstile-response') && config('ninja.cloudflare.turnstile.secret')) {
+        if ($request->input('cf-turnstile') && config('ninja.cloudflare.turnstile.secret')) {
             $r = \Illuminate\Support\Facades\Http::post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
                 'secret' => config('ninja.cloudflare.turnstile.secret'),
-                'response' => $request->input('cf-turnstile-response'),
+                'response' => $request->input('cf-turnstile'),
                 'remoteip' => $request->getClientIp(),
             ]);
 
@@ -111,7 +111,7 @@ class AccountController extends BaseController
         $truth->setCompany($company_user->company);
         $truth->setCompanyToken($company_user->tokens()->where('user_id', $company_user->user_id)->where('company_id', $company_user->company_id)->first());
 
-        return $this->listResponse($cu);
+        return $this->miniLoadResponse($cu);
     }
 
     public function update(UpdateAccountRequest $request, Account $account)

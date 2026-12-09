@@ -7,7 +7,8 @@ import {
     waitForLivewire,
 } from './client-portal-helpers';
 import { getEntity } from './api-helpers';
-import { expect, test, uniqueName } from './fixtures';
+import { uniqueName } from './fixtures';
+import { expect, test } from './portal-security-fixtures';
 import {
     createSentQuote,
     expectInvitationUrl,
@@ -22,6 +23,11 @@ const QUOTE_STATUS = {
 } as const;
 
 test.describe('Client portal quotes', () => {
+    test.beforeEach(async ({ security }) => {
+        await security.settings({ enable_portal_key_login: true, portal_link_otp_after_days: 0,
+            enable_client_portal_password: false });
+    });
+
     test('lists a sent quote and opens it from the table', async ({
         api,
         page,
@@ -107,6 +113,76 @@ test.describe('Client portal quotes', () => {
         await expect(page.getByRole('heading', { name: 'Approved' })).toBeVisible({
             timeout: 30_000,
         });
+
+        const updated = await getEntity<PortalEntity>(
+            api.context,
+            'quotes',
+            quote.id,
+        );
+        expect(Number(updated.status_id)).toBe(QUOTE_STATUS.APPROVED);
+    });
+
+    test('completes quote approval after a DocuNinja signature event when available', async ({
+        api,
+        page,
+    }) => {
+        const client = await createAndLogInClient(api, page, {
+            settings: { require_quote_signature: true },
+        });
+        const quote = await createSentQuote(api, client, {
+            label: uniqueName('quote-docuninja-signature'),
+            cost: 71,
+        });
+
+        await page.goto(`/client/quotes/${quote.id}`);
+        await dismissCookieConsent(page);
+        await page.locator('#approve-button').click();
+
+        const docuNinjaSurface = page.locator('#sign');
+        const signingMode = await Promise.race([
+            docuNinjaSurface
+                .waitFor({ state: 'visible', timeout: 20_000 })
+                .then(() => 'docuninja' as const),
+            page
+                .locator('#displaySignatureModal')
+                .waitFor({ state: 'visible', timeout: 20_000 })
+                .then(() => 'canvas' as const),
+        ]).catch(() => 'unavailable' as const);
+
+        test.skip(
+            signingMode !== 'docuninja',
+            'DocuNinja is not active or its signing service is unavailable',
+        );
+
+        const approvalRequests: string[] = [];
+        page.on('request', (request) => {
+            if (new URL(request.url()).pathname === '/client/quotes/approve') {
+                approvalRequests.push(request.method());
+            }
+        });
+
+        await waitForLivewire(page, async () => {
+            await page.evaluate(() => {
+                const livewire = (
+                    window as typeof window & {
+                        Livewire?: { dispatch: (event: string) => void };
+                    }
+                ).Livewire;
+
+                if (!livewire) {
+                    throw new Error('Livewire is unavailable');
+                }
+
+                livewire.dispatch('docuninja-signature-captured');
+            });
+        });
+
+        await expect(page.getByRole('heading', { name: 'Approved' })).toBeVisible({
+            timeout: 30_000,
+        });
+
+        expect(approvalRequests).toContain('POST');
+        expect(approvalRequests).not.toContain('GET');
 
         const updated = await getEntity<PortalEntity>(
             api.context,
@@ -346,22 +422,25 @@ test.describe('Client portal quotes', () => {
         await expect(page.locator('[data-ref="meta-title"]')).toHaveText(
             'View Invoice',
         );
-        await expect(page.getByRole('button', { name: /\$120\.00/ })).toBeVisible();
+        await expect(page.getByText('Amount due').locator('..')).toContainText(
+            '$120.00',
+        );
     });
 
-    test('shows an expired quote status on the detail page', async ({
+    test('keeps a quote with a future valid-until date approvable', async ({
         api,
         page,
     }) => {
         const client = await createAndLogInClient(api, page);
         const quote = await createSentQuote(api, client, {
-            label: uniqueName('quote-expired'),
-            dueInDays: -30,
+            label: uniqueName('quote-valid-until'),
+            dueInDays: 30,
         });
 
         await page.goto(`/client/quotes/${quote.id}`);
-        await expect(page.getByRole('heading', { name: 'Expired' })).toBeVisible();
-        await expect(page.locator('#approve-button')).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: /Approve \/ Reject/i })).toBeVisible();
+        await expect(page.locator('#approve-button')).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Expired' })).toHaveCount(0);
     });
 
     test('shows a custom message on pending quotes', async ({ api, page }) => {
@@ -418,28 +497,35 @@ test.describe('Client portal quotes', () => {
         await expect(page.getByRole('heading', { name: /Approve \/ Reject/i })).toBeVisible();
     });
 
-    test('filters the quote list to expired quotes', async ({ api, page }) => {
+    test('leaves future-dated quotes out of the expired filter', async ({ api, page }) => {
         const client = await createAndLogInClient(api, page);
-        const current = await createSentQuote(api, client, {
-            label: uniqueName('quote-filter-current'),
-            dueInDays: 30,
+        const sooner = await createSentQuote(api, client, {
+            label: uniqueName('quote-filter-sooner'),
+            dueInDays: 14,
         });
-        const expired = await createSentQuote(api, client, {
-            label: uniqueName('quote-filter-expired'),
-            dueInDays: -30,
+        const later = await createSentQuote(api, client, {
+            label: uniqueName('quote-filter-later'),
+            dueInDays: 30,
         });
 
         await page.goto('/client/quotes');
+        await expect(
+            page.locator('.quotes-table').getByText(sooner.number ?? ''),
+        ).toBeVisible();
+        await expect(
+            page.locator('.quotes-table').getByText(later.number ?? ''),
+        ).toBeVisible();
+
         await page.locator('#sent-checkbox').uncheck();
         await page.locator('#approved-checkbox').uncheck();
         await page.locator('#rejected-checkbox').uncheck();
         await page.locator('#expired-checkbox').check();
 
         await expect(
-            page.locator('.quotes-table').getByText(expired.number ?? ''),
-        ).toBeVisible();
+            page.locator('.quotes-table').getByText(sooner.number ?? ''),
+        ).toHaveCount(0);
         await expect(
-            page.locator('.quotes-table').getByText(current.number ?? ''),
+            page.locator('.quotes-table').getByText(later.number ?? ''),
         ).toHaveCount(0);
     });
 

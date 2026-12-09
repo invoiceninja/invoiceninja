@@ -16,6 +16,7 @@ use App\Jobs\Entity\CreateRawPdf;
 use App\Jobs\Util\WebhookHandler;
 use App\Models\Traits\Excludable;
 use App\Services\PdfMaker\PdfMerge;
+use App\Utils\FileNamePattern;
 use App\Utils\Traits\MakesDates;
 use App\Utils\Traits\MakesHash;
 use App\Utils\Traits\UserSessionAttributes;
@@ -38,8 +39,9 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $user_id
  * @property int $assigned_user_id
- * @method BaseModel service()
+ * @property \App\DataMapper\InvoiceSync|\App\DataMapper\QuoteSync|\App\DataMapper\PurchaseOrderSync|null $sync
  * @property \App\Models\Company $company
+ * @method BaseModel service()
  * @method static BaseModel find($value)
  * @method static \Illuminate\Database\Eloquent\Builder|BaseModel<static> company()
  * @method static \Illuminate\Database\Eloquent\Builder|BaseModel|\Illuminate\Database\Eloquent\Relations\BelongsTo|\Awobaz\Compoships\Database\Eloquent\Relations\BelongsTo|\App\Models\Company company()
@@ -185,6 +187,41 @@ class BaseModel extends Model
         return ctrans("texts.e_invoice") . "_" . $this->numberFormatter() . '.' . $extension;
     }
 
+    /**
+     * The file name the company's file name pattern gives this document,
+     * or null when it has none.
+     *
+     * @param string $extension
+     * @return string|null
+     */
+    public function customFileName($extension = 'pdf'): ?string
+    {
+        if (! ($this instanceof Invoice || $this instanceof Quote || $this instanceof Credit || $this instanceof PurchaseOrder)) {
+            return null;
+        }
+
+        return (new FileNamePattern($this))->make($extension);
+    }
+
+    /**
+     * The name of the file a client or vendor receives: the file name pattern
+     * when the company set one, else getFileName().
+     *
+     * @param string $extension
+     * @return string
+     */
+    public function getDownloadFileName($extension = 'pdf')
+    {
+        try {
+            $file_name = $this->customFileName($extension);
+        } catch (\Throwable $th) {
+            nlog("Could not build the file name from the pattern: {$th->getMessage()}");
+            $file_name = null;
+        }
+
+        return $file_name ?? $this->getFileName($extension);
+    }
+
     // public function numberFormatter()
     // {
     //     $number = strlen($this->number) >= 1 ? $this->translate_entity() . "_" . $this->number : class_basename($this) . "_" . Str::random(5);
@@ -243,7 +280,8 @@ class BaseModel extends Model
      */
     public function sendEvent(int $event_id, string $additional_data = ""): void
     {
-        $subscriptions = Webhook::where('company_id', $this->company_id)
+        $subscriptions = Webhook::query()
+                                 ->where('company_id', $this->company_id)
                                  ->where('event_id', $event_id)
                                  ->where('is_deleted', false)
                                  ->whereNull('deleted_at')
@@ -347,7 +385,6 @@ class BaseModel extends Model
      */
     public function getSignedPdfDocument(): ?\App\Models\Document
     {
-        /** @var \App\Models\Invoice | \App\Models\Credit | \App\Models\Quote | \App\Models\PurchaseOrder $this */
         if (!$this->sync?->dn_document_hashed_id) {
             return null;
         }
@@ -369,12 +406,22 @@ class BaseModel extends Model
     {
         $files = collect([$pdf]);
 
+        $signed_document_id = $this->sync?->dn_document_hashed_id
+            ? $this->decodePrimaryKey($this->sync->dn_document_hashed_id)
+            : null;
+            
         $entity_docs = $this->documents()
         ->where('is_public', true)
+        ->when(
+            $signed_document_id,
+            fn ($query, $document_id) => $query->where('id', '!=', $document_id)
+        )
         ->get()
         ->filter(function ($document) {
+            /** @var \App\Models\Document $document */
             return $document->size < $this->max_attachment_size && stripos($document->name, ".pdf") !== false;
         })->map(function ($d) {
+            /** @var \App\Models\Document $d */
             return $d->getFile();
         });
 
@@ -384,8 +431,10 @@ class BaseModel extends Model
         ->where('is_public', true)
         ->get()
         ->filter(function ($document) {
+            /** @var \App\Models\Document $document */
             return $document->size < $this->max_attachment_size && stripos($document->name, ".pdf") !== false;
         })->map(function ($d) {
+            /** @var \App\Models\Document $d */
             return $d->getFile();
         });
 

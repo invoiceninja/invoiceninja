@@ -38,28 +38,28 @@ class RecurringQuoteTransformer extends EntityTransformer
 
     public function includeHistory(RecurringQuote $quote)
     {
-        $transformer = new QuoteHistoryTransformer($this->serializer);
+        $transformer = new QuoteHistoryTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->history, $transformer, Backup::class);
     }
 
     public function includeActivities(RecurringQuote $quote)
     {
-        $transformer = new ActivityTransformer($this->serializer);
+        $transformer = new ActivityTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->activities, $transformer, Activity::class);
     }
 
     public function includeInvitations(RecurringQuote $quote)
     {
-        $transformer = new RecurringQuoteInvitationTransformer($this->serializer);
+        $transformer = new RecurringQuoteInvitationTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->invitations, $transformer, RecurringQuoteInvitation::class);
     }
 
     public function includeDocuments(RecurringQuote $quote)
     {
-        $transformer = new DocumentTransformer($this->serializer);
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($quote->documents, $transformer, Document::class);
     }
@@ -103,10 +103,7 @@ class RecurringQuoteTransformer extends EntityTransformer
             'footer' => $quote->footer ?: '',
             'partial' => (float) ($quote->partial ?: 0.0),
             'partial_due_date' => $quote->partial_due_date ?: '',
-            'custom_value1' => (string) $quote->custom_value1 ?: '',
-            'custom_value2' => (string) $quote->custom_value2 ?: '',
-            'custom_value3' => (string) $quote->custom_value3 ?: '',
-            'custom_value4' => (string) $quote->custom_value4 ?: '',
+            ...$this->transformCustomValues($quote),
             'has_tasks' => (bool) $quote->has_tasks,
             'has_expenses' => (bool) $quote->has_expenses,
             'custom_surcharge1' => (float) $quote->custom_surcharge1,

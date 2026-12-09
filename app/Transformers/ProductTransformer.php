@@ -30,7 +30,7 @@ class ProductTransformer extends EntityTransformer
      * @var array
      */
     protected array $availableIncludes = [
-        'company',
+        // 'company',
         'user',
     ];
 
@@ -41,7 +41,7 @@ class ProductTransformer extends EntityTransformer
      */
     public function includeUser(Product $product)
     {
-        $transformer = new UserTransformer($this->serializer);
+        $transformer = new UserProfileTransformer($this->serializer, $this->user);
 
         return $this->includeItem($product->user, $transformer, User::class);
     }
@@ -53,14 +53,14 @@ class ProductTransformer extends EntityTransformer
      */
     public function includeCompany(Product $product)
     {
-        $transformer = new CompanyTransformer($this->serializer);
+        $transformer = new CompanyTransformer($this->serializer, $this->user);
 
         return $this->includeItem($product->company, $transformer, Company::class);
     }
 
     public function includeDocuments(Product $product)
     {
-        $transformer = new DocumentTransformer($this->serializer);
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($product->documents, $transformer, Document::class);
     }
@@ -85,11 +85,9 @@ class ProductTransformer extends EntityTransformer
             'created_at' => (int) $product->created_at,
             'updated_at' => (int) $product->updated_at,
             'archived_at' => (int) $product->deleted_at,
-            'custom_value1' => $product->custom_value1 ?: '',
-            'custom_value2' => $product->custom_value2 ?: '',
-            'custom_value3' => $product->custom_value3 ?: '',
-            'custom_value4' => $product->custom_value4 ?: '',
+            ...$this->transformCustomValues($product),
             'is_deleted' => (bool) $product->is_deleted,
+            'is_optional' => (bool) $product->is_optional,
             'in_stock_quantity' => (int) $product->in_stock_quantity ?: 0,
             'stock_notification' => (bool) $product->stock_notification,
             'stock_notification_threshold' => (int) $product->stock_notification_threshold,

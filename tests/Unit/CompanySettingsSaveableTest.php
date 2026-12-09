@@ -36,7 +36,7 @@ class CompanySettingsSaveableTest extends TestCase
 
         $this->assertTrue(property_exists(CompanySettings::defaults(), 'auto_archive_invoice'));
 
-        $this->assertFalse(property_exists($filtered, 'auto_archive_invoice'));
+        $this->assertTrue(property_exists($filtered, 'auto_archive_invoice'));
     }
 
     public function testFreePlanCastsExcludeEveryEmailTemplateProperty(): void
@@ -73,6 +73,44 @@ class CompanySettingsSaveableTest extends TestCase
                 "Free plan filter left {$key} on the settings object"
             );
         }
+    }
+
+    public function testFreePlanKeepsHiddenPaymentTypes(): void
+    {
+        $settings = CompanySettings::defaults();
+        $settings->hidden_payment_types = '3,25';
+
+        $filtered = $this->filterSaver($settings);
+
+        $this->assertSame('3,25', $filtered->hidden_payment_types);
+    }
+
+    public function testFreePlanKeepsFileNamePatterns(): void
+    {
+        $settings = CompanySettings::defaults();
+        $settings->invoice_filename_pattern = '$number';
+        $settings->quote_filename_pattern = '$number';
+        $settings->credit_filename_pattern = '$number';
+        $settings->purchase_order_filename_pattern = '$number';
+        $settings->filename_slug = true;
+
+        $filtered = $this->filterSaver($settings);
+
+        $this->assertSame('$number', $filtered->invoice_filename_pattern);
+        $this->assertSame('$number', $filtered->quote_filename_pattern);
+        $this->assertSame('$number', $filtered->credit_filename_pattern);
+        $this->assertSame('$number', $filtered->purchase_order_filename_pattern);
+        $this->assertTrue($filtered->filename_slug);
+    }
+  
+    public function testFreePlanKeepsDefaultTaskDescription(): void
+    {
+        $settings = CompanySettings::defaults();
+        $settings->default_task_description = 'Steps taken:';
+
+        $filtered = $this->filterSaver($settings);
+
+        $this->assertSame('Steps taken:', $filtered->default_task_description);
     }
 
     private function filterSaver($settings)

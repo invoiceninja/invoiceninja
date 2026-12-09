@@ -32,6 +32,8 @@ class StorePaymentRequest extends Request
     /** @var class-string */
     protected ?string $tag_entity_type = Payment::class;
 
+    public bool $import_mode = false;
+
     /**
      * Determine if the user is authorized to make this request.
      *
@@ -130,6 +132,7 @@ class StorePaymentRequest extends Request
             if (count($invoiceIds) !== count(array_unique($invoiceIds))) {
                 $validator->errors()->add('invoices', ctrans('texts.duplicate_invoices_submitted'));
             }
+
         });
     }
 
@@ -142,10 +145,15 @@ class StorePaymentRequest extends Request
         $input = $this->all();
         unset($input['lock_key']);
 
-        $lock_key = "|PAYMENT|" . hash('sha256', json_encode($input)) . "|" . $user->company()->company_key;
+        if(!$this->import_mode) {
+            $lock_key = "|PAYMENT|" . hash('sha256', json_encode($input)) . "|" . $user->company()->company_key;
 
-        if (!Atomic::set($lock_key, true, 1)) {
-            throw new DuplicatePaymentException('Duplicate request.', 429);
+            if (!Atomic::set($lock_key, true, 1)) {
+                throw new DuplicatePaymentException('Duplicate request.', 429);
+            }
+
+            $input['lock_key'] = $lock_key;
+        
         }
 
         if ($this->file('documents') instanceof \Illuminate\Http\UploadedFile) {
@@ -209,7 +217,7 @@ class StorePaymentRequest extends Request
             $input['date'] = now()->addSeconds($user->company()->utc_offset())->format('Y-m-d');
         }
 
-        if (! isset($input['idempotency_key'])) {
+        if (! isset($input['idempotency_key']) && is_numeric($input['amount'])) {
             $input['idempotency_key'] = substr(time() . "{$input['date']}{$input['amount']}{$credits_total}{$this->client_id}{$user->company()->company_key}", 0, 64);
         }
 
@@ -217,7 +225,6 @@ class StorePaymentRequest extends Request
             unset($input['exchange_rate']);
         }
 
-        $input['lock_key'] = $lock_key;
 
         $this->replace($input);
     }

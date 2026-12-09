@@ -24,6 +24,10 @@ class Helpers
 {
     use MakesDates;
 
+    private const RESERVED_KEYWORD_MAX_LENGTH = 16384;
+
+    private const RESERVED_KEYWORD_MAX_MATCHES = 32;
+
     public static function sharedEmailVariables(?Client $client, ?array $settings = null): array
     {
         if (! $client) {
@@ -169,6 +173,10 @@ class Helpers
             return $value;
         }
 
+        if (strlen($value) > self::RESERVED_KEYWORD_MAX_LENGTH) {
+            return $value;
+        }
+
         // 04-10-2022 Return Early if no reserved keywords are present, this is a very expensive process
         Carbon::setLocale($entity->locale());
 
@@ -250,7 +258,7 @@ class Helpers
         // First case, with ranges.
         preg_match_all('/\[(.*?)]/', $value, $ranges);
 
-        $matches = array_shift($ranges);
+        $matches = array_slice(array_shift($ranges), 0, self::RESERVED_KEYWORD_MAX_MATCHES);
 
         foreach ($matches as $match) {
             if (! Str::contains($match, '|')) {
@@ -294,7 +302,7 @@ class Helpers
         // Second case with more common calculations.
         preg_match_all('/:([^:\s]+)/', $value, $common);
 
-        $matches = array_shift($common);
+        $matches = array_slice(array_shift($common), 0, self::RESERVED_KEYWORD_MAX_MATCHES);
 
         foreach ($matches as $match) {
             $matches = collect($replacements['literal'])->filter(function ($value, $key) use ($match) {
@@ -327,6 +335,17 @@ class Helpers
 
                 $number = preg_replace('/[^0-9]/', '', $_value[1]); // :MONTH+1. || :MONTH+2! => 1 || 2
 
+                if ($number === '') { // :YEAR-:YEAR+1 => the operator is a separator, not a calculation
+                    $value = preg_replace(
+                        sprintf('/%s/', $matches->keys()->first()),
+                        $replacements['literal'][$matches->keys()->first()],
+                        $value,
+                        1
+                    );
+
+                    continue;
+                }
+
                 $target = "/{$matches->keys()->first()}\\{$_operation}{$number}/"; // /:$KEYWORD\\$OPERATION$VALUE => /:MONTH\\+1
 
                 $output = (int) $raw + (int) $_value[1];
@@ -348,11 +367,11 @@ class Helpers
                 }
 
                 if ($matches->keys()->first() == ':MONTH') {
-                    $output = \Carbon\Carbon::create()->month($output)->translatedFormat('F');
+                    $output = \Carbon\Carbon::create()->month((int)$output)->translatedFormat('F');
                 }
 
                 if ($matches->keys()->first() == ':MONTHYEAR') {
-                    $final_date = $monthStart->copy()->addMonths($output - $currentDateTime->month);
+                    $final_date = $monthStart->copy()->addMonths((int)$output - $currentDateTime->month);
 
                     $output = \sprintf(
                         '%s %s',

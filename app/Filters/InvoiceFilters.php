@@ -243,24 +243,6 @@ class InvoiceFilters extends QueryFilters
                     ->where('balance', '>', 0);
     }
 
-    public function project_id(string $project_id = ''): Builder
-    {
-        if (strlen($project_id) == 0) {
-            return $this->builder;
-        }
-
-        $decoded = $this->decodePrimaryKey($project_id);
-
-        return $this->builder
-            ->where('project_id', $decoded)
-            ->whereExists(function ($query) use ($decoded) {
-                $query->selectRaw('1')
-                    ->from('projects')
-                    ->where('projects.id', $decoded)
-                    ->where('projects.company_id', auth()->user()->companyId());
-            });
-    }
-
     /**
      * @param string $date
      * @return Builder
@@ -363,8 +345,19 @@ class InvoiceFilters extends QueryFilters
 
         }
 
+        if ($sort_col[0] == 'location_id') {
+            return $this->sortByLocationId($dir);
+        }
+        
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(invoices.number,'[^0-9]+','')+0 " . $dir);
+            // return $this->builder->orderByRaw("REGEXP_REPLACE(invoices.number,'[^0-9]+','')+0 " . $dir);
+            return $this->builder->orderByRaw("
+                (CASE
+                    WHEN invoices.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                        THEN REGEXP_SUBSTR(invoices.number, '^[0-9]+')
+                    ELSE REGEXP_REPLACE(invoices.number, '[^0-9]+', '')
+                END)+0 " . $dir);
+
         }
 
         if ($sort_col[0] == 'status_id') {

@@ -17,6 +17,7 @@ use App\DataProviders\USStates;
 use App\Libraries\MultiDB;
 use App\Models\Company;
 use App\Services\Tax\Providers\TaxProvider;
+use App\Utils\Ninja;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -31,7 +32,9 @@ class CompanyTaxRate implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    public $tries = 1;
+    public $tries = 3;
+
+    public $backoff = [60, 300];
 
     /**
      * Create a new job instance.
@@ -47,6 +50,10 @@ class CompanyTaxRate implements ShouldQueue
 
         $tp = new TaxProvider($this->company);
         $tp->updateCompanyTaxData();
+
+        if (Ninja::isHosted() && !$tp->updatedTaxStatus()) {
+            throw new \RuntimeException('Unable to refresh company origin tax data.');
+        }
 
         if (!$tp->updatedTaxStatus() && $this->company->settings->country_id == '840') {
 

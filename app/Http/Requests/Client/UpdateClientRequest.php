@@ -58,6 +58,7 @@ class UpdateClientRequest extends Request
         $rules['company_logo'] = 'mimes:jpeg,jpg,png,gif|max:10000';
         $rules['industry_id'] = 'integer|nullable';
         $rules['size_id'] = ['bail', 'nullable', 'sometimes', 'exists:sizes,id'];
+        $rules['industry_id'] = ['bail', 'nullable', 'sometimes', 'exists:industries,id'];
         $rules['country_id'] = 'integer|nullable|exists:countries,id';
         $rules['shipping_country_id'] = 'integer|nullable|exists:countries,id';
         $rules['classification'] = 'bail|sometimes|nullable|in:individual,business,company,partnership,trust,charity,government,other';
@@ -68,6 +69,10 @@ class UpdateClientRequest extends Request
         $rules['e_invoice'] = ['sometimes','nullable', new ValidClientScheme()];
 
         $rules['settings'] = new ValidClientGroupSettingsRule();
+        $rules['settings.invoice_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['contacts'] = 'array';
         $rules['contacts.*.id'] = ['bail','nullable','sometimes', Rule::exists('client_contacts', 'id')->where('client_id', $this->client->id)->where('company_id', $user->company()->id)];
         $rules['contacts.*.email'] = 'bail|nullable|distinct|sometimes|email';
@@ -231,7 +236,7 @@ class UpdateClientRequest extends Request
      * are saveable
      *
      * @param  mixed $settings
-     * @return \stdClass $settings
+     * @return array $settings
      */
     private function filterSaveableSettings($settings)
     {

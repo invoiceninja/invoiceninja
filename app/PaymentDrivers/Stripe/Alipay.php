@@ -72,7 +72,8 @@ class Alipay implements LivewireMethodInterface
             }
 
             /** @phpstan-ignore-next-line */
-            if ($pi->status == 'requires_source_action' && $pi->next_action->alipay_handle_redirect) {
+            if (in_array($pi->status, ['requires_source_action', 'requires_action'], true)
+                && $pi->next_action->alipay_handle_redirect) { /** @phpstan-ignore-line */
                 /** @phpstan-ignore-next-line */
                 return redirect($pi->next_action->alipay_handle_redirect->url);
             }
@@ -89,7 +90,11 @@ class Alipay implements LivewireMethodInterface
             'payment_method' => $payment_intent->payment_method,
             'payment_type' => PaymentType::ALIPAY,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->stripe_amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent->id,
+            'transaction_reference' => array_values(array_filter([
+                $payment_intent->id,
+                data_get($payment_intent, 'latest_charge'),
+                data_get($payment_intent, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::ALIPAY,
 
         ];

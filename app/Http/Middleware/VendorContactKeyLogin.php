@@ -67,6 +67,10 @@ class VendorContactKeyLogin
         } elseif ($request->segment(3) && config('ninja.db.multi_db_enabled')) {
             if (MultiDB::findAndSetDbByVendorContactKey($request->segment(3))) {
                 if ($vendor_contact = VendorContact::query()->where('contact_key', $request->segment(3))->first()) {
+                    if (!$vendor_contact->company->getSetting('enable_portal_key_login')) {
+                        return redirect()->route('vendor.catchall');
+                    }
+
                     if (empty($vendor_contact->email)) {
                         $vendor_contact->email = Str::random(6) . '@example.com';
                     }
@@ -82,6 +86,10 @@ class VendorContactKeyLogin
             }
         } elseif ($request->segment(2) && $request->segment(2) == 'key_login' && $request->segment(3)) {
             if ($vendor_contact = VendorContact::query()->where('contact_key', $request->segment(3))->first()) {
+                if (!($vendor_contact->company->settings->enable_portal_key_login ?? false)) {
+                    return redirect()->route('vendor.catchall');
+                }
+
                 if (empty($vendor_contact->email)) {
                     $vendor_contact->email = Str::random(6) . '@example.com';
                     $vendor_contact->save();
@@ -95,36 +103,12 @@ class VendorContactKeyLogin
 
                 return redirect($this->setRedirectPath());
             }
-        } elseif ($request->has('vendor_hash') && config('ninja.db.multi_db_enabled')) {
-            if (MultiDB::findAndSetDbByClientHash($request->input('vendor_hash'))) {
-                if ($client = Vendor::query()->where('vendor_hash', $request->input('vendor_hash'))->first()) {
-                    $primary_contact = $client->primary_contact()->first();
-
-                    if (empty($primary_contact->email)) {
-                        $primary_contact->email = Str::random(6) . '@example.com';
-                    }
-                    $primary_contact->save();
-
-                    auth()->guard('vendor')->loginUsingId($primary_contact->id, true);
-
-                    return redirect($this->setRedirectPath());
-                }
-            }
-        } elseif ($request->has('vendor_hash')) {
-            if ($client = Vendor::query()->where('vendor_hash', $request->input('vendor_hash'))->first()) {
-                $primary_contact = $client->primary_contact()->first();
-
-                if (empty($primary_contact->email)) {
-                    $primary_contact->email = Str::random(6) . '@example.com';
-                }
-                $primary_contact->save();
-
-                auth()->guard('vendor')->loginUsingId($primary_contact->id, true);
-
-                return redirect($this->setRedirectPath());
-            }
         } elseif ($request->segment(3)) {
             if ($vendor_contact = VendorContact::query()->where('contact_key', $request->segment(3))->first()) {
+                if (!($vendor_contact->company->settings->enable_portal_key_login ?? false)) {
+                    return redirect()->route('vendor.catchall');
+                }
+
                 if (empty($vendor_contact->email)) {
                     $vendor_contact->email = Str::random(6) . '@example.com';
                     $vendor_contact->save();
@@ -149,4 +133,5 @@ class VendorContactKeyLogin
     {
         return 'vendor/purchase_orders';
     }
+
 }

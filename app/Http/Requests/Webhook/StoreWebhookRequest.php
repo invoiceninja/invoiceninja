@@ -14,6 +14,7 @@ namespace App\Http\Requests\Webhook;
 
 use App\Http\Requests\Request;
 use App\Models\Account;
+use App\Rules\WebhookTargetUrl;
 
 class StoreWebhookRequest extends Request
 {
@@ -33,7 +34,7 @@ class StoreWebhookRequest extends Request
     public function rules()
     {
         return [
-            'target_url' => 'bail|required|url',
+            'target_url' => ['bail', 'required', 'url', new WebhookTargetUrl()],
             'event_id' => 'bail|required',
             'rest_method' => 'required|in:post,put',
         ];

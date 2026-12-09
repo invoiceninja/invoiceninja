@@ -49,7 +49,7 @@ class ProjectTransformer extends EntityTransformer
 
     public function includeUser(Project $project): ?Item
     {
-        $transformer = new UserTransformer($this->serializer);
+        $transformer = new UserProfileTransformer($this->serializer, $this->user);
 
         if (!$project->user) { //@phpstan-ignore-line
             return null;
@@ -60,9 +60,9 @@ class ProjectTransformer extends EntityTransformer
 
     public function includeAssignedUser(Project $project): ?Item
     {
-        $transformer = new UserTransformer($this->serializer);
+        $transformer = new UserProfileTransformer($this->serializer, $this->user);
 
-        if (!$project->assigned_user) {
+        if (!$project->assigned_user) { //@phpstan-ignore-line
             return null;
         }
 
@@ -71,13 +71,11 @@ class ProjectTransformer extends EntityTransformer
 
     public function includeDocuments(Project $project)
     {
-        $transformer = new DocumentTransformer($this->serializer);
 
-        // if($project->documents->count() > 0) {
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
+
         return $this->includeCollection($project->documents, $transformer, Document::class);
-        // }
 
-        // return null;
     }
 
     public function includeClient(Project $project): ?\League\Fractal\Resource\Item
@@ -88,37 +86,70 @@ class ProjectTransformer extends EntityTransformer
             return null;
         }
 
-        $transformer = new ClientTransformer($this->serializer);
+        $transformer = new ClientTransformer($this->serializer, $this->user);
+
+        if($this->user?->cannot('view', $project->client)) {
+            $transformer = new ClientProfileTransformer($this->serializer, $this->user);
+        }
 
         return $this->includeItem($project->client, $transformer, Client::class);
     }
 
     public function includeTasks(Project $project): \League\Fractal\Resource\Collection
     {
-        $transformer = new TaskTransformer($this->serializer);
+        $project->loadMissing([
+            'tasks.tags',
+            'tasks.documents',
+            'tasks.project.tags',
+            'tasks.project.documents',
+        ]);
+        
+        $transformer = new TaskTransformer($this->serializer, $this->user);
 
-        return $this->includeCollection($project->tasks, $transformer, Task::class);
+        return $this->includeAuthorizedCollection(
+            $project->tasks,
+            $transformer,
+            Task::class
+        );
+        // return $this->includeCollection($project->tasks, $transformer, Task::class);
     }
 
     public function includeInvoices(Project $project): \League\Fractal\Resource\Collection
     {
-        $transformer = new InvoiceTransformer($this->serializer);
+       
+        $transformer = new InvoiceTransformer($this->serializer, $this->user);
 
-        return $this->includeCollection($project->invoices, $transformer, Invoice::class);
+        return $this->includeAuthorizedCollection(
+            $project->invoices,
+            $transformer,
+            Invoice::class
+        );
+
+        // return $this->includeCollection($project->invoices, $transformer, Invoice::class);
     }
 
     public function includeExpenses(Project $project): \League\Fractal\Resource\Collection
     {
-        $transformer = new ExpenseTransformer($this->serializer);
+        $transformer = new ExpenseTransformer($this->serializer, $this->user);
 
-        return $this->includeCollection($project->expenses, $transformer, Expense::class);
+        return $this->includeAuthorizedCollection(
+            $project->expenses,
+            $transformer,
+            Expense::class
+        );
+        // return $this->includeCollection($project->expenses, $transformer, Expense::class);
     }
 
     public function includeQuotes(Project $project): \League\Fractal\Resource\Collection
     {
-        $transformer = new QuoteTransformer($this->serializer);
+        $transformer = new QuoteTransformer($this->serializer, $this->user);
 
-        return $this->includeCollection($project->quotes, $transformer, Quote::class);
+        return $this->includeAuthorizedCollection(
+            $project->quotes,
+            $transformer,
+            Quote::class
+        );
+        // return $this->includeCollection($project->quotes, $transformer, Quote::class);
     }
 
     public function transform(Project $project)
@@ -139,10 +170,7 @@ class ProjectTransformer extends EntityTransformer
             'private_notes' => (string) $project->private_notes ?: '',
             'public_notes' => (string) $project->public_notes ?: '',
             'budgeted_hours' => (float) $project->budgeted_hours,
-            'custom_value1' => (string) $project->custom_value1 ?: '',
-            'custom_value2' => (string) $project->custom_value2 ?: '',
-            'custom_value3' => (string) $project->custom_value3 ?: '',
-            'custom_value4' => (string) $project->custom_value4 ?: '',
+            ...$this->transformCustomValues($project),
             'color' => (string) $project->color ?: '',
             'current_hours' => (int) $project->current_hours ?: 0,
             'tags' => $this->transformTags($project),

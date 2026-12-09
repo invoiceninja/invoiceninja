@@ -71,6 +71,10 @@ class SendEDocument implements ShouldQueue
             return; // Model not found.
         }
 
+        if ($model instanceof \App\Models\Invoice && $model->isSelfBilled()) {
+            return;
+        }
+
         if (isset($model->backup->guid) && is_string($model->backup->guid) && strlen($model->backup->guid) > 3) {
             nlog("Already sent!");
             return; //Do not double send.
@@ -90,7 +94,7 @@ class SendEDocument implements ShouldQueue
 
         $model = $model->service()->markSent()->save();
 
-        // ── Step 1: Build Peppol UBL document (once) ──
+        // ── Step 1: Classify + build PEPPOL UBL (380/381) ──
         $peppol = new Peppol($model);
         $peppol->run();
 
@@ -115,9 +119,9 @@ class SendEDocument implements ShouldQueue
             return;
         }
 
-        // ── Step 3: Serialize to Storecove + decorate ──
+        // ── Step 2: Serialize validated UBL to Storecove wire model ──
         $storecove->adapter
-            ->transformFromPeppol($model, $peppol->getDocument(), $peppol->isCreditNote())
+            ->transformFromPeppol($model, $peppol->getDocument(), $peppol->getDocumentKind(), $peppol->toXml())
             ->decorate();
 
         $result = $storecove->adapter->getDocument();

@@ -14,6 +14,7 @@ namespace App\Models;
 
 use App\DataMapper\ProductSync;
 use App\Models\Traits\HasTags;
+use App\Utils\AppLink;
 use App\Utils\Helpers;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -50,6 +51,7 @@ use League\CommonMark\CommonMarkConverter;
  * @property int|null $updated_at
  * @property ProductSync|null $sync
  * @property bool $is_deleted
+ * @property bool $is_optional
  * @property float $in_stock_quantity
  * @property bool $stock_notification
  * @property int $stock_notification_threshold
@@ -108,6 +110,7 @@ class Product extends BaseModel
         'product_image',
         'tax_id',
         'income_account_id',
+        'is_optional',
     ];
 
     protected $casts = [
@@ -247,9 +250,9 @@ class Product extends BaseModel
         return \App\Services\Pdf\Purify::clean($markdown_to_html, true);
     }
 
-    public function portalUrl($use_react_url): string
+    public function portalUrl(): string
     {
-        return $use_react_url ? config('ninja.react_url') . "/#/products/{$this->hashed_id}/edit" : config('ninja.app_url');
+        return AppLink::forRecord('products', $this);
     }
 
     public function getTaxCategoryName($tax_id)

@@ -33,6 +33,7 @@ class ShowPreviewRequest extends Request
     public function rules()
     {
         $rules = [
+            'design' => ['required', 'array'],
             'design.design.body' => ['sometimes', new TwigLint()],
             'design.design.customCss' => 'sometimes|string',
         ];

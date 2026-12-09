@@ -15,12 +15,16 @@ namespace App\Services\Template;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Credit;
+use App\Models\CreditInvitation;
 use App\Models\Design;
+use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\InvoiceInvitation;
 use App\Models\Payment;
 use App\Models\Project;
 use App\Models\PurchaseOrder;
 use App\Models\Quote;
+use App\Models\QuoteInvitation;
 use App\Models\RecurringInvoice;
 use App\Models\Task;
 use App\Models\User;
@@ -28,6 +32,7 @@ use App\Models\Vendor;
 use App\Services\Template\TemplateMock;
 use App\Services\Payment\PaymentApplicationDateResolver;
 use App\Utils\HostedPDF\NinjaPdf;
+use App\Utils\Pdf\SimulatedPdf;
 use App\Utils\HtmlEngine;
 use App\Utils\Number;
 use App\Utils\PaymentHtmlEngine;
@@ -72,13 +77,16 @@ class TemplateService
 
     private ?Vendor $vendor = null;
 
-    private Invoice|Quote|Credit|PurchaseOrder|RecurringInvoice|Task|Project|Payment|Client $entity;
+    private Invoice|Quote|Credit|PurchaseOrder|RecurringInvoice|Task|Project|Payment|Client|Expense $entity;
 
     private Payment $payment;
 
     private CommonMarkConverter $commonmark;
 
     private ?object $settings = null;
+
+    /** The language money is formatted in (setLocale); null means the company's. */
+    private ?string $locale = null;
 
     public function __construct(public ?Design $template = null)
     {
@@ -107,7 +115,8 @@ class TemplateService
 
         $string_extension = new \Twig\Extension\StringLoaderExtension();
         $this->twig->addExtension($string_extension);
-        $this->twig->addExtension(new IntlExtension());
+        $intl = new IntlExtension();
+        $this->twig->addExtension($intl);
         $this->twig->addExtension(new \Twig\Extension\DebugExtension());
         $this->twig->addExtension(new MarkdownExtension());
 
@@ -134,6 +143,14 @@ class TemplateService
             return ctrans("texts.{$text_key}");
         }));
         $this->twig->addFunction($function);
+
+        // format_currency without a locale fell back to PHP's default locale, the server's
+        // (en_US_POSIX in the Docker image: "$ 31323.95", no grouping). Default it to the locale
+        // the caller set for this render (setLocale), else the company's.
+        $filter = new \Twig\TwigFilter('format_currency', function ($amount, string $currency, array $attrs = [], ?string $locale = null) use ($intl) {
+            return $intl->formatCurrency($amount, $currency, $attrs, $locale ?? $this->locale ?? $this->company?->locale() ?? 'en');
+        });
+        $this->twig->addFilter($filter);
 
         $filter = new \Twig\TwigFilter('sum', \Closure::fromCallable(function (?array $array, ?string $column) {
             if (!is_array($array)) {
@@ -221,6 +238,18 @@ class TemplateService
         return $this;
     }
 
+    /**
+     * The language money is formatted in, set by the caller that starts the render, which knows
+     * what is being rendered (a client's statement, a vendor's purchase order, the company's
+     * expenses). Without it, the company's language.
+     */
+    public function setLocale(string $locale): self
+    {
+        $this->locale = $locale;
+
+        return $this;
+    }
+
     public function setSettings($settings): self
     {
         $this->settings = $settings;
@@ -302,6 +331,8 @@ class TemplateService
 
         if (config('ninja.invoiceninja_hosted_pdf_generation') || config('ninja.pdf_generator') == 'hosted_ninja') {
             $pdf = (new NinjaPdf())->build($this->compiled_html);
+        } elseif (config('ninja.pdf_generator') == 'simulator') {
+            $pdf = SimulatedPdf::generate($this->compiled_html);
         } else {
             $pdf = $this->makePdf(null, null, $this->compiled_html);
         }
@@ -545,9 +576,11 @@ class TemplateService
                 'quotes' => $processed = (new HtmlEngine($value->first()->invitations()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], // @phpstan-ignore-line
                 'credits' => $processed = (new HtmlEngine($value->first()->invitations()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], // @phpstan-ignore-line
                 'payments' => $processed = (new PaymentHtmlEngine($value->first(), $value->first()->client->contacts()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], //@phpstan-ignore-line
-                'tasks' => $processed = (new HtmlEngine($value->first()->client->invoices()->first()->invitations()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], // @phpstan-ignore-line
-                'projects' => $processed = (new HtmlEngine($value->first()->client->invoices()->first()->invitations()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], // @phpstan-ignore-line
+                'tasks', 'projects' => $processed = ($invitation = $this->resolveClientInvitation($value->first()->client)) // @phpstan-ignore-line
+                    ? (new HtmlEngine($invitation))->setSettings($this->getSettings())->generateLabelsAndValues()
+                    : [],
                 'purchase_orders' => $processed = (new VendorHtmlEngine($value->first()->invitations()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], // @phpstan-ignore-line
+                'expenses' => $processed = $this->companyVariables(),
                 'aging' => $processed = [],
                 default => $processed = [],
             };
@@ -556,6 +589,67 @@ class TemplateService
 
         })->toArray();
 
+    }
+
+    /**
+     * Expenses have no invitation and often no client, so an expense report gets the company's
+     * own values ($company.*, the logo, brand colours and fonts) from any of the company's
+     * invitations. Client and document values, and the labels, are left out, so another client's
+     * details or language never appear.
+     */
+    private function companyVariables(): array
+    {
+        if (! $this->company) {
+            return [];
+        }
+
+        $invitation = $this->company->invoice_invitations()->first()
+            ?? $this->company->quote_invitations()->first()
+            ?? $this->company->credit_invitations()->first();
+
+        if (! $invitation instanceof InvoiceInvitation && ! $invitation instanceof QuoteInvitation && ! $invitation instanceof CreditInvitation) {
+            return [];
+        }
+
+        // HtmlEngine switches the translator to that invitation's contact's language: put it back.
+        $locale = App::getLocale();
+
+        try {
+            $values = (new HtmlEngine($invitation))->setSettings($this->getSettings())->generateLabelsAndValues()['values'] ?? [];
+        } finally {
+            App::setLocale($locale);
+        }
+
+        $company_level = ['$primary_color', '$secondary_color', '$font_name', '$font_size', '$font_url', '$secondary_font_name', '$secondary_font_url'];
+
+        return [
+            // Labels would be in that contact's language, so templates use t() instead.
+            'labels' => [],
+            'values' => array_filter($values, fn ($key) => str_starts_with($key, '$company') || in_array($key, $company_level, true), ARRAY_FILTER_USE_KEY),
+        ];
+    }
+
+    /**
+     * Projects and tasks have no invitations. Borrow the client's first
+     * invoice invitation, then a quote, then a credit, so design labels
+     * can still be resolved. Returns null when the client has none.
+     */
+    private function resolveClientInvitation(Client $client): InvoiceInvitation|QuoteInvitation|CreditInvitation|null
+    {
+        foreach ([$client->invoices(), $client->quotes(), $client->credits()] as $documents) {
+            $invitation = $documents //@phpstan-ignore-line
+                ->whereHas('invitations')
+                ->with('invitations')
+                ->first()
+                ?->invitations
+                ?->first();
+
+            if ($invitation instanceof InvoiceInvitation || $invitation instanceof QuoteInvitation || $invitation instanceof CreditInvitation) {
+                return $invitation;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -678,10 +772,12 @@ class TemplateService
                         'client' => $this->getClient($invoice),
                         'payments' => $payments,
                         'total_tax_map' => $invoice->calc()->getTotalTaxMap(),
-                        'line_tax_map' => $invoice->calc()->getTaxMap()->toArray(),
+                        'line_tax_map' => $invoice->calc()->getTaxMapForDisplay()->toArray(),
                         'project' => $invoice->project ? $this->transformProject($invoice->project, true) : [],
                         'actual_delivery_date' => $this->translateDate(data_get($invoice, 'e_invoice.Invoice.Delivery.0.ActualDeliveryDate', $invoice->date), $invoice->client->date_format(), $invoice->client->locale()),
                         'invoice_period' => $invoice_period,
+                        'user' => $this->userInfo($invoice->user),
+                        'assigned_user' => $invoice->assigned_user ? $this->userInfo($invoice->assigned_user) : [],
                         'tags' => $invoice->tags->pluck('name')->values()->all(),
                     ];
 
@@ -824,6 +920,8 @@ class TemplateService
             'client' => $this->getClient($payment),
             'paymentables' => $pivot,
             'refund_activity' => $this->getPaymentRefundActivity($payment),
+            'user' => $this->userInfo($payment->user),
+            'assigned_user' => $payment->assigned_user ? $this->userInfo($payment->assigned_user) : [],
             'tags' => $payment->tags->pluck('name')->values()->all(),
         ];
 
@@ -944,8 +1042,10 @@ class TemplateService
                 'paid_to_date' => Number::formatMoney($quote->paid_to_date, $quote->client),
                 'client' => $this->getClient($quote),
                 'total_tax_map' => $quote->calc()->getTotalTaxMap(),
-                'line_tax_map' => $quote->calc()->getTaxMap()->toArray(),
+                'line_tax_map' => $quote->calc()->getTaxMapForDisplay()->toArray(),
                 'project' => $quote->project ? $this->transformProject($quote->project, true) : [],
+                'user' => $this->userInfo($quote->user),
+                'assigned_user' => $quote->assigned_user ? $this->userInfo($quote->assigned_user) : [],
                 'tags' => $quote->tags->pluck('name')->values()->all(),
             ];
         })->toArray();
@@ -1029,7 +1129,9 @@ class TemplateService
                         'client' => $this->getClient($credit),
                         'payments' => $payments,
                         'total_tax_map' => $credit->calc()->getTotalTaxMap(),
-                        'line_tax_map' => $credit->calc()->getTaxMap()->toArray(),
+                        'line_tax_map' => $credit->calc()->getTaxMapForDisplay()->toArray(),
+                        'user' => $this->userInfo($credit->user),
+                        'assigned_user' => $credit->assigned_user ? $this->userInfo($credit->assigned_user) : [],
                         'tags' => $credit->tags->pluck('name')->values()->all(),
                     ];
 
@@ -1086,7 +1188,9 @@ class TemplateService
             'address' => $entity->client->present()->address(),
             'shipping_address' => $entity->client->present()->shipping_address(),
             'locale' => substr($entity->client->locale(), 0, 2),
-            'location' => $entity->location ? $entity->service()->location(false) : [],
+            'location' => (method_exists($entity, 'service') && method_exists($entity->service(), 'location'))
+                                        ? $entity->service()->location(false)
+                                        : [],
         ] : [];
     }
 
@@ -1149,10 +1253,13 @@ class TemplateService
     {
         return collect($expenses)->map(function ($expense) use ($nested) {
             /** @var \App\Models\Expense $expense */
+            $currency = $expense->currency ?? $expense->company->currency();
+
             return [
                 'category' => $expense->category ? $expense->category->name : '',
-                'amount' => Number::formatMoney($expense->amount, $expense->client ?? $expense->company),
+                'amount' => Number::formatMoney($expense->amount, $expense->company, $currency),
                 'amount_raw' => $expense->amount,
+                'currency' => $currency->code,
                 'date' => $expense->date ? $this->translateDate($expense->date, ($expense->client ?? $expense->company)->date_format(), ($expense->client ?? $expense->company)->locale()) : '',
                 'private_notes' => (string) $expense->private_notes ?: '',
                 'public_notes' => (string) $expense->public_notes ?: '',
@@ -1179,6 +1286,8 @@ class TemplateService
                 'vendor' => $this->getVendor($expense),
                 'project' => ($expense->project && !$nested) ? $this->transformProject($expense->project, true) : [],
                 'invoice' => $expense->invoice ? $this->processInvoices([$expense->invoice]) : [],
+                'user' => $this->userInfo($expense->user),
+                'assigned_user' => $expense->assigned_user ? $this->userInfo($expense->assigned_user) : [],
                 'tags' => $expense->tags->pluck('name')->values()->all(),
             ];
         })->toArray();
@@ -1279,7 +1388,7 @@ class TemplateService
             'assigned_user' => $project->assigned_user ? $this->userInfo($project->assigned_user) : [],
             'invoices' => !$nested ? $this->processInvoices($project->invoices) : [],
             'quotes' => !$nested ? $this->processQuotes($project->quotes) : [],
-            'expenses' => ($project->expenses && !$nested) ? $this->processExpenses($project->expenses, true) : [],
+            'expenses' => ($project->expenses && !$nested) ? $this->processExpenses($project->expenses, true) : [], //@phpstan-ignore-line
             'tags' => $project->tags->pluck('name')->values()->all(),
         ];
 
@@ -1297,7 +1406,7 @@ class TemplateService
 
             /** @var PurchaseOrder $purchase_order */
             return [
-                'vendor' => $purchase_order->vendor ? [
+                'vendor' => $purchase_order->vendor ? [ //@phpstan-ignore-line
                     'name' => $purchase_order->vendor->present()->name(),
                     'vat_number' => $purchase_order->vendor->vat_number ?? '',
                     'currency' => $purchase_order->vendor->currency()->code ?? 'USD',
@@ -1355,7 +1464,9 @@ class TemplateService
                 'exchange_rate' => (float) $purchase_order->exchange_rate,
                 'currency_id' => $purchase_order->currency_id ? (string) $purchase_order->currency_id : '',
                 'total_tax_map' => $purchase_order->calc()->getTotalTaxMap(),
-                'line_tax_map' => $purchase_order->calc()->getTaxMap()->toArray(),
+                'line_tax_map' => $purchase_order->calc()->getTaxMapForDisplay()->toArray(),
+                'user' => $this->userInfo($purchase_order->user),
+                'assigned_user' => $purchase_order->assigned_user ? $this->userInfo($purchase_order->assigned_user) : [],
                 'tags' => $purchase_order->tags->pluck('name')->values()->all(),
             ];
 

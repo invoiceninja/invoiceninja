@@ -12,6 +12,7 @@
 */
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordTimeoutController;
@@ -133,8 +134,6 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\WebCronController;
 use App\Http\Controllers\WebhookController;
-use App\Models\Location;
-use App\PaymentDrivers\BlockonomicsPaymentDriver;
 use App\PaymentDrivers\PayPalPPCPPaymentDriver;
 use Illuminate\Support\Facades\Route;
 
@@ -191,6 +190,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
 
     Route::post('charts/totals_v2', [ChartController::class, 'totalsV2'])->name('chart.totals_v2');
     Route::post('charts/chart_summary_v2', [ChartController::class, 'chart_summaryV2'])->name('chart.chart_summary_v2');
+    Route::post('charts/entity_totals', [ChartController::class, 'entity_totals'])->name('chart.entity_totals');
     Route::post('charts/calculated_fields', [ChartController::class, 'calculatedFields'])->name('chart.calculated_fields');
     Route::post('charts/analytics_summary', [ChartController::class, 'analytics_summary'])->name('chart.analytics_summary');
     Route::post('charts/analytics_totals', [ChartController::class, 'analytics_totals'])->name('chart.analytics_totals');
@@ -205,11 +205,14 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::resource('clients', ClientController::class); // name = (clients. index / create / show / update / destroy / edit
     Route::put('clients/{client}/upload', [ClientController::class, 'upload'])->name('clients.upload');
     Route::post('clients/{client}/purge', [ClientController::class, 'purge'])->name('clients.purge')->middleware('password_protected');
-    Route::post('clients/{client}/updateTaxData', [ClientController::class, 'updateTaxData'])->name('clients.update_tax_data')->middleware('throttle:3,1');
+    Route::post('clients/{client}/updateTaxData', [ClientController::class, 'updateTaxData'])->name('clients.update_tax_data')->middleware('throttle:10,1');
     Route::post('clients/{client}/{mergeable_client}/merge', [ClientController::class, 'merge'])->name('clients.merge')->middleware('password_protected');
     Route::post('clients/bulk', [ClientController::class, 'bulk'])->name('clients.bulk');
     Route::post('clients/{client}/documents', [ClientController::class, 'documents'])->name('clients.documents');
     Route::post('clients/{client}/show_settings', [ClientController::class, 'showSettings'])->name('clients.show_settings');
+    Route::post('clients/{client}/peppol_discovery', [ClientController::class, 'peppolDiscovery'])->name('clients.peppol_discovery');
+    Route::post('clients/{client}/check_vat', [ClientController::class, 'checkVat'])->name('clients.check_vat');
+    Route::get('clients/{client}/vat_status', [ClientController::class, 'vatStatus'])->name('clients.vat_status');
 
     Route::post('reactivate_email/{bounce_id}', [ClientController::class, 'reactivateEmail'])->name('clients.reactivate_email');
 
@@ -252,6 +255,19 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
 
     Route::put('company_users/{user}', [CompanyUserController::class, 'update']);
     Route::put('company_users/{user}/preferences', [CompanyUserController::class, 'updatePreferences']);
+    Route::put('company_users/{user}/flutter_settings', [CompanyUserController::class, 'updateFlutterSettings']);
+
+    Route::post('assistant/messages', [AssistantController::class, 'messages'])->name('assistant.messages');
+    // Reads are throttled per user in the controller.
+    Route::get('assistant/messages/{message_id}', [AssistantController::class, 'message'])->name('assistant.messages.show');
+    Route::post('assistant/messages/{message_id}/retry', [AssistantController::class, 'retry'])->name('assistant.messages.retry');
+    Route::delete('assistant/messages/{message_id}', [AssistantController::class, 'stop'])->name('assistant.messages.stop');
+    Route::delete('assistant/conversations/{conversation_id}', [AssistantController::class, 'deleteConversation'])->name('assistant.conversations.destroy');
+    // Consent changes are throttled per user in the controller.
+    Route::post('assistant/consent', [AssistantController::class, 'consent'])->name('assistant.consent');
+    Route::delete('assistant/consent', [AssistantController::class, 'withdrawConsent'])->name('assistant.consent.withdraw');
+    Route::post('assistant/writes', [AssistantController::class, 'storeWrite'])->name('assistant.writes.store');
+    Route::put('assistant/writes/{write_id}', [AssistantController::class, 'updateWrite'])->name('assistant.writes.update');
 
     Route::resource('credits', CreditController::class); // name = (credits. index / create / show / update / destroy / edit
     Route::put('credits/{credit}/upload', [CreditController::class, 'upload'])->name('credits.upload');
@@ -328,6 +344,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('logout', [LogoutController::class, 'index'])->name('logout');
 
     Route::post('one_time_token', [OneTimeTokenController::class, 'create']);
+    Route::post('one_time_token/temporary_url', [OneTimeTokenController::class, 'temporaryUrl']);
 
     Route::resource('payments', PaymentController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('payments/refund', [PaymentController::class, 'refund'])->name('payments.refund');
@@ -427,7 +444,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('task_schedulers/bulk', [TaskSchedulerController::class, 'bulk'])->name('task_schedulers.bulk');
 
     Route::get('scheduler', [SchedulerController::class, 'index']);
-    Route::post('support/messages/send', SendingController::class);
+    Route::post('support/messages/send', SendingController::class)->middleware('throttle:support-messages');;
 
     Route::post('self-update', [SelfUpdateController::class, 'update'])->middleware('password_protected');
     Route::post('self-update/check_version', [SelfUpdateController::class, 'checkVersion']);
@@ -547,7 +564,7 @@ Route::post('api/v1/yodlee/balance', [YodleeController::class, 'balanceWebhook']
 Route::get('api/v1/protected_download/{hash}', [ProtectedDownloadController::class, 'index'])
     ->name('protected_download')
     ->middleware(['protected_download.signature', 'throttle:300,1']);
-Route::post('api/v1/ppcp/webhook', [PayPalPPCPPaymentDriver::class, 'processWebhookRequest'])->middleware('throttle:1000,1');
+// Route::post('api/v1/ppcp/webhook', [PayPalPPCPPaymentDriver::class, 'processWebhookRequest'])->middleware('throttle:1000,1');
 
 Route::get('api/v1/calendar_connection/{provider}/authorize/{hash}', [CalendarConnectionController::class, 'redirectToProvider'])->name('calendar_connection.authorize')->middleware('throttle:10,1');
 
@@ -563,3 +580,8 @@ Route::get('/health', function () {
         'message' => 'API is healthy',
     ]);
 })->middleware('throttle:20,1');
+
+// Native, opt-in, stateless Streamable HTTP. All verbs are authenticated.
+Route::middleware([\App\Mcp\Authenticate::class, 'throttle:api'])->group(function () {
+    \Laravel\Mcp\Facades\Mcp::web('api/v1/mcp', \App\Mcp\InvoiceNinjaServer::class)->name('api.mcp');
+});

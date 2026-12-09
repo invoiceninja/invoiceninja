@@ -21,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
 use App\Http\Requests\ClientPortal\UpdateClientRequest;
 use App\Http\Requests\ClientPortal\UpdateContactRequest;
+use Illuminate\Support\Facades\Hash;
 
 class ProfileController extends Controller
 {
@@ -51,7 +52,7 @@ class ProfileController extends Controller
         $client_contact->fill($request->only(['first_name', 'last_name', 'email', 'password', 'phone']));
 
         if ($request->has('password')) {
-            $client_contact->password = encrypt($request->password);
+            $client_contact->password = Hash::make($request->password);
         }
 
         $client_contact->save();
@@ -64,15 +65,6 @@ class ProfileController extends Controller
     public function updateClient(UpdateClientRequest $request, ClientContact $client_contact)
     {
         $client = $client_contact->client;
-
-        //update avatar if needed
-        if ($request->file('logo')) {
-            $path = (new UploadAvatar($request->file('logo'), $client->client_hash))->handle();
-
-            if ($path) {
-                $client->logo = $path;
-            }
-        }
 
         $client->fill($request->only(['name', 'phone', 'vat_number', 'phone','website', 'address1', 'address2','city', 'state', 'postal_code', 'country_id','shipping_address1', 'shipping_address2', 'shipping_city', 'shipping_state', 'shipping_postal_code', 'shipping_country_id']));
         $client->save();

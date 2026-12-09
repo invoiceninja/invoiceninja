@@ -96,7 +96,7 @@ class PreviewPurchaseOrderController extends BaseController
 
             $invitation = $entity_obj->invitations()->first();
 
-            $ps = new PdfService($invitation, 'product', [
+            $ps = new PdfService($invitation, PdfService::PURCHASE_ORDER, [
                 'client' => $entity_obj->client ?? false,
                 'vendor' => $entity_obj->vendor ?? false,
                 $request->input('entity') . "s" => [$entity_obj],
@@ -152,7 +152,7 @@ class PreviewPurchaseOrderController extends BaseController
 
         }
 
-        $ps = new PdfService($invitation, 'purchase_order', [
+        $ps = new PdfService($invitation, PdfService::PURCHASE_ORDER, [
             'client' => $entity_obj->client ?? false,
             'vendor' => $vendor ?? false,
             "purchase_orders" => [$entity_obj],
@@ -188,7 +188,7 @@ class PreviewPurchaseOrderController extends BaseController
         $t = app('translator');
         $t->replace(Ninja::transformTranslations($user->company()->settings));
 
-        /** @var \App\Models\PurchaseOrderInvitation $invitation */
+        /** @var \App\Models\PurchaseOrderInvitation|null $invitation */
         $invitation = PurchaseOrderInvitation::where('company_id', $user->company()->id)->orderBy('id', 'desc')->first();
 
         /* If we don't have a valid invitation in the system - create a mock using transactions */
@@ -208,7 +208,7 @@ class PreviewPurchaseOrderController extends BaseController
             return response()->json(['message' => 'Invalid custom design object'], 400);
         }
 
-        $ps = new PdfService($invitation, 'product', [
+        $ps = new PdfService($invitation, PdfService::PURCHASE_ORDER, [
             'client' => $invitation->client ?? false,
             'vendor' => $invitation->vendor ?? false,
             "purchase_orders" => [$invitation->purchase_order],

@@ -60,6 +60,12 @@ trait CompanySettingsSaver
 
         $company_settings = CompanySettings::defaults();
 
+        $existing = $entity->settings->pdf_variables ?? null;
+
+        if (is_object($existing) && count(get_object_vars($existing)) > 0) {
+            $company_settings->pdf_variables = $existing;
+        }
+
         foreach ($settings as $key => $value) {
             if (is_null($settings->{$key})) {
                 $company_settings->{$key} = '';
@@ -87,20 +93,24 @@ trait CompanySettingsSaver
 
         $entity->settings = $company_settings;
 
-        if ($entity?->calculate_taxes && $company_settings->country_id == "840" && array_key_exists('settings', $entity->getDirty()) && !$entity?->account->isFreeHostedClient()) {
-            $old_settings = $entity->getOriginal()['settings'];
+        $refresh_tax_data = false;
 
-            /** Monitor changes of the Postal code */
-            if ($old_settings->postal_code != $company_settings->postal_code) {
-                CompanyTaxRate::dispatch($entity);
+        if ($entity->calculate_taxes && $company_settings->country_id == '840' && !$entity->account->isFreeHostedClient()) {
+            $old_settings = $entity->getOriginal('settings');
+            $refresh_tax_data = !$entity->getOriginal('calculate_taxes')
+                || empty((array) $entity->origin_tax_data);
+
+            foreach (['address1', 'address2', 'city', 'state', 'postal_code', 'country_id'] as $field) {
+                if ((string) ($old_settings->{$field} ?? '') !== (string) ($company_settings->{$field} ?? '')) {
+                    $refresh_tax_data = true;
+                    break;
+                }
             }
-
-
-        } elseif ($entity?->calculate_taxes && $company_settings->country_id == "840" && array_key_exists('calculate_taxes', $entity->getDirty()) && $entity->getOriginal('calculate_taxes') == 0 && !$entity?->account->isFreeHostedClient()) {
-            CompanyTaxRate::dispatch($entity);
         }
 
-        $entity->save();
+        if ($entity->save() && $refresh_tax_data) {
+            CompanyTaxRate::dispatch($entity)->afterCommit();
+        }
     }
 
     /**
@@ -221,7 +231,7 @@ trait CompanySettingsSaver
                 }
 
                 continue;
-            } elseif ($key == 'pdf_variables') {
+            } elseif ($key == 'pdf_variables' && property_exists($settings, $key)) {
                 settype($settings->{$key}, 'object');
             }
 

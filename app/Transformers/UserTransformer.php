@@ -36,8 +36,8 @@ class UserTransformer extends EntityTransformer
      * @var array
      */
     protected array $availableIncludes = [
-        'companies',
-        'company_users',
+        // 'companies',
+        // 'company_users',
         'company_user',
     ];
 
@@ -63,10 +63,7 @@ class UserTransformer extends EntityTransformer
             'phone' => $user->phone ?: '',
             'email_verified_at' => $user->getEmailVerifiedAt(),
             'signature' => $user->signature ?: '',
-            'custom_value1' => $user->custom_value1 ?: '',
-            'custom_value2' => $user->custom_value2 ?: '',
-            'custom_value3' => $user->custom_value3 ?: '',
-            'custom_value4' => $user->custom_value4 ?: '',
+            ...$this->transformCustomValues($user),
             'oauth_provider_id' => (string) $user->oauth_provider_id,
             'last_confirmed_email_address' => (string) $user->last_confirmed_email_address ?: '',
             'google_2fa_secret' => (bool) $user->google_2fa_secret,
@@ -85,31 +82,32 @@ class UserTransformer extends EntityTransformer
 
     public function includeCompanies(User $user)
     {
-        $transformer = new CompanyTransformer($this->serializer);
+        $transformer = new CompanyTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($user->companies, $transformer, Company::class);
     }
 
     public function includeToken(User $user)
     {
-        $transformer = new CompanyTokenTransformer($this->serializer);
+        $transformer = new CompanyTokenTransformer($this->serializer, $this->user);
 
         return $this->includeItem($user->token, $transformer, CompanyToken::class);
     }
 
     public function includeCompanyTokens(User $user)
     {
-        $transformer = new CompanyTokenTransformer($this->serializer);
+        $transformer = new CompanyTokenTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($user->tokens, $transformer, CompanyToken::class);
     }
 
-    public function includeCompanyUsers(User $user)
-    {
-        $transformer = new CompanyUserTransformer($this->serializer);
+    /** do not enable this */
+    // public function includeCompanyUsers(User $user)
+    // {
+    //     $transformer = new CompanyUserTransformer($this->serializer);
 
-        return $this->includeCollection($user->company_users, $transformer, CompanyUser::class);
-    }
+    //     return $this->includeCollection($user->company_users, $transformer, CompanyUser::class);
+    // }
 
     /**
      *
@@ -122,7 +120,7 @@ class UserTransformer extends EntityTransformer
             $user->company_id = $company_token->company_id;
         }
 
-        $transformer = new CompanyUserTransformer($this->serializer);
+        $transformer = new CompanyUserTransformer($this->serializer, $this->user);
 
         $cu = $user->relationLoaded('company_users')
             ? $user->company_users->firstWhere('company_id', $user->company_id)

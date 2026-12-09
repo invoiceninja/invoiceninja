@@ -12,6 +12,7 @@
 
 namespace App\Models;
 
+use App\Utils\AppLink;
 use App\Utils\Ninja;
 use App\Utils\Number;
 use App\DataMapper\PaymentSync;
@@ -24,6 +25,7 @@ use App\Utils\Traits\Payment\Refundable;
 use App\Events\Payment\PaymentWasRefunded;
 use App\Models\Traits\HasTags;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\URL;
 
 /**
  * App\Models\Payment
@@ -199,6 +201,11 @@ class Payment extends BaseModel
         return $this->belongsTo(CompanyGateway::class)->withTrashed();
     }
 
+    public function payment_hash(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(PaymentHash::class);
+    }
+
     public function company(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Company::class);
@@ -230,7 +237,7 @@ class Payment extends BaseModel
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany
+     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany<\App\Models\Invoice, $this>
      */
     public function invoices(): \Illuminate\Database\Eloquent\Relations\MorphToMany
     {
@@ -319,10 +326,12 @@ class Payment extends BaseModel
         if (! $this->date) {
             return '';
         }
-
+     
         $date_format = DateFormat::find($this->client->getSetting('date_format_id'));
 
-        return $this->createClientDate($this->date, $this->client->timezone()->name)->format($date_format->format);
+        return $this->translateDate($this->date, $date_format->format, $this->client->locale());
+
+        // return $this->createClientDate($this->date, $this->client->timezone()->name)->format($date_format->format);
     }
 
     public function badgeForStatus(): string
@@ -482,7 +491,10 @@ class Payment extends BaseModel
             $domain = strlen($this->company->portal_domain ?? '') > 5 ? $this->company->portal_domain : config('ninja.app_url');
         }
 
-        return $domain . '/client/payment/' . $this->client->contacts()->first()->contact_key . '/' . $this->hashed_id . '?next=/client/payments/' . $this->hashed_id;
+        return rtrim($domain, '/') . URL::signedRoute('client.payment_receipt', [
+            'contact_key' => $this->client->contacts()->first()->contact_key,
+            'payment_id' => $this->hashed_id,
+        ], absolute: false);
     }
 
     public function translate_entity(): string
@@ -490,9 +502,9 @@ class Payment extends BaseModel
         return ctrans('texts.payment');
     }
 
-    public function portalUrl($use_react_url): string
+    public function portalUrl(): string
     {
-        return $use_react_url ? config('ninja.react_url') . "/#/payments/{$this->hashed_id}/edit" : config('ninja.app_url');
+        return AppLink::forRecord('payments', $this);
     }
 
     public function setRefundMeta(array $data)

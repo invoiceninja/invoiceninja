@@ -45,7 +45,7 @@ class InvoiceTransformer extends EntityTransformer
 
     public function includeLocation(Invoice $invoice)
     {
-        $transformer = new LocationTransformer($this->serializer);
+        $transformer = new LocationTransformer($this->serializer, $this->user);
 
         if (!$invoice->location) {
             return null;
@@ -56,31 +56,39 @@ class InvoiceTransformer extends EntityTransformer
 
     public function includeInvitations(Invoice $invoice)
     {
-        $transformer = new InvoiceInvitationTransformer($this->serializer);
+        $transformer = new InvoiceInvitationTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->invitations, $transformer, InvoiceInvitation::class);
     }
 
     public function includeHistory(Invoice $invoice)
     {
-        $transformer = new InvoiceHistoryTransformer($this->serializer);
+        $transformer = new InvoiceHistoryTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->history, $transformer, Backup::class);
     }
 
     public function includeClient(Invoice $invoice)
     {
-        $transformer = new ClientTransformer($this->serializer);
+        $transformer = new ClientTransformer($this->serializer, $this->user);
+
+        if($this->user?->cannot('view', $invoice->client)) {
+            $transformer = new ClientProfileTransformer($this->serializer, $this->user);
+        }
 
         return $this->includeItem($invoice->client, $transformer, Client::class);
     }
 
     public function includeProject(Invoice $invoice)
     {
-        $transformer = new ProjectTransformer($this->serializer);
+        $transformer = new ProjectTransformer($this->serializer, $this->user);
 
         if (!$invoice->project || $invoice->project->company_id !== $invoice->company_id) {
             return null;
+        }
+
+        if($this->user?->cannot('view', $invoice->project)) {
+            $transformer = new ProjectProfileTransformer($this->serializer, $this->user);
         }
 
         return $this->includeItem($invoice->project, $transformer, Project::class);
@@ -88,23 +96,33 @@ class InvoiceTransformer extends EntityTransformer
 
     public function includePayments(Invoice $invoice)
     {
-        $transformer = new PaymentTransformer($this->serializer);
+        $transformer = new PaymentTransformer($this->serializer, $this->user);
 
-        return $this->includeCollection($invoice->payments, $transformer, Payment::class);
+        return $this->includeAuthorizedCollection(
+            $invoice->payments,
+            $transformer,
+            Payment::class
+        );
+        // return $this->includeCollection($invoice->payments, $transformer, Payment::class);
     }
 
     public function includePaymentables(Invoice $invoice)
     {
-        $transformer = new PaymentableTransformer($this->serializer);
+        $transformer = new PaymentableTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->paymentables, $transformer, Paymentable::class);
     }
 
     public function includeCredits(Invoice $invoice)
     {
-        $transformer = new CreditTransformer($this->serializer);
+        $transformer = new CreditTransformer($this->serializer, $this->user);
 
-        return $this->includeCollection($invoice->credits, $transformer, Credit::class);
+        return $this->includeAuthorizedCollection(
+            $invoice->credits,
+            $transformer,
+            Credit::class
+        );
+        // return $this->includeCollection($invoice->credits, $transformer, Credit::class);
     }
 
     /*
@@ -117,14 +135,14 @@ class InvoiceTransformer extends EntityTransformer
     */
     public function includeDocuments(Invoice $invoice)
     {
-        $transformer = new DocumentTransformer($this->serializer);
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->documents, $transformer, Document::class);
     }
 
     public function includeActivities(Invoice $invoice)
     {
-        $transformer = new ActivityTransformer($this->serializer);
+        $transformer = new ActivityTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->activities, $transformer, Activity::class);
     }
@@ -147,7 +165,7 @@ class InvoiceTransformer extends EntityTransformer
             'updated_at' => (int) $invoice->updated_at,
             'archived_at' => (int) $invoice->deleted_at,
             'is_deleted' => (bool) $invoice->is_deleted,
-            'number' => $invoice->number ?: '',
+            'number' => (string) ($invoice->number ?? ''),
             'discount' => (float) $invoice->discount,
             'po_number' => $invoice->po_number ?: '',
             'date' => $invoice->date ?: '',
@@ -169,10 +187,7 @@ class InvoiceTransformer extends EntityTransformer
             'footer' => $invoice->footer ?: '',
             'partial' => (float) ($invoice->partial ?: 0.0),
             'partial_due_date' => ($invoice->partial_due_date && $invoice->partial_due_date != "-0001-11-30") ? $invoice->partial_due_date->format('Y-m-d') : '',
-            'custom_value1' => (string) $invoice->custom_value1 ?: '',
-            'custom_value2' => (string) $invoice->custom_value2 ?: '',
-            'custom_value3' => (string) $invoice->custom_value3 ?: '',
-            'custom_value4' => (string) $invoice->custom_value4 ?: '',
+            ...$this->transformCustomValues($invoice),
             'has_tasks' => (bool) false, //@deprecated v5.0.23
             'has_expenses' => (bool) false, //@deprecated v5.0.23
             'custom_surcharge1' => (float) $invoice->custom_surcharge1,

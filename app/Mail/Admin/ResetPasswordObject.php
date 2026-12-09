@@ -31,10 +31,12 @@ class ResetPasswordObject
         /* Set customized translations _NOW_ */
         $t->replace(Ninja::transformTranslations($this->company->settings));
 
+        $host_url = rtrim(config('ninja.app_url'), '/');
+
         $data = [
             'title' => ctrans('texts.your_password_reset_link'),
             'content' => ctrans('texts.reset_password'),
-            'url' => route('password.reset', ['token' => $this->token, 'email' => $this->user->email, 'react' => $this->is_react ? 'true' : 'false']),
+            'url' => $host_url . route('password.reset', ['token' => $this->token, 'email' => $this->user->email, 'react' => $this->is_react ? 'true' : 'false'], false),
             'button' => ctrans('texts.reset'),
             'signature' => $this->company->settings->email_signature,
             'settings' => $this->company->settings,
@@ -48,7 +50,7 @@ class ResetPasswordObject
         $mail_obj->data = $data;
         $mail_obj->markdown = 'email.admin.generic';
         $mail_obj->tag = $this->company->company_key;
-        $mail_obj->text_view = 'email.template.text';
+        $mail_obj->text_view = 'email.auth.password-reset_text';
 
         return $mail_obj;
     }

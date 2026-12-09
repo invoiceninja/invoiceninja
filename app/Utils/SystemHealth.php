@@ -130,11 +130,15 @@ class SystemHealth
 
         try {
             $pending = DB::table('jobs')->count();
-            $failed = DB::table('failed_jobs')->count();
 
-            if ($failed > 0) {
-                $failed_job = DB::table('failed_jobs')->latest('failed_at')->first();
-                $last_error = $failed_job->exception;
+            /* Only the database failed drivers log to failed_jobs, with any other driver (null by default) the rows left there are historical */
+            if (in_array(config('queue.failed.driver'), ['database', 'database-uuids'], true)) {
+                $failed = DB::table('failed_jobs')->count();
+
+                if ($failed > 0) {
+                    $failed_job = DB::table('failed_jobs')->latest('failed_at')->first();
+                    $last_error = $failed_job->exception;
+                }
             }
         } catch (\Exception $e) {
         }
@@ -203,6 +207,8 @@ class SystemHealth
             return 'Invoice Ninja Hosted PDF Generator';
         } elseif (config('ninja.phantomjs_pdf_generation') || config('ninja.pdf_generator') == 'phantom') {
             return 'Phantom JS Web Generator';
+        } elseif (config('ninja.pdf_generator') == 'simulator') {
+            return 'Simulator (blank PDF)';
         } else {
             return 'SnapPDF PDF Generator';
         }
@@ -267,7 +273,7 @@ class SystemHealth
             if ($exitCode === 0) {
                 return empty($foo[0]) ? 'Found php cli, but no version information' : $foo[0];
             }
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             return false;
         }
     }
@@ -367,12 +373,11 @@ class SystemHealth
     {
         $log_path = sprintf('%s/laravel.log', base_path('storage/logs'));
 
-        $log_file = new SplFileObject($log_path);
-
-        if (! is_readable($log_path)) {
+        if (! is_readable($log_path) || filesize($log_path) === 0) {
             return '';
         }
 
+        $log_file = new SplFileObject($log_path);
         $log_file->seek(PHP_INT_MAX);
         $last_line = $log_file->key();
 
@@ -380,12 +385,11 @@ class SystemHealth
         $log_lines = iterator_to_array($lines);
         $last_error = '';
 
-        foreach ($lines as $line) {
-            // Match the main error, ie. [2024-07-10 12:23:07] production.ERROR: ...
+        foreach ($log_lines as $line) {
             if (preg_match('/^\[[^\]]+\]\s+\S+\.(?:ERROR|CRITICAL|ALERT|EMERGENCY):/', $line) === 1) {
                 $last_error = $line;
-            }
         }
+    }
 
         return $last_error;
     }

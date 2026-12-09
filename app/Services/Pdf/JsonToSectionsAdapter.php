@@ -144,6 +144,18 @@ class JsonToSectionsAdapter
     }
 
     /**
+     * Sort and group an arbitrary block subset without touching the
+     * all-blocks caches used by toSections() / getRowGroupedBlocks().
+     *
+     * @param array<int, array<string, mixed>> $blocks
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    public function getRowGroupedBlocksFor(array $blocks): array
+    {
+        return $this->groupBlocksIntoRows($this->sortBlocksByPosition($blocks));
+    }
+
+    /**
      * Return blocks sorted by grid position, computing the order once for the
      * adapter lifetime.
      */
@@ -236,6 +248,7 @@ class JsonToSectionsAdapter
             // Preset text blocks from the visual designer (same JSON shape as `text`).
             'terms', 'footer', 'public-notes' => $this->convertTextBlock($block),
             'text' => $this->convertTextBlock($block),
+            'twig' => $this->convertTwigBlock($block),
             'divider' => $this->convertDividerBlock($block),
             'spacer' => $this->convertSpacerBlock($block),
             'qrcode' => $this->convertQRCodeBlock($block),
@@ -754,6 +767,9 @@ class JsonToSectionsAdapter
                     'visi' => true, // Mark as visible for border-radius logic
                 ],
             ];
+            if ($this->service->config->entity instanceof \App\Models\Quote) {
+                $headerElements[array_key_last($headerElements)]['properties']['data-quote-field'] = base64_encode($column['field']);
+            }
         }
 
         // Build table body rows with only visible columns
@@ -909,7 +925,7 @@ class JsonToSectionsAdapter
         $rowIndex = 0;
 
         // Build rows
-        foreach ($filteredItems as $item) {
+        foreach ($filteredItems as $item_index => $item) {
             $rowElements = [];
             $isFirstRow = $rowIndex === 0;
             $rowBackground = $this->resolveRowBackground($props, $rowIndex);
@@ -945,6 +961,9 @@ class JsonToSectionsAdapter
                 if ($rowBackground !== null) {
                     $tr['properties'] = ['style' => 'background: ' . $rowBackground . ';'];
                 }
+                if ($this->service->config->entity instanceof \App\Models\Quote) {
+                    $tr['properties']['data-quote-item-index'] = (string) $item_index;
+                }
                 $rows[] = $tr;
                 $rowIndex++;
             }
@@ -961,21 +980,21 @@ class JsonToSectionsAdapter
      */
     private function getFilteredLineItems(string $tableType): array
     {
-        $lineItems = $this->service->config->entity->line_items ?? [];
+        $lineItems = $this->service->getLineItems();
         $filteredItems = [];
 
-        foreach ($lineItems as $item) {
+        foreach ($lineItems as $item_index => $item) {
             $itemTypeId = (string) ($item->type_id ?? '1');
 
             if ($tableType === 'product') {
                 // Include products (1) and related types (4, 5, 6)
                 if (in_array($itemTypeId, ['1', '4', '5', '6'])) {
-                    $filteredItems[] = $item;
+                    $filteredItems[$item_index] = $item;
                 }
             } elseif ($tableType === 'task') {
                 // Include only tasks (2)
                 if ($itemTypeId === '2') {
-                    $filteredItems[] = $item;
+                    $filteredItems[$item_index] = $item;
                 }
             }
         }
@@ -1094,6 +1113,18 @@ class JsonToSectionsAdapter
 
                 // no break
             case 'tax_rate1':
+                $lineTaxLabel = LineTaxLabelResolver::resolve(
+                    $item,
+                    $this->service->company->country()->iso_3166_2 ?? 'US',
+                    fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
+                );
+
+                if ($lineTaxLabel !== null) {
+                    return $lineTaxLabel;
+                }
+
+                return $this->service->config->formatValueNoTrailingZeroes((float) $value) . '%';
+
             case 'tax_rate2':
             case 'tax_rate3':
                 return $this->service->config->formatValueNoTrailingZeroes((float) $value) . '%';
@@ -1194,6 +1225,10 @@ class JsonToSectionsAdapter
                 'elements' => $cells,
             ];
 
+            if ($this->service->config->entity instanceof \App\Models\Quote) {
+                $rowElement['properties']['data-quote-field'] = base64_encode($field);
+            }
+
             $rowElements[] = $this->withRowEmptyCheck($rowElement, !$hideIfEmpty, $field);
         }
 
@@ -1253,6 +1288,55 @@ class JsonToSectionsAdapter
         }
 
         return ['label' => $label, 'value' => $value];
+    }
+
+    /**
+     * Convert a visual-designer Twig widget.
+     *
+     * PdfBuilder::parseTwigElements() compiles every `<ninja>` DOM node.
+     * The widget must emit a real ninja element — not escaped text inside a
+     * div — or Twig never runs. Outer `<ninja>` tags in the saved source are
+     * stripped so a pasted classic snippet is not nested.
+     */
+    private function convertTwigBlock(array $block): array
+    {
+        return [
+            'id' => $block['id'],
+            'elements' => [
+                [
+                    'element' => 'div',
+                    'properties' => [
+                        'class' => 'invoice-twig-content',
+                        'style' => 'width:100%;max-width:100%;min-width:0;box-sizing:border-box;position:relative;',
+                    ],
+                    'elements' => [
+                        [
+                            'element' => 'ninja',
+                            'content' => $this->twigSource($block),
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $block
+     */
+    private function twigSource(array $block): string
+    {
+        $properties = is_array($block['properties'] ?? null) ? $block['properties'] : [];
+        $content = $properties['content'] ?? '';
+
+        if (!is_string($content)) {
+            return '';
+        }
+
+        if (preg_match('/^\s*<ninja\b[^>]*>(.*)<\/ninja>\s*$/is', $content, $matches) === 1) {
+            return $matches[1];
+        }
+
+        return $content;
     }
 
     /**

@@ -13,6 +13,7 @@
 namespace App\Http\Requests\Webhook;
 
 use App\Http\Requests\Request;
+use App\Rules\WebhookTargetUrl;
 use App\Utils\Traits\ChecksEntityStatus;
 use App\Utils\Traits\MakesHash;
 
@@ -34,7 +35,7 @@ class UpdateWebhookRequest extends Request
     public function rules()
     {
         return [
-            'target_url' => 'bail|required|url',
+            'target_url' => ['bail', 'required', 'url', new WebhookTargetUrl()],
             'event_id' => 'bail|required',
             'rest_method' => 'required|in:post,put',
             // 'headers' => 'bail|sometimes|json',

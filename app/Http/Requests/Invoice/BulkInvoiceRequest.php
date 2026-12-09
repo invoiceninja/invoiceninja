@@ -12,13 +12,14 @@
 
 namespace App\Http\Requests\Invoice;
 
-use App\Utils\Ninja;
-use App\Models\Invoice;
-use App\Http\Requests\Request;
-use App\Utils\Traits\MakesHash;
-use App\Utils\Traits\Invoice\ActionsInvoice;
 use App\Exceptions\DuplicatePaymentException;
 use App\Helpers\Cache\Atomic;
+use App\Http\Requests\Request;
+use App\Models\Design;
+use App\Models\Invoice;
+use App\Utils\Ninja;
+use App\Utils\Traits\Invoice\ActionsInvoice;
+use App\Utils\Traits\MakesHash;
 use Illuminate\Validation\Validator;
 
 class BulkInvoiceRequest extends Request
@@ -36,7 +37,7 @@ class BulkInvoiceRequest extends Request
         $user = auth()->user();
 
         $rules = [
-            'action' => ['required', 'bail', 'string', 'in:archive,restore,delete,email,send_email,mark_paid,mark_sent,download,bulk_download,bulk_print,template,cancel,auto_bill,clone_to_invoice,clone_to_purchase_order,set_payment_link,history,delivery_note'],
+            'action' => ['required', 'bail', 'string', 'in:archive,restore,delete,email,send_email,mark_paid,mark_sent,download,bulk_download,bulk_print,template,cancel,auto_bill,clone_to_invoice,convert_to_purchase_order,set_payment_link,history,delivery_note'],
             'ids' => ['required', 'bail', 'array'],
             'email_type' => 'sometimes|in:reminder1,reminder2,reminder3,reminder_endless,custom1,custom2,custom3,invoice,quote,credit,payment,payment_partial,statement,purchase_order',
             'template' => 'sometimes|string',
@@ -45,7 +46,7 @@ class BulkInvoiceRequest extends Request
             'subscription_id' => 'sometimes|string',
         ];
 
-        if ($this->input('action') === 'clone_to_purchase_order') {
+        if ($this->input('action') === 'convert_to_purchase_order') {
             $rules['ids'][] = 'size:1';
         }
 
@@ -81,6 +82,16 @@ class BulkInvoiceRequest extends Request
                     }
                 });
         });
+
+        if($this->input('action') == 'template') {
+            $validator->after(function (Validator $validator) {
+                $user = auth()->user();
+                $template = Design::withTrashed()->where('company_id', $user->company()->id)->where('id', $this->decodePrimaryKey($this->input('template_id')))->first();
+                if (!$template) {
+                    $validator->errors()->add('template_id', 'Template not found');
+                }
+            });
+        }
     }
 
     public function prepareForValidation()

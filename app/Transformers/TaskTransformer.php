@@ -48,16 +48,16 @@ class TaskTransformer extends EntityTransformer
 
     public function includeDocuments(Task $task)
     {
-        $transformer = new DocumentTransformer($this->serializer);
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($task->documents, $transformer, Document::class);
     }
 
     public function includeInvoice(Task $task): ?Item
     {
-        $transformer = new InvoiceTransformer($this->serializer);
+        $transformer = new InvoiceTransformer($this->serializer, $this->user);
 
-        if (!$task->invoice) {
+        if (!$task->invoice || $this->user?->cannot('view', $task->invoice)) {
             return null;
         }
 
@@ -66,7 +66,7 @@ class TaskTransformer extends EntityTransformer
 
     public function includeUser(Task $task): ?Item
     {
-        $transformer = new UserTransformer($this->serializer);
+        $transformer = new UserProfileTransformer($this->serializer, $this->user);
 
         if (!$task->user) { //@phpstan-ignore-line
             return null;
@@ -77,7 +77,7 @@ class TaskTransformer extends EntityTransformer
 
     public function includeAssignedUser(Task $task): ?Item
     {
-        $transformer = new UserTransformer($this->serializer);
+        $transformer = new UserProfileTransformer($this->serializer, $this->user);
 
         if (!$task->assigned_user) {
             return null;
@@ -88,18 +88,23 @@ class TaskTransformer extends EntityTransformer
 
     public function includeClient(Task $task): ?Item
     {
-        $transformer = new ClientTransformer($this->serializer);
+     
+        $transformer = new ClientTransformer($this->serializer, $this->user);
 
         if (!$task->client) {
             return null;
         }
 
+        if($this->user?->cannot('view', $task->client)) {
+            $transformer = new ClientProfileTransformer($this->serializer, $this->user);
+        }
+     
         return $this->includeItem($task->client, $transformer, Client::class);
     }
 
     public function includeStatus(Task $task): ?Item
     {
-        $transformer = new TaskStatusTransformer($this->serializer);
+        $transformer = new TaskStatusTransformer($this->serializer, $this->user);
 
         if (!$task->status) {
             return null;
@@ -110,13 +115,18 @@ class TaskTransformer extends EntityTransformer
 
     public function includeProject(Task $task): ?Item
     {
-        $transformer = new ProjectTransformer($this->serializer);
-
-        if ($task->project) {
-            return $this->includeItem($task->project, $transformer, Project::class);
+        
+        if(!$task->project) {
+            return null;
         }
 
-        return null;
+        if($this->user?->cannot('view', $task->project)) {
+            return $this->includeItem($task->project, new ProjectProfileTransformer($this->serializer, $this->user), Project::class);
+        }
+
+        return $this->includeItem($task->project, new ProjectTransformer($this->serializer, $this->user), Project::class);
+        
+        
     }
 
     public function transform(Task $task)
@@ -138,10 +148,7 @@ class TaskTransformer extends EntityTransformer
             'is_deleted' => (bool) $task->is_deleted,
             'time_log' => $task->time_log ?: '',
             'is_running' => (bool) $task->is_running, //@deprecate
-            'custom_value1' => $task->custom_value1 ?: '',
-            'custom_value2' => $task->custom_value2 ?: '',
-            'custom_value3' => $task->custom_value3 ?: '',
-            'custom_value4' => $task->custom_value4 ?: '',
+            ...$this->transformCustomValues($task),
             'status_id' => $this->encodePrimaryKey($task->status_id) ?: '',
             'status_sort_order' => (int) $task->status_sort_order, //deprecated 5.0.34
             'is_date_based' => (bool) $task->is_date_based,
@@ -149,7 +156,7 @@ class TaskTransformer extends EntityTransformer
             'date' => $task->calculated_start_date ?: '',
             'due_date' => $task->due_date ?: '',
             'estimated_duration' => is_null($task->estimated_duration) ? null : (int) $task->estimated_duration,
-            'meta' => $task->meta ?: '',
+            'meta' => $task->meta ?: new \stdClass(),
             'tags' => $this->transformTags($task),
         ];
     }

@@ -84,6 +84,7 @@ class AccountStatusTest extends TestCase
             'is_flagged' => false,
             'is_trial' => true,
             'plan' => 'pro',
+            'plan_expires' => now()->addDays(14)->toDateString(),
             'plan_paid' => null,
         ]);
 

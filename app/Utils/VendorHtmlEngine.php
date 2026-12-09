@@ -71,7 +71,10 @@ class VendorHtmlEngine
 
         if (!$this->vendor->currency_id) {
             $this->vendor->currency_id = $this->company->settings->currency_id;
-            $this->vendor->save();
+
+            if (!Ninja::isPdfPreview()) {
+                $this->vendor->save();
+            }
         }
 
         $this->entity->load('vendor');
@@ -456,6 +459,7 @@ class VendorHtmlEngine
 
         $data['$shipping'] = ['value' => '', 'label' => ctrans('texts.ship_to')];
         $data['$ship_to'] = &$data['$shipping'];
+        $data['$bill_to'] = ['value' => '', 'label' => ctrans('texts.bill_to')];
 
         $data['$verifactu_qr_code'] = ['value' => '', 'label' => ''];
 
@@ -603,7 +607,7 @@ class VendorHtmlEngine
 
     private function lineTaxLabels(): string
     {
-        $tax_map = $this->entity_calc->getTaxMap();
+        $tax_map = $this->entity_calc->getTaxMapForDisplay();
 
         $data = '';
 
@@ -652,7 +656,7 @@ class VendorHtmlEngine
     /*
     private function makeLineTaxes() :string
     {
-       $tax_map = $this->entity_calc->getTaxMap();
+       $tax_map = $this->entity_calc->getTaxMapForDisplay();
 
        $data = '';
 
@@ -792,7 +796,7 @@ html {
 
     private function lineTaxValues(): string
     {
-        $tax_map = $this->entity_calc->getTaxMap();
+        $tax_map = $this->entity_calc->getTaxMapForDisplay();
 
         $data = '';
 
@@ -822,7 +826,7 @@ html {
     protected function generateEntityImagesMarkup()
     {
 
-        if (!$this->vendor->getSetting('embed_documents') || !$this->company->account->hasFeature(Account::FEATURE_DOCUMENTS)) {
+        if (!$this->settings->embed_documents || !$this->company->account->hasFeature(Account::FEATURE_DOCUMENTS)) {
             return '';
         }
 

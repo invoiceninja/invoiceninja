@@ -18,6 +18,7 @@ use App\Models\Client;
 use App\Models\Credit;
 use App\Models\Vendor;
 use App\Models\Invoice;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\RecurringQuote;
 use App\DataMapper\InvoiceItem;
@@ -31,6 +32,7 @@ class InvoiceItemSum
     use NumberFormatter;
     use Discounter;
     use Taxer;
+    use HarvestsSurchargeTaxCategories;
 
     //@phpstan-ignore-next-line
     private array $eu_tax_jurisdictions = [
@@ -143,6 +145,8 @@ class InvoiceItemSum
 
     private $tax_collection;
 
+    private $reverse_tax_collection;
+
     private Client|Vendor $client;
 
     private bool $calc_tax = false;
@@ -154,6 +158,7 @@ class InvoiceItemSum
     public function __construct(RecurringInvoice|Invoice|Quote|Credit|PurchaseOrder|RecurringQuote $invoice)
     {
         $this->tax_collection = collect([]);
+        $this->reverse_tax_collection = collect([]);
         $this->total_discount = 0;
 
         $this->invoice = $invoice;
@@ -162,7 +167,8 @@ class InvoiceItemSum
         if ($this->client) {
             $this->currency = $this->client->currency();
             $this->shouldCalculateTax();
-            $this->peppol_enabled = $this->client->getSetting('e_invoice_type') == 'PEPPOL';
+            $this->peppol_enabled = $this->client->getSetting('e_invoice_type') == 'PEPPOL'
+                || ($this->invoice instanceof Invoice && $this->invoice->isSelfBilled());
         } else {
             $this->currency = $this->invoice->vendor->currency();
         }
@@ -177,7 +183,7 @@ class InvoiceItemSum
             return $this;
         }
 
-        $this->calcLineItems()->getPeppolSurchargeTaxes();
+        $this->calcLineItems()->applyTaxedSurchargeTaxes();
 
         return $this;
     }
@@ -185,6 +191,16 @@ class InvoiceItemSum
     private function calcLineItems(): self
     {
         foreach ($this->invoice->line_items as $this->item) {
+            if ($this->item->is_optional ?? false) {
+                $this->item->line_total = 0;
+                $this->item->gross_line_total = 0;
+                $this->item->tax_amount = 0;
+                $this->item->net_cost = 0;
+                $this->line_items[] = $this->item;
+
+                continue;
+            }
+
             $this->cleanLineItem()
                 ->sumLineItem()
                 ->setDiscount()
@@ -248,7 +264,8 @@ class InvoiceItemSum
     private function setDiscount()
     {
         if ($this->invoice->is_amount_discount) {
-            $this->setLineTotal($this->getLineTotal() - $this->formatValue($this->item->discount, $this->currency->precision));
+            $discount = $this->formatValue($this->item->discount, $this->currency->precision);
+            $this->setLineTotal($this->getLineTotal() - $discount);
             $this->total_discount += $this->item->discount;
         } else {
             $discount = ($this->item->line_total * ($this->item->discount / 100));
@@ -284,6 +301,17 @@ class InvoiceItemSum
 
         $this->item->tax_name3 = $this->rule->tax_name3;
         $this->item->tax_rate3 = round($this->rule->tax_rate3, $precision);
+        if ($this->invoice instanceof RecurringInvoice || ($this->invoice->status_id ?? Invoice::STATUS_DRAFT) === Invoice::STATUS_DRAFT) {
+            $reverse_tax_rate = intval($this->item->tax_id ?? 0) === Product::PRODUCT_TYPE_REVERSE_TAX
+                ? $this->rule->getReverseTaxRate()
+                : 0;
+
+            if ($reverse_tax_rate > 0) {
+                $this->item->reverse_tax_rate = $reverse_tax_rate;
+            } else {
+                unset($this->item->reverse_tax_rate);
+            }
+        }
 
         $this->invoice->tax_name1 = '';
         $this->invoice->tax_rate1 = 0;
@@ -319,11 +347,13 @@ class InvoiceItemSum
         $item_tax = 0;
 
         $amount = $this->item->line_total - ($this->item->line_total * ($this->invoice->discount / 100));
+        $this->groupReverseTax($amount);
+
         $item_tax_rate1_total = $this->calcAmountLineTax($this->item->tax_rate1, $amount);
 
         $item_tax += $item_tax_rate1_total;
 
-        if (strlen($this->item->tax_name1) > 1) {
+        if (strlen($this->item->tax_name1) > 1 && !$this->hasReverseTaxDisclosure()) {
             $this->groupTax($this->item->tax_name1, $this->item->tax_rate1, $item_tax_rate1_total, $amount, $this->item->tax_id ?? '1');
         }
 
@@ -360,56 +390,38 @@ class InvoiceItemSum
     }
 
 
-    private function getPeppolSurchargeTaxes(): self
+    /**
+     * Allocate VAT to taxed document surcharges when invoice-level taxes do not
+     * already cover them. Tax categories are taken from the document header first,
+     * then from line items as a fallback.
+     */
+    private function applyTaxedSurchargeTaxes(): self
     {
-
-        if (!$this->client->getSetting('enable_e_invoice')) {
+        if (! $this->hasSurchargesRequiringTaxAllocation() || $this->hasInvoiceLevelTaxCategories()) {
             return $this;
         }
 
-        collect($this->invoice->line_items)
-            ->flatMap(function ($item) {
-                return collect([1, 2, 3])
-                    ->map(fn($i) => [
-                        'name' => $item->{"tax_name{$i}"} ?? '',
-                        'percentage' => $item->{"tax_rate{$i}"} ?? 0,
-                        'tax_id' => $item->tax_id ?? '1',
-                    ])
-                    ->filter(fn($tax) => strlen($tax['name']) > 1);
-            })
-            ->unique(fn($tax) => $tax['percentage'] . '_' . $tax['name'])
-            ->values()
-            ->each(function ($tax) {
+        $this->harvestSurchargeTaxCategories()->each(function ($tax) {
 
-                $tax_component = 0;
+            $tax_component = 0;
 
-                $amount = 0;
+            $amount = 0;
 
-                if ($this->invoice->custom_surcharge1) {
-                    $tax_component += round($this->invoice->custom_surcharge1 * ($tax['percentage'] / 100), 2);
-                    $amount += $this->invoice->custom_surcharge1;
+            foreach ([1, 2, 3, 4] as $i) {
+                if (! $this->shouldTaxSurcharge($i)) {
+                    continue;
                 }
 
-                if ($this->invoice->custom_surcharge2) {
-                    $tax_component += round($this->invoice->custom_surcharge2 * ($tax['percentage'] / 100), 2);
-                    $amount += $this->invoice->custom_surcharge2;
-                }
+                $surcharge = $this->invoice->{"custom_surcharge{$i}"};
+                $tax_component += round($surcharge * ($tax['percentage'] / 100), 2);
+                $amount += $surcharge;
+            }
 
-                if ($this->invoice->custom_surcharge3) {
-                    $tax_component += round($this->invoice->custom_surcharge3 * ($tax['percentage'] / 100), 2);
-                    $amount += $this->invoice->custom_surcharge3;
-                }
+            if ($tax_component > 0) {
+                $this->groupTax($tax['name'], $tax['percentage'], $tax_component, $amount, $tax['tax_id']);
+            }
 
-                if ($this->invoice->custom_surcharge4) {
-                    $tax_component += round($this->invoice->custom_surcharge4 * ($tax['percentage'] / 100), 2);
-                    $amount += $this->invoice->custom_surcharge4;
-                }
-
-                if ($tax_component > 0) {
-                    $this->groupTax($tax['name'], $tax['percentage'], $tax_component, $amount, $tax['tax_id']);
-                }
-
-            });
+        });
 
         return $this;
     }
@@ -428,6 +440,30 @@ class InvoiceItemSum
         $group_tax = ['key' => $key, 'total' => $tax_total, 'tax_name' => $tax_name . ' ' . Number::formatValueNoTrailingZeroes(floatval($tax_rate), $this->client) . '%', 'tax_id' => $tax_id, 'tax_rate' => $tax_rate, 'base_amount' => $amount];
 
         $this->tax_collection->push(collect($group_tax));
+    }
+
+    private function groupReverseTax(float $amount): void
+    {
+        if (!$this->hasReverseTaxDisclosure()) {
+            return;
+        }
+
+        $rate = (float) $this->item->reverse_tax_rate;
+
+        $this->reverse_tax_collection->push(collect([
+            'key' => 'reverse_tax_' . $rate,
+            'total' => $this->calcAmountLineTax($rate, $amount),
+            'tax_name' => ctrans('texts.reverse_tax') . ' ' . Number::formatValueNoTrailingZeroes($rate, $this->client) . '%',
+            'tax_id' => Product::PRODUCT_TYPE_REVERSE_TAX,
+            'tax_rate' => $rate,
+            'base_amount' => $amount,
+        ]));
+    }
+
+    private function hasReverseTaxDisclosure(): bool
+    {
+        return intval($this->item->tax_id ?? 0) === Product::PRODUCT_TYPE_REVERSE_TAX
+            && (float) ($this->item->reverse_tax_rate ?? 0) > 0;
     }
 
     public function getTotalDiscount()
@@ -481,6 +517,18 @@ class InvoiceItemSum
         return $this;
     }
 
+    public function getGroupedReverseTaxes()
+    {
+        return $this->reverse_tax_collection;
+    }
+
+    public function setGroupedReverseTaxes($group_taxes): self
+    {
+        $this->reverse_tax_collection = $group_taxes;
+
+        return $this;
+    }
+
     public function getSubTotal()
     {
         return $this->sub_total;
@@ -511,9 +559,10 @@ class InvoiceItemSum
     public function calcTaxesWithAmountDiscount()
     {
         $this->setGroupedTaxes(collect([]));
+        $this->setGroupedReverseTaxes(collect([]));
 
         foreach ($this->line_items as $key => $this->item) {
-            if ($this->item->line_total == 0) {
+            if (($this->item->is_optional ?? false) || $this->item->line_total == 0) {
                 continue;
             }
 
@@ -525,11 +574,13 @@ class InvoiceItemSum
                 $amount = $this->item->line_total;
             }
 
+            $this->groupReverseTax($amount);
+
             $item_tax_rate1_total = $this->calcAmountLineTax($this->item->tax_rate1, $amount);
 
             $item_tax += $item_tax_rate1_total;
 
-            if (strlen($this->item->tax_name1) > 1 || $item_tax_rate1_total != 0) {
+            if ((strlen($this->item->tax_name1) > 1 || $item_tax_rate1_total != 0) && !$this->hasReverseTaxDisclosure()) {
                 $this->groupTax($this->item->tax_name1, $this->item->tax_rate1, $item_tax_rate1_total, $amount, $this->item->tax_id ?? '1');
             }
 
@@ -558,7 +609,7 @@ class InvoiceItemSum
 
         }
 
-        $this->getPeppolSurchargeTaxes();
+        $this->applyTaxedSurchargeTaxes();
 
         return $this;
     }

@@ -19,6 +19,7 @@ use App\Jobs\Util\UnlinkFile;
 use App\Libraries\MultiDB;
 use App\Mail\DownloadBackup;
 use App\Models\Company;
+use App\Models\CompanyToken;
 use App\Models\CreditInvitation;
 use App\Models\EInvoicingToken;
 use App\Models\InvoiceInvitation;
@@ -29,6 +30,7 @@ use App\Models\User;
 use App\Models\VendorContact;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
+use Hyvor\JsonExporter\File;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +40,6 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Hyvor\JsonExporter\File;
 
 class CompanyExport implements ShouldQueue
 {
@@ -216,7 +217,8 @@ class CompanyExport implements ShouldQueue
 
 
 
-        $this->export_data['company_tokens'] = $this->company->tokens->map(function ($token) {
+        // Device tokens are never rotated, so leave them out.
+        $this->export_data['company_tokens'] = $this->company->tokens->where('is_device', false)->map(function ($token) {
             $token = $this->transformArrayOfKeys($token, ['company_id', 'account_id', 'user_id']);
 
             return $this->withoutRelations($token);
@@ -372,7 +374,7 @@ class CompanyExport implements ShouldQueue
         $this->export_data = null;
 
 
-        $this->export_data['payments'] = $this->company->payments()->orderBy('number', 'DESC')->cursor()->map(function ($payment) {
+        $this->export_data['payments'] = $this->company->payments()->with('paymentables')->orderBy('number', 'DESC')->lazy(100)->map(function ($payment) {
             $payment = $this->transformBasicEntities($payment);
             $payment = $this->transformArrayOfKeys($payment, ['client_id','project_id', 'vendor_id', 'client_contact_id', 'invitation_id', 'company_gateway_id', 'transaction_id']);
 
@@ -418,7 +420,13 @@ class CompanyExport implements ShouldQueue
             $quote = $this->transformBasicEntities($quote);
             $quote = $this->transformArrayOfKeys($quote, ['invoice_id','recurring_id','client_id', 'vendor_id', 'project_id', 'design_id', 'subscription_id', 'location_id']);
 
-            return $this->withoutRelations($quote->makeVisible(['id']));
+            $status_id = $quote->getAttributes()['status_id'];
+            $data = $quote->makeVisible(['id'])
+                ->makeHidden(['status_id'])
+                ->attributesToArray();
+            $data['status_id'] = $status_id;
+
+            return $data;
         })->all();
 
 
@@ -589,7 +597,7 @@ class CompanyExport implements ShouldQueue
 
         $this->export_data['purchase_orders'] = $this->company->purchase_orders()->orderBy('number', 'DESC')->cursor()->map(function ($purchase_order) {
             $purchase_order = $this->transformBasicEntities($purchase_order);
-            $purchase_order = $this->transformArrayOfKeys($purchase_order, ['expense_id','client_id', 'vendor_id', 'project_id', 'design_id', 'subscription_id','project_id', 'location_id']);
+            $purchase_order = $this->transformArrayOfKeys($purchase_order, ['expense_id','client_id', 'vendor_id', 'project_id', 'design_id', 'subscription_id','project_id', 'location_id', 'invoice_id', 'quote_id']);
 
             return $this->withoutRelations($purchase_order->makeVisible(['id',
                 'private_notes',
@@ -693,7 +701,23 @@ class CompanyExport implements ShouldQueue
 
     private function withoutRelations(Model $model): Model
     {
-        return $model->withoutRelations();
+        $model = $model->withoutRelations();
+
+        if ($model instanceof CompanyToken && $model->is_system) {
+            unset($model->token);
+        }
+
+        if ($model instanceof User){
+            unset(
+                $model->oauth_user_id,
+                $model->oauth_provider_id,
+                $model->oauth_user_token,
+                $model->oauth_user_refresh_token,
+                $model->oauth_user_token_expiry,
+            );
+        }
+
+        return $model;
     }
 
     private function transformArrayOfKeys($model, $keys)
@@ -751,6 +775,8 @@ class CompanyExport implements ShouldQueue
         $this->company->backups()->chunk(100, function ($backups) use ($zip) {
 
             foreach ($backups as $backup) {
+
+            /** @var \App\Models\Backup $backup */
                 try {
                     $content = $backup->getFile();
 
@@ -800,7 +826,9 @@ class CompanyExport implements ShouldQueue
         $zip = $this->zipBackups($zip);
         $zip->close();
 
-        Storage::disk(config('filesystems.default'))->put('backups/' . str_replace(".json", ".zip", $this->file_name), file_get_contents($zip_path));
+        $disk = Ninja::isHosted() ? config('filesystems.default') : config('filesystems.protected_download_disk');
+        $storage_path = 'backups/' . str_replace(".json", ".zip", $this->file_name);
+        Storage::disk($disk)->put($storage_path, file_get_contents($zip_path));
 
         if (file_exists($zip_path)) {
             unlink($zip_path);
@@ -810,16 +838,16 @@ class CompanyExport implements ShouldQueue
             unlink(sys_get_temp_dir() . '/' . $this->file_name);
         }
 
-        if (Ninja::isSelfHost()) {
-            $storage_path = 'backups/' . str_replace(".json", ".zip", $this->file_name);
-        } else {
-            $storage_path = Storage::disk(config('filesystems.default'))->path('backups/' . str_replace(".json", ".zip", $this->file_name));
-        }
-
         $url = Cache::get($this->hash);
 
-        $ttl = $this->total_activities > 10000 ? 18000 : 3600;
-        Cache::put($this->hash, $storage_path, $ttl);
+        $ttl = 43200; // 12 hours
+
+        Cache::put($this->hash, [
+            'disk' => $disk, 
+            'path' => $storage_path, 
+            'download_name' => str_replace(".json", ".zip", $this->file_name), 
+            'expires_at' => time() + $ttl
+            ], $ttl);
 
         App::forgetInstance('translator');
         $t = app('translator');
@@ -839,7 +867,7 @@ class CompanyExport implements ShouldQueue
             ctrans('texts.download_backup_subject', ['company' => $this->company->present()->name()]),
         );
 
-        UnlinkFile::dispatch(config('filesystems.default'), $storage_path)->delay(now()->addHours($this->total_activities > 10000 ? 5 : 1));
+        UnlinkFile::dispatch($disk, $storage_path)->delay(now()->addHours($this->total_activities > 10000 ? 5 : 1));
 
         if (Ninja::isHosted()) {
             sleep(3);

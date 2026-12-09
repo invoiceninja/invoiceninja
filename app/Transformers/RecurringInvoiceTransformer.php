@@ -37,7 +37,7 @@ class RecurringInvoiceTransformer extends EntityTransformer
 
     public function includeLocation(RecurringInvoice $invoice)
     {
-        $transformer = new LocationTransformer($this->serializer);
+        $transformer = new LocationTransformer($this->serializer, $this->user);
 
         if (!$invoice->location) {
             return null;
@@ -48,35 +48,39 @@ class RecurringInvoiceTransformer extends EntityTransformer
 
     public function includeHistory(RecurringInvoice $invoice)
     {
-        $transformer = new InvoiceHistoryTransformer($this->serializer);
+        $transformer = new InvoiceHistoryTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->history, $transformer, Backup::class);
     }
 
     public function includeActivities(RecurringInvoice $invoice)
     {
-        $transformer = new ActivityTransformer($this->serializer);
+        $transformer = new ActivityTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->activities, $transformer, Activity::class);
     }
 
     public function includeInvitations(RecurringInvoice $invoice)
     {
-        $transformer = new RecurringInvoiceInvitationTransformer($this->serializer);
+        $transformer = new RecurringInvoiceInvitationTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->invitations, $transformer, RecurringInvoiceInvitation::class);
     }
 
     public function includeDocuments(RecurringInvoice $invoice)
     {
-        $transformer = new DocumentTransformer($this->serializer);
+        $transformer = new DocumentTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoice->documents, $transformer, Document::class);
     }
 
     public function includeClient(RecurringInvoice $invoice)
     {
-        $transformer = new ClientTransformer($this->serializer);
+        $transformer = new ClientTransformer($this->serializer, $this->user);
+
+        if($this->user?->cannot('view', $invoice->client)) {
+            $transformer = new ClientProfileTransformer($this->serializer, $this->user);
+        }
 
         return $this->includeItem($invoice->client, $transformer, Client::class);
     }
@@ -98,7 +102,7 @@ class RecurringInvoiceTransformer extends EntityTransformer
             'updated_at' => (int) $invoice->updated_at,
             'archived_at' => (int) $invoice->deleted_at,
             'is_deleted' => (bool) $invoice->is_deleted,
-            'number' => $invoice->number ?: '',
+            'number' => (string) ($invoice->number ?? ''),
             'discount' => (float) $invoice->discount,
             'po_number' => $invoice->po_number ?: '',
             'date' => $invoice->date ?: '',
@@ -121,10 +125,7 @@ class RecurringInvoiceTransformer extends EntityTransformer
             'footer' => $invoice->footer ?: '',
             'partial' => (float) ($invoice->partial ?: 0.0),
             'partial_due_date' => $invoice->partial_due_date ?: '',
-            'custom_value1' => (string) $invoice->custom_value1 ?: '',
-            'custom_value2' => (string) $invoice->custom_value2 ?: '',
-            'custom_value3' => (string) $invoice->custom_value3 ?: '',
-            'custom_value4' => (string) $invoice->custom_value4 ?: '',
+            ...$this->transformCustomValues($invoice),
             'has_tasks' => (bool) $invoice->has_tasks,
             'has_expenses' => (bool) $invoice->has_expenses,
             'custom_surcharge1' => (float) $invoice->custom_surcharge1,

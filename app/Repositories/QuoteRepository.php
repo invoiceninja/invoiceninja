@@ -14,6 +14,9 @@ namespace App\Repositories;
 
 use App\Models\Quote;
 use App\Models\QuoteInvitation;
+use App\Jobs\Product\UpdateOrCreateProduct;
+use App\Services\Quote\QuoteOptions;
+use Illuminate\Support\Facades\DB;
 
 /**
  * QuoteRepository.
@@ -22,7 +25,27 @@ class QuoteRepository extends BaseRepository
 {
     public function save($data, Quote $quote): ?Quote
     {
-        return $this->alternativeSave($data, $quote);
+        if (! $quote->id) {
+            return $this->alternativeSave($data, $quote);
+        }
+
+        $dispatch_products = DB::transactionLevel() === 0;
+
+        $quote = Quote::query()
+                        ->withTrashed()
+                        ->where('company_id', $quote->company_id)
+                        ->where('id', $quote->id)
+                        ->firstOrFail();
+
+        $service = app(QuoteOptions::class);
+        $service->assertEditable($quote, $data);
+        $quote = $this->alternativeSave($data, $quote);
+
+        if ($quote?->hasOptionSelection() && ! hash_equals($quote->backup->option_selection['revision'], $service->revision($quote))) {
+            $quote = $service->invalidateSelection($quote);
+        }
+
+        return $quote;
     }
 
     public function getInvitationByKey($key): ?QuoteInvitation

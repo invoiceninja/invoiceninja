@@ -28,8 +28,10 @@ class ProcessQuotesInBulkRequest extends FormRequest
     public function rules()
     {
         return [
-            'quotes' => ['array'],
-            'action' => ['required', 'in:download,approve,reject'],
+            'quotes' => ['required_without:request_hash', 'array'],
+            'action' => ['required_without:request_hash', 'in:download,approve,reject'],
+            'request_hash' => ['sometimes', 'string', 'regex:/^[A-Za-z0-9]{64}$/'],
+            'selection_key' => ['sometimes', 'string', 'regex:/^[A-Za-z0-9]{64}$/'],
         ];
     }
 }

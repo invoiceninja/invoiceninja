@@ -38,15 +38,18 @@ class ClientContactResetPasswordObject
         App::setLocale($this->client_contact->preferredLocale());
         $t->replace(Ninja::transformTranslations($settings));
 
+        $host_url = Ninja::isHosted() ? $this->company->domain() : (strlen($this->company->portal_domain ?? '') > 5 ? $this->company->portal_domain : config('ninja.app_url'));
+
         $data = [
             'title' => ctrans('texts.your_password_reset_link'),
             'content' => ctrans('texts.reset_password'),
-            'url' => route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email]),
+            'url' => $host_url . route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email], false),
             'button' => ctrans('texts.reset'),
             'signature' => $settings->email_signature,
             'settings' => $settings,
             'company' => $this->company,
             'logo' => $this->company->present()->logo(),
+            'text_body' => ctrans('texts.reset_password'),
         ];
 
         $email_from_name = config('mail.from.name');
@@ -63,6 +66,7 @@ class ClientContactResetPasswordObject
         $mail_obj->markdown = 'email.client.generic';
         $mail_obj->tag = $this->company->company_key;
         $mail_obj->from_name = $email_from_name;
+        $mail_obj->text_view = 'email.auth.password-reset_text';
 
         return $mail_obj;
     }

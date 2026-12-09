@@ -247,7 +247,12 @@ class ClientFilters extends QueryFilters
         $dir = ($sort_col[1] == 'asc') ? 'asc' : 'desc';
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN clients.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(clients.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(clients.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         if ($sort_col[0] == 'name') {
@@ -310,6 +315,18 @@ class ClientFilters extends QueryFilters
         return $this->builder->orderBy($sort_col[0], $dir);
     }
 
+
+    /**
+     * Early return here prevents the parent 
+     * from attempting to apply this to the Client Model.
+     * 
+     * @return Builder
+     */
+    public function without_deleted_clients(): Builder
+    {
+        return $this->builder;
+    }
+    
     /**
      * Filters the query by the users company ID.
      *

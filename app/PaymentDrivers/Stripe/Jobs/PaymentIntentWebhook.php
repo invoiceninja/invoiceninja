@@ -30,7 +30,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Modules\Admin\Jobs\Stripe\CampaignCharge;
 use Stripe\PaymentIntent;
 
 class PaymentIntentWebhook implements ShouldQueue
@@ -48,6 +47,13 @@ class PaymentIntentWebhook implements ShouldQueue
         'acss_debit' => PaymentType::ACSS,
         'sepa_debit' => PaymentType::SEPA,
         'customer_balance' => PaymentType::STRIPE_BANK_TRANSFER,
+        'ideal' => PaymentType::IDEAL,
+        'bancontact' => PaymentType::BANCONTACT,
+        'eps' => PaymentType::EPS,
+        'p24' => PaymentType::PRZELEWY24,
+        'klarna' => PaymentType::KLARNA,
+        'fpx' => PaymentType::FPX,
+        'alipay' => PaymentType::ALIPAY,
     ];
 
     public $tries = 1; //number of retries
@@ -71,25 +77,42 @@ class PaymentIntentWebhook implements ShouldQueue
 
     public function handle()
     {
+        nlog($this->stripe_request);
+
         MultiDB::findAndSetDbByCompanyKey($this->company_key);
 
         $company = Company::query()->where('company_key', $this->company_key)->firstOrFail();
 
         foreach ($this->stripe_request as $transaction) {
 
-            $ninja_promo = data_get($transaction, 'charges.data.0.metadata.product', false);
+            if(\App\Utils\Ninja::isHosted()) {
+                $charge = data_get($transaction, 'charges.data.0') ?? [
+                    'id' => data_get($transaction, 'latest_charge'),
+                    'amount' => data_get($transaction, 'amount_received'),
+                    'metadata' => data_get($transaction, 'metadata', []),
+                ];
 
-            if ($ninja_promo && class_exists(\Modules\Admin\Jobs\Stripe\CampaignCharge::class)) {
-                \Modules\Admin\Jobs\Stripe\CampaignCharge::dispatch(data_get($transaction, 'charges.data.0'))->delay(5);
-                continue;
+                $ninja_promo = data_get($charge, 'metadata.product', false);
+
+                $upgrade_quote_key = data_get($charge, 'metadata.upgrade_quote_key')
+                                        ?: data_get($transaction, 'metadata.upgrade_quote_key');
+
+                                        
+                if ($ninja_promo && class_exists(\Modules\Admin\Jobs\Stripe\CampaignCharge::class)) {
+                    \Modules\Admin\Jobs\Stripe\CampaignCharge::dispatch($charge)->delay(5);
+                    continue;
+                }
+                elseif ($upgrade_quote_key && class_exists(\Modules\Admin\Jobs\Stripe\UpgradeQuote::class)) {
+                    \Modules\Admin\Jobs\Stripe\UpgradeQuote::dispatch($upgrade_quote_key, $transaction)->delay(5);
+                    continue;
+                }
+                
             }
 
             $payment = self::findPaymentByStripeReference($company->id, $transaction);
 
             if ($payment) {
-                $payment->status_id = Payment::STATUS_COMPLETED;
-                $payment->save();
-
+                $payment = $payment->service()->completePendingPayment();
                 $this->payment_completed = true;
             }
         }
@@ -153,8 +176,7 @@ class PaymentIntentWebhook implements ShouldQueue
             nlog(" payment found and status correct - returning ");
             return;
         } elseif ($payment) {
-            $payment->status_id = Payment::STATUS_COMPLETED;
-            $payment->save();
+            $payment = $payment->service()->completePendingPayment();
         }
 
         $hash = $pi['metadata']['payment_hash'] ?? $charge['metadata']['payment_hash'] ?? false;
@@ -188,25 +210,7 @@ class PaymentIntentWebhook implements ShouldQueue
             $company,
         );
 
-        if (isset($pi['allowed_source_types']) && in_array('card', $pi['allowed_source_types'])) {
-            $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
-            $client = $invoice->client;
-
-            if ($invoice->is_deleted) {
-                return;
-            }
-
-            $this->updateCreditCardPayment($payment_hash, $client, $meta);
-        } elseif (isset($pi['payment_method_types']) && in_array('card', $pi['payment_method_types'])) {
-            $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
-            $client = $invoice->client;
-
-            if ($invoice->is_deleted) {
-                return;
-            }
-
-            $this->updateCreditCardPayment($payment_hash, $client, $meta);
-        } elseif (
+        if (
             isset($pi['payment_method_types'])
             && array_intersect($pi['payment_method_types'], array_keys(self::ASYNC_PAYMENT_TYPES))
         ) {
@@ -218,6 +222,24 @@ class PaymentIntentWebhook implements ShouldQueue
             }
 
             $this->updateAsyncPayment($payment_hash, $client, $meta, $pi);
+        } elseif (isset($pi['allowed_source_types']) && in_array('card', $pi['allowed_source_types'])) {
+            $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
+            $client = $invoice->client;
+
+            if ($invoice->is_deleted) {
+                return;
+            }
+
+            $this->updateCreditCardPayment($payment_hash, $client, $meta, $pi);
+        } elseif (isset($pi['payment_method_types']) && in_array('card', $pi['payment_method_types'])) {
+            $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
+            $client = $invoice->client;
+
+            if ($invoice->is_deleted) {
+                return;
+            }
+
+            $this->updateCreditCardPayment($payment_hash, $client, $meta, $pi);
         } elseif (isset($pi['payment_method_types']) && in_array('promptpay', $pi['payment_method_types'])) {
             $invoice = Invoice::with('client')->withTrashed()->find($payment_hash->fee_invoice_id);
             $client = $invoice->client;
@@ -251,7 +273,12 @@ class PaymentIntentWebhook implements ShouldQueue
             'payment_method' => $pi->payment_method,
             'payment_type' => self::ASYNC_PAYMENT_TYPES[$stripe_payment_type],
             'amount' => $payment_hash->amount_with_fee(),
-            'transaction_reference' => $pi->id,
+            'transaction_reference' => array_values(array_filter([
+                $pi->id,
+                $meta['transaction_reference'],
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => $payment_method_type,
         ];
 
@@ -326,7 +353,12 @@ class PaymentIntentWebhook implements ShouldQueue
             'payment_method' => $payment_hash->data->object->payment_method ?? $meta['payment_method'], //@phpstan-ignore-line
             'payment_type' => PaymentType::PROMPTPAY,
             'amount' => $payment_hash->data->amount_with_fee, //@phpstan-ignore-line
-            'transaction_reference' => $pi->id,
+            'transaction_reference' => array_values(array_filter([
+                $pi->id,
+                $meta['transaction_reference'],
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::PROMPTPAY,
         ];
 
@@ -342,7 +374,7 @@ class PaymentIntentWebhook implements ShouldQueue
         );
     }
 
-    private function updateCreditCardPayment($payment_hash, $client, $meta)
+    private function updateCreditCardPayment($payment_hash, $client, $meta, PaymentIntent $pi)
     {
         $company_gateway = CompanyGateway::query()->find($this->company_gateway_id);
         $payment_method_type = $meta['gateway_type_id'];
@@ -356,7 +388,12 @@ class PaymentIntentWebhook implements ShouldQueue
             'payment_method' => $payment_hash->data->object->payment_method,
             'payment_type' => PaymentType::parseCardType(strtolower($meta['card_details'])) ?: PaymentType::CREDIT_CARD_OTHER,
             'amount' => $payment_hash->data->amount_with_fee,
-            'transaction_reference' => $meta['transaction_reference'],
+            'transaction_reference' => array_values(array_filter([
+                $meta['transaction_reference'],
+                $pi->id,
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => GatewayType::CREDIT_CARD,
         ];
 

@@ -48,6 +48,9 @@ return [
             'prefix_indexes' => true,
             'strict'         => env('DB_STRICT', false),
             'engine'         => 'InnoDB',
+            'options'        => extension_loaded('pdo_mysql') ? array_filter([
+                (PHP_VERSION_ID >= 80400 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
         ],
 
         'sqlite' => [
@@ -159,8 +162,13 @@ return [
 
         'client' => 'predis',
 
+        'options' => [
+            'prefix' => env('REDIS_PREFIX', ''),
+        ],
+
         'default' => [
             'host'     => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
             'password' => env('REDIS_PASSWORD', null),
             'port'     => env('REDIS_PORT', 6379),
             'database' => env('REDIS_DB', 0),
@@ -168,6 +176,7 @@ return [
 
         'cache' => [
             'host'     => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
             'password' => env('REDIS_PASSWORD', null),
             'port'     => env('REDIS_PORT', 6379),
             'database' => env('REDIS_CACHE_DB', 1),
@@ -187,6 +196,7 @@ return [
                 'sentinel_timeout' => 3.0,
                 // 'load_balancing' => false,
                 'parameters' => [
+                    'username' => env('REDIS_USERNAME'),
                     'password' => env('REDIS_PASSWORD', null),
                     'database' => env('REDIS_DB', 0),
                 ],
@@ -206,6 +216,7 @@ return [
                 'service' =>  env('REDIS_SENTINEL_SERVICE', 'mymaster'),
                 'sentinel_timeout' => 3.0,
                 'parameters' => [
+                    'username' => env('REDIS_USERNAME'),
                     'password' => env('REDIS_PASSWORD', null),
                     'database' => env('REDIS_CACHE_DB', 1),
                 ],

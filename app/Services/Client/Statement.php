@@ -20,6 +20,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Pdf\Purify;
 use App\Utils\HostedPDF\NinjaPdf;
+use App\Utils\Pdf\SimulatedPdf;
 use App\Utils\HtmlEngine;
 use App\Utils\Number;
 use App\Utils\PhantomJS\Phantom;
@@ -93,11 +94,11 @@ class Statement
                 // 'pdf_variables' => (array) $this->entity->company->settings->pdf_variables,
                 // '$product' => $this->getDesign()->design->product,
                 // 'variables' => $variables,
-                'invoices' => $this->getInvoices()->cursor(),
-                'payments' => $this->getPayments()->cursor(),
-                'credits' => $this->getCredits()->cursor(),
+                'invoices' => $this->getInvoices()->lazy(100),
+                'payments' => $this->getPayments()->lazy(100),
+                'credits' => $this->getCredits()->lazy(100),
                 'aging' => $this->getAging(),
-                'unapplied' => $this->getUnapplied()->cursor(),
+                'unapplied' => $this->getUnapplied()->lazy(100),
             ];
 
             $ps = new \App\Services\Pdf\PdfService($invitation, 'statement', array_merge($options, $this->options));
@@ -155,7 +156,7 @@ class Statement
                             ->first();
 
         if ($template) {
-            $ts = $template->service();
+            $ts = $template->service()->setLocale($this->client->locale());
             $ts->addGlobal(['show_credits' => $this->options['show_credits_table']]);
             $ts->addGlobal(['show_aging' => $this->options['show_aging_table']]);
             $ts->addGlobal(['show_payments' => $this->options['show_payments_table']]);
@@ -184,6 +185,8 @@ class Statement
             $pdf = (new Phantom())->convertHtmlToPdf($html);
         } elseif (config('ninja.invoiceninja_hosted_pdf_generation') || config('ninja.pdf_generator') == 'hosted_ninja') {
             $pdf = (new NinjaPdf())->build($html);
+        } elseif (config('ninja.pdf_generator') == 'simulator') {
+            $pdf = SimulatedPdf::generate($html);
         } else {
             $pdf = $this->makePdf(null, null, $html);
         }

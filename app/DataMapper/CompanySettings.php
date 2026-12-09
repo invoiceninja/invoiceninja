@@ -73,6 +73,8 @@ class CompanySettings extends BaseSettings
 
     public $default_task_rate = 0; // @TODO Where do we inject this?
 
+    public $default_task_description = '';
+
     public $payment_terms = ''; //@implemented
 
     public $send_reminders = true; //@TODO
@@ -240,6 +242,8 @@ class CompanySettings extends BaseSettings
     public $reply_to_name = ''; //@implemented
 
     public $bcc_email = ''; //@TODO
+
+    public $disposition_notification_to = '';
 
     public $pdf_email_attachment = false; //@implemented
 
@@ -487,6 +491,8 @@ class CompanySettings extends BaseSettings
 
     public $enable_e_invoice = false;
 
+    public $enable_ai_assistant = false;
+
     public $e_invoice_forward_email = '';
 
     public $e_expense_forward_email = '';
@@ -547,8 +553,27 @@ class CompanySettings extends BaseSettings
 
     public bool $global_tag_inheritance = false;
     public bool $documents_public_by_default = true;
+    public string $hidden_payment_types = ''; //comma separated payment type ids
+    public bool $enable_portal_key_login = false;
+    public int $portal_link_otp_after_days = 0;
+    public string $invoice_filename_pattern = ''; //eg $company.name - $entity - $number, blank uses the default name
+    public string $quote_filename_pattern = '';
+    public string $credit_filename_pattern = '';
+    public string $purchase_order_filename_pattern = '';
+    public bool $filename_slug = false; //lowercase file names with dashes, eg acme-ltd-invoice-0042.pdf
+    
+    public bool $show_is_optional_in_quotes = false;
 
     public static $casts = [
+        'show_is_optional_in_quotes' => 'bool',
+        'portal_link_otp_after_days' => 'int',
+        'enable_portal_key_login' => 'bool',
+        'invoice_filename_pattern' => 'string',
+        'quote_filename_pattern' => 'string',
+        'credit_filename_pattern' => 'string',
+        'purchase_order_filename_pattern' => 'string',
+        'filename_slug' => 'bool',
+        'hidden_payment_types' => 'string',
         'documents_public_by_default' => 'bool',
         'global_tag_inheritance' => 'bool',
         'france_reporting_enabled' => 'bool',
@@ -583,6 +608,7 @@ class CompanySettings extends BaseSettings
         'payment_receipt_design_id'          => 'string',
         'payment_refund_design_id'           => 'string',
         'enable_e_invoice'                   => 'bool',
+        'enable_ai_assistant'                => 'bool',
         'classification'                     => 'string',
         'default_expense_payment_type_id'    => 'string',
         'e_invoice_type'                     => 'string',
@@ -711,6 +737,7 @@ class CompanySettings extends BaseSettings
         'payment_number_counter' => 'int',
         'reply_to_email' => 'string',
         'bcc_email' => 'string',
+        'disposition_notification_to' => 'string',
         'pdf_email_attachment' => 'bool',
         'ubl_email_attachment' => 'bool',
         'email_style' => 'string',
@@ -735,6 +762,7 @@ class CompanySettings extends BaseSettings
         'custom_message_paid_invoice' => 'string',
         'custom_message_unapproved_quote' => 'string',
         'default_task_rate' => 'float',
+        'default_task_description' => 'string',
         'email_signature' => 'string',
         'email_subject_invoice' => 'string',
         'email_subject_quote' => 'string',
@@ -854,6 +882,63 @@ class CompanySettings extends BaseSettings
         'show_currency_code' => 'bool',
         'website' => 'string',
         'default_task_rate' => 'float',
+        'default_task_description' => 'string',
+
+        // Basic settings available to free hosted accounts.
+        'qr_iban' => 'string',
+        'besr_id' => 'string',
+        'classification' => 'string',
+        'invoice_terms' => 'string',
+        'invoice_footer' => 'string',
+        'quote_terms' => 'string',
+        'quote_footer' => 'string',
+        'credit_terms' => 'string',
+        'credit_footer' => 'string',
+        'purchase_order_terms' => 'string',
+        'purchase_order_footer' => 'string',
+        'documents_public_by_default' => 'bool',
+        'enable_rappen_rounding' => 'bool',
+        'translations' => 'object',
+        'auto_bill_standard_invoices' => 'bool',
+        'auto_bill' => 'string',
+        'auto_bill_date' => 'string',
+        'use_credits_payment' => 'string',
+        'use_unapplied_payment' => 'string',
+        'valid_until' => 'string',
+        'default_expense_payment_type_id' => 'string',
+        'hidden_payment_types' => 'string',
+        'invoice_filename_pattern' => 'string',
+        'quote_filename_pattern' => 'string',
+        'credit_filename_pattern' => 'string',
+        'purchase_order_filename_pattern' => 'string',
+        'filename_slug' => 'bool',
+        'client_manual_payment_notification' => 'bool',
+        'client_online_payment_notification' => 'bool',
+        'send_email_on_mark_paid' => 'bool',
+        'payment_email_all_contacts' => 'bool',
+        'client_portal_allow_over_payment' => 'bool',
+        'client_portal_allow_under_payment' => 'bool',
+        'client_portal_under_payment_minimum' => 'float',
+        'client_initiated_payments' => 'bool',
+        'client_initiated_payments_minimum' => 'float',
+        'payment_flow' => 'string',
+        'unlock_invoice_documents_after_payment' => 'bool',
+        'show_task_item_description' => 'bool',
+        'allow_billable_task_items' => 'bool',
+        'enable_client_portal_tasks' => 'bool',
+        'show_all_tasks_client_portal' => 'string',
+        'task_round_up' => 'bool',
+        'task_round_to_nearest' => 'int',
+        'global_tag_inheritance' => 'bool',
+        'auto_email_invoice' => 'bool',
+        'auto_archive_invoice' => 'bool',
+        'auto_archive_invoice_cancelled' => 'bool',
+        'lock_invoices' => 'string',
+        'auto_convert_quote' => 'bool',
+        'auto_archive_quote' => 'bool',
+        'enable_portal_key_login' => 'bool',
+        'portal_link_otp_after_days' => 'int',
+        'show_is_optional_in_quotes' => 'bool',
     ];
 
     /**

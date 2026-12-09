@@ -35,6 +35,8 @@ class InvoiceSum
 
     public $tax_map;
 
+    public $reverse_tax_map;
+
     public $invoice_item;
 
     public $total_taxes = 0;
@@ -73,6 +75,7 @@ class InvoiceSum
         $this->rappen_rounding = $this->client->getSetting('enable_rappen_rounding');
 
         $this->tax_map = new Collection();
+        $this->reverse_tax_map = new Collection();
 
     }
 
@@ -306,7 +309,8 @@ class InvoiceSum
 
     public function roundRappen($value): float
     {
-        return round($value / .05, 0) * .05;
+        // return round($value / .05, 0) * .05;
+        return round(round($value / 0.05) * 0.05, 2);
     }
 
     public function getSubTotal()
@@ -413,27 +417,46 @@ class InvoiceSum
             $this->total_taxes += $total_line_tax;
         }
 
+        $this->setReverseTaxMap();
+
+        return $this;
+    }
+
+    private function setReverseTaxMap(): self
+    {
+        $this->reverse_tax_map = collect();
+        $values = $this->invoice_items->getGroupedReverseTaxes();
+
+        foreach ($values->pluck('key')->unique() as $key) {
+            $rows = $values->filter(fn ($value) => $value['key'] === $key);
+
+            $this->reverse_tax_map->push([
+                'name' => $rows->pluck('tax_name')->first(),
+                'total' => round($rows->sum('total'), $this->precision),
+                'tax_id' => $rows->pluck('tax_id')->first(),
+                'tax_rate' => $rows->pluck('tax_rate')->first(),
+                'base_amount' => round($rows->sum('base_amount'), $this->precision),
+            ]);
+        }
+
         return $this;
     }
 
     private function getSurchargeTaxTotalForKey($key, $rate)
     {
         $tax_component = 0;
+        $is_peppol = $this->client->getSetting('e_invoice_type') === 'PEPPOL';
 
-        if ($this->invoice->custom_surcharge_tax1) {
-            $tax_component += round($this->invoice->custom_surcharge1 * ($rate / 100), 2);
-        }
+        foreach ([1, 2, 3, 4] as $i) {
+            $amount = $this->invoice->{"custom_surcharge{$i}"};
 
-        if ($this->invoice->custom_surcharge_tax2) {
-            $tax_component += round($this->invoice->custom_surcharge2 * ($rate / 100), 2);
-        }
+            if (! is_numeric($amount) || $amount <= 0) {
+                continue;
+            }
 
-        if ($this->invoice->custom_surcharge_tax3) {
-            $tax_component += round($this->invoice->custom_surcharge3 * ($rate / 100), 2);
-        }
-
-        if ($this->invoice->custom_surcharge_tax4) {
-            $tax_component += round($this->invoice->custom_surcharge4 * ($rate / 100), 2);
+            if ($is_peppol || $this->invoice->{"custom_surcharge_tax{$i}"}) {
+                $tax_component += round($amount * ($rate / 100), 2);
+            }
         }
 
         return $tax_component;
@@ -442,6 +465,16 @@ class InvoiceSum
     public function getTaxMap()
     {
         return $this->tax_map;
+    }
+
+    public function getReverseTaxMap()
+    {
+        return $this->reverse_tax_map;
+    }
+
+    public function getTaxMapForDisplay()
+    {
+        return $this->tax_map->concat($this->reverse_tax_map);
     }
 
     public function getBalance()

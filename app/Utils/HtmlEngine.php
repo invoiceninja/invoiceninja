@@ -155,8 +155,10 @@ class HtmlEngine
         $data['$app_url'] = ['value' => $this->generateAppUrl(), 'label' => ''];
         $data['$from'] = ['value' => '', 'label' => ctrans('texts.from')];
         $data['$to'] = ['value' => '', 'label' => ctrans('texts.to')];
+        $data['$bill_to'] = ['value' => '', 'label' => ctrans('texts.bill_to')];
         $data['$shipping'] = ['value' => '', 'label' => ctrans('texts.ship_to')];
         $data['$ship_to'] = &$data['$shipping'];
+
         $data['$total_tax_labels'] = ['value' => $this->totalTaxLabels(), 'label' => ctrans('texts.taxes')];
         $data['$total_tax_values'] = ['value' => $this->totalTaxValues(), 'label' => ctrans('texts.taxes')];
         $data['$line_tax_labels'] = ['value' => $this->lineTaxLabels(), 'label' => ctrans('texts.taxes')];
@@ -641,7 +643,7 @@ class HtmlEngine
 
         $data['$contact.last_name'] = ['value' => isset($this->contact) ? $this->contact->last_name : '', 'label' => ctrans('texts.last_name')];
 
-        $data['$portal_button'] = ['value' => $this->buildViewButton($this->contact->getLoginLink() . '?client_hash=' . $this->client->client_hash, ctrans('texts.view_client_portal')), 'label' => ctrans('view_client_portal')];
+        $data['$portal_button'] = ['value' => $this->buildViewButton($this->contact->getLoginLink(), ctrans('texts.view_client_portal')), 'label' => ctrans('view_client_portal')];
         $data['$contact.portal_button'] = &$data['$portal_button'];
         $data['$portalButton'] = &$data['$portal_button'];
 
@@ -920,7 +922,7 @@ class HtmlEngine
             return '';
         }
 
-        /** @var \App\Models\VerifactuLog $verifactu_log */
+        /** @var \App\Models\VerifactuLog|null $verifactu_log */
         $verifactu_log = $this->entity->verifactu_logs()->orderBy('id', 'desc')->first();
 
         if (!$verifactu_log) {
@@ -972,7 +974,7 @@ Código seguro de verificación (CSV): {$verifactu_log->status}";
     {
         return collect($this->entity->line_items)
                     ->filter(function ($item) {
-                        return $item->type_id == '2';
+                        return $item->type_id == '2' && ! ($item->is_optional ?? false);
                     })
                     ->sum('quantity');
     }
@@ -1129,7 +1131,7 @@ Código seguro de verificación (CSV): {$verifactu_log->status}";
 
     private function lineTaxLabels(): string
     {
-        $tax_map = $this->entity_calc->getTaxMap();
+        $tax_map = $this->entity_calc->getTaxMapForDisplay();
 
         $data = '';
 
@@ -1170,7 +1172,7 @@ Código seguro de verificación (CSV): {$verifactu_log->status}";
 
     private function lineTaxValues(): string
     {
-        $tax_map = $this->entity_calc->getTaxMap();
+        $tax_map = $this->entity_calc->getTaxMapForDisplay();
 
         $data = '';
 

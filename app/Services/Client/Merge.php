@@ -35,13 +35,13 @@ class Merge extends AbstractService
 
     public function run()
     {
-        $mergeableClient = $this->mergable_client->present()->name();
+        $mergeable_client = $this->mergable_client->present()->name();
         $eventVars = \App\Utils\Ninja::eventVars(auth()->user() ? auth()->user()->id : null);
         $eventVars['client_hash'] = $this->mergable_client->client_hash;
         $client = $this->mergeRecords();
 
         event(new \App\Events\Client\ClientWasMerged(
-            $mergeableClient,
+            $mergeable_client,
             $client,
             $client->company,
             $eventVars,

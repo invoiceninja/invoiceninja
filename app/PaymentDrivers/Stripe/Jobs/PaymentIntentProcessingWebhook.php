@@ -80,10 +80,7 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
 
         foreach ($this->stripe_request as $transaction) {
 
-            $payment = Payment::query()
-                ->where('company_id', $company->id)
-                ->where('transaction_reference', $transaction['id'])
-                ->first();
+            $payment = self::findPaymentByStripeReference($company->id, $transaction);
 
             if ($payment) {
                 nlog("found payment");
@@ -91,10 +88,13 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
             }
 
             if (isset($transaction['payment_method'])) {
-                /** @var \App\Models\ClientGatewayToken $cgt **/
-                $cgt = ClientGatewayToken::where('token', $transaction['payment_method'])->first();
+                /** @var \App\Models\ClientGatewayToken|null $cgt **/
+                $cgt = ClientGatewayToken::where('token', $transaction['payment_method'])
+                    ->where('company_id', $company->id)
+                    ->where('company_gateway_id', $this->company_gateway_id)
+                    ->first();
 
-                if ($cgt && isset($cgt->meta)) {
+                if ($cgt && (int) $cgt->gateway_type_id !== GatewayType::BACS && isset($cgt->meta)) {
                     $meta = $cgt->meta;
                     $meta->state = 'authorized';
 
@@ -138,10 +138,10 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
 
         $company = Company::query()->where('company_key', $this->company_key)->first();
 
-        $payment = Payment::query()
-                         ->where('company_id', $company->id)
-                         ->where('transaction_reference', $charge['id'])
-                         ->first();
+        $payment = self::findPaymentByStripeReference($company->id, [
+            'id' => $charge['id'] ?? null,
+            'payment_intent' => $pi->id,
+        ]);
 
         //return early
         if ($payment && $payment->status_id == Payment::STATUS_PENDING) {
@@ -224,7 +224,12 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
             'payment_method' => $pi->payment_method,
             'payment_type' => self::ASYNC_PAYMENT_TYPES[$stripe_payment_type],
             'amount' => $payment_hash->amount_with_fee(),
-            'transaction_reference' => $pi->id,
+            'transaction_reference' => array_values(array_filter([
+                $pi->id,
+                $meta['transaction_reference'],
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => $payment_method_type,
         ];
 

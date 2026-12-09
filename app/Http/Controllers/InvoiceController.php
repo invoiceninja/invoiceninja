@@ -126,11 +126,20 @@ class InvoiceController extends BaseController
      */
     public function index(InvoiceFilters $filters)
     {
-        set_time_limit(45);
+        return $this->withinTimeLimit(45, function () use ($filters) {
+            $invoices = Invoice::filter($filters)->with(['tags','client.group_settings.documents']);
 
-        $invoices = Invoice::filter($filters)->with('tags');
+            /** Fixes for N+1 eager loading */
+            foreach ($this->getRequestIncludes([]) as $include) {
+                if (explode('.', $include)[0] === 'payments') {
+                    $invoices->with('payments.documents');
 
-        return $this->listResponse($invoices);
+                    break;
+                }
+            }
+
+            return $this->listResponse($invoices);
+        });
     }
 
     /**
@@ -245,7 +254,7 @@ class InvoiceController extends BaseController
                            ->adjustInventory()
                            ->save();
 
-        event(new InvoiceWasCreated($invoice, $invoice->company, Ninja::eventVars($user ? $user->id : null)));
+        event(new InvoiceWasCreated($invoice, $invoice->company, Ninja::eventVars($user->id)));
 
         Atomic::del($request->lock_key);
 
@@ -547,7 +556,7 @@ class InvoiceController extends BaseController
             return response()->json(['message' => 'No Invoices Found']);
         }
 
-        if ($action == 'clone_to_purchase_order') {
+        if ($action == 'convert_to_purchase_order') {
             Atomic::del($request->lock_key);
 
             if ($user->cannot('edit', $invoices->first())) {
@@ -577,9 +586,9 @@ class InvoiceController extends BaseController
             return response()->json(['message' => ctrans('texts.sent_message')], 200);
         }
 
-        if ($action == 'download' && $invoices->count() >= 1 && $user->can('view', $invoices->first())) {
+        if ($action == 'download' && $invoices->isNotEmpty() && $user->can('view', $invoices->first())) {
 
-            $filename = $invoices->first()->getFileName();
+            $filename = $invoices->first()->getDownloadFileName();
 
             Atomic::del($request->lock_key);
 
@@ -700,7 +709,7 @@ class InvoiceController extends BaseController
      *        The current range of actions are as follows
      *        - clone_to_invoice
      *        - clone_to_quote
-     *        - clone_to_purchase_order
+     *        - convert_to_purchase_order
      *        - history
      *        - delivery_note
      *        - mark_paid
@@ -787,7 +796,7 @@ class InvoiceController extends BaseController
 
                 return $this->itemResponse($quote);
 
-            case 'clone_to_purchase_order':
+            case 'convert_to_purchase_order':
                 $purchase_order = CloneInvoiceToPurchaseOrderFactory::create($invoice, auth()->user()->id);
                 $purchase_order->design_id = $this->decodePrimaryKey($invoice->client->getSetting('purchase_order_design_id'));
 
@@ -824,7 +833,7 @@ class InvoiceController extends BaseController
 
                 return response()->streamDownload(function () use ($invoice) {
                     echo $invoice->service()->getInvoicePdf();
-                }, $invoice->getFileName(), ['Content-Type' => 'application/pdf']);
+                }, $invoice->getDownloadFileName(), ['Content-Type' => 'application/pdf']);
 
             case 'restore':
                 $this->invoice_repo->restore($invoice);
@@ -915,7 +924,7 @@ class InvoiceController extends BaseController
 
         App::setLocale($invitation->contact->preferredLocale());
 
-        $file_name = $invoice->numberFormatter() . '.pdf';
+        $file_name = $invoice->getDownloadFileName();
 
         $file = (new \App\Jobs\Entity\CreateRawPdf($invitation))->handle();
 
@@ -986,7 +995,7 @@ class InvoiceController extends BaseController
         $invoice = $invitation->invoice;
 
         $file = $invoice->service()->getEInvoice($contact);
-        $file_name = $invoice->getFileName("xml");
+        $file_name = $invoice->getDownloadFileName('xml');
 
         $headers = ['Content-Type' => 'application/xml'];
 

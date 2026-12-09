@@ -118,6 +118,7 @@ class CreditFilters extends QueryFilters
         return $this->builder->where(function ($query) {
             $query->whereIn('status_id', [Credit::STATUS_SENT, Credit::STATUS_PARTIAL])
                   ->where('balance', '>', 0)
+                  ->where('is_deleted', false)
                   ->where(function ($q) {
                       $q->whereNull('due_date')->orWhere('due_date', '>', now());
                   });
@@ -220,6 +221,10 @@ class CreditFilters extends QueryFilters
 
         }
 
+        if ($sort_col[0] == 'location_id') {
+            return $this->sortByLocationId($dir);
+        }
+        
         /** Relationship sorting - contacts */
         if (str_starts_with($sort_col[0], 'contact.')) {
 
@@ -236,7 +241,12 @@ class CreditFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN credits.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(credits.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(credits.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         return $this->builder->orderBy($sort_col[0], $dir);
