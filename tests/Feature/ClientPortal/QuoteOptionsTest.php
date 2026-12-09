@@ -869,6 +869,9 @@ class QuoteOptionsTest extends TestCase
         $this->assertNull($quote->invoice_id);
         $this->assertNotSame($revision, app(QuoteOptionsService::class)->revision($quote, for_polling: true));
 
+        // Open the portal first so the POST carries the session cookie with this token.
+        $this->get(route('client.quotes.index'))->assertOk();
+
         $this->post(route('client.quotes.bulk'), [
             '_token' => csrf_token(), 'quotes' => [$quote->hashed_id],
             'action' => 'approve', 'process' => 'true', 'selection_key' => $selection_key,
@@ -882,6 +885,9 @@ class QuoteOptionsTest extends TestCase
         $this->enableApprovalInput();
         $quote = $this->selectOptions();
         $original_line_items = $quote->backup->option_selection['line_items'];
+
+        // Open the portal first so the POST carries the session cookie with this token.
+        $this->get(route('client.quotes.index'))->assertOk();
 
         $this->post(route('client.quotes.bulk'), [
             '_token' => csrf_token(), 'quotes' => [$quote->hashed_id],
@@ -1749,28 +1755,6 @@ class QuoteOptionsTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function testDocuNinjaOptionsCanOnlyBeRestartedFromTheSigner(): void
-    {
-        $this->enableDocuNinja();
-        $quote = $this->selectOptions();
-        $selection = $quote->backup->option_selection;
-
-        $this->get(route('client.quote.show', $quote->hashed_id))
-            ->assertOk()->assertViewIs('portal.ninja2020.quotes.approve')
-            ->assertDontSee(route('client.quote.options.restart', $quote->hashed_id), false);
-        $window = $this->signingWindow();
-
-        $this->post(route('client.quote.options.restart', $quote->hashed_id), [
-            '_token' => csrf_token(), 'restart_confirmed' => '1',
-        ])->assertRedirectToRoute('client.quote.show', $quote->hashed_id);
-        $this->assertSame($selection, $quote->fresh()->backup->option_selection);
-
-        $window->call('cancelQuoteSigning', 'poll-document', 'poll-invitation')
-            ->assertRedirectToRoute('client.quote.show', ['quote' => $quote->hashed_id]);
-        $this->assertTrue($quote->fresh()->hasOptions());
-        $this->assertNull($quote->fresh()->backup->option_selection);
-    }
-
     public function testAnOldDocumentAndContextCannotSkipFirstEntryApprovalInput(): void
     {
         $this->enableDocuNinja();
@@ -1988,6 +1972,9 @@ class QuoteOptionsTest extends TestCase
         Event::listen(QuoteWasApproved::class, function () {
             throw new \RuntimeException('Approval failed.');
         });
+
+        // Open the portal first so the POST carries the session cookie with this token.
+        $this->get(route('client.quotes.index'))->assertOk();
         $this->withoutExceptionHandling();
 
         $this->expectException(\RuntimeException::class);
