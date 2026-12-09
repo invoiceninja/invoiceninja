@@ -17,6 +17,7 @@ use App\Utils\Ninja;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Meters the assistant's spend, in micro dollars (a token count times a rate
@@ -41,12 +42,12 @@ class AssistantMeter
     /**
      * Why this user may not send a message now, or null.
      *
-     * @return string|null upstream_busy, month_exhausted, budget_exhausted
+     * @return string|null paused, month_exhausted, budget_exhausted
      */
     public function refusal(): ?string
     {
-        if (self::globalSpendExceeded()) {
-            return 'upstream_busy';
+        if (self::pausedUntil() !== null) {
+            return 'paused';
         }
 
         $monthly = $this->monthlyBudgetMicros();
@@ -390,16 +391,26 @@ class AssistantMeter
     }
 
     /**
-     * Whether every account's spend together is past the hourly or the daily
-     * limit.
+     * When the assistant is back, where every account's spend together is past
+     * the daily limit (tomorrow) or the hourly one (the next hour); null where
+     * it is not paused. Said once a period in the log, with no content: it is
+     * either heavy use or something spending what it should not.
      */
-    private static function globalSpendExceeded(): bool
+    public static function pausedUntil(): ?Carbon
     {
-        $hourly = self::breakerMicros('hourly');
         $daily = self::breakerMicros('daily');
+        $hourly = self::breakerMicros('hourly');
+        [$period, $until] = match (true) {
+            $daily > 0 && self::dailySpend() >= $daily => ['daily', now()->addDay()->startOfDay()],
+            $hourly > 0 && (int) Cache::get(self::hourKey(), 0) >= $hourly => ['hourly', now()->addHour()->startOfHour()],
+            default => [null, null],
+        };
 
-        return ($hourly > 0 && (int) Cache::get(self::hourKey(), 0) >= $hourly)
-            || ($daily > 0 && self::dailySpend() >= $daily);
+        if ($period !== null && Cache::add("assistant:paused:{$period}:".$until->format('YmdH'), true, $until)) {
+            Log::warning("Assistant paused: the global {$period} spend limit is reached", ['until' => $until->toIso8601String()]);
+        }
+
+        return $until;
     }
 
     /**

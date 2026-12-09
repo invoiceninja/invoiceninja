@@ -921,7 +921,7 @@ class AssistantControllerTest extends TestCase
 
         $this->assertCount(0, $this->upstream->sent);
         $this->assertSame(
-            [[403, 'consent_required'], [413, 'too_long'], [409, 'message_in_progress'], [503, 'upstream_busy'], [429, 'rate_limited']],
+            [[403, 'consent_required'], [413, 'too_long'], [409, 'message_in_progress'], [503, 'paused'], [429, 'rate_limited']],
             array_map(fn (array $line) => [$line['status'], $line['error_type']], $lines->getArrayCopy()),
         );
 
@@ -1043,13 +1043,26 @@ class AssistantControllerTest extends TestCase
         try {
             config(['assistant.global_hourly_cents' => 1]);
             Cache::put($hour, 10000, 3700);
-            $send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy')->assertHeader('Retry-After');
+            // Back at the next hour, and said so.
+            $this->travelTo(now()->startOfHour()->addMinutes(20));
+            Cache::put('assistant:spend:h:'.now()->format('YmdH'), 10000, 3700);
+            // Said once a period, whichever test tripped it first.
+            Cache::forget('assistant:paused:hourly:'.now()->addHour()->startOfHour()->format('YmdH'));
+            Log::spy();
+            $send()->assertStatus(503)->assertJsonPath('error_type', 'paused')->assertHeader('Retry-After', '2400');
+            $send()->assertStatus(503);
+            // Once.
+            Log::shouldHaveReceived('warning')->withArgs(fn ($message) => str_contains($message, 'hourly'))->once();
+            Cache::forget('assistant:spend:h:'.now()->format('YmdH'));
+            $this->travelBack();
             Cache::forget($hour);
             config(['assistant.global_hourly_cents' => 0]);
 
             config(['assistant.global_daily_cents' => 1]);
             Cache::put($day, 10000, 90000);
-            $send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy');
+            // Back tomorrow.
+            $send()->assertStatus(503)->assertJsonPath('error_type', 'paused')
+                ->assertHeader('Retry-After', (string) (int) ceil(now()->diffInSeconds(now()->addDay()->startOfDay())));
 
             // Summed from the usage table, stopped replies included.
             Cache::forget($day);
@@ -1063,7 +1076,7 @@ class AssistantControllerTest extends TestCase
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $send()->assertStatus(503)->assertJsonPath('error_type', 'upstream_busy');
+            $send()->assertStatus(503)->assertJsonPath('error_type', 'paused');
         } finally {
             Cache::forget($hour);
             Cache::forget($day);
@@ -1417,7 +1430,7 @@ class AssistantControllerTest extends TestCase
             Cache::put($hour, 5000 * 10000, 3700);
             $this->withHeaders($this->headers())->postJson('/api/v1/assistant/messages', $this->conversation())
                 ->assertStatus(503)
-                ->assertJsonPath('error_type', 'upstream_busy');
+                ->assertJsonPath('error_type', 'paused');
 
             // Set to 0, there is no limit.
             config(['assistant.global_hourly_cents' => '0']);

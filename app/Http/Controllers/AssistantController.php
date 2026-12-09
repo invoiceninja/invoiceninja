@@ -633,7 +633,8 @@ class AssistantController extends BaseController
         return match ($meter->refusal()) {
             'month_exhausted' => $this->refuse(429, 'budget_exhausted', 'This month\'s assistant allowance is used up.', (int) ceil(now()->diffInSeconds($meter->monthlyReset()))),
             'budget_exhausted' => $this->refuse(429, 'budget_exhausted', 'Today\'s assistant allowance is used up.', (int) ceil(now()->diffInSeconds(now()->addDay()->startOfDay()))),
-            'upstream_busy' => $this->refuse(503, 'upstream_busy', 'The assistant is busy.', 60),
+            // Never why: the user did nothing to cause it.
+            'paused' => $this->refuse(503, 'paused', 'The assistant is paused for now.', (int) ceil(now()->diffInSeconds(AssistantMeter::pausedUntil() ?? now()->addMinute()))),
             default => null,
         };
     }
