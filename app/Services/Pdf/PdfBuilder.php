@@ -268,6 +268,12 @@ class PdfBuilder
 
         $template_service = new TemplateService();
         $template_service->setCompany($this->service->company);
+
+        // The client's or vendor's, resolved by PdfConfiguration::init(); a config built by hand may not have one.
+        if (isset($this->service->config->locale)) {
+            $template_service->setLocale($this->service->config->locale);
+        }
+
         $data = $template_service->processData($this->service->options)->getData();
 
         //2026-02-11 - merge the html variables into the data array so they are available to the template in entity.key format.

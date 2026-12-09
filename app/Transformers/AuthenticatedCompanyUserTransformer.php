@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\CompanyToken;
 use App\Models\CompanyUser;
 use App\Services\Assistant\AssistantGate;
+use App\Utils\TruthSource;
 
 class AuthenticatedCompanyUserTransformer extends CompanyUserTransformer
 {
@@ -59,10 +60,14 @@ class AuthenticatedCompanyUserTransformer extends CompanyUserTransformer
 
     public function includeToken(CompanyUser $company_user)
     {
+        // Match the token in use, not the platform header, so a web token can not be swapped for a device token.
+        $is_device = (bool) app(TruthSource::class)->getCompanyToken()?->is_device;
+
         $token = $company_user->tokens()
                               ->where('company_id', $company_user->company_id)
                               ->where('user_id', $company_user->user_id)
                               ->where('is_system', 1)
+                              ->where('is_device', $is_device)
                               ->first();
 
         $transformer = $company_user->user_id === auth()->user()->id ? new CompanyTokenTransformer($this->serializer, $this->user) : new CompanyTokenHashedTransformer($this->serializer, $this->user);
