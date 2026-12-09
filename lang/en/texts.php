@@ -4957,6 +4957,7 @@ $lang = array(
     'lang_Khmer' => 'Khmer',
     'routing_id' => 'Routing ID',
     'enable_e_invoice' => 'Enable E-Invoice',
+    'enable_ai_assistant' => 'Enable AI Assistant',
     'e_invoice_type' => 'E-Invoice Type',
     'reduced_tax' => 'Reduced Tax',
     'override_tax' => 'Override Tax',
