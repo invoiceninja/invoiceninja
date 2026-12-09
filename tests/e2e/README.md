@@ -64,8 +64,21 @@ completed-PDF callback, plus rejection of edits to signed quotes and stale provi
 PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e -- tests/e2e/client-portal-quote-docuninja.spec.ts --project=chromium --workers=1
 ```
 
+Mobile signing smoke (Pixel 5 + iPhone 13 emulation, touch interactions, viewport checks on `#sign` and primary controls):
+
+```sh
+PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e:mobile -- tests/e2e/client-portal-mobile-docuninja.spec.ts
+```
+
+Or:
+
+```sh
+npm run test:e2e:mobile:docuninja
+```
+
 It requires the admin-api package, configured DocuNinja endpoint/secret, a provisioned
-test-company lane (the command uses lane 7) and the sibling `../docuninja` development checkout. Preview jobs
+test-company lane (the command uses lane 7) and a DocuNinja checkout for preview jobs
+(`../docuninja` by default, or `PLAYWRIGHT_DOCUNINJA_ROOT`). Preview jobs
 run on a dedicated Redis queue in a fresh worker with one ImageMagick thread.
 It archives its generated provider documents after each case and uses the portal
 fixtures to restore Invoice Ninja settings and clean up clients/quotes.

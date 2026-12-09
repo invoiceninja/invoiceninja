@@ -220,6 +220,11 @@ class BaseRepository
                     return $item;
                 });
             }
+        } elseif ($client->getSetting('e_invoice_type') == 'PEPPOL') {
+            $model->custom_surcharge_tax1 = true;
+            $model->custom_surcharge_tax2 = true;
+            $model->custom_surcharge_tax3 = true;
+            $model->custom_surcharge_tax4 = true;
         }
 
         $model->saveQuietly();
