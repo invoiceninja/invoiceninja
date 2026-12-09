@@ -200,6 +200,10 @@ class RecurringInvoiceFilters extends QueryFilters
                 ->limit(1), $dir);
         }
 
+        if ($sort_col[0] == 'location_id') {
+            return $this->sortByLocationId($dir);
+        }
+        
         /** Relationship sorting - contacts */
         if (str_starts_with($sort_col[0], 'contact.')) {
             $client_parts = explode('.', $sort_col[0]);
