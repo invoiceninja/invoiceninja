@@ -193,7 +193,7 @@ class OpenApiTransformerTest extends TestCase
     {
         $files = array_map(fn ($f) => basename($f, '.php'), glob(dirname(__DIR__, 2) . '/app/Transformers/*.php'));
 
-        $this->assertEqualsCanonicalizing($files, array_unique(array_merge(array_keys(self::SCHEMAS), array_values(self::ALSO_DOCUMENTED), array_keys(self::UNDOCUMENTED))));
+        $this->assertEqualsCanonicalizing($files, array_values(array_unique(array_merge(array_keys(self::SCHEMAS), array_values(self::ALSO_DOCUMENTED), array_keys(self::UNDOCUMENTED)))));
     }
 
     #[DataProvider('transformers')]
