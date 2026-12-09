@@ -50,6 +50,12 @@ class ZugferdEDocument extends AbstractService
     private ?string $temp_file_path = null;
 
     /**
+     * BT-89 - Mandate reference for SEPA direct debit (payment means 59).
+     * Resolved in setPaymentMeans() and written by setPaymentTerms().
+     */
+    private ?string $direct_debit_mandate_id = null;
+
+    /**
      * Upper size limit (bytes) per embedded document.
      * Mirrors Peppol::$max_attachment_size so both standards behave alike.
      */
@@ -322,7 +328,8 @@ class ZugferdEDocument extends AbstractService
                     ->format("%a"),
                 'paydate' => $this->document->due_date,
             ]),
-            $this->document->due_date ? date_create($this->document->due_date) : null
+            $this->document->due_date ? date_create($this->document->due_date) : null,
+            $this->direct_debit_mandate_id
         );
 
         return $this;
@@ -672,6 +679,9 @@ class ZugferdEDocument extends AbstractService
 
                     return $this;
 
+                case '59':
+                    return $this->setSepaDirectDebit($pm);
+
                 default:
                     # code...
                     break;
@@ -692,6 +702,101 @@ class ZugferdEDocument extends AbstractService
 
         return $this;
 
+    }
+
+    /**
+     * setSepaDirectDebit
+     *
+     * Payment means 59 (SEPA direct debit). Emits:
+     *  - BT-81 type code 59
+     *  - BT-91 debited account (payer IBAN) from the PaymentMandate
+     *  - BT-90 creditor identifier from the seller's SEPA PartyIdentification
+     *  - BT-89 mandate reference (written with the payment terms)
+     *
+     * The payment means code itself still comes from the company settings
+     * (as for 30/58). The PaymentMandate is client specific, so it is
+     * resolved from the invoice, then the client, then the company e_invoice
+     * data.
+     *
+     * If the payer IBAN is missing, the configured code 59 is deliberately
+     * kept rather than silently changing the payment means to 68. XRechnung
+     * validation (BR-DE rules for direct debit) then reports the missing
+     * data, instead of the invoice quietly advertising the wrong payment
+     * method.
+     *
+     * @param  object $pm  The configured company PaymentMeans entry
+     * @return self
+     */
+    private function setSepaDirectDebit(object $pm): self
+    {
+        $mandate = $this->document->e_invoice->Invoice->PaymentMeans[0]->PaymentMandate
+            ?? $this->client->e_invoice->Invoice->PaymentMeans[0]->PaymentMandate
+            ?? $pm->PaymentMandate
+            ?? null;
+
+        $payer_iban = $this->stringValue($mandate->PayerFinancialAccount->ID ?? null);
+        $this->direct_debit_mandate_id = $this->stringValue($mandate->ID ?? null);
+        $creditor_id = $this->resolveSepaCreditorIdentifier();
+
+        if ($payer_iban) {
+            $this->xdocument->addDocumentPaymentMeanToDirectDebit($payer_iban, $creditor_id);
+
+            return $this;
+        }
+
+        $this->xdocument->addDocumentPaymentMean('59');
+
+        if ($creditor_id) {
+            $this->xdocument->setDocumentGeneralPaymentInformation($creditor_id);
+        }
+
+        return $this;
+    }
+
+    /**
+     * resolveSepaCreditorIdentifier
+     *
+     * BT-90 - The SEPA creditor identifier is stored as a seller
+     * PartyIdentification with schemeID "SEPA".
+     *
+     * @return string|null
+     */
+    private function resolveSepaCreditorIdentifier(): ?string
+    {
+        $identifications = $this->company->e_invoice->Invoice->AccountingSupplierParty->Party->PartyIdentification ?? [];
+
+        // Tolerate a single PartyIdentification stored as an object rather than a list
+        if (is_object($identifications) && isset($identifications->ID)) {
+            $identifications = [$identifications];
+        }
+
+        foreach ((array) $identifications as $identification) {
+            $id = $identification->ID ?? null;
+
+            if (is_object($id) && strtoupper((string) ($id->schemeID ?? '')) === 'SEPA') {
+                return $this->stringValue($id);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * stringValue
+     *
+     * e_invoice identifiers are stored either as {"value": "..."} objects
+     * or as plain strings.
+     *
+     * @param  mixed $identifier
+     * @return string|null
+     */
+    private function stringValue(mixed $identifier): ?string
+    {
+        $value = is_object($identifier) ? ($identifier->value ?? null) : $identifier;
+
+        $value = is_scalar($value) ? trim((string) $value) : '';
+
+        return $value === '' ? null : $value;
     }
 
     private function setDeliveryAddress(): self
