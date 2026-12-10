@@ -62,8 +62,6 @@ class ClientSettings extends BaseSettings
 
     /**
      * Default Client Settings scaffold.
-     *
-     * @return stdClass
      */
     public static function defaults(): stdClass
     {

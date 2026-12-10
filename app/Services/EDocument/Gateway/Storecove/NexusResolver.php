@@ -55,8 +55,6 @@ class NexusResolver
     /**
      * Determines the tax nexus country based on company/client locations,
      * EU thresholds, B2B/B2C classification, and VAT registration status.
-     *
-     * @return self
      */
     public function resolve(): self
     {

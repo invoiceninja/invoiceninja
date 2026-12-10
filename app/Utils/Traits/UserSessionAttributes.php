@@ -25,9 +25,6 @@ trait UserSessionAttributes
         session(['current_company_id' => $value]);
     }
 
-    /**
-     * @return int
-     */
     public function getCurrentCompanyId(): int
     {
         return session('current_company_id');

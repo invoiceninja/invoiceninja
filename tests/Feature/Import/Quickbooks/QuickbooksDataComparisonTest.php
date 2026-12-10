@@ -36,8 +36,6 @@ class QuickbooksDataComparisonTest extends TestCase
 
     /**
      * Get all companies with QuickBooks configured.
-     *
-     * @return \Illuminate\Support\Collection
      */
     protected function getQuickbooksCompanies(): \Illuminate\Support\Collection
     {

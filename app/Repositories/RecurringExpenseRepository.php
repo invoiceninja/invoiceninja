@@ -52,7 +52,6 @@ class RecurringExpenseRepository extends BaseRepository
      * Store recurring_expenses in bulk.
      *
      * @param array $recurring_expense
-     * @return \App\Models\RecurringExpense|null
      */
     public function create($recurring_expense): ?RecurringExpense
     {

@@ -327,7 +327,6 @@ class ProductSalesExport extends BaseExport
      *
      * @param  Invoice $invoice
      * @param  mixed $entity
-     * @return float
      */
     private function calculateDiscount(Invoice $invoice, $entity): float
     {

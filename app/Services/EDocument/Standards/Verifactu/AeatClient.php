@@ -34,8 +34,6 @@ class AeatClient
 
     /**
      * initialize the certificates
-     *
-     * @return self
      */
     private function init(): self
     {
@@ -51,8 +49,6 @@ class AeatClient
 
     /**
      * setTestMode
-     *
-     * @return self
      */
     public function setTestMode(): self
     {

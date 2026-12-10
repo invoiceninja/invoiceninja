@@ -41,7 +41,6 @@ class Mutator implements MutatorInterface
      * Sets the Invoice Ninja invoice/credit model being processed.
      *
      * @param  mixed $invoice
-     * @return self
      */
     public function setInvoice($invoice): self
     {
@@ -53,7 +52,6 @@ class Mutator implements MutatorInterface
      * Sets the Peppol invoice or credit note model.
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $p_invoice
-     * @return self
      */
     public function setPeppol($p_invoice): self
     {
@@ -73,8 +71,6 @@ class Mutator implements MutatorInterface
 
     /**
      * Returns the client-level e-invoice settings.
-     *
-     * @return mixed
      */
     public function getClientSettings(): mixed
     {
@@ -83,8 +79,6 @@ class Mutator implements MutatorInterface
 
     /**
      * Returns the company-level e-invoice settings.
-     *
-     * @return mixed
      */
     public function getCompanySettings(): mixed
     {
@@ -95,7 +89,6 @@ class Mutator implements MutatorInterface
      * Sets the client-level e-invoice settings.
      *
      * @param  mixed $client_settings
-     * @return self
      */
     public function setClientSettings($client_settings): self
     {
@@ -107,7 +100,6 @@ class Mutator implements MutatorInterface
      * Sets the company-level e-invoice settings.
      *
      * @param  mixed $company_settings
-     * @return self
      */
     public function setCompanySettings($company_settings): self
     {
@@ -117,8 +109,6 @@ class Mutator implements MutatorInterface
 
     /**
      * Returns the Invoice Ninja invoice/credit model.
-     *
-     * @return mixed
      */
     public function getInvoice(): mixed
     {
@@ -129,7 +119,6 @@ class Mutator implements MutatorInterface
      * Resolves a setting value by property path via MutatorUtil.
      *
      * @param  string $property_path
-     * @return mixed
      */
     public function getSetting(string $property_path): mixed
     {
@@ -141,7 +130,6 @@ class Mutator implements MutatorInterface
      *
      * @param  string $vat_number
      * @param  string $country_code
-     * @return self
      */
     public function setOverrideVatNumber(string $vat_number, string $country_code): self
     {
@@ -152,8 +140,6 @@ class Mutator implements MutatorInterface
 
     /**
      * Returns the override VAT number, if set.
-     *
-     * @return string
      */
     public function getOverrideVatNumber(): string
     {
@@ -166,8 +152,6 @@ class Mutator implements MutatorInterface
      * Runs sender level specific requirements for the e-invoice,
      *
      * ie, mutations that are required by the senders country.
-     *
-     * @return self
      */
     public function senderSpecificLevelMutators(): self
     {
@@ -185,7 +169,6 @@ class Mutator implements MutatorInterface
      * Runs receiver level specific requirements for the e-invoice
      *
      * ie mutations that are required by the receiving country
-     * @return self
      */
     public function receiverSpecificLevelMutators(): self
     {

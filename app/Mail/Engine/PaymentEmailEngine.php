@@ -496,8 +496,6 @@ class PaymentEmailEngine extends BaseEmailEngine
 
     /**
      * generateLabelsAndValues
-     *
-     * @return array
      */
     public function generateLabelsAndValues(): array
     {
@@ -518,7 +516,6 @@ class PaymentEmailEngine extends BaseEmailEngine
      *
      * @param  string $link
      * @param  string $text
-     * @return string
      */
     private function buildViewButton(string $link, string $text): string
     {

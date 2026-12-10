@@ -111,7 +111,6 @@ class BaseModel extends Model
 
     /**
     * @param  \Illuminate\Database\Eloquent\Builder  $query
-    * @return \Illuminate\Database\Eloquent\Builder
     */
     public function scopeCompany($query): \Illuminate\Database\Eloquent\Builder
     {
@@ -192,7 +191,6 @@ class BaseModel extends Model
      * or null when it has none.
      *
      * @param string $extension
-     * @return string|null
      */
     public function customFileName($extension = 'pdf'): ?string
     {
@@ -275,8 +273,6 @@ class BaseModel extends Model
      *
      * @param  int    $event_id
      * @param  string $additional_data optional includes
-     *
-     * @return void
      */
     public function sendEvent(int $event_id, string $additional_data = ""): void
     {
@@ -311,7 +307,6 @@ class BaseModel extends Model
      * Removes null properties from an array
      *
      * @param  array $array
-     * @return array
      */
     public function filterNullsRecursive(array $array): array
     {
@@ -360,7 +355,6 @@ class BaseModel extends Model
      *
      * @param string $field
      * @param array $variables
-     * @return string
      */
     public function parseHtmlVariables(string $field, array $variables): string
     {
@@ -380,8 +374,6 @@ class BaseModel extends Model
      *
      * Uses the dn_document_hashed_id stored on the entity's sync object
      * to look up the Document record.
-     *
-     * @return \App\Models\Document|null
      */
     public function getSignedPdfDocument(): ?\App\Models\Document
     {
@@ -400,7 +392,6 @@ class BaseModel extends Model
      *
      * @param  string $pdf
      * @todo need to provide a fallback here in case the headers of the PDF do not allow merging
-     * @return mixed
      */
     public function documentMerge(string $pdf): mixed
     {

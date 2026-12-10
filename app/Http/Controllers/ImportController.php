@@ -510,7 +510,6 @@ class ImportController extends Controller
      * Returns the best delimiter
      *
      * @param string $csvfile
-     * @return string
      */
     public function detectDelimiter($csvfile): string
     {

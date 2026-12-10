@@ -69,7 +69,6 @@ class Mutator implements MutatorInterface
      * Set the Invoice Ninja invoice or credit note to be sent.
      *
      * @param  \App\Models\Invoice|\App\Models\Credit $invoice
-     * @return self
      */
     public function setInvoice($invoice): self
     {
@@ -81,7 +80,6 @@ class Mutator implements MutatorInterface
      * Set the Peppol UBL document model that will be mutated and serialised.
      *
      * @param  \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $p_invoice
-     * @return self
      */
     public function setPeppol($p_invoice): self
     {
@@ -104,7 +102,6 @@ class Mutator implements MutatorInterface
      * These take precedence over company-level settings when resolving properties via MutatorUtil::getSetting().
      *
      * @param  \InvoiceNinja\EInvoice\Models\Peppol\Invoice|null $client_settings
-     * @return self
      */
     public function setClientSettings($client_settings): self
     {
@@ -117,7 +114,6 @@ class Mutator implements MutatorInterface
      * Acts as the lowest-priority fallback in the settings cascade (invoice -> client -> company).
      *
      * @param  \InvoiceNinja\EInvoice\Models\Peppol\Invoice|null $company_settings
-     * @return self
      */
     public function setCompanySettings($company_settings): self
     {
@@ -184,8 +180,6 @@ class Mutator implements MutatorInterface
      * and delegates to handler->senderMutations(). Handlers may modify the Peppol
      * document (e.g. adding AccountingSupplierParty tax schemes, fiscal identifiers)
      * and/or inject Storecove-specific metadata.
-     *
-     * @return self
      */
     public function senderSpecificLevelMutators(): self
     {
@@ -207,8 +201,6 @@ class Mutator implements MutatorInterface
      * Resolves the client's country code, looks up a handler via CountryFactory,
      * and delegates to handler->receiverMutations(). Handlers may modify the Peppol
      * document (e.g. adding buyer tax registration, electronic address schemes).
-     *
-     * @return self
      */
     public function receiverSpecificLevelMutators(): self
     {

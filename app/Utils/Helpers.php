@@ -56,8 +56,6 @@ class Helpers
      * @param mixed $field
      * @param mixed $value
      * @param \App\Models\Client|null $entity
-     *
-     * @return null|string
      */
     public function formatCustomFieldValue($custom_fields, $field, $value, $entity = null): ?string
     {
@@ -118,8 +116,6 @@ class Helpers
      * A centralised method to make custom field.
      * @param mixed|null $custom_fields
      * @param mixed $field
-     *
-     * @return string
      */
     public function makeCustomField($custom_fields, $field): string
     {
@@ -151,7 +147,6 @@ class Helpers
      * @param string $value
      * @param \App\Models\Client|\App\Models\Company|\App\Models\Vendor $entity
      * @param null|Carbon $currentDateTime
-     * @return null|string
      */
     public static function processReservedKeywords(?string $value, $entity, $currentDateTime = null): ?string
     {
@@ -416,7 +411,6 @@ class Helpers
      * Resolve the font from the supported fonts array.
      *
      * @param string $font
-     * @return array
      */
     public static function resolveFont(string $font = 'Arial'): array
     {
@@ -430,7 +424,6 @@ class Helpers
      * Use when code may receive either an array or a JsonResponse (e.g. from a controller).
      *
      * @param mixed $value
-     * @return array
      */
     public static function responseToArray(mixed $value): array
     {

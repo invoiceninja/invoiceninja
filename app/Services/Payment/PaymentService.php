@@ -198,10 +198,8 @@ class PaymentService
     
     /**
      * completePendingPayment
-     * 
-     * Transition a pending payment to completed, allows for completed payment functionality to be applied.
      *
-     * @return Payment
+     * Transition a pending payment to completed, allows for completed payment functionality to be applied.
      */
     public function completePendingPayment(): Payment
     {

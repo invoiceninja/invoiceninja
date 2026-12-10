@@ -18,8 +18,6 @@ use App\Utils\Ninja;
  *
  * @param mixed $output
  * @param array $context
- *
- * @return void
  */
 function nlog($output, $context = []): void
 {

@@ -46,8 +46,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Initializes the rules and builds any required data.
-     *
-     * @return self
      */
     public function init(): self
     {
@@ -60,7 +58,6 @@ class Rule extends BaseRule implements RuleInterface
      * Sets the correct tax rate based on the product type.
      *
      * @param  mixed $item
-     * @return self
      */
     public function taxByType($item): self
     {

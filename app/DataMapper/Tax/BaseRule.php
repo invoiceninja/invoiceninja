@@ -144,7 +144,6 @@ class BaseRule implements RuleInterface
      * Initializes the tax rule for the entity.
      *
      * @param  mixed $invoice
-     * @return self
      */
     public function setEntity(mixed $invoice): self
     {
@@ -179,8 +178,6 @@ class BaseRule implements RuleInterface
 
     /**
      * Configigures the Tax Data for the entity
-     *
-     * @return self
      */
     private function configTaxData(): self
     {
@@ -256,8 +253,6 @@ class BaseRule implements RuleInterface
 
     /**
      * Resolve Regions & Subregions
-     *
-     * @return self
      */
     private function resolveRegions(): self
     {

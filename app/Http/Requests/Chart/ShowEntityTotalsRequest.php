@@ -20,8 +20,6 @@ class ShowEntityTotalsRequest extends Request
      * Determine if the user is authorized to make this request.
      *
      * The totals are scoped to the records the user can list.
-     *
-     * @return bool
      */
     public function authorize(): bool
     {

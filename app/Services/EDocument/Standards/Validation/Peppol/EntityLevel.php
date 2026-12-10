@@ -202,7 +202,6 @@ class EntityLevel implements EntityLevelInterface
      * irrelevant and flagging them would be a false positive.
      *
      * @param  Invoice|Credit $invoice
-     * @return array
      */
     private function testNegativeLinePrices(Invoice|Credit $invoice): array
     {
@@ -230,7 +229,6 @@ class EntityLevel implements EntityLevelInterface
      * a price to validate against.
      *
      * @param  object $item
-     * @return bool
      */
     private function isBlankLineItem(object $item): bool
     {

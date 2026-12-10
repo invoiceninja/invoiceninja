@@ -374,8 +374,6 @@ class FacturaEInvoice extends AbstractService
 
     /**
      * buildItems
-     *
-     * @return self
      */
     private function buildItems(): self
     {

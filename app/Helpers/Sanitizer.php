@@ -18,7 +18,6 @@ class Sanitizer
      * removeBlanks from an array
      *
      * @param  mixed $input
-     * @return array
      */
     public static function removeBlanks($input): array
     {

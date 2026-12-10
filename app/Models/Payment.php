@@ -244,17 +244,11 @@ class Payment extends BaseModel
         return $this->morphedByMany(Invoice::class, 'paymentable')->withTrashed()->withPivot('amount', 'refunded', 'deleted_at')->withTimestamps();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany
-     */
     public function credits(): \Illuminate\Database\Eloquent\Relations\MorphToMany
     {
         return $this->morphedByMany(Credit::class, 'paymentable')->withTrashed()->withPivot('amount', 'refunded', 'deleted_at')->withTimestamps();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphMany
-     */
     public function company_ledger(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
         return $this->morphMany(CompanyLedger::class, 'company_ledgerable');
@@ -407,16 +401,12 @@ class Payment extends BaseModel
         ];
      *
      * @param array $data
-     * @return self
      */
     public function refund(array $data): self
     {
         return $this->service()->refundPayment($data);
     }
 
-    /**
-     * @return float
-     */
     public function getCompletedAmount(): float
     {
         return $this->amount - $this->refunded;

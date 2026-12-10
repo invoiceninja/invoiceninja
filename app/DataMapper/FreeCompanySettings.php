@@ -204,7 +204,6 @@ class FreeCompanySettings extends BaseSettings
 
     /**
      * Provides class defaults on init.
-     * @return stdClass
      */
     public static function defaults(): stdClass
     {

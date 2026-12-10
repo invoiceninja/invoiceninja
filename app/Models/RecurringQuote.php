@@ -574,7 +574,6 @@ class RecurringQuote extends BaseModel
 
     /**
      * Service entry points.
-     * @return RecurringService
      */
     public function service(): RecurringService
     {

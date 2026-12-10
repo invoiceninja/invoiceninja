@@ -23,7 +23,6 @@ class UserFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -45,7 +44,6 @@ class UserFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -82,8 +80,6 @@ class UserFilters extends QueryFilters
 
     /**
      * Hides owner users from the list.
-     *
-     * @return Builder
      */
     public function hideOwnerUsers(): Builder
     {
@@ -119,8 +115,6 @@ class UserFilters extends QueryFilters
     /**
      * Filters users that have been removed from the
      * company, but not deleted from the system.
-     *
-     * @return Builder
      */
     public function hideRemovedUsers(): Builder
     {
@@ -137,8 +131,6 @@ class UserFilters extends QueryFilters
      * exists on the user table
      *
      * @param  string $value Hashed ID of the user to return back in the dataset
-     *
-     * @return Builder
      */
     public function with(string $value = ''): Builder
     {
@@ -159,7 +151,6 @@ class UserFilters extends QueryFilters
      * Returns users with permissions to send emails via OAuth
      *
      * @param  string $value
-     * @return Builder
      */
     public function sending_users(string $value = ''): Builder
     {
@@ -175,7 +166,6 @@ class UserFilters extends QueryFilters
      * user IDs by separating them with a comma.
      *
      * @param  string $user_id
-     * @return Builder
      */
     public function without(string $user_id = ''): Builder
     {
@@ -195,7 +185,6 @@ class UserFilters extends QueryFilters
      * archived, active, deleted.
      *
      * @param string $filter
-     * @return Builder
      */
     public function status(string $filter = ''): Builder
     {

@@ -156,8 +156,6 @@ trait UserNotifies
      * @param  \App\Models\CompanyUser $company_user
      * @param  Invoice | Quote | Credit | PurchaseOrder | Product $entity
      * @param  array $required_notification
-     *
-     * @return bool
      */
     private function checkNotificationExists($company_user, $entity, $required_notification): bool
     {

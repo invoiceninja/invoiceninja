@@ -59,8 +59,6 @@ class WePayPaymentDriver extends BaseDriver
 
     /**
      * Return the gateway types that have been enabled
-     *
-     * @return array
      */
     public function gatewayTypes(): array
     {

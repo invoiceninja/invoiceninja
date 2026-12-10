@@ -51,8 +51,6 @@ class CreateUser
 
     /**
      * Execute the job.
-     *
-     * @return User|null
      */
     public function handle(): ?User
     {

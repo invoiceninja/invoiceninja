@@ -209,7 +209,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * another credit and breaks BR-CO-10 / BR-CO-13 / PEPPOL-EN16931-R120.
      *
      * @param float|int|string $amount
-     * @return float
      */
     public function normalizeAmount(float|int|string $amount): float
     {
@@ -319,8 +318,6 @@ class Peppol extends AbstractService implements MutatorInterface
 
     /**
      * Entry point for building document
-     *
-     * @return self
      */
     public function run(): self
     {
@@ -412,7 +409,6 @@ class Peppol extends AbstractService implements MutatorInterface
      *
      * @param  mixed $document
      * @param  string $type 'Invoice' or 'CreditNote'
-     * @return self
      */
     public function decode(mixed $document, string $type = 'Invoice'): self
     {
@@ -424,8 +420,6 @@ class Peppol extends AbstractService implements MutatorInterface
 
     /**
      * Rehydrates an existing e invoice - or - scaffolds a new one
-     *
-     * @return self
      */
     private function initDocument(): self
     {
@@ -456,8 +450,6 @@ class Peppol extends AbstractService implements MutatorInterface
 
     /**
      * Transforms the settings props into usable models we can merge.
-     *
-     * @return self
      */
     private function setSettings(): self
     {
@@ -470,8 +462,6 @@ class Peppol extends AbstractService implements MutatorInterface
 
     /**
      * getDocument
-     *
-     * @return \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote
      */
     public function getDocument(): \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote
     {
@@ -509,8 +499,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * toXml
      *
      * Builds a full Peppol XML document including tags
-     *
-     * @return string
      */
     public function toXml(): string
     {
@@ -523,8 +511,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * toJson
      *
      * Returns the peppol invoice in json format
-     *
-     * @return string
      */
     public function toJson(): string
     {
@@ -539,8 +525,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * toObject
      *
      * returns the Peppol document in object format.
-     *
-     * @return mixed
      */
     public function toObject(): mixed
     {
@@ -559,8 +543,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * toArray
      *
      * Returns the peppol document in Array format
-     *
-     * @return array
      */
     public function toArray(): array
     {
@@ -571,8 +553,6 @@ class Peppol extends AbstractService implements MutatorInterface
     /**
      * Set the reference for this document,
      * ie: for a credit note, this reference would be the invoice it is referencing. Will always be stored on the e_invoice object.
-     *
-     * @return self
      */
     private function setDocumentReference(): self
     {
@@ -611,7 +591,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * setOrderReference
      *
      * Sets the order reference - if it exists - on the document.
-     * @return self
      */
     private function setOrderReference(): self
     {
@@ -651,8 +630,6 @@ class Peppol extends AbstractService implements MutatorInterface
      *
      * ChargeIndicator flags whether the item is a discount 'false'
      * this prop is ONLY set for discounts. Fees are inferred.
-     *
-     * @return array
      */
     private function getAllowanceCharges(): array
     {
@@ -736,8 +713,6 @@ class Peppol extends AbstractService implements MutatorInterface
 
     /**
      * getLegalMonetaryTotal
-     *
-     * @return LegalMonetaryTotal
      */
     private function getLegalMonetaryTotal(): LegalMonetaryTotal
     {
@@ -900,7 +875,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * setInvoiceDefaults
      *
      * Stubs a default einvoice
-     * @return self
      */
     public function setInvoiceDefaultsLegacy(): self
     {
@@ -967,8 +941,6 @@ class Peppol extends AbstractService implements MutatorInterface
      *
      * 1. FinancialInstitutionBranch - remove
      * 2. FinancialInstituion - remove
-     *
-     * @return self
      */
     private function standardPeppolRules(): self
     {
@@ -1148,8 +1120,6 @@ class Peppol extends AbstractService implements MutatorInterface
      *
      * If payment terms are defined, we should include these
      * on the invoice.
-     *
-     * @return self
      */
     private function setPaymentTerms(): self
     {

@@ -33,7 +33,6 @@ class ParseEDocument extends AbstractService
      *
      * @developer the function should be implemented with local first aproach to save costs of external providers (like mindee ocr)
      *
-     * @return Expense|Invoice
      * @throws \Throwable
      */
     public function run(): Expense|Invoice

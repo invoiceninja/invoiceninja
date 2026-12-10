@@ -36,7 +36,6 @@ class StorecoveRouter
      *
      * @param  string  $country
      * @param  ?string $classification
-     * @return string
      */
     public function resolveRouting(string $country, ?string $classification = 'business'): string
     {
@@ -51,7 +50,6 @@ class StorecoveRouter
      *
      * @param  string  $country
      * @param  ?string $classification
-     * @return string
      */
     public function resolveTaxScheme(string $country, ?string $classification = "business"): string
     {
@@ -67,7 +65,6 @@ class StorecoveRouter
      *
      * @param  string  $country
      * @param  ?string $classification
-     * @return string
      */
     public function resolveIdentifierScheme(string $country, ?string $classification = "business"): string
     {
@@ -88,7 +85,6 @@ class StorecoveRouter
      *
      * @param  string $country ISO 3166-2 country code
      * @param  string $classification business|government|individual
-     * @return bool
      */
     public function isClassificationRoutable(string $country, string $classification): bool
     {

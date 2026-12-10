@@ -143,9 +143,8 @@ abstract class QueryFilters
     
     /**
      * ensureDefaultOrder
-     * 
+     *
      * Ensures at least a single order by is applied to the query.
-     * @return Builder
      */
     protected function ensureDefaultOrder(): Builder
     {
@@ -213,7 +212,6 @@ abstract class QueryFilters
      * Explodes the value by delimiter.
      *
      * @param  string $value
-     * @return \stdClass
      */
     public function split($value): \stdClass
     {
@@ -232,7 +230,6 @@ abstract class QueryFilters
      * archived, active, deleted.
      *
      * @param string $filter
-     * @return Builder
      */
     public function status(string $filter = ''): Builder
     {
@@ -284,7 +281,6 @@ abstract class QueryFilters
      * String to operator convertor.
      *
      * @param string $operator
-     * @return string
      */
     private function operatorConvertor(string $operator): string
     {
@@ -308,8 +304,6 @@ abstract class QueryFilters
      * Filters the query by the contact's client_id.
      *
      * -Can only be used on contact routes
-     *
-     * @return Builder
      */
     public function clientFilter(): Builder
     {
@@ -505,9 +499,6 @@ abstract class QueryFilters
         return $this->builder;
     }
 
-    /**
-     * @return Builder
-     */
     public function without_deleted_clients(): Builder
     {
         return $this->builder->where(function ($query) {
@@ -517,9 +508,6 @@ abstract class QueryFilters
         });
     }
 
-    /**
-     * @return Builder
-     */
     public function without_deleted_vendors(): Builder
     {
         return $this->builder->where(function ($query) {
@@ -560,7 +548,6 @@ abstract class QueryFilters
      * Filter by created at date range
      *
      * @param string $date_range
-     * @return Builder
      */
     public function created_between(string $date_range = ''): Builder
     {
@@ -583,7 +570,6 @@ abstract class QueryFilters
      * Filter by updated at date range
      *
      * @param string $date_range
-     * @return Builder
      */
     public function updated_between(string $date_range = ''): Builder
     {
@@ -634,7 +620,6 @@ abstract class QueryFilters
      *    is not a column          column (the old PaymentFilters contract)
      *
      * @param string $date_range
-     * @return Builder
      */
     public function date_range(string $date_range = ''): Builder
     {
@@ -788,7 +773,6 @@ abstract class QueryFilters
      *                              column -> defaults to due_date
      *
      * @param string $date_range
-     * @return Builder
      */
     public function due_date_range(string $date_range = ''): Builder
     {

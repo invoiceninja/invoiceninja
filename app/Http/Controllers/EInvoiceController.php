@@ -174,7 +174,6 @@ class EInvoiceController extends BaseController
      * Returns the current E-Invoice Quota.
      *
      * @param  ShowQuotaRequest $request
-     * @return JsonResponse
      */
     public function quota(ShowQuotaRequest $request): JsonResponse
     {

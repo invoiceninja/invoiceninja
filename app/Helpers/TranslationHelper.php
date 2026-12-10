@@ -19,7 +19,6 @@
  * @param string $string
  * @param array $replace
  * @param null $locale
- * @return string
  */
 function ctrans(string $string, $replace = [], $locale = null): string
 {
