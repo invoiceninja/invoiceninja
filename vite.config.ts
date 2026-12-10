@@ -18,6 +18,8 @@ export default defineConfig({
             'resources/js/clients/payments/forte-ach-payment.js',
             'resources/js/clients/payments/lawpay-credit-card-payment.js',
             'resources/js/clients/payments/lawpay-ach-payment.js',
+            'resources/js/clients/payments/datacap-credit-card-payment.js',
+            'resources/js/clients/payments/datacap-ach-payment.js',
             'resources/js/clients/payments/stripe-ach.js',
             'resources/js/clients/payments/stripe-klarna.js',
             'resources/js/clients/payments/stripe-bacs.js',

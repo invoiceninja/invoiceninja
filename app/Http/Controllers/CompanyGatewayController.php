@@ -29,6 +29,7 @@ use App\Libraries\MultiDB;
 use App\Models\Client;
 use App\Models\CompanyGateway;
 use App\PaymentDrivers\CheckoutCom\CheckoutSetupWebhook;
+use App\PaymentDrivers\DatacapPaymentDriver;
 use App\PaymentDrivers\Stripe\Jobs\StripeWebhook;
 use App\Repositories\CompanyGatewayRepository;
 use App\Transformers\CompanyGatewayTransformer;
@@ -660,6 +661,53 @@ class CompanyGatewayController extends BaseController
         })->afterResponse();
 
         return response()->json(['message' => ctrans('texts.import_started')], 200);
+    }
+
+    public function datacapAcquireInitialKey(TestCompanyGatewayRequest $request, CompanyGateway $company_gateway)
+    {
+        return $this->datacapKeyAction($request, $company_gateway, fn (DatacapPaymentDriver $driver, string $channel) => $driver->acquireInitialApiKey($channel));
+    }
+
+    public function datacapRotateKey(TestCompanyGatewayRequest $request, CompanyGateway $company_gateway)
+    {
+        return $this->datacapKeyAction($request, $company_gateway, fn (DatacapPaymentDriver $driver, string $channel) => $driver->rotateApiKey($channel));
+    }
+
+    public function datacapSetKey(TestCompanyGatewayRequest $request, CompanyGateway $company_gateway)
+    {
+        $request->validate(['api_key' => 'required|string|max:500']);
+
+        return $this->datacapKeyAction($request, $company_gateway, function (DatacapPaymentDriver $driver, string $channel) use ($request) {
+            $driver->setApiKey($channel, $request->input('api_key'));
+
+            return ['success' => true, 'message' => 'API key updated.'];
+        });
+    }
+
+    /**
+     * Datacap issues one API key per MID, so each key action targets the card or the ACH MID.
+     *
+     * @param callable(DatacapPaymentDriver, string): array{success: bool} $action
+     */
+    private function datacapKeyAction(TestCompanyGatewayRequest $request, CompanyGateway $company_gateway, callable $action)
+    {
+        $driver = $company_gateway->driver();
+
+        if (! $driver instanceof DatacapPaymentDriver) {
+            return response()->json(['message' => 'Not a Datacap gateway.'], 400);
+        }
+
+        $request->validate(['channel' => 'sometimes|in:' . DatacapPaymentDriver::CREDIT . ',' . DatacapPaymentDriver::ACH]);
+
+        $channel = $request->input('channel', DatacapPaymentDriver::CREDIT);
+
+        if ($channel === DatacapPaymentDriver::ACH && ! $driver->achEnabled()) {
+            return response()->json(['message' => 'Save the ACH Merchant ID and ACH Token Key first.'], 400);
+        }
+
+        $result = $action($driver, $channel);
+
+        return response()->json(array_diff_key($result, ['success' => true]), $result['success'] ? 200 : 400);
     }
 
 }
