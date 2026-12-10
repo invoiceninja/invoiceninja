@@ -57,8 +57,6 @@ class StorecoveAdapter
 
     /**
      * Returns the transformed Storecove invoice or credit model.
-     *
-     * @return Invoice|Credit
      */
     public function getInvoice(): Invoice|Credit
     {
@@ -67,8 +65,6 @@ class StorecoveAdapter
 
     /**
      * Returns the array of accumulated validation and transformation errors.
-     *
-     * @return array
      */
     public function getErrors(): array
     {
@@ -81,7 +77,6 @@ class StorecoveAdapter
      * Adds an error to the errors array.
      *
      * @param  string $error
-     * @return self
      */
     private function addError(string $error): self
     {
@@ -119,7 +114,6 @@ class StorecoveAdapter
      *
      * @deprecated Use transformFromPeppol() to avoid double Peppol builds.
      * @param  \App\Models\Invoice|\App\Models\Credit $invoice
-     * @return self
      */
     public function transform(\App\Models\Invoice|\App\Models\Credit $invoice): self
     {
@@ -137,7 +131,6 @@ class StorecoveAdapter
      * @param  \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $peppolDocument
      * @param  UblDocumentKind $documentKind
      * @param  string|null $validatedUblXml Schematron-valid UBL bytes; when set, used instead of re-encoding $peppolDocument
-     * @return self
      */
     public function transformFromPeppol(
         \App\Models\Invoice|\App\Models\Credit $invoice,
@@ -211,8 +204,6 @@ class StorecoveAdapter
 
     /**
      * Returns the resolved tax nexus country code (ISO 3166-2).
-     *
-     * @return string
      */
     public function getNexus(): string
     {
@@ -222,8 +213,6 @@ class StorecoveAdapter
     /**
      * Decorates the Storecove invoice with tax nexus data, payment means codes,
      * allowance/charge adjustments, and customer public identifiers.
-     *
-     * @return self
      */
     public function decorate(): self
     {
@@ -541,7 +530,6 @@ class StorecoveAdapter
      * RemoveEmptyValues
      *
      * @param  array $array
-     * @return array
      */
     private function removeEmptyValues(array $array): array
     {
@@ -566,7 +554,6 @@ class StorecoveAdapter
      * Storecove equivalent (e.g. 'standard', 'zero_rated', 'reverse_charge').
      *
      * @param  string $code
-     * @return string|null
      */
     private function transformTaxCode(string $code): ?string
     {
@@ -602,7 +589,6 @@ class StorecoveAdapter
      * (e.g. '30' => 'credit_transfer', '48' => 'card').
      *
      * @param  string|null $code
-     * @return string
      */
     private function transformPaymentMeansCode(?string $code): string
     {

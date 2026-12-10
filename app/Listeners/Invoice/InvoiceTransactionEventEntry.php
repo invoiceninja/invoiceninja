@@ -367,7 +367,6 @@ class InvoiceTransactionEventEntry
      * getMetadata
      *
      * @param  mixed $invoice
-     * @return TransactionEventMetadata
      */
     private function getMetadata($invoice): TransactionEventMetadata
     {

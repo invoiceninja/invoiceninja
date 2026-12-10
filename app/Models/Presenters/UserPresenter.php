@@ -19,8 +19,6 @@ class UserPresenter extends EntityPresenter
 {
     /**
      * Returns the first and last names concatenated.
-     *
-     * @return string
      */
     public function name(): string
     {
@@ -36,8 +34,6 @@ class UserPresenter extends EntityPresenter
 
     /**
      * Returns a full name (with fallback) of the user
-     *
-     * @return string
      */
     public function getDisplayName(): string
     {
@@ -65,8 +61,6 @@ class UserPresenter extends EntityPresenter
 
     /**
      * Returns the first name of the user
-     *
-     * @return string
      */
     public function firstName(): string
     {
@@ -80,8 +74,6 @@ class UserPresenter extends EntityPresenter
 
     /**
      * Returns the last name of the user
-     *
-     * @return string
      */
     public function lastName(): string
     {

@@ -21,7 +21,6 @@ trait UserSettings
 {
     /**
      * @param string $entity
-     * @return stdClass
      */
     public function getEntity(string $entity): stdClass
     {
@@ -30,7 +29,6 @@ trait UserSettings
 
     /**
      * @param string $entity
-     * @return stdClass
      */
     public function getColumnVisibility(string $entity): stdClass
     {

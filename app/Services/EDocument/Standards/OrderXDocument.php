@@ -205,8 +205,6 @@ class OrderXDocument extends AbstractService
     /**
      * Returns the XML document
      * in string format
-     *
-     * @return string
      */
     public function getXml(): string
     {

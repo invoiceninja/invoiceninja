@@ -40,7 +40,6 @@ class ExpenseCategoryTransformer
      * Transform an array of QuickBooks expense account objects.
      *
      * @param  array  $accounts  Array of IPPAccount (or array) from QuickBooks API
-     * @return array
      */
     public function transformMany(array $accounts): array
     {

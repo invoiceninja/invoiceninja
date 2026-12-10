@@ -53,8 +53,6 @@ class TemplateEmail extends Mailable
     /**
      * Supports inline attachments for large
      * attachments in custom designs
-     *
-     * @return string
      */
     private function buildLinksForCustomDesign(): string
     {

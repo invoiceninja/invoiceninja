@@ -38,8 +38,6 @@ class ExpenseRepository extends BaseRepository
      *
      * @param      array                     $data     The data
      * @param      \App\Models\Expense       $expense  The expense
-     *
-     * @return     \App\Models\Expense
      */
     public function save(array $data, Expense $expense): Expense
     {
@@ -92,8 +90,6 @@ class ExpenseRepository extends BaseRepository
      * Store expenses in bulk.
      *
      * @param array $expense
-     *
-     * @return \App\Models\Expense|null
      */
     public function create($expense): ?Expense
     {
@@ -109,7 +105,6 @@ class ExpenseRepository extends BaseRepository
     /**
      * @param mixed $data
      * @param mixed $expense
-     * @return Expense
      * @throws InvalidFormatException
      */
     public function processExchangeRates($data, $expense): Expense
@@ -166,7 +161,6 @@ class ExpenseRepository extends BaseRepository
      * Handle race conditions when creating expense numbers
      *
      * @param Expense $expense
-     * @return \App\Models\Expense
      */
     private function findAndSaveNumber($expense): Expense
     {
@@ -195,7 +189,6 @@ class ExpenseRepository extends BaseRepository
      *
      * @param  Collection $expenses
      * @param  int $category_id
-     * @return void
      */
     public function categorize(Collection $expenses, int $category_id): void
     {

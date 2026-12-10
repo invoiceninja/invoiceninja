@@ -98,7 +98,6 @@ class ChartService
      *
      * @param  string $start_date
      * @param  string $end_date
-     * @return array
      */
     public function chart_summary($start_date, $end_date, bool $all_time = false): array
     {
@@ -136,7 +135,6 @@ class ChartService
      * @see chart_summary()
      * @param  string $start_date
      * @param  string $end_date
-     * @return array
      */
     public function chart_summary_batched(string $start_date, string $end_date, bool $all_time = false): array
     {
@@ -281,7 +279,6 @@ class ChartService
      * keyed by currency id.
      *
      * @param  string $entity
-     * @return array
      */
     public function entity_totals(string $entity): array
     {
@@ -327,7 +324,6 @@ class ChartService
      * The dashboard expense figure (getExpenseQuery) differs: it adds the stored tax amounts to rate taxes as well.
      *
      * @param string $table expenses or recurring_expenses, joined to currencies
-     * @return string
      */
     private function expenseAmountWithTax(string $table): string
     {

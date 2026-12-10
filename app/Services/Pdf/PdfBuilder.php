@@ -72,7 +72,6 @@ class PdfBuilder
     /**
      * Builds the template sections
      *
-     * @return self
      *
      */
     public function build(): self
@@ -93,8 +92,6 @@ class PdfBuilder
      *
      * Removes any empty elements from the DomDocument, this improves the vertical spacing of the PDF
      * This also decodes any encoded HTML elements.
-     *
-     * @return self
      */
     private function removeEmptyElements(): self
     {
@@ -189,7 +186,6 @@ class PdfBuilder
     /**
      * Generate the template
      *
-     * @return self
      *
      */
     private function getTemplate(): self
@@ -211,7 +207,6 @@ class PdfBuilder
      * Maintains exact same functionality as mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8')
      *
      * @param string $html
-     * @return string
      */
     private function convertHtmlToEntities(string $html): string
     {
@@ -224,8 +219,6 @@ class PdfBuilder
      * transformHtmlVariables
      *
      * Transform the html variables into a format compatible for use with Twig Templates.
-     *
-     * @return array
      */
     private function transformHtmlVariables(): array
     {
@@ -246,8 +239,6 @@ class PdfBuilder
      * parseTwigElements
      *
      * Parses any ninja tags in the template and processes them via TWIG.
-     *
-     * @return self
      */
     private function parseTwigElements(): self
     {
@@ -314,7 +305,6 @@ class PdfBuilder
      * setDocument
      *
      * @param  mixed $document
-     * @return self
      */
     public function setDocument($document): self
     {
@@ -326,7 +316,6 @@ class PdfBuilder
     /**
      * Generates product entity sections
      *
-     * @return self
      *
      */
     private function getProductSections(): self
@@ -346,7 +335,6 @@ class PdfBuilder
      * Merges the sections into the sections array.
      *
      * @param  array $section
-     * @return self
      */
     private function mergeSections(array $section): self
     {
@@ -361,7 +349,6 @@ class PdfBuilder
      * Sets the sections array.
      *
      * @param  mixed $sections
-     * @return self
      */
     public function setSections($sections): self
     {
@@ -373,7 +360,6 @@ class PdfBuilder
     /**
      * Generates delivery note sections
      *
-     * @return self
      *
      */
     private function getDeliveryNoteSections(): self
@@ -402,7 +388,6 @@ class PdfBuilder
     /**
      * Generates statement sections
      *
-     * @return self
      *
      */
     private function getStatementSections(): self
@@ -475,8 +460,6 @@ class PdfBuilder
     /**
      * Parent method for building invoice table totals
      * for statements.
-     *
-     * @return array
      */
     public function statementInvoiceTableTotals(): array
     {
@@ -489,8 +472,6 @@ class PdfBuilder
 
     /**
      * Parent method for building credits table within for statements.
-     *
-     * @return array
      */
     public function statementCreditTable(): array
     {
@@ -521,8 +502,6 @@ class PdfBuilder
 
     /**
      * Parent method for building credits table totals for statements.
-     *
-     * @return array
      */
     public function statementCreditTableTotals(): array
     {
@@ -540,8 +519,6 @@ class PdfBuilder
 
     /**
      * Parent method for building payments table within statement.
-     *
-     * @return array
      */
     public function statementPaymentTable(): array
     {
@@ -612,7 +589,6 @@ class PdfBuilder
     /**
      * Generates the payments table totals for statements.
      *
-     * @return array
      *
      */
     public function statementPaymentTableTotals(): array
@@ -630,8 +606,6 @@ class PdfBuilder
 
     /**
      * Generates the unapplied payments table totals for statements.
-     *
-     * @return array
      */
     public function statementUnappliedPaymentTableTotals(): array
     {
@@ -652,7 +626,6 @@ class PdfBuilder
     /**
      * Generates the unapplied payments table for statements.
      *
-     * @return array
      *
      */
     public function statementUnappliedPaymentTable(): array
@@ -692,7 +665,6 @@ class PdfBuilder
     /**
      * Generates the aging table for statements.
      *
-     * @return array
      *
      */
     public function statementAgingTable(): array
@@ -720,7 +692,6 @@ class PdfBuilder
     /**
      * Generates the statement aging table
      *
-     * @return array
      *
      */
     public function statementCreditsTable(): array
@@ -747,7 +718,6 @@ class PdfBuilder
     /**
      * Generates the purchase order sections
      *
-     * @return self
      *
      */
     private function getPurchaseOrderSections(): self
@@ -778,7 +748,6 @@ class PdfBuilder
      * Generates the generic section which apply
      * across all design templates
      *
-     * @return self
      *
      */
     private function genericSectionBuilder(): self
@@ -804,7 +773,6 @@ class PdfBuilder
     /**
      * Generates the invoices table for statements
      *
-     * @return array
      *
      */
     public function statementInvoiceTable(): array
@@ -836,7 +804,6 @@ class PdfBuilder
      * assigned the left and right radius classes to the first and last cells
      *
      * @param  array $element
-     * @return array
      */
     private function parseVisibleElements(array $element): array
     {
@@ -887,7 +854,6 @@ class PdfBuilder
      * Generate the structure of table body. (<tbody/>)
      *
      * @param string $type "$product", "$task", or "$optional"
-     * @return array
      *
      */
     public function buildTableBody(string $type): array
@@ -1031,8 +997,6 @@ class PdfBuilder
      *
      * @param array $items
      * @param string $table_type
-     *
-     * @return array
      */
     public function transformLineItems($items, $table_type = '$product'): array
     {
@@ -1162,8 +1126,6 @@ class PdfBuilder
      *
      * @param  array $items
      * @param  string $table_type
-     *
-     * @return array
      */
     private function getColumnVisibility(array $items, string $table_type): array
     {
@@ -1199,7 +1161,6 @@ class PdfBuilder
     * Generate the structure of table headers. (<thead/>)
     *
     * @param string $type "product", "task", or "optional"
-    * @return array
     *
     */
     public function buildTableHeader(string $type): array
@@ -1302,7 +1263,6 @@ class PdfBuilder
      *
      * @param  array $column_visibility
      * @param  string $column
-     * @return bool
      */
     private function visibilityCheck(array $column_visibility, string $column): bool
     {
@@ -1325,7 +1285,6 @@ class PdfBuilder
      * global state of the $context (design state).
      *
      * @param string $type "product" or "task"
-     * @return void
      */
     public function processTaxColumns(string $type): void
     {
@@ -1386,7 +1345,6 @@ class PdfBuilder
      * Generates the totals table for
      * the product type entities
      *
-     * @return self
      *
      */
     private function getProductTotals(): self
@@ -1407,7 +1365,6 @@ class PdfBuilder
      * Quotes
      * Invoices
      *
-     * @return self
      *
      */
     private function getProductEntityDetails(): self
@@ -1441,7 +1398,6 @@ class PdfBuilder
     /**
      * Parent entry point when building sections of the design content
      *
-     * @return self
      *
      */
     private function buildSections(): self
@@ -1459,7 +1415,6 @@ class PdfBuilder
     /**
      * Generates the table totals for statements
      *
-     * @return array
      *
      */
     private function statementTableTotals(): array
@@ -1478,7 +1433,6 @@ class PdfBuilder
      * the variable exists
      *
      * @param  string $variable
-     * @return bool
      *
      */
     public function entityVariableCheck(string $variable): bool
@@ -1520,7 +1474,6 @@ class PdfBuilder
     /**
      * Builds the table totals for all entities, we'll want to split this
      *
-     * @return array
      *
      */
     public function getTableTotals(): array
@@ -1651,7 +1604,6 @@ class PdfBuilder
     /**
      * Generates the product and task tables
      *
-     * @return self
      *
      */
     public function getProductAndTaskTables(): self
@@ -1698,7 +1650,6 @@ class PdfBuilder
     /**
      * Generates the client details
      *
-     * @return self
      *
      */
     public function getClientDetails(): self
@@ -1719,8 +1670,6 @@ class PdfBuilder
 
     /**
      * Generates the product table
-     *
-     * @return array
      */
     public function productTable(): array
     {
@@ -1766,8 +1715,6 @@ class PdfBuilder
 
     /**
      * Generates the task table
-     *
-     * @return array
      */
     public function taskTable(): array
     {
@@ -1797,7 +1744,6 @@ class PdfBuilder
     /**
      * Generates the statement details
      *
-     * @return array
      *
      */
     public function statementDetails(): array
@@ -1824,7 +1770,6 @@ class PdfBuilder
     /**
      * Generates the invoice details
      *
-     * @return array
      *
      */
     public function invoiceDetails(): array
@@ -1837,7 +1782,6 @@ class PdfBuilder
     /**
      * Generates the quote details
      *
-     * @return array
      *
      */
     public function quoteDetails(): array
@@ -1855,7 +1799,6 @@ class PdfBuilder
     /**
      * Generates the credit note details
      *
-     * @return array
      *
      */
     public function creditDetails(): array
@@ -1867,8 +1810,6 @@ class PdfBuilder
 
     /**
      * Generates the purchase order details
-     *
-     * @return array
      */
     public function purchaseOrderDetails(): array
     {
@@ -1880,7 +1821,6 @@ class PdfBuilder
     /**
      * Generates the deliveyr note details
      *
-     * @return array
      *
      */
     public function deliveryNoteDetails(): array
@@ -1899,7 +1839,6 @@ class PdfBuilder
      * entity.
      *
      * @param  array $variables
-     * @return array
      */
     public function genericDetailsBuilder(array $variables): array
     {
@@ -1934,7 +1873,6 @@ class PdfBuilder
      * We also override some variables here to ensure they are
      * appropriate for the delivery note.
      *
-     * @return array
      *
      */
     public function clientDeliveryDetails(): array
@@ -1979,8 +1917,6 @@ class PdfBuilder
 
     /**
      * Generates the client details section
-     *
-     * @return array
      */
     public function clientDetails(): array
     {
@@ -2006,8 +1942,6 @@ class PdfBuilder
 
     /**
      * Generates the shipping details section
-     *
-     * @return array
      */
     public function shippingDetails(): array
     {
@@ -2042,8 +1976,6 @@ class PdfBuilder
 
     /**
      * Generates the delivery note table
-     *
-     * @return array
      */
     public function deliveryNoteTable(): array
     {
@@ -2102,7 +2034,6 @@ class PdfBuilder
      * and performs a nl2br
      *
      * @param  array $items
-     * @return void
      *
      */
     public function processNewLines(array &$items): void
@@ -2119,7 +2050,6 @@ class PdfBuilder
     /**
      * Generates an arary of the company details
      *
-     * @return array
      *
      */
     public function companyDetails(): array
@@ -2139,7 +2069,6 @@ class PdfBuilder
      *
      * Generates an array of the company address
      *
-     * @return array
      *
      */
     public function companyAddress(): array
@@ -2159,7 +2088,6 @@ class PdfBuilder
      *
      * Generates an array of vendor details
      *
-     * @return array
      *
      */
     public function vendorDetails(): array
@@ -2230,7 +2158,6 @@ class PdfBuilder
      * Checks if the given content is most likely markdown
      *
      * @param  string $content
-     * @return bool
      */
     private function isMarkdown(string $content): bool
     {
@@ -2312,8 +2239,6 @@ class PdfBuilder
 
     /**
      * updateVariables
-     *
-     * @return self
      */
     public function updateVariables(): self
     {

@@ -53,8 +53,6 @@ class SendRecurring implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return void
      */
     public function handle(): void
     {
@@ -152,7 +150,6 @@ class SendRecurring implements ShouldQueue
      * the designated contacts
      *
      * @param Invoice $invoice
-     * @return void
      */
     private function sendRecurringEmails(Invoice $invoice): void
     {

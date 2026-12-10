@@ -213,8 +213,6 @@ class PayPalBasePaymentDriver extends BaseDriver
      * getFundingOptions
      *
      * Hosted fields requires this.
-     *
-     * @return string
      */
     public function getFundingOptions(): string
     {
@@ -547,7 +545,6 @@ class PayPalBasePaymentDriver extends BaseDriver
      * Payment method setter
      *
      * @param  mixed $payment_method_id
-     * @return self
      */
     public function setPaymentMethod($payment_method_id): self
     {
@@ -648,7 +645,6 @@ class PayPalBasePaymentDriver extends BaseDriver
      * Generates the request headers
      *
      * @param  array $headers
-     * @return array
      */
     public function getHeaders(array $headers = []): array
     {
@@ -665,8 +661,6 @@ class PayPalBasePaymentDriver extends BaseDriver
 
     /**
      * Generates a client token for the payment form.
-     *
-     * @return string
      */
     public function getClientToken(): string
     {

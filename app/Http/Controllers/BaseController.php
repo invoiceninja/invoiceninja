@@ -555,8 +555,6 @@ class BaseController extends Controller
 
     /**
      * Returns the per page limit for the query.
-     *
-     * @return int
      */
     private function resolveQueryLimit(): int
     {
@@ -1009,8 +1007,6 @@ class BaseController extends Controller
 
     /**
      * Returns the API headers.
-     *
-     * @return array
      */
     public static function getApiHeaders(): array
     {
@@ -1032,7 +1028,6 @@ class BaseController extends Controller
      *
      * @param  mixed $data
      * @param  EntityTransformer|null $transformer Optional transformer instance to avoid duplicate instantiation
-     * @return array
      */
     protected function getRequestIncludes($data, ?EntityTransformer $transformer = null): array
     {
@@ -1208,8 +1203,6 @@ class BaseController extends Controller
 
     /**
      * Sets the Flutter build to serve
-     *
-     * @return string
      */
     private function setBuild(): string
     {
@@ -1267,7 +1260,6 @@ class BaseController extends Controller
      * GetEncodedFilename
      *
      * @param  string $filename
-     * @return string
      */
     public function getEncodedFilename(string $filename): string
     {

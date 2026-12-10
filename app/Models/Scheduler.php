@@ -100,8 +100,6 @@ class Scheduler extends BaseModel
 
     /**
      * remainingCycles
-     *
-     * @return int
      */
     public function remainingCycles(): int
     {

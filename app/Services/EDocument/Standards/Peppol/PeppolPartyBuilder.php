@@ -32,8 +32,6 @@ class PeppolPartyBuilder
 
     /**
      * getAccountingSupplierParty
-     *
-     * @return AccountingSupplierParty
      */
     public function getAccountingSupplierParty(): AccountingSupplierParty
     {
@@ -171,8 +169,6 @@ class PeppolPartyBuilder
 
     /**
      * getAccountingCustomerParty
-     *
-     * @return AccountingCustomerParty
      */
     public function getAccountingCustomerParty(): AccountingCustomerParty
     {

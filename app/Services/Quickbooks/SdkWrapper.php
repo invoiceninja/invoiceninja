@@ -112,7 +112,6 @@ class SdkWrapper
      * Set Stored NinjaAccessToken
      *
      * @param  QuickbooksSettings $token_object
-     * @return self
      */
     public function setNinjaAccessToken(QuickbooksSettings $token_object): self
     {
@@ -207,7 +206,6 @@ class SdkWrapper
      * SetsAccessToken
      *
      * @param  OAuth2AccessToken $token
-     * @return self
      */
     public function setAccessToken(OAuth2AccessToken $token): self
     {

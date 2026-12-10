@@ -131,8 +131,6 @@ class JsonToSectionsAdapter
 
     /**
      * Get blocks grouped by row for template generation
-     *
-     * @return array
      */
     public function getRowGroupedBlocks(): array
     {
@@ -172,7 +170,6 @@ class JsonToSectionsAdapter
      * Sort blocks by grid position (Y, then X)
      *
      * @param array $blocks
-     * @return array
      */
     private function sortBlocksByPosition(array $blocks): array
     {
@@ -233,7 +230,6 @@ class JsonToSectionsAdapter
      * Convert a single JSON block to PdfBuilder section format
      *
      * @param array $block
-     * @return array|null
      */
     private function convertBlockToSection(array $block): ?array
     {

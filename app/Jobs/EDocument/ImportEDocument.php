@@ -39,7 +39,6 @@ class ImportEDocument implements ShouldQueue
     /**
      * Execute the job.
      *
-     * @return Expense|Invoice
      * @throws \Exception
      */
     public function handle(): Expense|Invoice

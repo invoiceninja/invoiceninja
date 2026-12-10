@@ -38,7 +38,6 @@ class SubscriptionCalculator
      * BuildPurchaseInvoice
      *
      * @param  array $context
-     * @return Invoice
      */
     public function buildPurchaseInvoice(array $context): Invoice
     {
@@ -66,8 +65,6 @@ class SubscriptionCalculator
      * Build Line Items
      *
      * @param array $context
-     *
-     * @return array
      */
     public function buildItems(array $context): array
     {
@@ -197,8 +194,6 @@ class SubscriptionCalculator
      * Tests if the user is currently up
      * to date with their payments for
      * a given recurring invoice
-     *
-     * @return bool
      */
     public function isPaidUp(Invoice $invoice): bool
     {

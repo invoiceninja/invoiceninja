@@ -110,8 +110,6 @@ class Expense extends BaseModel
 
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -365,8 +363,6 @@ class Expense extends BaseModel
 
     /**
      * getTaxAmount
-     *
-     * @return float
      */
     public function getTaxAmount(): float
     {
@@ -394,7 +390,6 @@ class Expense extends BaseModel
      * the net absorbs the sub-cent residual, so net + tax == amount to the cent.
      *
      * @param  int $precision
-     * @return float
      */
     private function inclusiveTaxTotal($precision): float
     {

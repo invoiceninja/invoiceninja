@@ -45,8 +45,6 @@ class ReminderJob implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return void
      */
     public function handle(): void
     {
@@ -266,7 +264,6 @@ class ReminderJob implements ShouldQueue
      *
      * @param  Invoice $invoice
      * @param  string $template
-     * @return array
      */
     private function calcLateFee($invoice, $template): array
     {
@@ -305,8 +302,6 @@ class ReminderJob implements ShouldQueue
      * @param Invoice $invoice
      * @param float $amount  The fee amount
      * @param float $percent The fee percentage amount
-     *
-     * @return Invoice
      */
     private function setLateFee($invoice, $amount, $percent): Invoice
     {

@@ -219,8 +219,6 @@ class Quote extends BaseModel
 
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -312,9 +310,6 @@ class Quote extends BaseModel
         return $this->belongsTo(Vendor::class);
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough
-     */
     public function history(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
     {
         return $this->hasManyThrough(Backup::class, Activity::class);
@@ -365,9 +360,6 @@ class Quote extends BaseModel
         return $this->hasMany(QuoteInvitation::class);
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphMany
-     */
     public function documents(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
@@ -411,7 +403,6 @@ class Quote extends BaseModel
 
     /**
      * @param int $status
-     * @return string
      */
     public static function badgeForStatus(int $status): string
     {
@@ -460,8 +451,6 @@ class Quote extends BaseModel
 
     /**
      * Check if the quote has been approved.
-     *
-     * @return bool
      */
     public function isApproved(): bool
     {
@@ -510,7 +499,6 @@ class Quote extends BaseModel
      * calculateTemplate
      *
      * @param  string $entity_string
-     * @return string
      */
     public function calculateTemplate(string $entity_string): string
     {
@@ -548,9 +536,6 @@ class Quote extends BaseModel
     }
 
 
-    /**
-     * @return bool
-     */
     public function canRemind(): bool
     {
         if (in_array($this->status_id, [self::STATUS_DRAFT, self::STATUS_APPROVED, self::STATUS_CONVERTED, self::STATUS_CANCELLED]) || $this->is_deleted) {
@@ -594,7 +579,6 @@ class Quote extends BaseModel
      * hasOptions
      *
      * checks the line items to determine whether there are any optional items in the quote.
-     * @return bool
      */
     public function hasOptions(): bool
     {

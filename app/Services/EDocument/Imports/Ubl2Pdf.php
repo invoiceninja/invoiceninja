@@ -85,8 +85,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Returns a keyed array of common translated labels for the PDF template.
-     *
-     * @return array
      */
     private function getGenericTranslations(): array
     {
@@ -117,7 +115,6 @@ class Ubl2Pdf extends AbstractService
      * Strips null/empty values and formats DateTime objects using the company date format.
      *
      * @param  array $array
-     * @return array
      */
     private function processValues(array $array): array
     {
@@ -138,8 +135,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Extracts the buyer/customer party details from the Peppol invoice.
-     *
-     * @return array
      */
     private function clientDetails(): array
     {
@@ -160,8 +155,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Extracts the seller/supplier party details from the Peppol invoice.
-     *
-     * @return array
      */
     private function supplierDetails(): array
     {
@@ -185,8 +178,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Generates custom CSS column widths for the invoice line items table.
-     *
-     * @return string
      */
     private function customCss(): string
     {
@@ -204,8 +195,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Extracts document-level details (currency, type code, number, dates) and line items.
-     *
-     * @return array
      */
     private function invoiceDetails(): array
     {
@@ -225,8 +214,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Extracts document metadata including currency, terms, and public notes.
-     *
-     * @return array
      */
     private function metadata(): array
     {
@@ -240,8 +227,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Collects payment means and terms from the invoice into a newline-separated string.
-     *
-     * @return string
      */
     private function harvestTerms(): string
     {
@@ -265,8 +250,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Transforms Peppol InvoiceLine items into a formatted array for the PDF template.
-     *
-     * @return array
      */
     private function invoiceLines(): array
     {
@@ -292,8 +275,6 @@ class Ubl2Pdf extends AbstractService
 
     /**
      * Extracts subtotals, tax breakdowns, and balance due from LegalMonetaryTotal and TaxTotal.
-     *
-     * @return array
      */
     private function totals(): array
     {

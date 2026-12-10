@@ -197,8 +197,6 @@ class JsonDesignService
      *
      * Creates a minimal HTML skeleton with placeholders for each
      * JSON block, respecting row grouping for blocks at the same Y position.
-     *
-     * @return string
      */
     private function generateBaseTemplate(): string
     {
@@ -643,7 +641,6 @@ class JsonDesignService
      * Build CSS from page settings
      *
      * @param array $pageSettings
-     * @return string
      */
     private function buildPageCSS(array $pageSettings, object $settings): string
     {
@@ -1034,7 +1031,6 @@ class JsonDesignService
      * Get CSS page size string based on settings
      *
      * @param array $pageSettings
-     * @return string
      */
     private function getPageSizeCSS(array $pageSettings): string
     {
@@ -1066,7 +1062,6 @@ class JsonDesignService
      * Get CSS page margins string based on settings
      *
      * @param array $pageSettings
-     * @return string
      */
     private function getPageMarginsCSS(array $pageSettings): string
     {
@@ -1080,8 +1075,6 @@ class JsonDesignService
 
     /**
      * Get page settings from JSON design
-     *
-     * @return array
      */
     public function getPageSettings(): array
     {
@@ -1090,8 +1083,6 @@ class JsonDesignService
 
     /**
      * Get blocks from JSON design
-     *
-     * @return array
      */
     public function getBlocks(): array
     {
@@ -1100,8 +1091,6 @@ class JsonDesignService
 
     /**
      * Validate JSON design structure
-     *
-     * @return bool
      */
     public function isValid(): bool
     {

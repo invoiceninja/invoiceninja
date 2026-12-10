@@ -36,8 +36,6 @@ class MergeEDocument implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return string
      */
     public function handle(): string
     {

@@ -32,8 +32,6 @@ class UpdateRecurringInvoiceRequest extends Request
 
     /**
      * Determine if the user is authorized to make this request.
-     *
-     * @return bool
      */
     public function authorize(): bool
     {
@@ -140,8 +138,6 @@ class UpdateRecurringInvoiceRequest extends Request
      * the client to choose whether to auto_bill or not.
      *
      * @param string $auto_bill off/always/optin/optout
-     *
-     * @return bool
      */
     private function setAutoBillFlag($auto_bill): bool
     {

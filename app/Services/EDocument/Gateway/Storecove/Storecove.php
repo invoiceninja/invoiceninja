@@ -81,7 +81,6 @@ class Storecove
      * build
      *
      * @param  \App\Models\Invoice|\App\Models\Credit $model
-     * @return self
      */
     public function build($model): self
     {
@@ -104,7 +103,6 @@ class Storecove
      * @param  string $identifier
      * @param  string $scheme
      * @param  string $network
-     * @return bool
      */
     public function discovery(string $identifier, string $scheme, string $network = 'peppol'): bool
     {
@@ -141,7 +139,6 @@ class Storecove
      * @param  string $identifier
      * @param  string $scheme
      * @param  string $network
-     * @return bool
      */
     public function exists(string $identifier, string $scheme, string $network = 'peppol'): bool
     {
@@ -353,7 +350,6 @@ class Storecove
      * SG:EUN for registration.
      * @param  int $legal_entity_id
      * @param string $identifier
-     * @return array|\Illuminate\Http\Client\Response
      */
     public function startCorpPassFlow(int $legal_entity_id, string $identifier): array|\Illuminate\Http\Client\Response
     {
@@ -399,7 +395,6 @@ class Storecove
      *
      * @param  string $guid
      * @param  string $format json|original
-     * @return array|\Illuminate\Http\Client\Response
      */
     public function getDocument(string $guid, string $format = 'json'): array|\Illuminate\Http\Client\Response
     {
@@ -424,7 +419,6 @@ class Storecove
      * Base request headers
      *
      * @param  array $headers
-     * @return array
      */
     private function getHeaders(array $headers = []): array
     {
