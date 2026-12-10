@@ -17,21 +17,18 @@ use App\Events\Invoice\InvoiceWasUpdated;
 use App\Http\Requests\Client\ClientProductsBulkRequest;
 use App\Http\Requests\Client\ClientProductsRequest;
 use App\Models\Client;
-use App\Models\ClientProduct;
 use App\Models\Invoice;
 use App\Repositories\InvoiceRepository;
 use App\Transformers\ClientProductTransformer;
 use App\Utils\Ninja;
 use App\Utils\Traits\CleanLineItems;
 use App\Utils\Traits\MakesHash;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class ClientProductController extends BaseController
 {
     use MakesHash;
     use CleanLineItems;
-
-    /** Permissions follow the invoices the lines belong to */
-    protected $entity_type = Invoice::class;
 
     protected $entity_transformer = ClientProductTransformer::class;
 
@@ -54,15 +51,52 @@ class ClientProductController extends BaseController
      */
     public function index(ClientProductsRequest $request, Client $client, ClientProductFilters $filters)
     {
-        $lines = ClientProduct::forClient($client)->filter($filters);
+        $user = auth()->user();
+        $query = Invoice::filter($filters)->withoutEagerLoads()->where('client_id', $client->id);
 
-        return $this->listResponse($lines);
+        if (!$user->hasPermission('view_invoice')) {
+            $query->where(function ($query) use ($user) {
+                $query->where('user_id', $user->id)->orWhere('assigned_user_id', $user->id);
+            });
+        }
+
+        $lines = $query->get()
+            ->filter(fn (Invoice $invoice) => $invoice->client_id == $client->id && $user->can('view', $invoice))
+            ->flatMap(fn (Invoice $invoice) => collect($invoice->line_items)
+                ->filter(fn ($line) => (string) data_get($line, 'product_key', '') !== '')
+                ->map(fn ($line) => [
+                    'invoice_id' => $invoice->hashed_id,
+                    'number' => (string) $invoice->number,
+                    'date' => (string) $invoice->date,
+                    'line_hash' => hash('sha256', json_encode($line, JSON_THROW_ON_ERROR)),
+                    'line' => $line,
+                    '_invoice' => $invoice,
+                ]));
+
+        $lines = $filters->filterLines($lines);
+        $page = max(1, LengthAwarePaginator::resolveCurrentPage());
+        $per_page = max(1, $this->resolveQueryLimit());
+        $paginator = new LengthAwarePaginator(
+            $lines->forPage($page, $per_page)->values(),
+            $lines->count(),
+            $per_page,
+            $page,
+            ['path' => LengthAwarePaginator::resolveCurrentPath()]
+        );
+
+        $this->buildManager();
+
+        return $this->renderList(
+            $paginator,
+            new ClientProductTransformer($this->serializer),
+            $this->serializer === ClientProductTransformer::API_SERIALIZER_JSON ? 'client_products' : null
+        );
     }
 
     /**
      * Bulk edit or remove product lines of a client's invoices.
      *
-     * Lines are addressed with the ids returned by index() ({hashed_invoice_id}-{line_number}).
+     * Lines are resolved by invoice_id and a hash of the original line data.
      * The change is applied to the parent invoices through the regular invoice save path,
      * and the whole request is rejected if any parent invoice cannot be edited.
      *
@@ -77,11 +111,9 @@ class ClientProductController extends BaseController
 
         $targets = [];
 
-        foreach ($request->input('ids') as $id) {
-            [$hashed_invoice_id, $line_number] = explode('-', $id);
-
-            $invoice_id = $this->decodePrimaryKey($hashed_invoice_id);
-            $targets[$invoice_id][(int) $line_number] = true;
+        foreach ($request->input('ids') as $target) {
+            $invoice_id = $this->decodePrimaryKey($target['invoice_id']);
+            $targets[$invoice_id][$target['line_hash']] = true;
         }
 
         $invoices = Invoice::query()
@@ -108,10 +140,13 @@ class ClientProductController extends BaseController
                 return response()->json(['message' => ctrans('texts.authorization_failure')], 403);
             }
 
-            foreach (array_keys($targets[$invoice->id]) as $line_number) {
-                $line = ((array) $invoice->line_items)[$line_number - 1] ?? null;
+            $hashes = collect($invoice->line_items)
+                ->filter(fn ($line) => (string) data_get($line, 'product_key', '') !== '')
+                ->countBy(fn ($line) => hash('sha256', json_encode($line, JSON_THROW_ON_ERROR)));
 
-                if (!$line || empty(((array) $line)['product_key'])) {
+            foreach (array_keys($targets[$invoice->id]) as $line_hash) {
+                // A stale or ambiguous selection must never modify another line.
+                if ($hashes->get($line_hash, 0) !== 1) {
                     return response()->json(['message' => ctrans('texts.not_found'), 'errors' => ['ids' => [ctrans('texts.not_found')]]], 422);
                 }
             }
@@ -126,10 +161,11 @@ class ClientProductController extends BaseController
             $old_line_items = $invoice->line_items;
             $new_line_items = [];
 
-            foreach (array_values((array) $old_line_items) as $index => $line) {
+            foreach ($old_line_items as $line) {
+                $line_hash = hash('sha256', json_encode($line, JSON_THROW_ON_ERROR));
                 $line = (array) $line;
 
-                if (isset($targets[$invoice->id][$index + 1])) {
+                if (isset($targets[$invoice->id][$line_hash])) {
                     if ($request->input('action') === 'delete') {
                         continue;
                     }
@@ -155,7 +191,7 @@ class ClientProductController extends BaseController
         return response()->json([
             'data' => [
                 'action' => $request->input('action'),
-                'invoice_ids' => $invoices->map(fn ($invoice) => $this->encodePrimaryKey($invoice->id))->values(),
+                'invoice_ids' => $invoices->pluck('hashed_id')->toArray(),
                 'line_count' => collect($targets)->sum(fn ($lines) => count($lines)),
             ],
         ]);

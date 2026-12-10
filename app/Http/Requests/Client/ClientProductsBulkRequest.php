@@ -13,7 +13,9 @@
 namespace App\Http\Requests\Client;
 
 use App\Http\Requests\Request;
+use App\Models\Invoice;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ClientProductsBulkRequest extends Request
 {
@@ -28,7 +30,6 @@ class ClientProductsBulkRequest extends Request
         'cost',
         'quantity',
         'discount',
-        'is_amount_discount',
         'tax_name1',
         'tax_rate1',
         'tax_name2',
@@ -46,7 +47,7 @@ class ClientProductsBulkRequest extends Request
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
-        return $user->can('view', $this->client);
+        return $this->client->company_id == $user->companyId();
     }
 
     public function rules()
@@ -54,14 +55,15 @@ class ClientProductsBulkRequest extends Request
         $rules = [
             'action' => ['required', 'bail', Rule::in(['update', 'delete'])],
             'ids' => ['required', 'bail', 'array', 'min:1'],
-            'ids.*' => ['required', 'string', 'regex:/^[A-Za-z0-9]+-[0-9]+$/'],
+            'ids.*' => ['required', 'array:invoice_id,line_hash'],
+            'ids.*.invoice_id' => ['required', 'string'],
+            'ids.*.line_hash' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
             'fields' => ['required_if:action,update', 'array'],
         ];
 
         foreach (self::EDITABLE_FIELDS as $field) {
             $rules['fields.' . $field] = match ($field) {
                 'cost', 'quantity', 'discount', 'tax_rate1', 'tax_rate2', 'tax_rate3' => ['sometimes', 'numeric', 'max:99999999999999'],
-                'is_amount_discount' => ['sometimes', 'boolean'],
                 'product_key' => ['sometimes', 'string', 'min:1'],
                 default => ['sometimes', 'nullable', 'string'],
             };
@@ -70,9 +72,33 @@ class ClientProductsBulkRequest extends Request
         return $rules;
     }
 
-    public function withValidator($validator)
+    public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $ids = collect($this->input('ids'))->pluck('invoice_id')->unique();
+            $invoice_ids = $ids->map(fn ($id) => $this->decodePrimaryKey($id, true))
+                ->filter(fn ($id) => is_int($id))->all();
+
+            $invoices = Invoice::query()->company()
+                ->where('client_id', $this->client->id)
+                ->whereIn('id', $invoice_ids)->get();
+
+            if ($invoices->count() != $ids->count()) {
+                $validator->errors()->add('ids', ctrans('texts.not_found'));
+
+                return;
+            }
+
+            foreach ($invoices as $invoice) {
+                if (!auth()->user()->can('edit', $invoice)) {
+                    abort(403, ctrans('texts.authorization_failure'));
+                }
+            }
+
             if ($this->input('action') !== 'update') {
                 return;
             }

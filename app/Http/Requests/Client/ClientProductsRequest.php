@@ -13,6 +13,7 @@
 namespace App\Http\Requests\Client;
 
 use App\Http\Requests\Request;
+use App\Models\Invoice;
 
 class ClientProductsRequest extends Request
 {
@@ -26,6 +27,15 @@ class ClientProductsRequest extends Request
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
-        return $user->can('view', $this->client);
+        if ($this->client->company_id != $user->companyId()) {
+            return false;
+        }
+
+        // Match InvoicePolicy: global invoice access, or ownership/assignment.
+        return $user->hasPermission('view_invoice')
+            || Invoice::withTrashed()->company()->where('client_id', $this->client->id)
+                ->where(function ($query) use ($user) {
+                    $query->where('user_id', $user->id)->orWhere('assigned_user_id', $user->id);
+                })->exists();
     }
 }

@@ -20751,18 +20751,18 @@ paths:
 
         Lists every invoice line item that has a product_key across the invoices of a client, one row per line.
 
-        The rows are read only. The row id is formatted as `{hashed_invoice_id}-{line_number}` and is used to address lines in the bulk endpoint.
+        Each row contains the invoice_id, number, date, line_hash and original line item. Use invoice_id and line_hash to address a line in the bulk endpoint.
 
-        The `status`, `client_status`, `status_id`, `filter` and `sort` query parameters behave as they do on the invoice list, and act on the parent invoice. `filter` searches the product key, notes and invoice number.
+        Invoice filters such as `status`, `client_status`, `status_id`, `number` and `date` act on the parent invoice. `filter` searches the product key, notes and invoice number, returning only matching lines. Invoice view permissions apply independently of client permissions. Users without global invoice-view permission can list only invoices they own or are assigned to; otherwise request authorization fails (401).
 
-        Sortable columns: product_key, notes, cost, quantity, discount, line_total, invoice_number, invoice_date, status_id, created_at, updated_at
+        Sortable columns: product_key, notes, cost, quantity, discount, line_total, number, date, status_id, created_at, updated_at
 
-        Requires the `JSON_TABLE` function (MariaDB 10.6+ or MySQL 8+).
+        Lines are paginated after filtering and sorting, using the standard API pagination metadata.
       x-codeSamples:
       - lang: curl
         label: curl
         source: |
-          curl -X GET 'https://demo.invoiceninja.com/api/v1/clients/D2J234DFA/products?per_page=20&sort=invoice_date|desc' \
+          curl -X GET 'https://demo.invoiceninja.com/api/v1/clients/D2J234DFA/products?per_page=20&sort=date|desc' \
             -H "X-API-TOKEN: YOUR-TOKEN" \
             -H "X-Requested-With: XMLHttpRequest"
       operationId: getClientProducts
@@ -20796,11 +20796,11 @@ paths:
           example: paid
         - name: sort
           in: query
-          description: 'Sort column and direction, ie. product_key|asc'
+          description: 'Sort column and direction, ie. product_key|asc. Multiple sort values are applied in request order'
           required: false
           schema:
             type: string
-          example: invoice_date|desc
+          example: date|desc
       responses:
         200:
           description: 'A list of product lines'
@@ -20846,13 +20846,13 @@ paths:
         - update _requires `fields`_
         - delete
 
-        Lines are addressed with the `ids` returned by the list, ie. `"ids":["Opnel5aKBz-1","Opnel5aKBz-3"]`
+        Lines are addressed with invoice_id and line_hash pairs returned by the list, ie. `"ids":[{"invoice_id":"Opnel5aKBz","line_hash":"<SHA-256 returned by the list>"}]`.
 
-        `update` applies every property in `fields` to all of the selected lines. Editable fields: product_key, notes, cost, quantity, discount, is_amount_discount, tax_name1-3, tax_rate1-3, custom_value1-4
+        `update` applies every property in `fields` to all of the selected lines. Editable fields: product_key, notes, cost, quantity, discount, tax_name1-3, tax_rate1-3, custom_value1-4. Discount type (is_amount_discount) is read only here and follows the parent invoice setting
 
         `delete` removes the selected lines from their invoices.
 
-        Changes are saved through the invoice save path, the request is rejected with a 422 and nothing is changed if any parent invoice is locked, cancelled, reversed or deleted, or does not belong to the client.
+        Changes are saved through the invoice save path. All invoice IDs must belong to the current company and client, and the user must be allowed to edit every invoice (403 otherwise). The request is rejected with a 422 before any changes if an invoice is locked, cancelled, reversed or deleted, or a hash is stale or matches multiple identical lines. Reordering unchanged lines does not invalidate their hashes. Fetch fresh hashes after editing lines.
       x-codeSamples:
       - lang: curl
         label: curl
@@ -20861,7 +20861,7 @@ paths:
             -H "X-API-TOKEN: YOUR-TOKEN" \
             -H "Content-Type: application/json" \
             -H "X-Requested-With: XMLHttpRequest" \
-            -d '{"action": "update", "ids": ["Opnel5aKBz-1"], "fields": {"product_key": "renamed"}}'
+            -d '{"action": "update", "ids": [{"invoice_id": "Opnel5aKBz", "line_hash": "<SHA-256 returned by the list>"}], "fields": {"product_key": "renamed"}}'
       operationId: bulkClientProducts
       parameters:
         - $ref: '#/components/parameters/X-API-TOKEN'
@@ -32512,144 +32512,31 @@ components:
             description: string array of client hashed ids
       type: object
     ClientProduct:
+      type: object
       properties:
-        id:
-          description: 'The row id, formatted as {hashed_invoice_id}-{line_number}'
-          type: string
-          example: Opnel5aKBz-1
-          readOnly: true
         invoice_id:
           description: 'The hashed id of the invoice'
           type: string
           example: Opnel5aKBz
           readOnly: true
-        client_id:
-          description: 'The hashed id of the client'
-          type: string
-          example: D2J234DFA
-          readOnly: true
-        user_id:
-          description: 'The hashed id of the user who created the invoice'
-          type: string
-          example: D2J234DFA
-          readOnly: true
-        assigned_user_id:
-          description: 'The hashed id of the user the invoice is assigned to'
-          type: string
-          example: D2J234DFA
-          readOnly: true
-        line_number:
-          description: 'The position of the line on the invoice, starting at 1'
-          type: integer
-          example: 1
-          readOnly: true
-        invoice_number:
+        number:
           description: 'The invoice number'
           type: string
           example: INV-0001
           readOnly: true
-        invoice_date:
+        date:
           description: 'The invoice date'
           type: string
+          format: date
           example: '2026-01-31'
           readOnly: true
-        invoice_status_id:
-          description: 'The status of the parent invoice'
+        line_hash:
+          description: 'SHA-256 of the original line data. Submit with invoice_id for bulk actions'
           type: string
-          example: '2'
+          pattern: '^[a-f0-9]{64}$'
           readOnly: true
-        product_key:
-          description: 'The product key'
-          type: string
-          example: widget
-        notes:
-          description: 'The line item notes'
-          type: string
-          example: 'A blue widget'
-        cost:
-          description: 'The unit cost'
-          type: number
-          format: float
-          example: 10.0
-        quantity:
-          description: 'The quantity'
-          type: number
-          format: float
-          example: 2.0
-        discount:
-          description: 'The line discount'
-          type: number
-          format: float
-          example: 0.0
-        is_amount_discount:
-          description: 'Whether the discount is an amount (true) or a percentage (false)'
-          type: boolean
-          example: false
-        line_total:
-          description: 'The line total'
-          type: number
-          format: float
-          example: 20.0
-          readOnly: true
-        tax_name1:
-          type: string
-          example: GST
-        tax_rate1:
-          type: number
-          format: float
-          example: 10.0
-        tax_name2:
-          type: string
-          example: ''
-        tax_rate2:
-          type: number
-          format: float
-          example: 0.0
-        tax_name3:
-          type: string
-          example: ''
-        tax_rate3:
-          type: number
-          format: float
-          example: 0.0
-        type_id:
-          description: 'The line item type'
-          type: string
-          example: '1'
-          readOnly: true
-        custom_value1:
-          type: string
-          example: ''
-        custom_value2:
-          type: string
-          example: ''
-        custom_value3:
-          type: string
-          example: ''
-        custom_value4:
-          type: string
-          example: ''
-        updated_at:
-          description: 'Timestamp of the parent invoice last update'
-          type: integer
-          example: 1434342123
-          readOnly: true
-        archived_at:
-          description: 'Timestamp of the parent invoice archive date'
-          type: integer
-          example: 1434342123
-          readOnly: true
-        created_at:
-          description: 'Timestamp of the parent invoice creation'
-          type: integer
-          example: 1434342123
-          readOnly: true
-        is_deleted:
-          description: 'Whether the parent invoice is deleted'
-          type: boolean
-          example: false
-          readOnly: true
-      type: object
+        line:
+          $ref: '#/components/schemas/InvoiceItem'
     ClientProductBulkAction:
       required:
         - action
@@ -32662,10 +32549,20 @@ components:
           description: 'The action to perform'
         ids:
           type: array
-          description: 'The row ids returned by the product list'
+          description: 'Invoice and line hash pairs returned by the product list'
+          minItems: 1
           items:
-            type: string
-            example: Opnel5aKBz-1
+            type: object
+            required: [invoice_id, line_hash]
+            additionalProperties: false
+            properties:
+              invoice_id:
+                type: string
+                example: Opnel5aKBz
+              line_hash:
+                type: string
+                pattern: '^[a-f0-9]{64}$'
+                description: 'SHA-256 of the original line data, returned by the list'
         fields:
           type: object
           description: 'Required for update. Values applied to every selected line'
@@ -32680,8 +32577,6 @@ components:
               type: number
             discount:
               type: number
-            is_amount_discount:
-              type: boolean
             tax_name1:
               type: string
             tax_rate1:
