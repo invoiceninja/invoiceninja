@@ -51,7 +51,6 @@ class ZugferdEDocument extends AbstractService
      * renders a PDF visualisation, and attaches documents.
      *
      * @throws Exception
-     * @return Expense
      */
     public function run(): Expense
     {

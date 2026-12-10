@@ -23,7 +23,6 @@ class ExpenseFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -62,8 +61,6 @@ class ExpenseFilters extends QueryFilters
      * - invoiced
      * - paid
      * - unpaid
-     *
-     * @return Builder
      */
     public function client_status(string $value = ''): Builder
     {
@@ -140,7 +137,6 @@ class ExpenseFilters extends QueryFilters
      * Filter expenses that only have invoices
      *
      * @param string $value
-     * @return Builder
      */
     public function has_invoices(string $value = ''): Builder
     {
@@ -250,7 +246,6 @@ class ExpenseFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -381,8 +376,6 @@ class ExpenseFilters extends QueryFilters
 
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {

@@ -55,7 +55,6 @@ class InvoiceService
      *
      * @param  float $amount
      * @param  ?string $reference
-     * @return self
      */
     public function applyPaymentAmount($amount, ?string $reference = null): self
     {
@@ -304,8 +303,6 @@ class InvoiceService
      * We can _ONLY_ call this _IF_ a partial
      * amount has been paid, otherwise we end up wiping
      * all reminders regardless
-     *
-     * @return self
      */
     public function checkReminderStatus(): self
     {
@@ -717,8 +714,6 @@ class InvoiceService
 
     /**
      * sendVerifactu
-     *
-     * @return self
      */
     public function sendVerifactu(): self
     {
@@ -729,8 +724,6 @@ class InvoiceService
 
     /**
      * cancelVerifactu
-     *
-     * @return self
      */
     public function cancelVerifactu(): self
     {
@@ -744,7 +737,6 @@ class InvoiceService
      *
      * @param  array $invoice_array
      * @param  bool $new_model
-     * @return self
      */
     public function modifyVerifactuWorkflow(array $invoice_array, bool $new_model): self
     {
@@ -821,8 +813,6 @@ class InvoiceService
      *
      * Moves global taxes (tax_name1/2/3 on the invoice) onto every line item
      * and clears the invoice-level tax fields.
-     *
-     * @return self
      */
     public function distributeInvoiceLevelTaxes(): self
     {

@@ -45,9 +45,6 @@ class UniqueCreditNumberRule implements Rule
         return ctrans('texts.credit_number_taken');
     }
 
-    /**
-     * @return bool
-     */
     private function checkIfCreditNumberUnique(): bool
     {
         $credit = Credit::query()->where('client_id', $this->input['client_id'])

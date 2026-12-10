@@ -228,8 +228,6 @@ class FR extends BaseCountry
     
     /**
      * getNetworkOverrides
-     *
-     * @return array
      */
     public function getNetworkOverrides(?Client $client = null): array
     {

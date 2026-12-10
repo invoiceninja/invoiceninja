@@ -46,8 +46,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Initializes the rules and builds any required data.
-     *
-     * @return self
      */
     public function init(): self
     {
@@ -61,7 +59,6 @@ class Rule extends BaseRule implements RuleInterface
      * Sets the correct tax rate based on the product type.
      *
      * @param  mixed $item
-     * @return self
      */
     public function taxByType($item): self
     {
@@ -88,8 +85,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a reduced tax product
-     *
-     * @return self
      */
     public function reverseTax($item): self
     {
@@ -101,8 +96,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a reduced tax product
-     *
-     * @return self
      */
     public function taxReduced($item): self
     {
@@ -114,8 +107,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a zero rated tax product
-     *
-     * @return self
      */
     public function zeroRated($item): self
     {
@@ -128,8 +119,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a tax exempt product
-     *
-     * @return self
      */
     public function taxExempt($item): self
     {
@@ -141,8 +130,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a digital product
-     *
-     * @return self
      */
     public function taxDigital($item): self
     {
@@ -155,8 +142,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a service product
-     *
-     * @return self
      */
     public function taxService($item): self
     {
@@ -169,8 +154,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a shipping product
-     *
-     * @return self
      */
     public function taxShipping($item): self
     {
@@ -183,8 +166,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a physical product
-     *
-     * @return self
      */
     public function taxPhysical($item): self
     {
@@ -197,8 +178,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for a default product
-     *
-     * @return self
      */
     public function default($item): self
     {
@@ -211,8 +190,6 @@ class Rule extends BaseRule implements RuleInterface
 
     /**
      * Calculates the tax rate for an override product
-     *
-     * @return self
      */
     public function override($item): self
     {
@@ -256,8 +233,6 @@ class Rule extends BaseRule implements RuleInterface
     * - Northern Ireland (GB-NIR): Follows EU VAT rules for goods but UK rules for services
     * - Channel Islands: Outside UK & EU VAT area
     * - Digital Services: Special rules apply (check MOSS registration)
-    *
-    * @return self
     */
     public function calculateRates(): self
     {

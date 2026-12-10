@@ -49,7 +49,6 @@ class SubscriptionController extends BaseController
     /**
      * Show the list of Subscriptions.
      *
-     * @return \Illuminate\Http\Response
      *
      * @OA\Get(
      *      path="/api/v1/subscriptions",
@@ -92,8 +91,6 @@ class SubscriptionController extends BaseController
      * Show the form for creating a new resource.
      *
      * @param CreateSubscriptionRequest $request  The request
-     *
-     * @return \Illuminate\Http\Response
      *
      *
      * @OA\Get(
@@ -140,8 +137,6 @@ class SubscriptionController extends BaseController
      * Store a newly created resource in storage.
      *
      * @param StoreSubscriptionRequest $request  The request
-     *
-     * @return \Illuminate\Http\Response
      *
      *
      * @OA\Post(
@@ -191,8 +186,6 @@ class SubscriptionController extends BaseController
      *
      * @param ShowSubscriptionRequest $request  The request
      * @param Subscription $subscription  The invoice
-     *
-     * @return \Illuminate\Http\Response
      *
      *
      * @OA\Get(
@@ -247,7 +240,6 @@ class SubscriptionController extends BaseController
      * @param EditSubscriptionRequest $request  The request
      * @param Subscription $subscription  The subscription
      *
-     * @return \Illuminate\Http\Response
      *
      * @OA\Get(
      *      path="/api/v1/subscriptions/{id}/edit",
@@ -367,7 +359,6 @@ class SubscriptionController extends BaseController
      * @param DestroySubscriptionRequest $request
      * @param Subscription $subscription
      *
-     * @return \Illuminate\Http\Response
      *
      * @throws \Exception
      * @OA\Delete(

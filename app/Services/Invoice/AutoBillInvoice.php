@@ -352,8 +352,6 @@ class AutoBillInvoice extends AbstractService
      * payment method on file.
      *
      * This needs to be wrapped in a transaction.
-     *
-     * @return self
      */
     public function applyUnappliedPayment(): self
     {
@@ -438,8 +436,6 @@ class AutoBillInvoice extends AbstractService
     /**
      * Applies credits to a payment prior to push
      * to the payment gateway
-     *
-     * @return self
      */
     public function applyCreditPayment(): self
     {

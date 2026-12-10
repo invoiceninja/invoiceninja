@@ -197,7 +197,6 @@ class StorecoveExpense
      * tax breakdowns, and currency resolution.
      *
      * @param  Invoice $storecove_invoice
-     * @return array
      */
     public function transform(Invoice $storecove_invoice): array
     {

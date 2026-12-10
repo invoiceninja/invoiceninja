@@ -145,8 +145,6 @@ class PurchaseOrder extends BaseModel
     use IndexableItems;
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -315,9 +313,6 @@ class PurchaseOrder extends BaseModel
         return $this->belongsTo(User::class, 'assigned_user_id', 'id')->withTrashed();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
-     */
     public function vendor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Vendor::class)->withTrashed();
@@ -393,7 +388,6 @@ class PurchaseOrder extends BaseModel
         return $this->belongsTo(Quote::class);
     }
 
-    /** @return PurchaseOrderService  */
     public function service(): PurchaseOrderService
     {
         return new PurchaseOrderService($this);

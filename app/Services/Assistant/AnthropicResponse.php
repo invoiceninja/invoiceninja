@@ -45,7 +45,6 @@ class AnthropicResponse implements UpstreamResponse
      * @param  string $url
      * @param  array<int, string> $headers
      * @param  string $body
-     * @return self
      *
      * @throws \RuntimeException when the transfer fails or no headers arrive.
      */

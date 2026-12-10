@@ -41,7 +41,6 @@ class EntityCreatedObject
     }
 
     /**
-     * @return stdClass
      * @throws BindingResolutionException
      */
     public function build(): stdClass

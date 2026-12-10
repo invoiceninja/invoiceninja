@@ -338,7 +338,6 @@ class TaskRepository extends BaseRepository
      * Store tasks in bulk.
      *
      * @param array $task
-     * @return Task|null
      */
     public function create($task): ?Task
     {

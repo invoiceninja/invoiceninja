@@ -97,7 +97,6 @@ class InvoiceRepository extends BaseRepository
      * Handles the restoration on a deleted invoice.
      *
      * @param  Invoice $invoice
-     * @return Invoice
      */
     public function restore($invoice): Invoice
     {

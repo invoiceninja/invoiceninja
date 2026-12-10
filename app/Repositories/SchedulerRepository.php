@@ -22,8 +22,6 @@ class SchedulerRepository extends BaseRepository
      *
      * @param      array                     $data     The data
      * @param      \App\Models\Scheduler     $scheduler  The scheduler
-     *
-     * @return     \App\Models\Scheduler
      */
     public function save(array $data, Scheduler $scheduler): Scheduler
     {

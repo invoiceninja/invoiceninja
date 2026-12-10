@@ -350,7 +350,6 @@ class BillingPortalPurchase extends Component
      * Fetching payment methods from the client.
      *
      * @param ClientContact $contact
-     * @return self
      */
     protected function getPaymentMethods(ClientContact $contact): self
     {
@@ -561,7 +560,6 @@ class BillingPortalPurchase extends Component
      * Update quantity property.
      *
      * @param string $option
-     * @return int
      */
     public function updateQuantity(string $option): int
     {

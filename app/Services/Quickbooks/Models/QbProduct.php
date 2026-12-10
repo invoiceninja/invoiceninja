@@ -38,7 +38,6 @@ class QbProduct implements SyncInterface
      * Finds a product in QuickBooks by their ID.
      *
      * @param  string $id
-     * @return mixed
      */
     public function find(string $id): mixed
     {
@@ -51,7 +50,6 @@ class QbProduct implements SyncInterface
      * Syncs products from QuickBooks to Ninja.
      *
      * @param  array $records
-     * @return void
      */
     public function syncToNinja(array $records): void
     {
@@ -85,7 +83,6 @@ class QbProduct implements SyncInterface
      * Syncs products from Ninja to QuickBooks.
      *
      * @param  array $records
-     * @return void
      */
     public function syncToForeign(array $records): void
     {
@@ -104,7 +101,6 @@ class QbProduct implements SyncInterface
      *
      * @param  string $key
      * @param  string $product_key
-     * @return Product
      */
     private function findProduct(string $key, ?string $product_key = null): Product
     {
@@ -151,7 +147,6 @@ class QbProduct implements SyncInterface
      *
      * @param  string $id
      * @param  string $last_updated
-     * @return void
      */
     public function sync(string $id, string $last_updated): void
     {
@@ -183,7 +178,6 @@ class QbProduct implements SyncInterface
     * Finds or creates a product in quickbooks
     *
     * @param  object $line_item
-    * @return string
     */
     public function findOrCreateProduct(object $line_item): string
     {
@@ -255,7 +249,6 @@ class QbProduct implements SyncInterface
      * Creates a product in quickbooks
      *
      * @param  mixed $line_item
-     * @return string
      */
     private function createQbProduct(mixed $line_item): string
     {

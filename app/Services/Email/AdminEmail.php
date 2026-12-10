@@ -95,8 +95,6 @@ class AdminEmail implements ShouldQueue
 
     /**
      * Sets the override flag
-     *
-     * @return self
      */
     public function setOverride(): self
     {
@@ -107,8 +105,6 @@ class AdminEmail implements ShouldQueue
 
     /**
      * Populates the mailable
-     *
-     * @return self
      */
     public function buildMailable(): self
     {
@@ -225,8 +221,6 @@ class AdminEmail implements ShouldQueue
      * On the hosted platform we scan all outbound email for
      * spam. This sequence processes the filters we use on all
      * emails.
-     *
-     * @return bool
      */
     public function preFlightChecksFail(): bool
     {
@@ -294,8 +288,6 @@ class AdminEmail implements ShouldQueue
 
     /**
      * hasInValidEmails
-     *
-     * @return bool
      */
     private function hasInValidEmails(): bool
     {
@@ -388,8 +380,6 @@ class AdminEmail implements ShouldQueue
 
     /**
      * Ensure we discard any data that is not required
-     *
-     * @return void
      */
     private function cleanUpMailers(): void
     {
@@ -607,7 +597,6 @@ class AdminEmail implements ShouldQueue
      *
      * @param  string $errors
      * @param  null | \App\Models\Client $recipient_object
-     * @return void
      */
     private function logMailError($errors, $recipient_object): void
     {
@@ -636,7 +625,6 @@ class AdminEmail implements ShouldQueue
      * Attempts to refresh the Microsoft refreshToken
      *
      * @param \App\Models\User $user
-     * @return mixed
      */
     private function refreshOfficeToken(User $user): mixed
     {
@@ -675,7 +663,6 @@ class AdminEmail implements ShouldQueue
      * Entity notification when an email fails to send
      *
      * @param  string $message
-     * @return void
      */
     private function entityEmailFailed($message): void
     {

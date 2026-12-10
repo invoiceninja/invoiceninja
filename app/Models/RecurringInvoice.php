@@ -283,8 +283,6 @@ class RecurringInvoice extends BaseModel
 
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -803,8 +801,6 @@ class RecurringInvoice extends BaseModel
 
     /**
      * service
-     *
-     * @return RecurringService
      */
     public function service(): RecurringService
     {

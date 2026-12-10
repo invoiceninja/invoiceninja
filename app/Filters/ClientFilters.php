@@ -23,7 +23,6 @@ class ClientFilters extends QueryFilters
      * Filter by name.
      *
      * @param string $name
-     * @return Builder
      */
     public function name(string $name = ''): Builder
     {
@@ -38,7 +37,6 @@ class ClientFilters extends QueryFilters
      * Filter by balance.
      *
      * @param string $balance
-     * @return Builder
      */
     public function balance(string $balance = ''): Builder
     {
@@ -55,7 +53,6 @@ class ClientFilters extends QueryFilters
      * Filter between balances.
      *
      * @param string $balance
-     * @return Builder
      */
     public function between_balance(string $balance = ''): Builder
     {
@@ -184,7 +181,6 @@ class ClientFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -225,7 +221,6 @@ class ClientFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -317,10 +312,8 @@ class ClientFilters extends QueryFilters
 
 
     /**
-     * Early return here prevents the parent 
+     * Early return here prevents the parent
      * from attempting to apply this to the Client Model.
-     * 
-     * @return Builder
      */
     public function without_deleted_clients(): Builder
     {
@@ -329,8 +322,6 @@ class ClientFilters extends QueryFilters
     
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {

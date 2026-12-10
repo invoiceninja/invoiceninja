@@ -44,8 +44,6 @@ class CreateEDocument implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return string|ZugferdDocumentBuilder
      */
     public function handle(): string|ZugferdDocumentBuilder
     {

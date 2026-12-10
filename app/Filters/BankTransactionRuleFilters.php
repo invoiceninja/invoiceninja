@@ -23,7 +23,6 @@ class BankTransactionRuleFilters extends QueryFilters
      * Filter by name.
      *
      * @param string $name
-     * @return Builder
      */
     public function name(string $name = ''): Builder
     {
@@ -38,7 +37,6 @@ class BankTransactionRuleFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -56,7 +54,6 @@ class BankTransactionRuleFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {

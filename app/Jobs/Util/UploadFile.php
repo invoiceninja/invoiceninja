@@ -73,8 +73,6 @@ class UploadFile implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return Document|null
      */
     public function handle(): ?Document
     {

@@ -42,9 +42,6 @@ class ValidInvoiceCreditRule implements Rule
         return $this->error_message;
     }
 
-    /**
-     * @return bool
-     */
     private function checkIfCreditInvoiceValid($value): bool
     {
         $invoice = Invoice::withTrashed()->where('id', $value)->company()->first();

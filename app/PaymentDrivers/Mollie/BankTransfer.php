@@ -44,7 +44,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
      * Show the authorization page for bank transfer.
      *
      * @param array $data
-     * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
     {
@@ -55,7 +54,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
      * Handle the authorization for bank transfer.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
     {
@@ -111,7 +109,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
      *
      * @param Exception $e
      * @throws PaymentFailed
-     * @return void
      */
     public function processUnsuccessfulPayment(Exception $e): void
     {
@@ -169,7 +166,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
      *
      * @param ResourcesPayment $payment
      * @param string $status
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function processSuccessfulPayment(ResourcesPayment $payment, $status = 'paid'): RedirectResponse
     {
@@ -201,7 +197,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
      * Handle 'open' payment status for bank transfer.
      *
      * @param ResourcesPayment $payment
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function processOpenPayment(ResourcesPayment $payment): RedirectResponse
     {

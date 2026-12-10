@@ -103,7 +103,6 @@ class PreviewController extends BaseController
      * Only used in Settings > Invoice Design as a general overview
      *
      * @param  DesignPreviewRequest $request
-     * @return mixed
      */
     public function design(DesignPreviewRequest $request): mixed
     {

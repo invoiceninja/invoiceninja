@@ -42,8 +42,6 @@ trait Excludable
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
      * @param array $columns
-     *
-     * @return \Illuminate\Database\Eloquent\Builder
      */
     public function scopeExclude($query, $columns): \Illuminate\Database\Eloquent\Builder
     {

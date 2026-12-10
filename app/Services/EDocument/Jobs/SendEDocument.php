@@ -326,8 +326,6 @@ class SendEDocument implements ShouldQueue
 
     /**
      * middleware
-     *
-     * @return array
      */
     public function middleware(): array
     {

@@ -414,8 +414,6 @@ class SubscriptionService
      * We refund unused days left.
      *
      * @param  Invoice $invoice
-     *
-     * @return float
      */
     private function calculateProRataRefundForSubscription($invoice): float
     {
@@ -451,7 +449,6 @@ class SubscriptionService
      * We refund unused days left.
      *
      * @param  \App\Models\Invoice | \App\Models\Credit $invoice
-     * @return float
      */
     private function calculateProRataRefund($invoice, $subscription = null): float
     {
@@ -486,7 +483,6 @@ class SubscriptionService
      * the invoice
      *
      * @param  ?Invoice $invoice
-     * @return array
      */
     private function calculateProRataRefundItems($invoice, $is_credit = false): array
     {
@@ -542,7 +538,6 @@ class SubscriptionService
      * We only charge for the used days
      *
      * @param  Invoice $invoice
-     * @return float
      */
     public function calculateDiscountRatio($invoice): float
     {
@@ -557,7 +552,6 @@ class SubscriptionService
      * We only charge for the used days
      *
      * @param  Invoice $invoice
-     * @return float
      */
     private function calculateProRataCharge($invoice): float
     {
@@ -871,7 +865,6 @@ class SubscriptionService
      * plans
      *
      * @param  RecurringInvoice $old_recurring_invoice
-     * @return RecurringInvoice
      */
     public function createNewRecurringInvoice($old_recurring_invoice): RecurringInvoice
     {
@@ -1052,7 +1045,6 @@ class SubscriptionService
      * the specifications of the subscription
      *
      * @param  int $client_id The Client Id
-     * @return RecurringInvoice
      */
     public function convertInvoiceToRecurring($client_id): RecurringInvoice
     {
@@ -1085,7 +1077,6 @@ class SubscriptionService
      * the specifications of the subscription USING BUNDLE
      *
      * @param  int $client_id The Client Id
-     * @return RecurringInvoice
      */
     public function convertInvoiceToRecurringBundle($client_id, $bundle): RecurringInvoice
     {

@@ -25,7 +25,6 @@ class DocumentFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -53,8 +52,6 @@ class DocumentFilters extends QueryFilters
      * back the builder
      *
      * @param  string $client_id The client hashed id.
-     *
-     * @return Builder
      */
     public function client_id(string $client_id = ''): Builder
     {
@@ -110,7 +107,6 @@ class DocumentFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -178,8 +174,6 @@ class DocumentFilters extends QueryFilters
      * without_deleted_clients
      *
      * There is no client relation, so just return the builder.
-     *
-     * @return Builder
      */
     public function without_deleted_clients(): Builder
     {
@@ -190,8 +184,6 @@ class DocumentFilters extends QueryFilters
      * without_deleted_vendors
      *
      * There is no vendor relation, so just return the builder.
-     *
-     * @return Builder
      */
     public function without_deleted_vendors(): Builder
     {
@@ -200,8 +192,6 @@ class DocumentFilters extends QueryFilters
     
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {

@@ -43,7 +43,6 @@ class UblEDocument extends AbstractService
      * Imports a UBL document as an expense, or a type 389 document as an invoice.
      *
      * @throws \Throwable
-     * @return Expense|Invoice
      */
     public function run(?string $received_guid = null): Expense|Invoice
     {
@@ -95,7 +94,6 @@ class UblEDocument extends AbstractService
      * extract and return only the document.
      *
      * @param  string $xml
-     * @return string
      */
     private function extractInvoiceUbl(string $xml): string
     {
@@ -143,7 +141,6 @@ class UblEDocument extends AbstractService
      * Build and save expense from Peppol Invoice or CreditNote
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice
-     * @return Expense
      */
     private function buildAndSaveExpense(\InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice): Expense
     {
@@ -272,7 +269,6 @@ class UblEDocument extends AbstractService
      * Resolves a currency code (e.g. 'EUR') to its database ID, falling back to company default.
      *
      * @param  string $currency_code
-     * @return int
      */
     private function resolveCurrencyId(string $currency_code): int
     {
@@ -290,7 +286,6 @@ class UblEDocument extends AbstractService
      * or creates a new one from the supplier party data.
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice
-     * @return Vendor
      */
     private function findOrCreateVendor(\InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice): Vendor
     {
@@ -327,7 +322,6 @@ class UblEDocument extends AbstractService
      * Resolves the supplier name from PartyName or PartyLegalEntity.
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice
-     * @return string
      */
     private function resolveSupplierName(\InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice): string
     {
@@ -348,7 +342,6 @@ class UblEDocument extends AbstractService
      * Extracts the supplier's party identification number (e.g. company registration number).
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice
-     * @return string
      */
     private function resolveVendorIdNumber(\InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice): string
     {
@@ -363,7 +356,6 @@ class UblEDocument extends AbstractService
      * Extracts the supplier's VAT number from the PartyTaxScheme CompanyID.
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice
-     * @return string
      */
     private function resolveVendorVat(\InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice): string
     {
@@ -378,7 +370,6 @@ class UblEDocument extends AbstractService
      * Creates a new vendor from the Peppol supplier party data, including address and contact.
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice
-     * @return Vendor
      */
     private function newVendor(\InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice): Vendor
     {
@@ -421,7 +412,6 @@ class UblEDocument extends AbstractService
      * Resolves an ISO country code to its database ID, falling back to company default.
      *
      * @param  string|null $iso_country_code
-     * @return int
      */
     private function resolveCountry(?string $iso_country_code): int
     {

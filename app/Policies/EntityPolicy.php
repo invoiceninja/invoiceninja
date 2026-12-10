@@ -39,7 +39,6 @@ class EntityPolicy
      *
      * @param  User $user
      * @param  $entity
-     * @return bool
      */
     public function edit(User $user, $entity): bool
     {
@@ -56,7 +55,6 @@ class EntityPolicy
      * We MUST also check that the user can both view a entity and also check the entity belongs to the users company!!!!!!
      * @param  User $user
      * @param  $entity
-     * @return bool
      */
     public function view(User $user, $entity): bool
     {

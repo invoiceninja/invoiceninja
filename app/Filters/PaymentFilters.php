@@ -25,7 +25,6 @@ class PaymentFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -68,7 +67,6 @@ class PaymentFilters extends QueryFilters
         * - refunded
         *
         * @param string $value The payment status as seen by the client
-        * @return Builder
         */
     public function client_status(string $value = ''): Builder
     {
@@ -125,7 +123,6 @@ class PaymentFilters extends QueryFilters
     /**
      * Returns a list of payments that can be matched to bank transactions
      * @param ?string $value
-     * @return Builder
      */
     public function match_transactions($value = 'true'): Builder
     {
@@ -158,7 +155,6 @@ class PaymentFilters extends QueryFilters
      *  formatted as column|asc
      *
      * @param string $sort
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -275,7 +271,6 @@ class PaymentFilters extends QueryFilters
      * Ensure we pad out additional includes to prevent N+1 queries
      *
      * @param  string $includes
-     * @return Builder
      */
     public function include(string $includes = ''): Builder
     {
@@ -348,8 +343,6 @@ class PaymentFilters extends QueryFilters
 
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {
@@ -363,8 +356,6 @@ class PaymentFilters extends QueryFilters
     /**
      * We need additional filters when showing invoices for the
      * client portal. Need to automatically exclude drafts and cancelled invoices.
-     *
-     * @return Builder
      */
     private function contactViewFilter(): Builder
     {

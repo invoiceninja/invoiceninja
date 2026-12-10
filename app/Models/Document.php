@@ -286,8 +286,6 @@ class Document extends BaseModel
 
     /**
      * Returns boolean based on checks for image.
-     *
-     * @return bool
      */
     public function isImage(): bool
     {

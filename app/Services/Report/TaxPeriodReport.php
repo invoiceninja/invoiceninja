@@ -106,8 +106,6 @@ class TaxPeriodReport extends BaseExport
     /**
      * boot the main methods
      * that initialize the report
-     *
-     * @return self
      */
     public function boot(): self
     {
@@ -131,8 +129,6 @@ class TaxPeriodReport extends BaseExport
      *
      * When input var is TRUE, this means that we are dealing with accrual accounting.
      * When input var is FALSE, this means that we are dealing with cash accounting.
-     *
-     * @return self
      */
     private function setAccountingType(): self
     {
@@ -146,8 +142,6 @@ class TaxPeriodReport extends BaseExport
      *
      * Ensure our dataset has the appropriate transaction events.
      * This runs prophylactically to ensure all invoices have transaction state.
-     *
-     * @return self
      */
     private function initializeData(): self
     {
@@ -498,7 +492,6 @@ class TaxPeriodReport extends BaseExport
      * calculateDateRange
      *
      * We only support dates as of the end of the last month.
-     * @return self
      */
     private function calculateDateRange(): self
     {

@@ -79,7 +79,6 @@ class VendorRepository extends BaseRepository
      * Store vendors in bulk.
      *
      * @param array $vendor
-     * @return vendor|null
      */
     public function create($vendor): ?Vendor
     {

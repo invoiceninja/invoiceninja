@@ -102,8 +102,6 @@ class DeletePaymentV2
 
     /**
      * Iterates through the credit pivot records and updates the balance and paid to date.
-     *
-     * @return self
      */
     private function updateCreditables(): self
     {
@@ -148,8 +146,6 @@ class DeletePaymentV2
 
     /**
      * Iterates through the invoice pivot records and updates the balance and paid to date.
-     *
-     * @return self
      */
     private function adjustInvoices(): self
     {

@@ -25,7 +25,6 @@ class DocumentPolicy extends EntityPolicy
      *
      * @param  User $user
      * @param  Document $entity
-     * @return bool
      */
     public function view(User $user, $entity): bool
     {

@@ -423,7 +423,6 @@ class QuoteService
 
     /**
      * Saves the quote.
-     * @return Quote|null
      */
     public function save(): ?Quote
     {

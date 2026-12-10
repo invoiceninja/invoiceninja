@@ -46,7 +46,6 @@ class BrowserPay implements MethodInterface, LivewireMethodInterface
      * Authorization page for browser pay.
      *
      * @param array $data
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeView(array $data): RedirectResponse
     {
@@ -57,7 +56,6 @@ class BrowserPay implements MethodInterface, LivewireMethodInterface
      * Handle the authorization for browser pay.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
     {

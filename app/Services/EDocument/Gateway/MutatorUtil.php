@@ -34,7 +34,6 @@ class MutatorUtil
      * Sets the payment means - if it exists
      *
      * @param  bool $required
-     * @return self
      */
     public function setPaymentMeans(bool $required = false): self
     {
@@ -57,7 +56,6 @@ class MutatorUtil
      * getClientSetting
      *
      * @param  string $property_path
-     * @return mixed
      */
     public function getClientSetting(string $property_path): mixed
     {
@@ -68,7 +66,6 @@ class MutatorUtil
      * getCompanySetting
      *
      * @param  string $property_path
-     * @return mixed
      */
     public function getCompanySetting(string $property_path): mixed
     {
@@ -81,7 +78,6 @@ class MutatorUtil
      * Attempts to harvest and return a preconfigured prop from company / client / invoice settings
      *
      * @param  string $property_path
-     * @return mixed
      */
     public function getSetting(string $property_path): mixed
     {
@@ -104,7 +100,6 @@ class MutatorUtil
      *
      * @param  bool $required
      * @param  string $section
-     * @return self
      */
     public function checkRequired(bool $required, string $section): self
     {

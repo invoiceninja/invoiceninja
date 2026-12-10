@@ -22,7 +22,6 @@ class ProductRepository extends BaseRepository
     /**
      * @param array $data
      * @param Product $product
-     * @return Product|null
      */
     public function save(array $data, Product $product): ?Product
     {

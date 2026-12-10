@@ -280,8 +280,6 @@ class InvoiceItemSum
 
     /**
      * Attempts to calculate taxes based on the clients location
-     *
-     * @return self
      */
     private function calcTaxesAutomatically(): self
     {

@@ -26,7 +26,6 @@ class StorecoveC5
      * @param string $identifier The UEN identifier
      * @param string $name Name of the signer
      * @param string $email Email of the signer
-     * @return array|\Illuminate\Http\Client\Response
      */
     public function activate(int $legal_entity_id, string $identifier, string $name, string $email): array|\Illuminate\Http\Client\Response
     {
@@ -58,7 +57,6 @@ class StorecoveC5
      * @param string $identifier The UEN identifier
      * @param string $name Name of the signer
      * @param string $email Email of the signer
-     * @return array|\Illuminate\Http\Client\Response
      */
     public function deactivate(int $legal_entity_id, string $identifier, string $name, string $email): array|\Illuminate\Http\Client\Response
     {
@@ -88,7 +86,6 @@ class StorecoveC5
      *
      * @param int $legal_entity_id
      * @param string $identifier The UEN identifier
-     * @return array|\Illuminate\Http\Client\Response
      */
     public function cancel(int $legal_entity_id, string $identifier): array|\Illuminate\Http\Client\Response
     {

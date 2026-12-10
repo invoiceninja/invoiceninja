@@ -47,8 +47,6 @@ class CreateCompany
 
     /**
      * Execute the job.
-     *
-     * @return Company|null
      */
     public function handle(): ?Company
     {
@@ -153,8 +151,6 @@ class CreateCompany
 
     /**
      * Resolve Country
-     *
-     * @return string
      */
     private function resolveCountry(): string
     {

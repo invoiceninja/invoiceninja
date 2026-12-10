@@ -49,8 +49,6 @@ class QuickbooksRateLimiter
 
     /**
      * Check if we can make a request without hitting rate limits
-     *
-     * @return bool
      */
     public function canMakeRequest(): bool
     {
@@ -137,8 +135,6 @@ class QuickbooksRateLimiter
 
     /**
      * Track a request being made
-     *
-     * @return void
      */
     public function trackRequest(): void
     {
@@ -174,7 +170,6 @@ class QuickbooksRateLimiter
      * Track completion of a concurrent request
      *
      * @param string $token Token from acquireRequest()
-     * @return void
      */
     public function releaseRequest(string $token): void
     {
@@ -189,7 +184,6 @@ class QuickbooksRateLimiter
      * Enter backoff mode due to 429 rate limit response
      *
      * @param int $backoffSeconds Seconds to backoff (exponential)
-     * @return void
      */
     public function enterBackoff(int $backoffSeconds = 60): void
     {
@@ -201,8 +195,6 @@ class QuickbooksRateLimiter
 
     /**
      * Check if currently in backoff mode
-     *
-     * @return bool
      */
     public function isInBackoff(): bool
     {
@@ -214,8 +206,6 @@ class QuickbooksRateLimiter
 
     /**
      * Get remaining backoff seconds
-     *
-     * @return int
      */
     public function getBackoffSeconds(): int
     {
@@ -231,8 +221,6 @@ class QuickbooksRateLimiter
 
     /**
      * Get current request count in the window
-     *
-     * @return int
      */
     private function getRequestCount(): int
     {
@@ -241,8 +229,6 @@ class QuickbooksRateLimiter
 
     /**
      * Get current concurrent request count
-     *
-     * @return int
      */
     private function getConcurrentCount(): int
     {
@@ -270,8 +256,6 @@ class QuickbooksRateLimiter
 
     /**
      * Get cache key for request count
-     *
-     * @return string
      */
     private function getRequestCountKey(): string
     {
@@ -280,8 +264,6 @@ class QuickbooksRateLimiter
 
     /**
      * Get cache key for concurrent requests
-     *
-     * @return string
      */
     private function getConcurrentKey(): string
     {
@@ -290,8 +272,6 @@ class QuickbooksRateLimiter
 
     /**
      * Get cache key for backoff mode
-     *
-     * @return string
      */
     private function getBackoffKey(): string
     {
@@ -300,8 +280,6 @@ class QuickbooksRateLimiter
 
     /**
      * Reset all rate limit tracking (for testing)
-     *
-     * @return void
      */
     public function reset(): void
     {
@@ -319,7 +297,6 @@ class QuickbooksRateLimiter
      * still matched via their message.
      *
      * @param \Throwable $e
-     * @return bool
      */
     public static function isRateLimitException(\Throwable $e): bool
     {

@@ -28,7 +28,6 @@ class LicenseController extends BaseController
     /**
      * Claim a white label license.
      *
-     * @return \Illuminate\Http\JsonResponse
      *
      * @OA\Get(
      *      path="/api/v1/claim_license",

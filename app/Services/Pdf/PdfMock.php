@@ -220,8 +220,6 @@ class PdfMock
 
     /**
      * getMergedSettings
-     *
-     * @return object
      */
     public function getMergedSettings(): object
     {
@@ -242,8 +240,6 @@ class PdfMock
 
     /**
      * getTaxMap
-     *
-     * @return  \Illuminate\Support\Collection
      */
     private function getTaxMap(): \Illuminate\Support\Collection
     {
@@ -252,8 +248,6 @@ class PdfMock
 
     /**
      * getTotalTaxMap
-     *
-     * @return array
      */
     private function getTotalTaxMap(): array
     {
@@ -262,8 +256,6 @@ class PdfMock
 
     /**
      * getStubVariables
-     *
-     * @return array
      */
     public function getStubVariables(): array
     {

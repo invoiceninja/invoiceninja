@@ -37,7 +37,6 @@ class InstantBankPay implements MethodInterface, LivewireMethodInterface
      * Authorization page for Instant Bank Pay.
      *
      * @param array $data
-     * @return \Illuminate\Http\RedirectResponse
      * @throws BindingResolutionException
      */
     public function authorizeView(array $data): RedirectResponse
@@ -49,7 +48,6 @@ class InstantBankPay implements MethodInterface, LivewireMethodInterface
      * Handle authorization for Instant Bank Pay.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      * @throws BindingResolutionException
      */
     public function authorizeResponse(Request $request): RedirectResponse

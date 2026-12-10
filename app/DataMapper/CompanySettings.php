@@ -975,8 +975,6 @@ class CompanySettings extends BaseSettings
 
     /**
      * Provides class defaults on init.
-     *
-     * @return stdClass
      */
     public static function defaults(): stdClass
     {
@@ -1006,8 +1004,6 @@ class CompanySettings extends BaseSettings
      * set new properties to the object prior to being returned.
      *
      * @param \stdClass $settings
-     *
-     * @return stdClass
      */
     public static function setProperties($settings): stdClass
     {
@@ -1024,8 +1020,6 @@ class CompanySettings extends BaseSettings
 
     /**
      * Stubs the notification defaults
-     *
-     * @return stdClass
      */
     public static function notificationDefaults(): stdClass
     {
@@ -1040,8 +1034,6 @@ class CompanySettings extends BaseSettings
 
     /**
      * Stubs the notification defaults
-     *
-     * @return stdClass
      */
     public static function notificationAdminDefaults(): stdClass
     {

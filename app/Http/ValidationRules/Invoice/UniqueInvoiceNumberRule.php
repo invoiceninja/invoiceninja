@@ -45,9 +45,6 @@ class UniqueInvoiceNumberRule implements Rule
         return ctrans('texts.invoice_number_taken');
     }
 
-    /**
-     * @return bool
-     */
     private function checkIfInvoiceNumberUnique(): bool
     {
         if (empty($this->input['number'])) {

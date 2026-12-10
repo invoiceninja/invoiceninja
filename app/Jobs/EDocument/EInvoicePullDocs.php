@@ -275,7 +275,6 @@ class EInvoicePullDocs implements ShouldQueue
      * @param  array<int, array>  $received_documents
      * @param  Company            $company
      * @param  string             $hash  Confirmation hash for flushing
-     * @return void
      */
     private function handleSuccess(array $received_documents, Company $company, string $hash): void
     {
@@ -392,7 +391,6 @@ class EInvoicePullDocs implements ShouldQueue
      * forwards each XML, then flushes the documents from S3.
      *
      * @param  Company $company
-     * @return void
      */
     private function pullSentDocuments(Company $company): void
     {

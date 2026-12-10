@@ -44,7 +44,6 @@ class UsaTaxCalculator implements RegionalTaxCalculator
      *
      * @param Invoice $invoice
      * @param float $amount The tax amount to allocate
-     * @return array
      */
     public function calculateColumns(Invoice $invoice, float $amount): array
     {

@@ -393,8 +393,6 @@ class BaseDriver extends AbstractPaymentDriver
     /**
      * When a successful payment is made, we need to append the gateway fee
      * to an invoice.
-     *
-     * @return void
      */
     public function confirmGatewayFee($data = []): void
     {
@@ -425,7 +423,6 @@ class BaseDriver extends AbstractPaymentDriver
      * Store payment method as company gateway token.
      *
      * @param array $data
-     * @return null|ClientGatewayToken
      */
     public function storeGatewayToken(array $data, array $additional = []): ?ClientGatewayToken
     {
@@ -523,7 +520,6 @@ class BaseDriver extends AbstractPaymentDriver
      * Wrapper method for checking if resource is good.
      *
      * @param mixed $resource
-     * @return bool
      */
     public function checkRequiredResource($resource): bool
     {
@@ -785,8 +781,6 @@ class BaseDriver extends AbstractPaymentDriver
 
     /**
      * Stub for checking authentication.
-     *
-     * @return string
      */
     public function auth(): string
     {
