@@ -116,6 +116,8 @@ class Gateway extends StaticModel
             $link = 'https://notes.chip-in.asia/s/faq/p/Qwsatm6PeN';
         } elseif ($this->id == 69) {
             $link = 'https://www.helcim.com/';
+        } elseif ($this->id == 70) {
+            $link = 'https://qstate.tensorust.com/pay/';
         }
 
         return $link;
@@ -284,6 +286,10 @@ class Gateway extends StaticModel
                     GatewayType::CREDIT_CARD => ['refund' => true, 'token_billing' => true, 'webhooks' => ['all']],
                     GatewayType::BANK_TRANSFER => ['refund' => true, 'token_billing' => true, 'webhooks' => ['all']],
                 ]; //Helcim
+            case 70:
+                return [
+                    GatewayType::CRYPTO => ['refund' => false, 'token_billing' => false, 'webhooks' => ['invoice.paid']],
+                ]; //Tensorust Pay
             default:
                 return [];
         }
