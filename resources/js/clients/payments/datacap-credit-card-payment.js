@@ -55,6 +55,11 @@ class DatacapCreditCard {
             return;
         }
 
+        if (!window.isSecureContext) {
+            this.showError('Card details can only be entered over a secure (HTTPS) connection.');
+            return;
+        }
+
         if (typeof DatacapWebToken === 'undefined') {
             this.showError('Unable to load the Datacap payment library. Please refresh the page.');
             return;

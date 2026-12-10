@@ -6642,6 +6642,7 @@ $lang = array(
     'datacap_ach_first_name' => 'Account Holder First Name',
     'datacap_ach_last_name' => 'Account Holder Last Name',
     'datacap_ach_business_name' => 'Business Name',
+    'datacap_https_required' => 'This payment method is only available over a secure (HTTPS) connection.',
     'datacap_ach_saved_on_payment' => 'Bank accounts are saved when you pay an invoice by bank transfer and choose to save the account.',
 
 );

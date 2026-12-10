@@ -172,6 +172,39 @@ class DatacapTest extends TestCase
         $this->assertSame('https://token.dcap.com/v1/client/clientACHToken', $this->driver()->achTokenScriptUrl());
     }
 
+    public function testPaymentFormsRequireHttps(): void
+    {
+        $passes = function (string $url): bool {
+            $this->app->instance('request', \Illuminate\Http\Request::create($url));
+
+            try {
+                $this->driver()->requireSecureContext();
+
+                return true;
+            } catch (PaymentFailed $e) {
+                $this->assertSame(ctrans('texts.datacap_https_required'), $e->getMessage());
+
+                return false;
+            }
+        };
+
+        $this->assertFalse($passes('http://portal.example.com/client/invoices'));
+        $this->assertTrue($passes('https://portal.example.com/client/invoices'));
+        $this->assertTrue($passes('http://localhost/client/invoices'));
+        $this->assertTrue($passes('http://127.0.0.1/client/invoices'));
+
+        $this->app->instance('request', \Illuminate\Http\Request::create('http://portal.example.com/client/invoices'));
+
+        foreach ([fn () => $this->driver()->authorizeView([]), fn () => $this->driver()->processPaymentView([]), fn () => $this->driver()->processPaymentViewData([])] as $view) {
+            try {
+                $view();
+                $this->fail('An insecure page rendered a Datacap payment form.');
+            } catch (PaymentFailed $e) {
+                $this->assertSame(400, $e->getCode());
+            }
+        }
+    }
+
     public function testInvoiceNumberIsAtMostEightDigits(): void
     {
         $payment_hash = $this->paymentHash();

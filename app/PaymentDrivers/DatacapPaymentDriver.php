@@ -81,6 +81,8 @@ class DatacapPaymentDriver extends BaseDriver
 
     public function authorizeView(array $data)
     {
+        $this->requireSecureContext();
+
         return $this->payment_method->authorizeView($data);
     }
 
@@ -91,7 +93,32 @@ class DatacapPaymentDriver extends BaseDriver
 
     public function processPaymentView(array $data)
     {
+        $this->requireSecureContext();
+
         return $this->payment_method->paymentView($data);
+    }
+
+    public function processPaymentViewData(array $data): array
+    {
+        $this->requireSecureContext();
+
+        return $this->payment_method->paymentData($data);
+    }
+
+    /**
+     * Datacap's hosted scripts read card and bank numbers from the page itself, so the
+     * page must be served over HTTPS. Loopback hosts are allowed, as browsers treat
+     * them as secure contexts.
+     */
+    public function requireSecureContext(): void
+    {
+        $request = request();
+
+        if ($request->isSecure() || in_array($request->getHost(), ['localhost', '127.0.0.1', '::1', '[::1]'], true)) {
+            return;
+        }
+
+        throw new PaymentFailed(ctrans('texts.datacap_https_required'), 400);
     }
 
     public function processPaymentResponse($request)
