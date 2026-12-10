@@ -40,7 +40,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
     /**
      * Show the authorization page for KBC.
      *
-     * @param array $data
      * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
@@ -51,7 +50,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the authorization for KBC.
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
@@ -62,7 +60,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
     /**
      * Show the payment page for KBC.
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponseor|RedirectResponse
      */
     public function paymentView(array $data)
@@ -129,7 +126,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the payments for the KBC.
      *
-     * @param PaymentResponseRequest $request
      * @return mixed
      */
     public function paymentResponse(PaymentResponseRequest $request)

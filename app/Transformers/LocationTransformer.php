@@ -34,8 +34,6 @@ class LocationTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Location $location
-     *
      * @return array
      */
     public function transform(Location $location)

@@ -81,7 +81,6 @@ class ClientController extends BaseController
 
     /**
      * ClientController constructor.
-     * @param ClientRepository $client_repo
      */
     public function __construct(ClientRepository $client_repo)
     {
@@ -92,7 +91,6 @@ class ClientController extends BaseController
 
     /**
      *
-     * @param ClientFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -108,8 +106,6 @@ class ClientController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowClientRequest $request
-     * @param Client $client
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -128,8 +124,6 @@ class ClientController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditClientRequest $request
-     * @param Client $client
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -149,8 +143,6 @@ class ClientController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateClientRequest $request
-     * @param Client $client
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -175,7 +167,6 @@ class ClientController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateClientRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -196,7 +187,6 @@ class ClientController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreClientRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -224,8 +214,6 @@ class ClientController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyClientRequest $request
-     * @param Client $client
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @throws \Exception
@@ -305,8 +293,6 @@ class ClientController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadClientRequest $request
-     * @param Client $client
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -326,8 +312,6 @@ class ClientController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param PurgeClientRequest $request
-     * @param Client $client
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      *
      */
@@ -353,9 +337,6 @@ class ClientController extends BaseController
     /**
          * Update the specified resource in storage.
          *
-         * @param MergeClientRequest $request
-         * @param Client $client
-         * @param string $mergeable_client
          * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
          *
          */
@@ -386,8 +367,6 @@ class ClientController extends BaseController
     /**
      * Updates the client's tax data
      *
-     * @param  MergeClientRequest $request
-     * @param  Client $client
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      */
     public function updateTaxData(MergeClientRequest $request, Client $client)
@@ -402,7 +381,6 @@ class ClientController extends BaseController
     /**
      * Reactivate a client email
      *
-     * @param  ReactivateClientEmailRequest $request
      * @param  string $bounce_id //could also be the invitationId
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      */

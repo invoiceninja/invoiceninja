@@ -75,8 +75,6 @@ class RecurringExpenseTransformer extends EntityTransformer
     }
 
     /**
-     * @param RecurringExpense $recurring_expense
-     *
      * @return array
      */
     public function transform(RecurringExpense $recurring_expense)

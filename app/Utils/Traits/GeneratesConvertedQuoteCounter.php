@@ -44,7 +44,6 @@ trait GeneratesConvertedQuoteCounter
      *
      * @param  Quote  $quote
      * @param  Invoice  $invoice
-     * @param  Client  $client
      * @return string|false  The formatted invoice number, or false if already taken
      */
     private function harvestQuoteCounter($quote, $invoice, Client $client)
@@ -69,7 +68,6 @@ trait GeneratesConvertedQuoteCounter
      * Formats an invoice number from a harvested counter and checks uniqueness.
      *
      * @param  Invoice  $invoice
-     * @param  Client  $client
      * @param  int|string  $counter
      * @return string|false  The formatted number, or false if already taken
      */
@@ -102,7 +100,6 @@ trait GeneratesConvertedQuoteCounter
      * Returns the client-scoped number pattern for the given entity.
      *
      * @param  string  $entity  Entity class name
-     * @param  Client  $client
      * @return string|null
      */
     private function getNumberPattern($entity, Client $client)
@@ -186,8 +183,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next invoice number.
      *
-     * @param  Client  $client
-     * @param  Invoice|null  $invoice
      * @param  bool  $is_recurring
      * @return string
      */
@@ -201,8 +196,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next credit number.
      *
-     * @param  Client  $client
-     * @param  Credit|null  $credit
      * @return string
      */
     public function getNextCreditNumber(Client $client, ?Credit $credit): string
@@ -215,8 +208,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next quote number.
      *
-     * @param  Client  $client
-     * @param  Quote|null  $quote
      * @return string
      */
     public function getNextQuoteNumber(Client $client, ?Quote $quote)
@@ -229,7 +220,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next recurring invoice number.
      *
-     * @param  Client  $client
      * @param  RecurringInvoice|null  $recurring_invoice
      * @return string
      */
@@ -243,7 +233,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next recurring quote number.
      *
-     * @param  Client  $client
      * @param  RecurringQuote|null  $recurring_quote
      * @return string
      */
@@ -257,8 +246,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next payment number.
      *
-     * @param  Client  $client
-     * @param  Payment|null  $payment
      * @return string
      */
     public function getNextPaymentNumber(Client $client, ?Payment $payment): string
@@ -271,7 +258,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next client number.
      *
-     * @param  Client  $client
      * @return string
      */
     public function getNextClientNumber(Client $client): string
@@ -294,7 +280,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next vendor number.
      *
-     * @param  Vendor  $vendor
      * @return string
      */
     public function getNextVendorNumber(Vendor $vendor): string
@@ -316,7 +301,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next project number.
      *
-     * @param  Project  $project
      * @return string
      */
     public function getNextProjectNumber(Project $project): string
@@ -329,7 +313,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next task number.
      *
-     * @param  Task  $task
      * @return string
      */
     public function getNextTaskNumber(Task $task): string
@@ -351,7 +334,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next expense number.
      *
-     * @param  Expense  $expense
      * @return string
      */
     public function getNextExpenseNumber(Expense $expense): string
@@ -373,7 +355,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Gets the next recurring expense number.
      *
-     * @param  RecurringExpense  $expense
      * @return string
      */
     public function getNextRecurringExpenseNumber(RecurringExpense $expense): string
@@ -404,7 +385,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Whether quotes or credits share the invoice counter.
      *
-     * @param  Client  $client
      * @param  string  $type  Either 'quote' or 'credit'
      * @return bool
      */
@@ -475,7 +455,6 @@ trait GeneratesConvertedQuoteCounter
      * Persists an incremented counter value on the company, group, or client settings.
      *
      * @param  \App\Models\Company|Client|\App\Models\GroupSetting  $entity
-     * @param  string  $counter_name
      * @return void
      */
     private function incrementCounter($entity, string $counter_name): void
@@ -528,7 +507,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Resets client/company counters when the configured reset date has passed.
      *
-     * @param  Client  $client
      * @return bool|void  False when no reset is due; otherwise void after resetting
      */
     private function resetCounters(Client $client)
@@ -677,7 +655,6 @@ trait GeneratesConvertedQuoteCounter
     /**
      * Whether the pattern contains a counter placeholder that applyNumberPattern() replaces.
      *
-     * @param  string|null  $pattern
      * @return bool
      */
     private function hasCounterToken(?string $pattern): bool
@@ -689,7 +666,6 @@ trait GeneratesConvertedQuoteCounter
      * Replaces pattern placeholders with counter, date, and entity values.
      *
      * @param  BaseModel  $entity
-     * @param  string  $counter
      * @param  string|null  $pattern
      * @return string
      */

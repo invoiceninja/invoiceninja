@@ -24,7 +24,6 @@ class PaymentFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */
@@ -157,7 +156,6 @@ class PaymentFilters extends QueryFilters
      *
      *  formatted as column|asc
      *
-     * @param string $sort
      * @return Builder
      */
     public function sort(string $sort = ''): Builder
@@ -274,7 +272,6 @@ class PaymentFilters extends QueryFilters
      *
      * Ensure we pad out additional includes to prevent N+1 queries
      *
-     * @param  string $includes
      * @return Builder
      */
     public function include(string $includes = ''): Builder

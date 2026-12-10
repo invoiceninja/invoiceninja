@@ -23,7 +23,6 @@ class VendorObserver
     /**
      * Handle the vendor "created" event.
      *
-     * @param Vendor $vendor
      * @return void
      */
     public function created(Vendor $vendor)
@@ -42,7 +41,6 @@ class VendorObserver
     /**
      * Handle the vendor "updated" event.
      *
-     * @param Vendor $vendor
      * @return void
      */
     public function updated(Vendor $vendor)
@@ -72,7 +70,6 @@ class VendorObserver
     /**
      * Handle the vendor "deleted" event.
      *
-     * @param Vendor $vendor
      * @return void
      */
     public function deleted(Vendor $vendor)
@@ -95,7 +92,6 @@ class VendorObserver
     /**
      * Handle the vendor "restored" event.
      *
-     * @param Vendor $vendor
      * @return void
      */
     public function restored(Vendor $vendor)
@@ -106,7 +102,6 @@ class VendorObserver
     /**
      * Handle the vendor "force deleted" event.
      *
-     * @param Vendor $vendor
      * @return void
      */
     public function forceDeleted(Vendor $vendor)

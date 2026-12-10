@@ -38,10 +38,6 @@ class UserWasDeleted
 
     /**
      * Create a new event instance.
-     *
-     * @param User $user
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(User $user, User $creating_user, Company $company, array $event_vars)
     {

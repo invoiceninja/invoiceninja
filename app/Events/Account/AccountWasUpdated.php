@@ -35,8 +35,6 @@ class AccountWasUpdated implements ShouldBroadcast
 
     /**
      * Create a new event instance.
-     *
-     * @param $account
      */
     public function __construct(public Account $account)
     {

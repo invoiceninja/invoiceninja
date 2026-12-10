@@ -41,7 +41,6 @@ class QbClient implements SyncInterface
      *
      * Finds a client in QuickBooks by their ID.
      *
-     * @param  string $id
      * @return mixed
      */
     public function find(string $id): mixed
@@ -54,7 +53,6 @@ class QbClient implements SyncInterface
      *
      * Resolves QB Term to payment_terms when present; find/create client and contact.
      *
-     * @param  array $records
      * @return void
      */
     public function syncToNinja(array $records): void
@@ -106,7 +104,6 @@ class QbClient implements SyncInterface
      *
      * Accepts an array of clients and creates them in QuickBooks.
      *
-     * @param  array $records
      * @return void
      */
     public function syncToForeign(array $records): void
@@ -134,7 +131,6 @@ class QbClient implements SyncInterface
      *
      * Creates a client in QuickBooks and returns the QB ID.
      *
-     * @param  Client $client
      * @return string
      */
     public function createQbClient(Client $client): ?string
@@ -336,7 +332,6 @@ class QbClient implements SyncInterface
      * Finds a Ninja client by QB customer ID, or fetches the customer
      * from QuickBooks and creates/links a Ninja client.
      *
-     * @param  string $qb_customer_id
      * @return int|null
      */
     public function findOrCreateClient(string $qb_customer_id): ?int

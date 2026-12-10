@@ -33,7 +33,6 @@ class StorecoveProxy
      * Example refactor.
      * getLegalEntity
      *
-     * @param  int $legal_entity_id
      * @return array
      */
     public function getLegalEntity(int $legal_entity_id): array
@@ -241,7 +240,6 @@ class StorecoveProxy
      *
      * @todo remove once every supported hosted release carries the c5 routes.
      *
-     * @param  array $response
      * @return array
      */
     private function translateC5Unavailable(array $response): array

@@ -73,7 +73,6 @@ class Settings
     /**
      * Entry point for getting the payment gateway configuration
      *
-     * @param  int $gateway_type_id
      * @return mixed
      */
     public function getPaymentGatewayConfiguration(int $gateway_type_id): mixed
@@ -91,7 +90,6 @@ class Settings
     /**
      * Returns the CBA gateway object for a given gateway type
      *
-     * @param  string $gateway_type_const
      * @return mixed
      */
     private function getGatewayByType(string $gateway_type_const): mixed
@@ -121,7 +119,6 @@ class Settings
     /**
      * Returns the CBA gateway ID for a given gateway type
      *
-     * @param  int $gateway_type_id
      * @return string
      */
     public function getGatewayId(int $gateway_type_id): string

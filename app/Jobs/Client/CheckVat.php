@@ -40,9 +40,6 @@ class CheckVat implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Client $client
-     * @param Company $company
      */
     public function __construct(public Client $client, protected Company $company) {}
 

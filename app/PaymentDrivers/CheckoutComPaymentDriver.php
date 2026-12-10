@@ -431,8 +431,6 @@ class CheckoutComPaymentDriver extends BaseDriver
     /**
      * Store PaymentMethod
      *
-     * @param array $data
-     * @param array $additional
      * @return ?ClientGatewayToken $token
      */
     public function storePaymentMethod(array $data, array $additional = []): ?ClientGatewayToken

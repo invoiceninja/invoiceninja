@@ -25,8 +25,6 @@ class SystemLogTransformer extends EntityTransformer
     protected array $availableIncludes = [];
 
     /**
-     * @param SystemLog $system_log
-     *
      * @return array
      */
     public function transform(SystemLog $system_log)

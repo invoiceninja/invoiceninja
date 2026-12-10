@@ -37,8 +37,6 @@ class DesignTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Design $design
-     *
      * @return array
      */
     public function transform(Design $design)

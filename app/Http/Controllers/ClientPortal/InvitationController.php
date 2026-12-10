@@ -367,8 +367,6 @@ class InvitationController extends Controller
     /**
      * payInvoice
      *
-     * @param  Request $request
-     * @param  string $invitation_key
      * @return \Illuminate\Http\RedirectResponse|\Illuminate\View\View
      */
     public function payInvoice(Request $request, string $invitation_key)
@@ -505,9 +503,6 @@ class InvitationController extends Controller
     
     /**
      * signedUrlResover
-     *
-     * @param  Request $request
-     * @param  string $hash
      */
     public function signedUrlResover(Request $request, string $hash)
     {

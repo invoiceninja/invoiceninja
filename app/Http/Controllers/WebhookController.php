@@ -79,7 +79,6 @@ class WebhookController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param WebhookFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(WebhookFilters $filters)
@@ -92,10 +91,7 @@ class WebhookController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowWebhookRequest $request
-     * @param Webhook $webhook
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/webhooks/{id}",
@@ -146,10 +142,7 @@ class WebhookController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditWebhookRequest $request
-     * @param Webhook $webhook
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/webhooks/{id}/edit",
@@ -200,10 +193,7 @@ class WebhookController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateWebhookRequest $request
-     * @param Webhook $webhook
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -262,9 +252,7 @@ class WebhookController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateWebhookRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -311,9 +299,7 @@ class WebhookController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreWebhookRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -376,10 +362,7 @@ class WebhookController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyWebhookRequest $request
-     * @param Webhook $webhook
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(

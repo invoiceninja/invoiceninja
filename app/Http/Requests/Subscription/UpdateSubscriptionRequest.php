@@ -74,7 +74,6 @@ class UpdateSubscriptionRequest extends Request
 
 
     /**
-     * @param \Illuminate\Validation\Validator $validator
      * @return void
      */
     public function withValidator(\Illuminate\Validation\Validator $validator): void
@@ -91,8 +90,6 @@ class UpdateSubscriptionRequest extends Request
     /**
      * Validate that a URL doesn't point to internal/private IP addresses.
      *
-     * @param \Illuminate\Validation\Validator $validator
-     * @param string $field
      * @return void
      */
     private function validateWebhookUrl(\Illuminate\Validation\Validator $validator, string $field): void

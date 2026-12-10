@@ -27,7 +27,6 @@ class EntityPolicy
      * Do not use this function!!!! We MUST also check company_id,
      *
      * @param User $user
-     * @param  $ability
      * @return void /void
      */
     public function before($user, $ability) {}
@@ -37,8 +36,6 @@ class EntityPolicy
      *
      * We MUST also check that the user can both edit a entity and also check the entity belongs to the users company!!!!!!
      *
-     * @param  User $user
-     * @param  $entity
      * @return bool
      */
     public function edit(User $user, $entity): bool
@@ -54,8 +51,6 @@ class EntityPolicy
      *  Checks if the user has view permissions.
      *
      * We MUST also check that the user can both view a entity and also check the entity belongs to the users company!!!!!!
-     * @param  User $user
-     * @param  $entity
      * @return bool
      */
     public function view(User $user, $entity): bool

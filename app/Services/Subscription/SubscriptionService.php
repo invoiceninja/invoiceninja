@@ -315,8 +315,6 @@ class SubscriptionService
      * However we only allow people to  move between plans
      * if their account is in good standing.
      *
-     * @param  RecurringInvoice $recurring_invoice
-     * @param  Subscription     $target
      *
      * @return float
      */
@@ -354,8 +352,6 @@ class SubscriptionService
      * However we only allow people to  move between plans
      * if their account is in good standing.
      *
-     * @param  RecurringInvoice $recurring_invoice
-     * @param  Subscription     $target
      * @deprecated in favour of calculateUpgradePriceV2
      * @return float
      */
@@ -1281,7 +1277,6 @@ class SubscriptionService
     /**
      * Handle the cancellation of a subscription
      *
-     * @param  RecurringInvoice $recurring_invoice
      *
      */
     public function handleCancellation(RecurringInvoice $recurring_invoice)
@@ -1514,7 +1509,6 @@ class SubscriptionService
     }
 
     /**
-     * @param Invoice $invoice
      * @return true
      * @throws BindingResolutionException
      */

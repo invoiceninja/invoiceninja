@@ -49,8 +49,6 @@ class ClientTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Client $client
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeActivities(Client $client)
@@ -68,8 +66,6 @@ class ClientTransformer extends EntityTransformer
     }
 
     /**
-     * @param Client $client
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeContacts(Client $client)
@@ -80,8 +76,6 @@ class ClientTransformer extends EntityTransformer
     }
 
     /**
-     * @param Client $client
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeLocations(Client $client)
@@ -124,7 +118,6 @@ class ClientTransformer extends EntityTransformer
     }
 
     /**
-     * @param Client $client
      *
      * @return array
      * @throws \Laracasts\Presenter\Exceptions\PresenterException

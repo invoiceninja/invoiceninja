@@ -44,8 +44,6 @@ class AccountTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Account $account
-     *
      *
      * @return array
      */

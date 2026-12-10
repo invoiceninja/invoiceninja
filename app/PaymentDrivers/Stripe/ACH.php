@@ -47,7 +47,6 @@ class ACH implements LivewireMethodInterface
     /**
      * Instant Verification methods with fall back to microdeposits.
      *
-     * @param array $data
      * @return \Illuminate\Contracts\View\Factory|\Illuminate\View\View
      */
     public function authorizeView(array $data)

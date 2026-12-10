@@ -32,8 +32,6 @@ class VerifyPhone implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param User $user
      */
     public function __construct(private User $user) {}
 

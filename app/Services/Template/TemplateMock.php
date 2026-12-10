@@ -117,7 +117,6 @@ class TemplateMock
     /**
      * ['entity_type','design','settings_type','settings']
      *
-     * @param string $type
      * @return array
      */
     private function createVariables(string $type): array

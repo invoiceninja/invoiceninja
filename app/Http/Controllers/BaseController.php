@@ -651,8 +651,6 @@ class BaseController extends Controller
 
     /**
      * List response
-     *
-     * @param Builder $query
      */
     protected function listResponse(Builder $query, bool $include_relations = true)
     {
@@ -1264,7 +1262,6 @@ class BaseController extends Controller
     /**
      * GetEncodedFilename
      *
-     * @param  string $filename
      * @return string
      */
     public function getEncodedFilename(string $filename): string

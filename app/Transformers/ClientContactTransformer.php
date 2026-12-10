@@ -23,8 +23,6 @@ class ClientContactTransformer extends EntityTransformer
     use MakesHash;
 
     /**
-     * @param ClientContact $contact
-     *
      * @return array
      */
     public function transform(ClientContact $contact)

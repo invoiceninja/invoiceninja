@@ -74,8 +74,6 @@ class QuoteController extends BaseController
 
     /**
      * QuoteController constructor.
-     *
-     * @param QuoteRepository $quote_repo
      */
     public function __construct(QuoteRepository $quote_repo)
     {
@@ -87,9 +85,7 @@ class QuoteController extends BaseController
     /**
      * Display a listing of the resource.
      *
-     * @param QuoteFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/quotes",
@@ -132,9 +128,7 @@ class QuoteController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateQuoteRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -413,11 +407,8 @@ class QuoteController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyQuoteRequest $request
-     * @param Quote $quote
      *
      * @return     Response
-     *
      *
      * @throws \Exception
      * @OA\Delete(
@@ -732,9 +723,6 @@ class QuoteController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ActionQuoteRequest $request
-     * @param Quote $quote
-     * @param $action
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response|Response|mixed|\Symfony\Component\HttpFoundation\StreamedResponse
      */
     public function action(ActionQuoteRequest $request, Quote $quote, $action)
@@ -890,7 +878,6 @@ class QuoteController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response | \Symfony\Component\HttpFoundation\BinaryFileResponse
      */
 
@@ -959,7 +946,6 @@ class QuoteController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse|\Illuminate\Http\JsonResponse
      */
     public function downloadEQuote($invitation_key)
@@ -991,10 +977,7 @@ class QuoteController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadQuoteRequest $request
-     * @param Quote $quote
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(

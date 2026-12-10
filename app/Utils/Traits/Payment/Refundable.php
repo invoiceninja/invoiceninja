@@ -28,7 +28,6 @@ trait Refundable
 {
     /**
      * Entry point for processing of refunds.
-     * @param array $data
      * @deprecated ???? 06-09-2022
      * @return self
      * @throws PaymentRefundFailed

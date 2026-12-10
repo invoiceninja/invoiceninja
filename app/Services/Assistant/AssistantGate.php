@@ -35,7 +35,6 @@ class AssistantGate
      * switched off for a while stays in the app, which says so when asked,
      * rather than vanishing and coming back.
      *
-     * @param  CompanyUser $company_user
      * @return array<string, mixed>
      */
     public static function availability(CompanyUser $company_user): array
@@ -70,7 +69,6 @@ class AssistantGate
     }
 
     /**
-     * @param  CompanyUser $company_user
      * @return array<string, mixed>
      */
     private static function currentAvailability(CompanyUser $company_user): array
@@ -115,7 +113,6 @@ class AssistantGate
      * the beta is told `not_in_beta` and never offered an upgrade for
      * something it could not get yet.
      *
-     * @param  CompanyUser $company_user
      * @param  array<string, mixed>|null $switches The switches to read, or null for the request's.
      * @return string|null mcp_off, web_origin, no_key, flagged, unverified, not_in_beta, plan, company_off
      */
@@ -181,7 +178,6 @@ class AssistantGate
      * null. The switches are read afresh: a queue worker lives long past one
      * request.
      *
-     * @param  CompanyUser $company_user
      * @return string|null assistant_disabled, plan_required, consent_required
      */
     public static function refusal(CompanyUser $company_user): ?string
@@ -204,7 +200,6 @@ class AssistantGate
     /**
      * The consent version this user agreed to in this company, or null.
      *
-     * @param  CompanyUser $company_user
      * @return int|null
      */
     public static function consentedVersion(CompanyUser $company_user): ?int
@@ -217,7 +212,6 @@ class AssistantGate
     /**
      * Whether this user has agreed to the current consent text.
      *
-     * @param  CompanyUser $company_user
      * @return bool
      */
     public static function hasConsent(CompanyUser $company_user): bool

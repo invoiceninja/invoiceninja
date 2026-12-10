@@ -318,7 +318,6 @@ class QuickbooksRateLimiter
      * definition. Accepts any Throwable so non-ServiceException SDK errors are
      * still matched via their message.
      *
-     * @param \Throwable $e
      * @return bool
      */
     public static function isRateLimitException(\Throwable $e): bool

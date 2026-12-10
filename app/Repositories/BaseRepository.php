@@ -50,8 +50,6 @@ class BaseRepository
     private bool $record_was_created = false;
 
     /**
-     * @param $entity
-     * @param $type
      *
      * @return string
      */
@@ -60,9 +58,6 @@ class BaseRepository
         return 'App\Events\\' . ucfirst(class_basename($entity)) . '\\' . ucfirst(class_basename($entity)) . 'Was' . $type;
     }
 
-    /**
-     * @param $entity
-     */
     public function archive($entity)
     {
         if ($entity->trashed()) {
@@ -78,9 +73,6 @@ class BaseRepository
         }
     }
 
-    /**
-     * @param $entity
-     */
     public function restore($entity)
     {
         if (!$entity->trashed()) {
@@ -104,9 +96,6 @@ class BaseRepository
         }
     }
 
-    /**
-     * @param $entity
-     */
     public function delete($entity)
     {
         if (!$entity || $entity->is_deleted) {
@@ -153,8 +142,6 @@ class BaseRepository
     /**
      * Alternative save used for Invoices, Recurring Invoices, Quotes & Credits.
      *
-     * @param $data
-     * @param $model
      * @return mixed
      * @throws \ReflectionException
      */

@@ -35,7 +35,6 @@ class DeletePaymentV2
 
     private string $mutation_key = '';
     /**
-     * @param Payment $payment
      * @return void
      */
     public function __construct(public Payment $payment, private bool $update_client_paid_to_date) {}

@@ -42,8 +42,6 @@ class CompanyGatewayTransformer extends EntityTransformer
     ];
 
     /**
-     * @param CompanyGateway $company_gateway
-     *
      * @return array
      */
     public function transform(CompanyGateway $company_gateway)

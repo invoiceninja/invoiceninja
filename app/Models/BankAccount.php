@@ -65,9 +65,6 @@ class BankAccount extends BaseModel
         return Crypt::decrypt($this->username);
     }
 
-    /**
-     * @param $value
-     */
     public function setUsername($value)
     {
         $this->username = Crypt::encrypt($value);

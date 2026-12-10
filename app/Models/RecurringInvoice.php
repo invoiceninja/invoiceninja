@@ -434,7 +434,6 @@ class RecurringInvoice extends BaseModel
      *
      * We only apply the pending status on new models, we never revert an invoice back to
      * pending.
-     * @param  bool $new_model
      * @return int
      */
     public function calculateStatus(bool $new_model = false) //15-02-2024 - $new_model needed

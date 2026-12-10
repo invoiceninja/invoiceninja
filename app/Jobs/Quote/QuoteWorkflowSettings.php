@@ -36,9 +36,6 @@ class QuoteWorkflowSettings implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Quote $quote
-     * @param Client|null $client
      */
     public function __construct(Quote $quote, ?Client $client = null)
     {

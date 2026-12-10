@@ -43,7 +43,6 @@ class ProductController extends BaseController
 
     /**
      * ProductController constructor.
-     * @param ProductRepository $product_repo
      */
     public function __construct(ProductRepository $product_repo)
     {
@@ -83,7 +82,6 @@ class ProductController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ProductFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(ProductFilters $filters)
@@ -96,9 +94,7 @@ class ProductController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateProductRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -145,9 +141,7 @@ class ProductController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreProductRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -194,10 +188,7 @@ class ProductController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowProductRequest $request
-     * @param Product $product
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/products/{id}",
@@ -248,8 +239,6 @@ class ProductController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditProductRequest $request
-     * @param Product $product
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @OA\Get(
@@ -301,10 +290,7 @@ class ProductController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateProductRequest $request
-     * @param Product $product
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Put(
      *      path="/api/v1/products/{id}",
@@ -361,10 +347,7 @@ class ProductController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyProductRequest $request
-     * @param Product $product
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(
@@ -502,10 +485,7 @@ class ProductController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadProductRequest $request
-     * @param Product $product
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(

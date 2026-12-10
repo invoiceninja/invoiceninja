@@ -171,7 +171,6 @@ class JsonToSectionsAdapter
     /**
      * Sort blocks by grid position (Y, then X)
      *
-     * @param array $blocks
      * @return array
      */
     private function sortBlocksByPosition(array $blocks): array
@@ -197,7 +196,6 @@ class JsonToSectionsAdapter
      * Group blocks into rows based on similar Y positions
      * Matches InvoiceDesignRenderer logic - blocks within 1 grid unit are considered same row
      *
-     * @param array $blocks
      * @return array Array of rows, each containing array of blocks
      */
     private function groupBlocksIntoRows(array $blocks): array
@@ -232,7 +230,6 @@ class JsonToSectionsAdapter
     /**
      * Convert a single JSON block to PdfBuilder section format
      *
-     * @param array $block
      * @return array|null
      */
     private function convertBlockToSection(array $block): ?array

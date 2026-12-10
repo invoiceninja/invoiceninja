@@ -23,7 +23,6 @@ class TaskObserver
     /**
      * Handle the task "created" event.
      *
-     * @param Task $task
      * @return void
      */
     public function created(Task $task)
@@ -42,7 +41,6 @@ class TaskObserver
     /**
      * Handle the task "updated" event.
      *
-     * @param Task $task
      * @return void
      */
     public function updated(Task $task)
@@ -71,7 +69,6 @@ class TaskObserver
     /**
      * Handle the task "deleted" event.
      *
-     * @param Task $task
      * @return void
      */
     public function deleted(Task $task)
@@ -95,7 +92,6 @@ class TaskObserver
     /**
      * Handle the task "restored" event.
      *
-     * @param Task $task
      * @return void
      */
     public function restored(Task $task)
@@ -106,7 +102,6 @@ class TaskObserver
     /**
      * Handle the task "force deleted" event.
      *
-     * @param Task $task
      * @return void
      */
     public function forceDeleted(Task $task)

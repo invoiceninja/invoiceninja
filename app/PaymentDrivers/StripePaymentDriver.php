@@ -407,7 +407,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
     /**
      * Proxy method to pass the data into payment method authorizeView().
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponse|mixed
      */
     public function authorizeView(array $data)
@@ -429,7 +428,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
     /**
      * Process the payment with gateway.
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponse|mixed
      */
     public function processPaymentView(array $data)
@@ -1011,9 +1009,7 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
     /**
      * Attach Stripe payment method to Stripe client.
      *
-     * @param string $payment_method
      * @param mixed $customer
-     *
      * @return void
      */
     public function attach(string $payment_method, $customer): void
@@ -1043,8 +1039,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
     /**
      * Detach payment method from the Stripe.
      * https://stripe.com/docs/api/payment_methods/detach
-     *
-     * @param ClientGatewayToken $token
      */
     public function detach(ClientGatewayToken $token)
     {
@@ -1080,7 +1074,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
     /**
      * Retrieve payment method from Stripe.
      *
-     * @param string $source
      *
      * @return PaymentMethod|void
      */

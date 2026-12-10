@@ -34,8 +34,6 @@ class ExpenseCategoryTransformer extends EntityTransformer
     ];
 
     /**
-     * @param ExpenseCategory $expense_category
-     *
      * @return array
      */
     public function transform(ExpenseCategory $expense_category)

@@ -566,10 +566,6 @@ class PayPalBasePaymentDriver extends BaseDriver
     /**
      * Generates the gateway request
      *
-     * @param  string $uri
-     * @param  string $verb
-     * @param  array $data
-     * @param  ?array $headers
      * @return \Illuminate\Http\Client\Response
      */
     public function gatewayRequest(string $uri, string $verb, array $data, ?array $headers = [])
@@ -634,7 +630,6 @@ class PayPalBasePaymentDriver extends BaseDriver
     /**
      * Generates the request headers
      *
-     * @param  array $headers
      * @return array
      */
     public function getHeaders(array $headers = []): array

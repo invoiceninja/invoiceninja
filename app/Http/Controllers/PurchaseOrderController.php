@@ -315,7 +315,6 @@ class PurchaseOrderController extends BaseController
      * Update the specified resource in storage.
      *
      * @param UpdatePurchaseOrderRequest $request The request
-     * @param PurchaseOrder $purchase_order
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -380,11 +379,8 @@ class PurchaseOrderController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyPurchaseOrderRequest $request
-     * @param PurchaseOrder $purchase_order
      *
      * @return     Response
-     *
      * @throws \Exception
      * @OA\Delete(
      *      path="/api/v1/purchase_orders/{id}",
@@ -655,9 +651,6 @@ class PurchaseOrderController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ActionPurchaseOrderRequest $request
-     * @param PurchaseOrder $purchase_order
-     * @param $action
      * @return \Illuminate\Http\JsonResponse|Response|mixed|\Symfony\Component\HttpFoundation\StreamedResponse
      */
     public function action(ActionPurchaseOrderRequest $request, PurchaseOrder $purchase_order, $action)
@@ -755,10 +748,7 @@ class PurchaseOrderController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadPurchaseOrderRequest $request
-     * @param PurchaseOrder $purchase_order
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -856,7 +846,6 @@ class PurchaseOrderController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function downloadPdf($invitation_key)
@@ -921,7 +910,6 @@ class PurchaseOrderController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function downloadEPurchaseOrder($invitation_key)

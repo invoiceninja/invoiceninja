@@ -68,7 +68,6 @@ class PdfDesigner
     /**
      * Returns the custom HTML design as
      * a string
-     * @param  array $partials
      * @return string
      */
     private function composeFromPartials(array $partials): string

@@ -32,7 +32,6 @@ class ContactKeyLogin
      * If the contact_key is provided in the route
      *
      * @param  Request  $request
-     * @param Closure $next
      * @return mixed
      */
     public function handle($request, Closure $next)

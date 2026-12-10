@@ -35,11 +35,6 @@ class InvitationWasViewed
 
     /**
      * Create a new event instance.
-     *
-     * @param $entity
-     * @param $invitation
-     * @param $company
-     * @param $event_vars
      */
     public function __construct($entity, $invitation, $company, $event_vars)
     {

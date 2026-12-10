@@ -28,7 +28,6 @@ class ProfileController extends Controller
     /**
      * Show the form for editing the specified resource.
      *
-     * @param ClientContact $client_contact
      * @return Factory|View|RedirectResponse|Redirector
      */
     public function edit(ClientContact $client_contact)
@@ -43,8 +42,6 @@ class ProfileController extends Controller
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateContactRequest $request
-     * @param ClientContact $client_contact
      * @return \Illuminate\Http\RedirectResponse
      */
     public function update(UpdateContactRequest $request, ClientContact $client_contact)

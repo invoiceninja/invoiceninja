@@ -96,7 +96,6 @@ class PdfConfiguration
     /**
      * __construct
      *
-     * @param  PdfService $service
      * @return void
      */
     public function __construct(public PdfService $service) {}

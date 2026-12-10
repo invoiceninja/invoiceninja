@@ -22,7 +22,6 @@ class BankIntegrationFilters extends QueryFilters
     /**
      * Filter by name.
      *
-     * @param string $name
      * @return Builder
      */
     public function name(string $name = ''): Builder
@@ -37,7 +36,6 @@ class BankIntegrationFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */
@@ -56,7 +54,6 @@ class BankIntegrationFilters extends QueryFilters
      * Filters the list based on the status
      * archived, active, deleted.
      *
-     * @param string $filter
      * @return Builder
      */
     public function status(string $filter = ''): Builder

@@ -34,10 +34,6 @@ class CreditWasEmailed
 
     /**
      * Create a new event instance.
-     *
-     * @param CreditInvitation $invitation
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(CreditInvitation $invitation, Company $company, array $event_vars, string $template)
     {

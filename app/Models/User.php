@@ -266,7 +266,6 @@ class User extends Authenticatable implements MustVerifyEmail
      * As we are authenticating on CompanyToken,
      * we need to link the company to the user manually. This allows
      * us to decouple a $user and their attached companies.
-     * @param $company
      */
     public function setCompany($company)
     {
@@ -708,7 +707,6 @@ class User extends Authenticatable implements MustVerifyEmail
      * This method is used when we need to scope down the query
      * and display a limited subset.
      *
-     * @param  array  $permissions
      * @return boolean
      */
     public function hasIntersectPermissions(array $permissions = []): bool
@@ -745,7 +743,6 @@ class User extends Authenticatable implements MustVerifyEmail
      * This method is used when we need to scope down the query
      * and display a limited subset.
      *
-     * @param  array  $permissions
      * @return boolean
      */
     public function hasIntersectPermissionsOrAdmin(array $permissions = []): bool
@@ -903,7 +900,6 @@ class User extends Authenticatable implements MustVerifyEmail
     /**
      * addEntity
      *
-     * @param  ReferralEarning $entity
      * @return void
      */
     public function addReferral(ReferralEarning $entity)

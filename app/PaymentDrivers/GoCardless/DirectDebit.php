@@ -80,8 +80,6 @@ class DirectDebit implements MethodInterface, LivewireMethodInterface
 
     /**
      * Payment view for Direct Debit.
-     *
-     * @param array $data
      */
     public function paymentView(array $data)
     {
@@ -150,7 +148,6 @@ class DirectDebit implements MethodInterface, LivewireMethodInterface
      * Handle pending payments for Direct Debit.
      *
      * @param ResourcesPayment $payment
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponse
      */
     public function processPendingPayment(\GoCardlessPro\Resources\Payment $payment, array $data = [])

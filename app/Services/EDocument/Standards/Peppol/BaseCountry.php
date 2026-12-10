@@ -159,10 +159,9 @@ class BaseCountry implements CountryHandler
     
     /**
      * resolveCompanyScheme
-     * 
-     * The base case is that we always return the companys VAT and a generic ICD code 
-     * 
-     * @param Company $company
+     *
+     * The base case is that we always return the companys VAT and a generic ICD code
+     *
      * @return array
      */
     public function resolveEndpointScheme(Company $company): array

@@ -23,7 +23,6 @@ class InvoiceObserver
     /**
      * Handle the invoice "updating" event (before save).
      *
-     * @param Invoice $invoice
      * @return void
      */
     public function updating(Invoice $invoice) {}
@@ -31,7 +30,6 @@ class InvoiceObserver
     /**
      * Handle the client "created" event.
      *
-     * @param Invoice $invoice
      * @return void
      */
     public function created(Invoice $invoice)
@@ -51,7 +49,6 @@ class InvoiceObserver
     /**
      * Handle the client "updated" event.
      *
-     * @param Invoice $invoice
      * @return void
      */
     public function updated(Invoice $invoice)
@@ -81,7 +78,6 @@ class InvoiceObserver
     /**
      * Handle the client "deleted" event.
      *
-     * @param Invoice $invoice
      * @return void
      */
     public function deleted(Invoice $invoice)
@@ -104,7 +100,6 @@ class InvoiceObserver
     /**
      * Handle the client "restored" event.
      *
-     * @param Invoice $invoice
      * @return void
      */
     public function restored(Invoice $invoice)
@@ -115,7 +110,6 @@ class InvoiceObserver
     /**
      * Handle the client "force deleted" event.
      *
-     * @param Invoice $invoice
      * @return void
      */
     public function forceDeleted(Invoice $invoice)
