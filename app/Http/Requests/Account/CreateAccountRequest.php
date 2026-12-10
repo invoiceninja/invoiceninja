@@ -20,6 +20,52 @@ use App\Utils\Ninja;
 
 class CreateAccountRequest extends Request
 {
+    private const ATTRIBUTION_KEY_PATTERN = '/^utm_[a-z0-9_]{1,59}$/';
+
+    private const ATTRIBUTION_KEYS = [
+        'gclid',
+        'gbraid',
+        'wbraid',
+        'fbclid',
+        'fbc',
+        'fbp',
+        'twclid',
+        'oppref',
+        'obref',
+        'lp',
+        'ad_consent',
+        'ga_client_id',
+        'ga_session_id',
+    ];
+
+    private const CONSENT_KEYS = [
+        'gclid',
+        'gbraid',
+        'wbraid',
+        'fbclid',
+        'fbc',
+        'fbp',
+        'twclid',
+        'oppref',
+        'obref',
+    ];
+
+    private const CONSENT_COUNTRIES = [
+        'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
+        'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+        'IS', 'LI', 'NO', 'GB', 'CH',
+    ];
+
+    private const MAX_ATTRIBUTION_LENGTH = 500;
+
+    private const LEGACY_UTM_KEYS = [
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_term',
+        'utm_content',
+    ];
+
     private array $fake_domains = [
         'generator.email',
         'emailfake.com',
@@ -239,6 +285,102 @@ class CreateAccountRequest extends Request
         });
     }
 
+    /**
+     * Attribution is marketing metadata nobody signing up controls, so drop
+     * anything unexpected instead of failing the signup.
+     */
+    public static function sanitizeAttribution(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $attribution = [];
+
+        foreach ($value as $key => $item) {
+            $key = (string) $key;
+
+            $supported = in_array($key, self::ATTRIBUTION_KEYS, true)
+                || preg_match(self::ATTRIBUTION_KEY_PATTERN, $key);
+
+            if (! $supported || ! is_string($item) || strlen($item) > self::MAX_ATTRIBUTION_LENGTH) {
+                continue;
+            }
+
+            // Malformed UTF-8 cannot be json encoded and would fail the signup.
+            if (! mb_check_encoding($item, 'UTF-8')) {
+                continue;
+            }
+
+            $attribution[$key] = $item;
+        }
+
+        return array_slice($attribution, 0, 30, true) ?: null;
+    }
+
+    public static function signupAttribution(mixed $value, string $signupMethod): array
+    {
+        $attribution = self::sanitizeAttribution($value) ?? [];
+
+        $country = strtoupper((string) request()->header('CF-IPCountry'));
+        // An unknown country (no header, XX, or T1 for Tor) counts as a consent region.
+        $consentRegion = in_array($country, [...self::CONSENT_COUNTRIES, '', 'XX', 'T1'], true);
+
+        if ($consentRegion && ($attribution['ad_consent'] ?? null) !== '1') {
+            $attribution = array_diff_key($attribution, array_flip(self::CONSENT_KEYS));
+        }
+
+        if (blank($attribution['ga_client_id'] ?? null)) {
+            $attribution['ga_client_id'] = random_int(100000000, 999999999).'.'.time();
+            $attribution['ga_client_id_generated'] = '1';
+        }
+
+        if ($country !== '') {
+            $attribution['country'] = $country;
+        }
+
+        $attribution['consent_region'] = '0';
+
+        if ($consentRegion) {
+            $attribution['consent_region'] = '1';
+        }
+
+        $attribution['ip'] = request()->header('CF-Connecting-IP', request()->ip());
+        $attribution['signup_method'] = $signupMethod;
+
+        return $attribution;
+    }
+
+    public static function resolvePlatform(): string
+    {
+        $platform = request()->input('platform');
+
+        if (! $platform) {
+            $platform = request()->header('X-CLIENT-PLATFORM');
+        }
+
+        if (! $platform && request()->hasHeader('X-React')) {
+            $platform = 'react';
+        }
+
+        if (! $platform || ! is_string($platform)) {
+            return 'unknown';
+        }
+
+        return mb_substr($platform, 0, 128);
+    }
+
+    public static function referralCode(): ?string
+    {
+        $rc = request()->input('rc', request()->input('attribution.rc'));
+
+        if (! is_string($rc) || $rc === '') {
+            return null;
+        }
+
+        return $rc;
+    }
+
     public function prepareForValidation()
     {
 
@@ -247,6 +389,25 @@ class CreateAccountRequest extends Request
         $input = $this->all();
 
         $input['user_agent'] = request()->server('HTTP_USER_AGENT');
+
+        $input['attribution'] = self::signupAttribution($input['attribution'] ?? null, 'email');
+        $input['platform'] = self::resolvePlatform();
+
+        // The deployed web app still posts the five utm fields; clamp them so a
+        // value the visitor doesn't control can neither 422 nor hit the column.
+        foreach (self::LEGACY_UTM_KEYS as $key) {
+            if (! array_key_exists($key, $input)) {
+                continue;
+            }
+
+            if (! is_string($input[$key])) {
+                unset($input[$key]);
+
+                continue;
+            }
+
+            $input[$key] = mb_substr($input[$key], 0, 191);
+        }
 
         $this->replace($input);
     }
