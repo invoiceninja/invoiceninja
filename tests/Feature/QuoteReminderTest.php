@@ -206,6 +206,10 @@ class QuoteReminderTest extends TestCase
 
         nlog($this->quote->next_send_date);
         $this->assertEquals(now()->addMonths(2)->subDay()->format('Y-m-d'), \Carbon\Carbon::parse($this->quote->next_send_date)->addSeconds($this->quote->client->timezone_offset())->format('Y-m-d'));
+        $this->assertEquals(
+            now()->addMonths(2)->subDay()->startOfDay()->addSeconds($this->quote->client->timezone_offset())->format('Y-m-d H:i'),
+            \Carbon\Carbon::parse($this->quote->next_send_date)->format('Y-m-d H:i')
+        );
 
     }
 
