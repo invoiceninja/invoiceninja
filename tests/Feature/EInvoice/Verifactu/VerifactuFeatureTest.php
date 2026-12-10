@@ -35,7 +35,6 @@ use App\Services\EDocument\Standards\Verifactu\Models\Invoice as VerifactuInvoic
 
 class VerifactuFeatureTest extends TestCase
 {
-    /** @var Account $account */
     private Account $account;
     private $company;
     private $user;

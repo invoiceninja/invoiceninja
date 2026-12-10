@@ -25,18 +25,12 @@ class BankIntegrationTransformer extends EntityTransformer
 {
     use MakesHash;
 
-    /**
-     * @var array
-     */
     protected array $defaultIncludes = [
         //'default_company',
         //'user',
         //'company_users'
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         // 'company',
         // 'account',

@@ -20,9 +20,6 @@ use Illuminate\Contracts\Validation\Rule;
  */
 class CanStoreClientsRule implements Rule
 {
-    /**
-     * @var \App\Models\Company $company
-     */
     public Company $company;
 
     public function __construct(public int $company_id) {}

@@ -32,9 +32,6 @@ class RecurringExpenseTransformer extends EntityTransformer
         'documents',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'documents',
         'client',

@@ -34,9 +34,6 @@ class ProjectTransformer extends EntityTransformer
         'documents',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'client',
         'tasks',

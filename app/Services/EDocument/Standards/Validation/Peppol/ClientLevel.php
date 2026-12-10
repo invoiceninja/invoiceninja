@@ -91,7 +91,6 @@ class ClientLevel
     // #[SerializedName('cbc:ID')]
     // public $ID;
 
-    /** @var bool */
     #[SerializedName('cbc:CopyIndicator')]
     public bool $CopyIndicator;
 
@@ -121,11 +120,9 @@ class ClientLevel
     #[SerializedName('cbc:InvoiceTypeCode')]
     public $InvoiceTypeCode;
 
-    /** @var string */
     #[SerializedName('cbc:Note')]
     public string $Note;
 
-    /** @var ?\DateTime */
     #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
     #[SerializedName('cbc:TaxPointDate')]
     public ?DateTime $TaxPointDate;
@@ -154,7 +151,6 @@ class ClientLevel
     // #[SerializedName('cbc:AccountingCostCode')]
     // public $AccountingCostCode;
 
-    /** @var string */
     #[SerializedName('cbc:AccountingCost')]
     public string $AccountingCost;
 

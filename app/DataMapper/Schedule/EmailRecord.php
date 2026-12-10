@@ -16,22 +16,16 @@ class EmailRecord
 {
     /**
      * Defines the template name
-     *
-     * @var string
      */
     public string $template = 'email_record';
 
     /**
      * Defines the template name
-     *
-     * @var string
      */
     public string $entity = ''; // invoice, credit, quote, purchase_order
 
     /**
      * Defines the template name
-     *
-     * @var string
      */
     public string $entity_id = '';
 

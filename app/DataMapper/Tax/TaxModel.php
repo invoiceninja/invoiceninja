@@ -14,19 +14,14 @@ namespace App\DataMapper\Tax;
 
 class TaxModel
 {
-    /** @var string $seller_subregion */
     public string $seller_subregion = 'CA';
 
-    /** @var string $version */
     public string $version = 'delta';
 
-    /** @var object $regions */
     public object $regions;
 
-    /** @var bool $acts_as_sender */
     public bool $acts_as_sender = false;
 
-    /** @var bool $acts_as_receiver */
     public bool $acts_as_receiver = false;
 
     /**

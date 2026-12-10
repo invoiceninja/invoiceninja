@@ -23,7 +23,6 @@ use App\PaymentDrivers\StripePaymentDriver;
 
 class PRZELEWY24 implements LivewireMethodInterface
 {
-    /** @var StripePaymentDriver */
     public StripePaymentDriver $stripe;
 
     public function __construct(StripePaymentDriver $stripe)
