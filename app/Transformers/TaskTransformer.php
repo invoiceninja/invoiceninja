@@ -34,9 +34,6 @@ class TaskTransformer extends EntityTransformer
         'project',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'client',
         'status',

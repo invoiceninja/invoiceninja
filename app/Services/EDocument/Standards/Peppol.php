@@ -59,35 +59,26 @@ class Peppol extends AbstractService implements MutatorInterface
     /**
      *
      * If the company has a VAT number in the client's country, this will be used instead of the company's VAT number.
-     * @var string $override_vat_number
      *
      **/
     private string $override_vat_number = '';
 
     private string $override_country_code = '';
 
-    /** @var Company $company */
     private Company $company;
 
-    /** @var InvoiceSum|InvoiceSumInclusive $calc */
     private InvoiceSum|InvoiceSumInclusive $calc;
 
-    /** @var \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote */
     private \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $p_invoice;
 
-    /** @var ?\InvoiceNinja\EInvoice\Models\Peppol\Invoice $_client_settings */
     private ?\InvoiceNinja\EInvoice\Models\Peppol\Invoice $_client_settings;
 
-    /** @var ?\InvoiceNinja\EInvoice\Models\Peppol\Invoice $_company_settings */
     private ?\InvoiceNinja\EInvoice\Models\Peppol\Invoice $_company_settings;
 
-    /** @var EInvoice $e */
     private EInvoice $e;
 
     /**
      * PEPPOL UBL document kind (380 invoice / 381 credit note).
-     *
-     * @var UblDocumentKind
      */
     private UblDocumentKind $documentKind;
 
@@ -95,29 +86,13 @@ class Peppol extends AbstractService implements MutatorInterface
      *
      * Router for resolving ISO 6523 schemes and routing rules.
      *
-     * @var StorecoveRouter $router
      **/
     public StorecoveRouter $router;
 
-    /**
-     *
-     * @var string $customizationID
-     *
-     **/
     private string $customizationID = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0';
 
-    /** 
-     * 
-     * @var string $profileID
-     * 
-     **/
     private string $profileID = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0';
 
-    /** 
-     * 
-     * @var float $allowance_total
-     * 
-     **/
     private float $allowance_total = 0;
 
     /** 
@@ -127,53 +102,18 @@ class Peppol extends AbstractService implements MutatorInterface
      **/
     private $globalTaxCategories;
 
-    /** 
-     * 
-     * @var string $tax_category_id
-     * 
-     **/
     private string $tax_category_id = 'S';
 
-    /** 
-     * 
-     * @var bool $has_category_O
-     * 
-     **/
     private bool $has_category_O = false;
 
-    /** 
-     * 
-     * @var array $errors
-     * 
-     **/
     private array $errors = [];
 
-    /** 
-     * 
-     * @var PeppolTaxCalculator
-     * 
-     **/
     private PeppolTaxCalculator $taxCalculator;
 
-    /** 
-     * 
-     * @var PeppolLineBuilder
-     * 
-     **/
     private PeppolLineBuilder $lineBuilder;
 
-    /** 
-     * 
-     * @var PeppolPartyBuilder
-     * 
-     **/
     private PeppolPartyBuilder $partyBuilder;
 
-    /** 
-     * 
-     * @var PeppolAttachmentBuilder
-     * 
-     **/
     private PeppolAttachmentBuilder $attachmentBuilder;
 
     private CountryHandler $countryHandler;
