@@ -14,6 +14,7 @@ namespace App\PaymentDrivers\Rotessa;
 
 use App\Http\Controllers\ClientPortal\InvoiceController;
 use App\Http\Requests\ClientPortal\Invoices\ProcessInvoicesInBulkRequest;
+use App\Models\Client;
 use App\Models\Payment;
 use App\Models\PaymentHash;
 use App\Models\SystemLog;
@@ -226,7 +227,7 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
 
             $transaction = array_merge($this->transaction, [
                 'amount' => array_sum(array_column($this->rotessa->payment_hash->invoices(), 'amount')) + $this->rotessa->payment_hash->fee_total,
-                'process_date' => now()->addSeconds($customer->client->utc_offset())->format('Y-m-d'),
+                'process_date' => $this->processDate($customer->client),
                 'comment' => $this->rotessa->getDescription(false),
                 'customer_id' => $customer->gateway_customer_reference,
             ]);
@@ -327,7 +328,7 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
 
             $transaction = array_merge($this->transaction, [
                 'amount' => $payment_hash->data->amount_with_fee,
-                'process_date' => now()->addSeconds($customer->client->utc_offset())->format('Y-m-d'),
+                'process_date' => $this->processDate($customer->client),
                 'comment' => $this->rotessa->getDescription(false),
                 'customer_id' => $customer->gateway_customer_reference,
             ]);
@@ -365,6 +366,18 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
             $this->processUnsuccessfulPayment(new \Exception($e->getMessage(), (int) $e->getCode()));
         }
 
+    }
+
+    /**
+     * Rotessa rejects a process_date in the past. Use the client's local date,
+     * but never earlier than today in UTC, which is never behind the gateway's
+     * (Canadian) date.
+     */
+    private function processDate(Client $client): string
+    {
+        $client_date = now()->setTimezone($client->timezone()->name)->toDateString();
+
+        return max($client_date, now('UTC')->toDateString());
     }
 
 
