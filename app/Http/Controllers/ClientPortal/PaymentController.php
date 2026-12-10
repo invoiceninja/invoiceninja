@@ -56,8 +56,6 @@ class PaymentController extends Controller
     /**
      * Display the specified resource.
      *
-     * @param ShowPaymentRequest $request
-     * @param Payment $payment
      * @return Factory|View|RedirectResponse|Redirector
      */
     public function show(ShowPaymentRequest $request, Payment $payment)
@@ -132,7 +130,6 @@ class PaymentController extends Controller
      * The request will also contain the amount
      * and invoice ids for reference.
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse|mixed
      */
     public function process(Request $request)

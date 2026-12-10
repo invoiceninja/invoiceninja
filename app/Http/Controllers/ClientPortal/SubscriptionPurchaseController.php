@@ -88,7 +88,6 @@ class SubscriptionPurchaseController extends Controller
     /**
      * Set locale for incoming request.
      *
-     * @param string $locale
      * @return string
      */
     private function setLocale(string $locale): string

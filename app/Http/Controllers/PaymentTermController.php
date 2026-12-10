@@ -236,8 +236,6 @@ class PaymentTermController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ShowPaymentTermRequest $request
-     * @param PaymentTerm $payment_term
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function show(ShowPaymentTermRequest $request, PaymentTerm $payment_term)
@@ -286,8 +284,6 @@ class PaymentTermController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param EditPaymentTermRequest $request
-     * @param PaymentTerm $payment_term
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function edit(EditPaymentTermRequest $request, PaymentTerm $payment_term)
@@ -356,11 +352,8 @@ class PaymentTermController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyPaymentTermRequest $request
-     * @param PaymentTerm $payment_term
      *
      * @return     Response
-     *
      *
      * @throws \Exception
      * @OA\Delete(

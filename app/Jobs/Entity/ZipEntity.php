@@ -122,8 +122,6 @@ class ZipEntity implements ShouldQueue
     /**
      * getMailable returns the appropriate mailable for the entity class
      *
-     * @param  string $url
-     * @param  Company $company
      * @return \Illuminate\Contracts\Mail\Mailable
      */
     private function getMailable(string $url, Company $company): \Illuminate\Contracts\Mail\Mailable
@@ -153,7 +151,6 @@ class ZipEntity implements ShouldQueue
     /**
      * zipEntity builds the zip file and sets the archive property
      *
-     * @param  ArchiveWriter $archive_writer
      * @return self
      */
     protected function zipEntity(ArchiveWriter $archive_writer): self
@@ -391,7 +388,6 @@ class ZipEntity implements ShouldQueue
     /**
      * publish the zip file to the temporary download publisher and send the email
      *
-     * @param  TemporaryDownloadPublisher $publisher
      * @return self
      */
     protected function publish(TemporaryDownloadPublisher $publisher): self

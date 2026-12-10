@@ -27,7 +27,6 @@ class CompanyRepository extends BaseRepository
      * Saves the client and its contacts.
      *
      * @param array $data The data
-     * @param Company $company
      * @return Company|null  Company Object
      */
     public function save(array $data, Company $company): ?Company

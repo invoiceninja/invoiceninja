@@ -20,8 +20,6 @@ use App\Import\Transformer\BaseTransformer;
 class ExpenseTransformer extends BaseTransformer
 {
     /**
-     * @param $data
-     *
      * @return bool|array
      */
     public function transform($data)

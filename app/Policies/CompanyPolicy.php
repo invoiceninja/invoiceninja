@@ -23,7 +23,6 @@ class CompanyPolicy extends EntityPolicy
     /**
      *  Checks if the user has create permissions.
      *
-     * @param  User $user
      * @return bool
      */
     public function create(User $user): bool
@@ -35,8 +34,6 @@ class CompanyPolicy extends EntityPolicy
      *  Checks if the user has view permissions.
      *
      * We MUST also check that the user can both view a entity and also check the entity belongs to the users company!!!!!!
-     * @param  User $user
-     * @param  $entity
      * @return bool
      */
     public function view(User $user, $entity): bool
@@ -53,8 +50,6 @@ class CompanyPolicy extends EntityPolicy
      *
      * We MUST also check that the user can both edit a entity and also check the entity belongs to the users company!!!!!!
      *
-     * @param  User $user
-     * @param  $entity
      * @return bool
      */
     public function edit(User $user, $entity): bool

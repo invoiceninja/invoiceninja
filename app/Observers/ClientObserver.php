@@ -33,7 +33,6 @@ class ClientObserver
     /**
      * Handle the client "created" event.
      *
-     * @param Client $client
      * @return void
      */
     public function created(Client $client)
@@ -75,7 +74,6 @@ class ClientObserver
     /**
      * Handle the client "updated" event.
      *
-     * @param Client $client
      * @return void
      */
     public function updated(Client $client)
@@ -135,7 +133,6 @@ class ClientObserver
     /**
      * Handle the client "archived" event.
      *
-     * @param Client $client
      * @return void
      */
     public function deleted(Client $client)

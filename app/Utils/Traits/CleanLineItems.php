@@ -51,7 +51,6 @@ trait CleanLineItems
 
     /**
      * Sets default values for the line_items.
-     * @param $item
      */
     private function cleanLineItem($item)
     {

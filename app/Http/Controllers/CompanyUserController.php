@@ -102,8 +102,6 @@ class CompanyUserController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param UpdateCompanyUserRequest $request
-     * @param User $user
      * @return Response| \Illuminate\Http\JsonResponse|mixed|void
      */
     public function update(UpdateCompanyUserRequest $request, User $user)

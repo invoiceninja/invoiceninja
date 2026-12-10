@@ -32,10 +32,6 @@ class InvoiceWasViewed implements ShouldBroadcast
 
     /**
      * Create a new event instance.
-     *
-     * @param InvoiceInvitation $invitation
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(public InvoiceInvitation $invitation, public Company $company, public array $event_vars)
     {

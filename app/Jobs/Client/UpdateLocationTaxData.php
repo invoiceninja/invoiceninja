@@ -37,9 +37,6 @@ class UpdateLocationTaxData implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Location $location
-     * @param Company $company
      */
     public function __construct(public Location $location, protected Company $company) {}
 

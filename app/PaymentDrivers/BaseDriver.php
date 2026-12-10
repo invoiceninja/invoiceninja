@@ -190,7 +190,6 @@ class BaseDriver extends AbstractPaymentDriver
      *
      * Returns a reusable token for storage for future payments
      *
-     * @param array $data
      * @return mixed Return a view for collecting payment method information
      */
     public function authorizeView(array $data) {}
@@ -198,7 +197,6 @@ class BaseDriver extends AbstractPaymentDriver
     /**
      * The payment authorization response
      *
-     * @param  Request $request
      * @return mixed Return a response for collecting payment method information
      */
     public function authorizeResponse(Request $request) {}
@@ -206,7 +204,6 @@ class BaseDriver extends AbstractPaymentDriver
     /**
      * Process a payment
      *
-     * @param  array $data
      * @return mixed Return a view for the payment
      */
     public function processPaymentView(array $data) {}
@@ -214,7 +211,6 @@ class BaseDriver extends AbstractPaymentDriver
     /**
      * Process payment response
      *
-     * @param  Request $request
      * @return mixed   Return a response for the payment
      */
     public function processPaymentResponse(Request $request) {}
@@ -274,7 +270,6 @@ class BaseDriver extends AbstractPaymentDriver
      * Helper method to attach invoices to a payment.
      *
      * @param Payment $payment The payment
-     * @param PaymentHash $payment_hash
      * @return Payment             The payment object
      */
     public function attachInvoices(Payment $payment, PaymentHash $payment_hash): Payment
@@ -424,7 +419,6 @@ class BaseDriver extends AbstractPaymentDriver
     /**
      * Store payment method as company gateway token.
      *
-     * @param array $data
      * @return null|ClientGatewayToken
      */
     public function storeGatewayToken(array $data, array $additional = []): ?ClientGatewayToken

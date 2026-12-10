@@ -94,7 +94,6 @@ class AssistantMeter
      * Records a reply.
      *
      * @param  array{account_id: int, company_id: int, user_id: int} $ids Whose.
-     * @param  int $cost
      * @param  bool $answered Whether any of it was returned to the user.
      * @param  array<string, mixed> $summary AssistantRelay::run()'s.
      */
@@ -248,7 +247,6 @@ class AssistantMeter
      * it; without iterations the top-level usage is the whole turn.
      *
      * @param  array<string, mixed> $usage
-     * @param  string $model
      * @return int
      */
     public static function costMicros(array $usage, string $model): int

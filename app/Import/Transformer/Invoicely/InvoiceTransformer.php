@@ -22,8 +22,6 @@ use App\Models\Invoice;
 class InvoiceTransformer extends BaseTransformer
 {
     /**
-     * @param $data
-     *
      * @return bool|array
      */
     public function transform($data)

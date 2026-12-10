@@ -17,9 +17,6 @@ namespace App\Utils\Traits;
  */
 trait UserSessionAttributes
 {
-    /**
-     * @param $value
-     */
     public function setCurrentCompanyId($value): void
     {
         session(['current_company_id' => $value]);

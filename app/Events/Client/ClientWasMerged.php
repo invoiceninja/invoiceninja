@@ -25,11 +25,6 @@ class ClientWasMerged
 
     /**
      * Create a new event instance.
-     *
-     * @param string $mergeable_client
-     * @param Client $client
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(public string $mergeable_client, public Client $client, public Company $company, public array $event_vars) {}
 }

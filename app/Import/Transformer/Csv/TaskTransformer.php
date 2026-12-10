@@ -23,8 +23,6 @@ class TaskTransformer extends BaseTransformer
 {
     private int $stubbed_timestamp = 0;
     /**
-     * @param $task_items_data
-     *
      * @return bool|array
      */
     public function transform($task_items_data)

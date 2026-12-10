@@ -74,8 +74,6 @@ abstract class QueryFilters
 
     /**
      * Create a new QueryFilters instance.
-     *
-     * @param Request $request
      */
     public function __construct(Request $request)
     {
@@ -85,7 +83,6 @@ abstract class QueryFilters
     /**
      * Apply the filters to the builder.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $builder
      * @return \Illuminate\Database\Eloquent\Builder
      */
     public function apply(Builder $builder)
@@ -231,7 +228,6 @@ abstract class QueryFilters
      * Filters the list based on the status
      * archived, active, deleted.
      *
-     * @param string $filter
      * @return Builder
      */
     public function status(string $filter = ''): Builder
@@ -283,7 +279,6 @@ abstract class QueryFilters
     /**
      * String to operator convertor.
      *
-     * @param string $operator
      * @return string
      */
     private function operatorConvertor(string $operator): string
@@ -559,7 +554,6 @@ abstract class QueryFilters
     /**
      * Filter by created at date range
      *
-     * @param string $date_range
      * @return Builder
      */
     public function created_between(string $date_range = ''): Builder
@@ -582,7 +576,6 @@ abstract class QueryFilters
     /**
      * Filter by updated at date range
      *
-     * @param string $date_range
      * @return Builder
      */
     public function updated_between(string $date_range = ''): Builder
@@ -633,7 +626,6 @@ abstract class QueryFilters
      *  - "_,start,end" where _ -> 3-part whose first part is not a real
      *    is not a column          column (the old PaymentFilters contract)
      *
-     * @param string $date_range
      * @return Builder
      */
     public function date_range(string $date_range = ''): Builder
@@ -787,7 +779,6 @@ abstract class QueryFilters
      *  - "_,start,end"          -> 3-part whose first part is not a real
      *                              column -> defaults to due_date
      *
-     * @param string $date_range
      * @return Builder
      */
     public function due_date_range(string $date_range = ''): Builder

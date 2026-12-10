@@ -40,8 +40,6 @@ class VendorTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Vendor $vendor
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeActivities(Vendor $vendor)
@@ -52,8 +50,6 @@ class VendorTransformer extends EntityTransformer
     }
 
     /**
-     * @param Vendor $vendor
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeContacts(Vendor $vendor)
@@ -71,8 +67,6 @@ class VendorTransformer extends EntityTransformer
     }
 
     /**
-     * @param Vendor $vendor
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeLocations(Vendor $vendor)
@@ -83,8 +77,6 @@ class VendorTransformer extends EntityTransformer
     }
 
     /**
-     * @param Vendor $vendor
-     *
      * @return array
      */
     public function transform(Vendor $vendor)

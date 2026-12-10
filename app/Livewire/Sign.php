@@ -87,7 +87,6 @@ class Sign extends Component
     /**
      * Resolve the invitation model based on entity_type
      *
-     * @param int $invitation_id
      * @return InvoiceInvitation|QuoteInvitation|CreditInvitation|PurchaseOrderInvitation|null
      */
     protected function resolveInvitationModel(int $invitation_id)

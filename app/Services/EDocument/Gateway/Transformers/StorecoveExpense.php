@@ -123,8 +123,6 @@ class StorecoveExpense
      * Creates an expense and vendor from a Storecove invoice, logs the activity,
      * and attaches any embedded document attachments.
      *
-     * @param  Invoice $storecove_invoice
-     * @param  Company $company
      * @return \App\Models\Expense
      */
     public function createExpense(Invoice $storecove_invoice, Company $company)
@@ -196,7 +194,6 @@ class StorecoveExpense
      * Transforms a Storecove Invoice model into an expense array with vendor data,
      * tax breakdowns, and currency resolution.
      *
-     * @param  Invoice $storecove_invoice
      * @return array
      */
     public function transform(Invoice $storecove_invoice): array

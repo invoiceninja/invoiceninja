@@ -17,8 +17,6 @@ use Illuminate\View\View;
 /**
  * Check if passed page is currently active.
  *
- * @param $page
- * @param bool $boolean
  * @return bool | string
  */
 function isActive($page, bool $boolean = false)
@@ -46,8 +44,6 @@ function isActive($page, bool $boolean = false)
 /**
  * New render method that works with themes.
  *
- * @param string $path
- * @param array $options
  * @return Factory|View
  */
 function render(string $path, array $options = [])

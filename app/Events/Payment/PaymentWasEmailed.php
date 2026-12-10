@@ -30,11 +30,6 @@ class PaymentWasEmailed
 
     /**
      * Create a new event instance.
-     *
-     * @param Payment $payment
-     * @param Company $company
-     * @param ClientContact $contact
-     * @param array $event_vars
      */
     public function __construct(public Payment $payment, public Company $company, public ClientContact $contact, public array $event_vars) {}
 }

@@ -401,11 +401,8 @@ class PaymentController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyPaymentRequest $request
-     * @param Payment $payment
      *
      * @return     Response
-     *
      *
      * @throws \Exception
      * @OA\Delete(
@@ -610,8 +607,6 @@ class PaymentController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param Payment $payment
-     * @param $action
      */
     public function performAction(Payment $payment, $action, $bulk = false)
     {
@@ -717,10 +712,7 @@ class PaymentController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadPaymentRequest $request
-     * @param Payment $payment
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(

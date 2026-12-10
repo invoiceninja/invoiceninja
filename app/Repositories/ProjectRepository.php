@@ -88,7 +88,6 @@ class ProjectRepository extends BaseRepository
     /**
      * Invoices a collection of projects into a single invoice.
      *
-     * @param  mixed $projects
      * @return Invoice $invoice
      */
     public function invoice(mixed $projects)

@@ -22,7 +22,6 @@ class UserFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */
@@ -158,7 +157,6 @@ class UserFilters extends QueryFilters
     /**
      * Returns users with permissions to send emails via OAuth
      *
-     * @param  string $value
      * @return Builder
      */
     public function sending_users(string $value = ''): Builder
@@ -174,7 +172,6 @@ class UserFilters extends QueryFilters
      * Exclude a list of user_ids, can pass multiple
      * user IDs by separating them with a comma.
      *
-     * @param  string $user_id
      * @return Builder
      */
     public function without(string $user_id = ''): Builder
@@ -194,7 +191,6 @@ class UserFilters extends QueryFilters
      * Filters the list based on the status
      * archived, active, deleted.
      *
-     * @param string $filter
      * @return Builder
      */
     public function status(string $filter = ''): Builder

@@ -349,7 +349,6 @@ class BillingPortalPurchase extends Component
     /**
      * Fetching payment methods from the client.
      *
-     * @param ClientContact $contact
      * @return self
      */
     protected function getPaymentMethods(ClientContact $contact): self
@@ -428,9 +427,6 @@ class BillingPortalPurchase extends Component
     /**
      * Middle method between selecting payment method &
      * submitting the from to the backend.
-     *
-     * @param $company_gateway_id
-     * @param $gateway_type_id
      */
     public function handleMethodSelectingEvent($company_gateway_id, $gateway_type_id, $is_paypal = false)
     {
@@ -560,7 +556,6 @@ class BillingPortalPurchase extends Component
     /**
      * Update quantity property.
      *
-     * @param string $option
      * @return int
      */
     public function updateQuantity(string $option): int

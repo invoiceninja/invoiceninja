@@ -49,7 +49,6 @@ class EInvoicePeppolController extends BaseController
     /**
      * Returns the legal entity ID
      *
-     * @param  ShowEntityRequest $request
      * @return JsonResponse
      */
     public function show(ShowEntityRequest $request, Storecove $storecove): JsonResponse
@@ -65,8 +64,6 @@ class EInvoicePeppolController extends BaseController
      * Create a legal entity id, response will be
      * the same as show()
      *
-     * @param  StoreEntityRequest $request
-     * @param  Storecove $storecove
      * @return Response
      */
     public function setup(StoreEntityRequest $request, Storecove $storecove): Response|JsonResponse
@@ -135,7 +132,6 @@ class EInvoicePeppolController extends BaseController
     /**
      * Update legal properties such as acting as sender or receiver.
      *
-     * @param \App\Http\Requests\EInvoice\Peppol\UpdateEntityRequest $request
      * @return JsonResponse
      */
     public function updateLegalEntity(UpdateEntityRequest $request, Storecove $storecove): JsonResponse
@@ -166,7 +162,6 @@ class EInvoicePeppolController extends BaseController
     /**
      * Removed the legal identity from the Peppol network
      *
-     * @param  DisconnectRequest $request
      *
      */
     public function disconnect(DisconnectRequest $request, Storecove $storecove): JsonResponse
@@ -205,8 +200,6 @@ class EInvoicePeppolController extends BaseController
      *
      * Response will be the same as show()
      *
-     * @param  AddTaxIdentifierRequest $request
-     * @param  Storecove $storecove
      * @return \Illuminate\Http\JsonResponse
      */
     public function addAdditionalTaxIdentifier(AddTaxIdentifierRequest $request, Storecove $storecove): JsonResponse

@@ -40,7 +40,6 @@ class Partner
      * getPeppolId
      *
      * Get information on a peppol ID
-     * @param  string $id
      * @return mixed
      */
     public function getPeppolId(string $id)
@@ -59,7 +58,6 @@ class Partner
      * getAccountId
      *
      * Get information on a Invoice Ninja Peppol Client Account
-     * @param  string $id
      * @return mixed
      */
     public function getAccountId(string $id)
@@ -71,7 +69,6 @@ class Partner
      * createAccount
      *
      * Create a new account for the partner
-     * @param array $data
      * @return mixed
      */
     public function createAccount(array $data)
@@ -85,8 +82,6 @@ class Partner
      * updateAccount
      *
      * Update an existing account for the partner
-     * @param string $accountRegNo
-     * @param array $data
      * @return mixed
      */
     public function updateAccount(string $accountRegNo, array $data)
@@ -100,7 +95,6 @@ class Partner
      * deleteAccount
      *
      * Delete an account for the partner
-     * @param string $accountRegNo
      * @return mixed
      */
     public function deleteAccount(string $accountRegNo)
@@ -114,9 +108,6 @@ class Partner
      * updatePeppolId
      *
      * Update a Peppol ID for an account
-     * @param string $accountRegNo
-     * @param string $peppolId
-     * @param array $data
      * @return mixed
      */
     public function updatePeppolId(string $accountRegNo, string $peppolId, array $data)
@@ -130,8 +121,6 @@ class Partner
      * deletePeppolId
      *
      * Delete a Peppol ID for an account
-     * @param string $accountRegNo
-     * @param string $peppolId
      * @return mixed
      */
     public function deletePeppolId(string $accountRegNo, string $peppolId)

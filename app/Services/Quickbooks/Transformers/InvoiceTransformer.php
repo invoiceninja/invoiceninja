@@ -28,7 +28,6 @@ use App\Services\Quickbooks\QuickbooksService;
 class InvoiceTransformer extends BaseTransformer
 {
     /**
-     * @param  mixed  $qb_data
      * @return array<string, mixed>|bool
      */
     public function qbToNinja(mixed $qb_data, ?QuickbooksService $qb_service = null): array|bool
@@ -61,7 +60,6 @@ class InvoiceTransformer extends BaseTransformer
     }
 
     /**
-     * @param  mixed  $qb_data
      * @return array<string, mixed>|bool
      */
     public function transform(mixed $qb_data, ?QuickbooksService $qb_service = null): array|bool

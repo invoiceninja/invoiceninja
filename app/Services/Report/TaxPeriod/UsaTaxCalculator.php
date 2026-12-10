@@ -42,7 +42,6 @@ class UsaTaxCalculator implements RegionalTaxCalculator
      * Proportionally allocates the given amount across state/county/city/district
      * based on the invoice's tax_data breakdown
      *
-     * @param Invoice $invoice
      * @param float $amount The tax amount to allocate
      * @return array
      */

@@ -235,7 +235,6 @@ class AuthorizePaymentDriver extends BaseDriver
     /**
      * Detach payment method from Authorize.net.
      *
-     * @param ClientGatewayToken $token
      * @return void
      */
     public function detach(ClientGatewayToken $token)
@@ -267,7 +266,6 @@ class AuthorizePaymentDriver extends BaseDriver
      *
      * We only handle voided payments for now.
      *
-     * @param  PaymentWebhookRequest $request
      * @return void
      */
     public function processWebhookRequest(PaymentWebhookRequest $request)

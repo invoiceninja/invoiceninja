@@ -43,7 +43,6 @@ class BankTransactionTransformer extends EntityTransformer
     ];
 
     /**
-     * @param BankTransaction $bank_transaction
      * @return array
      */
     public function transform(BankTransaction $bank_transaction)

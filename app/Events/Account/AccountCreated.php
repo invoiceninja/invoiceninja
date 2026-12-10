@@ -35,10 +35,6 @@ class AccountCreated
 
     /**
      * Create a new event instance.
-     *
-     * @param $user
-     * @param $company
-     * @param $event_vars
      */
     public function __construct($user, $company, $event_vars)
     {

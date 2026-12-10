@@ -20,7 +20,6 @@ class PdfMerge
     /**
      * __construct
      *
-     * @param  array $files
      * @return void
      */
     public function __construct(private array $files) {}

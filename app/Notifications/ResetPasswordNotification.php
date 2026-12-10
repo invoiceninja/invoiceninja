@@ -22,8 +22,6 @@ class ResetPasswordNotification extends Notification
 
     /**
      * Create a new notification instance.
-     *
-     * @param string $token
      */
     public function __construct(string $token)
     {

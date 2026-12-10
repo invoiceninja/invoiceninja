@@ -22,7 +22,6 @@ class CompanyGatewayPolicy extends EntityPolicy
     /**
      *  Checks if the user has create permissions.
      *
-     * @param  User $user
      * @return bool
      */
     public function create(User $user): bool

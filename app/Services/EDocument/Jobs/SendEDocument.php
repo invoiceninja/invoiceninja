@@ -53,7 +53,6 @@ class SendEDocument implements ShouldQueue
      * Processes and sends an e-invoice/credit via the Storecove gateway,
      * handling self-hosted and hosted code paths, quota management, and activity logging.
      *
-     * @param  Storecove $storecove
      * @return array|void
      */
     public function handle(Storecove $storecove)
@@ -284,8 +283,6 @@ class SendEDocument implements ShouldQueue
      * Storecove GUID on the model backup when delivery succeeds.
      *
      * @param  \App\Models\Invoice|\App\Models\Credit $model
-     * @param  int $activity_id
-     * @param  string $notes
      * @return void
      */
     private function writeActivity($model, int $activity_id, string $notes = '')

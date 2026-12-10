@@ -41,8 +41,6 @@ class Charge
 
     /**
      * Create a charge against a payment method.
-     * @param ClientGatewayToken $cgt
-     * @param PaymentHash $payment_hash
      * @return mixed success/failure
      * @throws \Laracasts\Presenter\Exceptions\PresenterException
      */

@@ -94,7 +94,6 @@ class CBAPowerBoardPaymentDriver extends BaseDriver
     /**
      * Proxy method to pass the data into payment method authorizeView().
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponse|mixed
      */
     public function authorizeView(array $data)
@@ -141,7 +140,6 @@ class CBAPowerBoardPaymentDriver extends BaseDriver
     /**
      * Detach payment method from custom payment driver.
      *
-     * @param ClientGatewayToken $token
      * @return bool
      */
     public function detach(ClientGatewayToken $token): bool

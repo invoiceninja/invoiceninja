@@ -101,9 +101,6 @@ class Storecove
     /**
      * Discovery
      *
-     * @param  string $identifier
-     * @param  string $scheme
-     * @param  string $network
      * @return bool
      */
     public function discovery(string $identifier, string $scheme, string $network = 'peppol'): bool
@@ -138,9 +135,6 @@ class Storecove
     /**
      * Discovery - attempts to find the identifier on the network
      *
-     * @param  string $identifier
-     * @param  string $scheme
-     * @param  string $network
      * @return bool
      */
     public function exists(string $identifier, string $scheme, string $network = 'peppol'): bool
@@ -174,7 +168,6 @@ class Storecove
     /**
      * Submit a document to the Storecove API.
      *
-     * @param  array $payload
      * @return string|\Illuminate\Http\Client\Response  GUID on success, Response on failure
      */
     public function sendJsonDocument(array $payload): string|\Illuminate\Http\Client\Response
@@ -196,9 +189,6 @@ class Storecove
     /**
      * Send Raw UBL Document via StoreCove
      *
-     * @param  string $document
-     * @param  int $routing_id
-     * @param  array $override_payload
      *
      * @return string|\Illuminate\Http\Client\Response
      */
@@ -244,7 +234,6 @@ class Storecove
      *
      * "guid" => "661c079d-0c2b-4b45-8263-678ed81224af",
      *
-     * @param  string $guid
      * @return mixed
      */
     public function getSendingEvidence(string $guid)
@@ -263,7 +252,6 @@ class Storecove
     /**
      * checkNetworkStatus
      *
-     * @param  array $data
      * @return bool|array
      */
     public function checkNetworkStatus(array $data): mixed
@@ -351,8 +339,6 @@ class Storecove
      *
      * Specific object for CorpPass flow to create
      * SG:EUN for registration.
-     * @param  int $legal_entity_id
-     * @param string $identifier
      * @return array|\Illuminate\Http\Client\Response
      */
     public function startCorpPassFlow(int $legal_entity_id, string $identifier): array|\Illuminate\Http\Client\Response
@@ -397,7 +383,6 @@ class Storecove
     /**
      * getDocument
      *
-     * @param  string $guid
      * @param  string $format json|original
      * @return array|\Illuminate\Http\Client\Response
      */
@@ -423,7 +408,6 @@ class Storecove
      *
      * Base request headers
      *
-     * @param  array $headers
      * @return array
      */
     private function getHeaders(array $headers = []): array
@@ -438,9 +422,6 @@ class Storecove
     /**
      * Http Client
      *
-     * @param  string $uri
-     * @param  string $verb
-     * @param  array $data
      * @param  array $headers
      * @return \Illuminate\Http\Client\Response
      */

@@ -58,7 +58,6 @@ class JsonDesignService
     private JsonToSectionsAdapter $adapter;
 
     /**
-     * @param PdfService $pdfService
      * @param array $jsonDesign Complete JSON design with blocks and pageSettings
      */
     public function __construct(private PdfService $pdfService, private array $jsonDesign)
@@ -642,7 +641,6 @@ class JsonDesignService
     /**
      * Build CSS from page settings
      *
-     * @param array $pageSettings
      * @return string
      */
     private function buildPageCSS(array $pageSettings, object $settings): string
@@ -1033,7 +1031,6 @@ class JsonDesignService
     /**
      * Get CSS page size string based on settings
      *
-     * @param array $pageSettings
      * @return string
      */
     private function getPageSizeCSS(array $pageSettings): string
@@ -1065,7 +1062,6 @@ class JsonDesignService
     /**
      * Get CSS page margins string based on settings
      *
-     * @param array $pageSettings
      * @return string
      */
     private function getPageMarginsCSS(array $pageSettings): string

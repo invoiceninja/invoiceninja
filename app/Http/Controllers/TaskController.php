@@ -59,7 +59,6 @@ class TaskController extends BaseController
 
     /**
      * TaskController constructor.
-     * @param TaskRepository $task_repo
      */
     public function __construct(TaskRepository $task_repo)
     {
@@ -100,7 +99,6 @@ class TaskController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param TaskFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(TaskFilters $filters)
@@ -113,10 +111,7 @@ class TaskController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowTaskRequest $request
-     * @param Task $task
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/tasks/{id}",
@@ -167,10 +162,7 @@ class TaskController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditTaskRequest $request
-     * @param Task $task
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/tasks/{id}/edit",
@@ -221,10 +213,7 @@ class TaskController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateTaskRequest $request
-     * @param Task $task
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -316,9 +305,7 @@ class TaskController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateTaskRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -364,9 +351,7 @@ class TaskController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreTaskRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -418,10 +403,7 @@ class TaskController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyTaskRequest $request
-     * @param Task $task
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(
@@ -575,10 +557,7 @@ class TaskController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadTaskRequest $request
-     * @param Task $task
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -638,9 +617,7 @@ class TaskController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param SortTaskRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(

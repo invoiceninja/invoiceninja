@@ -23,7 +23,6 @@ class ClientContactObserver
     /**
      * Handle the client contact "created" event.
      *
-     * @param ClientContact $clientContact
      * @return void
      */
     public function created(ClientContact $clientContact)
@@ -34,7 +33,6 @@ class ClientContactObserver
     /**
      * Handle the client contact "updated" event.
      *
-     * @param ClientContact $clientContact
      * @return void
      */
     public function updated(ClientContact $clientContact)
@@ -45,7 +43,6 @@ class ClientContactObserver
     /**
      * Handle the client contact "deleted" event.
      *
-     * @param ClientContact $clientContact
      * @return void
      */
     public function deleted(ClientContact $clientContact)
@@ -88,7 +85,6 @@ class ClientContactObserver
     /**
      * Handle the client contact "restored" event.
      *
-     * @param ClientContact $clientContact
      * @return void
      */
     public function restored(ClientContact $clientContact) {}
@@ -96,7 +92,6 @@ class ClientContactObserver
     /**
      * Handle the client contact "force deleted" event.
      *
-     * @param ClientContact $clientContact
      * @return void
      */
     public function forceDeleted(ClientContact $clientContact)

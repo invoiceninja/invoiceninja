@@ -68,8 +68,6 @@ class MigrationController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param DefaultCompanyRequest $request
-     * @param Company $company
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      * @throws \Exception
      */
@@ -137,8 +135,6 @@ class MigrationController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param DefaultCompanyRequest $request
-     * @param Company $company
      * @return JsonResponse
      */
     public function purgeCompanySaveSettings(

@@ -138,12 +138,6 @@ class PaywareApi
     /**
      * Create a payment transaction via vPOS API.
      *
-     * @param float $amount
-     * @param string $currency
-     * @param string $reason
-     * @param string $callbackUrl
-     * @param string $passbackParams
-     * @param int $timeToLive
      * @return array{transactionId: string}
      *
      * @throws \Exception
@@ -260,7 +254,6 @@ class PaywareApi
     /**
      * Decode and verify a JWT token using RS256.
      *
-     * @param string $token
      * @return array{header: object, payload: object}|false
      */
     private function decodeJwt(string $token): array|false

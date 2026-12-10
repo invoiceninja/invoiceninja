@@ -129,7 +129,6 @@ class LoginController extends BaseController
      * are surfaced out-of-band through the WebAuthn conditional-UI ceremony so they
      * do not widen the enumeration surface here.
      *
-     * @param  PrecheckLoginRequest  $request
      * @return JsonResponse
      */
     public function precheck(PrecheckLoginRequest $request): JsonResponse
@@ -162,7 +161,6 @@ class LoginController extends BaseController
      * This method resolves the user through MultiDB::hasUser() and delegates
      * cryptographic verification to PasskeyService::authenticate().
      *
-     * @param  LoginRequest  $request
      * @return bool
      */
     private function attemptPasskeyLogin(LoginRequest $request): bool
@@ -360,7 +358,6 @@ class LoginController extends BaseController
     /**
      * Refreshes the data feed with the current Company User.
      *
-     * @param Request $request
      * @return \Illuminate\Http\Response|JsonResponse
      */
     public function refresh(Request $request)

@@ -56,7 +56,6 @@ class UniqueUserRule implements Rule
     }
 
     /**
-     * @param $email
      * @return bool
      */
     private function checkIfEmailExists($email): bool

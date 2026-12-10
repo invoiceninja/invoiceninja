@@ -47,9 +47,6 @@ class SubscriptionController extends Controller
 
     /**
      * Display the recurring invoice.
-     *
-     * @param ShowRecurringInvoiceRequest $request
-     * @param RecurringInvoice $recurring_invoice
      */
     public function show(ShowRecurringInvoiceRequest $request, RecurringInvoice $recurring_invoice)
     {

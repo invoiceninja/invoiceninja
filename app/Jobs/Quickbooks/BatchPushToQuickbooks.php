@@ -142,9 +142,6 @@ class BatchPushToQuickbooks implements ShouldQueue
      * CRITICAL: All entities MUST belong to the same database + company + realm.
      * This is validated at the start of processing.
      *
-     * @param QuickbooksService $qbService
-     * @param array $entities
-     * @param QuickbooksRateLimiter $rateLimiter
      * @return void
      */
     private function processBatch(QuickbooksService $qbService, array $entities, QuickbooksRateLimiter $rateLimiter): void
@@ -241,7 +238,6 @@ class BatchPushToQuickbooks implements ShouldQueue
     /**
      * Process a single entity
      *
-     * @param QuickbooksService $qbService
      * @param mixed $entity
      * @return void
      */
@@ -259,9 +255,7 @@ class BatchPushToQuickbooks implements ShouldQueue
     /**
      * Handle QuickBooks service exceptions
      *
-     * @param ServiceException $e
      * @param mixed $entity
-     * @param QuickbooksRateLimiter $rateLimiter
      * @return void
      */
     private function handleServiceException(ServiceException $e, $entity, QuickbooksRateLimiter $rateLimiter): void
@@ -294,7 +288,6 @@ class BatchPushToQuickbooks implements ShouldQueue
     /**
      * Check if exception is a rate limit error
      *
-     * @param ServiceException $e
      * @return bool
      */
     private function isRateLimitException(ServiceException $e): bool
@@ -387,7 +380,6 @@ class BatchPushToQuickbooks implements ShouldQueue
     /**
      * Handle job failure
      *
-     * @param \Throwable $exception
      * @return void
      */
     public function failed(\Throwable $exception): void

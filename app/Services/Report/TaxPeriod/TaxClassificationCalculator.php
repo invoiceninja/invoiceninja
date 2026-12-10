@@ -28,7 +28,6 @@ use App\Utils\Number;
 final class TaxClassificationCalculator
 {
     /**
-     * @param  Invoice  $invoice
      * @param  float    $multiplier  Applied to taxable_amount and tax_amount
      *                               (e.g. paid_ratio for cash, -1 for deletion)
      * @param  array    $aggregate_tax_details  Existing tax_details array

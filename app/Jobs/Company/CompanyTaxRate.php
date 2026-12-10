@@ -38,8 +38,6 @@ class CompanyTaxRate implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Company $company
      */
     public function __construct(public Company $company) {}
 

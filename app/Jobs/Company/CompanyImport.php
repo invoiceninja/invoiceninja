@@ -313,10 +313,7 @@ class CompanyImport implements ShouldQueue
     /**
      * Create a new job instance.
      *
-     * @param Company $company
-     * @param User $user
      * @param string $file_location - the cache hash of the import data.
-     * @param array $request_array
      */
     public function __construct(Company $company, User $user, string $file_location, array $request_array)
     {
@@ -2351,8 +2348,6 @@ class CompanyImport implements ShouldQueue
     /**
      * Warning - unintended consequences if enabled - will create new hashes for contact_key/client_hash/invitation keys which may not be desirable.
      *
-     * @param string $class
-     * @param array $obj_array
      * @return array
      */
     private function rehashImportedPortalIdentifiers(string $class, array $obj_array): array

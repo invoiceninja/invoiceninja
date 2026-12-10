@@ -39,11 +39,6 @@ class CreateCompanyToken implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Company $company
-     * @param User $user
-     * @param string $custom_token_name
-     * @param bool $is_device
      */
     public function __construct(Company $company, User $user, string $custom_token_name, bool $is_device = false)
     {

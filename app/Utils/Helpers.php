@@ -415,7 +415,6 @@ class Helpers
     /**
      * Resolve the font from the supported fonts array.
      *
-     * @param string $font
      * @return array
      */
     public static function resolveFont(string $font = 'Arial'): array
@@ -429,7 +428,6 @@ class Helpers
      * Ensure a value is an array. If it is a JsonResponse, decode and return its data.
      * Use when code may receive either an array or a JsonResponse (e.g. from a controller).
      *
-     * @param mixed $value
      * @return array
      */
     public static function responseToArray(mixed $value): array

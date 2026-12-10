@@ -861,8 +861,6 @@ html {
     /**
      * buildViewButton
      *
-     * @param  string $link
-     * @param  string $text
      * @return string
      */
     private function buildViewButton(string $link, string $text): string
