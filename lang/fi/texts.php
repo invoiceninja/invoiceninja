@@ -6326,6 +6326,7 @@ Kun saat summat, palaa tälle maksutapasivulle ja klikkaa "Saata loppuun todenta
     'save_for_later' => 'Tallenna myöhempää käyttöä varten',
     'deletion_violation_regulatory' => 'Tätä asiakirjaa ei voida poistettu , koska siihen sovelletaan sääntelyyn liittyviä raportointivaatimuksia.',
     'currency_syrian_pound' => 'Syyrian punta',
+    'currency_iranian_rial' => 'Iranin rial',
     'account_plan_expired' => 'käyttäjätili Sopimus päättyi',
     'add_files' => 'Lisää tiedostot',
     'add_reminder_schedule' => 'Lisää muistutusaikataulu',

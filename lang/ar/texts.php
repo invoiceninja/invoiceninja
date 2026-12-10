@@ -6307,6 +6307,7 @@ $lang = array(
     'save_for_later' => 'احفظ للمراجعة لاحقاً',
     'deletion_violation_regulatory' => 'لا يمكن حذف هذه الوثيقة لأنها تخضع لمتطلبات الإبلاغ التنظيمي.',
     'currency_syrian_pound' => 'الليرة السورية',
+    'currency_iranian_rial' => 'الريال الإيراني',
     'account_plan_expired' => 'انتهت حساب الخطة',
     'add_files' => 'ملفات اضافة',
     'add_reminder_schedule' => 'اضافة التذكير',

@@ -6326,6 +6326,7 @@ $lang = array(
     'save_for_later' => '稍後儲存',
     'deletion_violation_regulatory' => '由於該文件受監管報告要求約束，因此無法刪除。',
     'currency_syrian_pound' => 'Syrian Pound',
+    'currency_iranian_rial' => '伊朗里亞爾',
     'account_plan_expired' => '帳戶計劃已過期',
     'add_files' => '新增文件',
     'add_reminder_schedule' => '新增提醒日程',

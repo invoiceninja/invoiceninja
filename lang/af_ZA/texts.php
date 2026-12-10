@@ -6326,6 +6326,7 @@ $lang = array(
     'save_for_later' => 'Stoor vir later',
     'deletion_violation_regulatory' => 'Hierdie dokument kan nie uitgevee word nie, want dit is onderhewig aan regulatoriese verslagdoeningsvereistes.',
     'currency_syrian_pound' => 'Siriese Pond',
+    'currency_iranian_rial' => 'Iranse Rial',
     'account_plan_expired' => 'Rekening het verstryk',
     'add_files' => 'Voeg lêers by',
     'add_reminder_schedule' => 'Voeg herinneringskedule by',

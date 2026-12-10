@@ -6323,6 +6323,7 @@ Quando tiver as quantias, volte a esta página de formas de pagamento e clique "
     'save_for_later' => 'Salvar para mais tarde',
     'deletion_violation_regulatory' => 'Este documento não pode ser eliminado porque está sujeito a requisitos de relatórios regulamentares.',
     'currency_syrian_pound' => 'Libra síria',
+    'currency_iranian_rial' => 'Rial iraniano',
     'account_plan_expired' => 'Plano da conta expirado',
     'add_files' => 'Adicionar arquivos',
     'add_reminder_schedule' => 'Adicionar lembrete à programação',
