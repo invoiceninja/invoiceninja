@@ -39,7 +39,6 @@ class EmailDefaults
 
     /**
      * The HTML / Template to use for this email
-     * @var string $template
      */
     private string $template;
 

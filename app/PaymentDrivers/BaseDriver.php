@@ -55,8 +55,6 @@ class BaseDriver extends AbstractPaymentDriver
 
     /**
      * Indicates if returning responses should be headless or classic redirect.
-     *
-     * @var bool
      */
     public bool $headless = false;
 

@@ -27,15 +27,9 @@ class CompanyGatewayTransformer extends EntityTransformer
     use MakesHash;
     use SoftDeletes;
 
-    /**
-     * @var array
-     */
     protected array $defaultIncludes = [
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'system_logs',
         'gateway',

@@ -35,7 +35,6 @@ class ACSS implements LivewireMethodInterface
 {
     use MakesHash;
 
-    /** @var StripePaymentDriver */
     public StripePaymentDriver $stripe;
 
     public function __construct(StripePaymentDriver $stripe)

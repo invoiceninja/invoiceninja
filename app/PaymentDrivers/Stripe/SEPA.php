@@ -25,7 +25,6 @@ use App\PaymentDrivers\StripePaymentDriver;
 
 class SEPA implements LivewireMethodInterface
 {
-    /** @var StripePaymentDriver */
     public StripePaymentDriver $stripe;
 
     public function __construct(StripePaymentDriver $stripe)

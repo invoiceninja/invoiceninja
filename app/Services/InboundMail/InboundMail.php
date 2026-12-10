@@ -32,7 +32,6 @@ class InboundMail
 
     public ?string $text_body = null;
 
-    /** @var array $documents */
     public array $documents = [];
 
     public ?Carbon $date = null;

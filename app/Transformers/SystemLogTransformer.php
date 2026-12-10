@@ -21,9 +21,6 @@ class SystemLogTransformer extends EntityTransformer
 
     protected array $defaultIncludes = [];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [];
 
     /**

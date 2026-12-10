@@ -14,7 +14,6 @@ namespace App\Services\EDocument\Standards\Codes;
 
 class InvoiceType
 {
-    /** @var array $InvoiceTypeCodes */
     private array $InvoiceTypeCodes = [
         "380" => "Commercial invoice",
         "381" => "Credit note",

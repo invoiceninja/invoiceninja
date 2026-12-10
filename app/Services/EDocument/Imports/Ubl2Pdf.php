@@ -32,7 +32,6 @@ use App\Services\Template\TemplateService;
 
 class Ubl2Pdf extends AbstractService
 {
-    /** @var \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote */
     public \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $invoice;
 
     /**
