@@ -14,8 +14,8 @@ namespace App\Services\Gallery;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * The template gallery at invoiceninja.org, the one trusted source. The only code that talks to
@@ -38,16 +38,19 @@ class GalleryClient
     /**
      * The items behind an item or set ID: latest published versions, with content.
      *
-     * @return array{items: list<mixed>, missing: list<mixed>, withdrawn: list<mixed>} as the gallery sent them: check before use
-     * @throws GalleryException not_found or gallery_unreachable
+     * @return array{items: list<array<string, mixed>>, missing: list<string>, withdrawn: list<array{id: string, withdrawn_reason?: string|null}>}
+     * @throws GalleryException not_found, or gallery_unreachable for a gallery that's down or answers anything unexpected
      */
     public function resolve(string $id): array
     {
         $id = strtolower(trim($id));
 
         if (preg_match(self::SET_ID, $id) === 1) {
-            $set = $this->get('sets/' . $id);
-            $ids = array_values(array_filter(array_map(fn ($item) => is_array($item) ? ($item['id'] ?? null) : null, (array) $set->json('items', [])), fn ($item_id) => is_string($item_id) && preg_match(self::ITEM_ID, $item_id) === 1));
+            $set = $this->get('sets/' . $id, [], [
+                'items' => 'present|array|list',
+                'items.*.id' => ['required', 'string', 'regex:' . self::ITEM_ID],
+            ]);
+            $ids = array_column($set['items'], 'id');
 
             if ($ids === []) {
                 throw GalleryException::notFound();
@@ -58,13 +61,20 @@ class GalleryClient
             throw GalleryException::notFound();
         }
 
-        $response = $this->get('items', ['ids' => implode(',', array_slice($ids, 0, self::MAX_IDS))]);
-
-        return [
-            'items' => array_values((array) $response->json('items', [])),
-            'missing' => array_values((array) $response->json('missing', [])),
-            'withdrawn' => array_values((array) $response->json('withdrawn', [])),
-        ];
+        return $this->get('items', ['ids' => implode(',', array_slice($ids, 0, self::MAX_IDS))], [
+            'items' => 'present|array|list',
+            'items.*.id' => 'required|string',
+            'items.*.version' => 'required|integer',
+            'items.*.kind' => 'required|string',
+            'items.*.name' => 'required|string',
+            'items.*.min_version' => 'sometimes|nullable|string',
+            'items.*.content' => 'required|array',
+            'missing' => 'present|array|list',
+            'missing.*' => 'string',
+            'withdrawn' => 'present|array|list',
+            'withdrawn.*.id' => 'required|string',
+            'withdrawn.*.withdrawn_reason' => 'sometimes|nullable|string',
+        ]);
     }
 
     /**
@@ -87,8 +97,10 @@ class GalleryClient
 
     /**
      * @param  array<string, string>  $query
+     * @param  array<string, mixed>  $rules  what the gallery's API promises for this path
+     * @return array<string, mixed>
      */
-    private function get(string $path, array $query = []): Response
+    private function get(string $path, array $query, array $rules): array
     {
         try {
             $response = $this->http()->get($path, $query);
@@ -100,11 +112,13 @@ class GalleryClient
             throw GalleryException::notFound();
         }
 
-        if (! $response->successful() || ! is_array($response->json())) {
+        $json = $response->json();
+
+        if (! $response->successful() || ! is_array($json) || Validator::make($json, $rules)->fails()) {
             throw GalleryException::unreachable();
         }
 
-        return $response;
+        return $json;
     }
 
     private function http(): PendingRequest

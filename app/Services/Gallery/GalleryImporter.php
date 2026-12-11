@@ -46,23 +46,15 @@ class GalleryImporter
         $counted = [];
 
         foreach ($found['withdrawn'] as $item) {
-            if (is_array($item) && is_string($item['id'] ?? null)) {
-                $results[] = $this->skipped($item['id'], 'withdrawn', is_string($item['withdrawn_reason'] ?? null) ? $item['withdrawn_reason'] : 'This template was withdrawn from the gallery.');
-            }
+            $results[] = $this->skipped($item['id'], 'withdrawn', $item['withdrawn_reason'] ?? 'This template was withdrawn from the gallery.');
         }
 
         foreach ($found['missing'] as $missing) {
-            if (is_string($missing)) {
-                $results[] = $this->skipped($missing, 'not_found', 'No template in the gallery has that ID.');
-            }
+            $results[] = $this->skipped($missing, 'not_found', 'No template in the gallery has that ID.');
         }
 
         foreach ($found['items'] as $item) {
-            if (! is_array($item) || ! is_string($item['id'] ?? null) || ! is_string($item['name'] ?? null) || ! is_array($item['content'] ?? null)) {
-                continue;
-            }
-
-            $kind = $item['kind'] ?? null;
+            $kind = $item['kind'];
 
             if (! in_array($kind, ['design', 'template'], true)) {
                 $results[] = $this->skipped($item['id'], 'not_a_design', "{$item['name']} is an email or client portal style: copy its code from its page in the gallery.");
@@ -70,7 +62,7 @@ class GalleryImporter
                 continue;
             }
 
-            $min = is_string($item['min_version'] ?? null) ? $item['min_version'] : null;
+            $min = $item['min_version'] ?? null;
 
             if ($min !== null && version_compare((string) config('ninja.app_version'), $min, '<')) {
                 $results[] = $this->skipped($item['id'], 'requires_newer_version', 'Requires Invoice Ninja ' . implode('.', array_slice(explode('.', $min), 0, 2)) . ' or newer.');
@@ -80,10 +72,7 @@ class GalleryImporter
 
             $design = $this->createDesign($company, $user, $item, $kind);
             $results[] = ['id' => $item['id'], 'status' => 'added', 'kind' => $kind, 'design_id' => $this->encodePrimaryKey($design->id), 'name' => $design->name];
-
-            if (is_int($item['version'] ?? null)) {
-                $counted[] = ['id' => $item['id'], 'version' => $item['version']];
-            }
+            $counted[] = ['id' => $item['id'], 'version' => $item['version']];
         }
 
         $this->gallery->countImports($counted);

@@ -57,6 +57,9 @@ class GalleryImportTest extends TestCase
 
     private bool $down = false;
 
+    /** @var array<string, mixed>|null what GET items answers instead, when set */
+    private ?array $answer = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -92,6 +95,10 @@ class GalleryImportTest extends TestCase
 
             if (preg_match('#^sets/(.+)$#', $path, $set) === 1 && array_key_exists($set[1], $this->sets)) {
                 return Http::response(['id' => $set[1], 'name' => 'A set', 'items' => $this->sets[$set[1]]]);
+            }
+
+            if (str_starts_with($path, 'items?') && $this->answer !== null) {
+                return Http::response($this->answer);
             }
 
             if (str_starts_with($path, 'items?')) {
@@ -202,6 +209,30 @@ class GalleryImportTest extends TestCase
         $this->down = true;
 
         $this->import('ts2')->assertStatus(502)->assertJson(['code' => 'gallery_unreachable']);
+    }
+
+    public function testAnUnexpectedAnswerFromTheGalleryIsSaidPlainly()
+    {
+        $this->items[] = ['id' => 'bad1', 'version' => 1, 'kind' => 'design', 'name' => 'No content'];
+        $this->sets['s-broken'] = [['name' => 'No ID']];
+
+        $this->import('bad1')->assertStatus(502)->assertJson(['code' => 'gallery_unreachable']);
+        $this->import('s-broken')->assertStatus(502)->assertJson(['code' => 'gallery_unreachable']);
+
+        $answers = [
+            [],
+            ['items' => 'ts2', 'missing' => [], 'withdrawn' => []],
+            ['items' => ['ts2'], 'missing' => [], 'withdrawn' => []],
+            ['items' => [], 'missing' => [['id' => 'ts2']], 'withdrawn' => []],
+        ];
+
+        foreach ($answers as $answer) {
+            $this->answer = $answer;
+
+            $this->import('ts2')->assertStatus(502)->assertJson(['code' => 'gallery_unreachable']);
+        }
+
+        $this->assertSame([], $this->counted);
     }
 
     public function testItCanBeTurnedOff()

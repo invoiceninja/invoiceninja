@@ -31,7 +31,7 @@ class GalleryException extends \RuntimeException
 
     public static function unreachable(): self
     {
-        return new self('gallery_unreachable', "Your server couldn't reach invoiceninja.org. Copy the template's code from its page instead.", 502);
+        return new self('gallery_unreachable', "Your server couldn't get this template from invoiceninja.org. Copy its code from its page instead.", 502);
     }
 
     public static function disabled(): self
