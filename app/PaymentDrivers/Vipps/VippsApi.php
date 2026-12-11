@@ -100,7 +100,7 @@ class VippsApi
      *
      * @throws \Exception
      */
-    public function createPayment(string $reference, int $amount, string $currency, string $return_url, string $description, ?string $phone_number = null): array
+    public function createPayment(string $reference, int $amount, string $currency, string $return_url, string $description): array
     {
         $payload = [
             'amount' => ['currency' => $currency, 'value' => $amount],
@@ -110,10 +110,6 @@ class VippsApi
             'userFlow' => 'WEB_REDIRECT',
             'paymentDescription' => Str::limit($description, 100, ''),
         ];
-
-        if ($phone_number) {
-            $payload['customer'] = ['phoneNumber' => $phone_number];
-        }
 
         $response = $this->request('post', '/epayment/v1/payments', $payload, $reference);
 
@@ -170,7 +166,7 @@ class VippsApi
         return $this->request('post', '/webhooks/v1/webhooks', [
             'url' => $url,
             'events' => $events,
-        ], null, false)->json();
+        ])->json();
     }
 
     /**
@@ -210,14 +206,14 @@ class VippsApi
     /**
      * @throws \Exception
      */
-    private function request(string $method, string $path, array $payload = [], ?string $idempotency_key = null, bool $idempotent = true): Response
+    private function request(string $method, string $path, array $payload = [], ?string $idempotency_key = null): Response
     {
         $headers = array_merge($this->baseHeaders(), [
             'Authorization' => 'Bearer ' . $this->getAccessToken(),
         ]);
 
-        if ($method === 'post' && $idempotent) {
-            $headers['Idempotency-Key'] = $this->idempotencyKey($idempotency_key ?? Str::uuid()->toString());
+        if ($method === 'post' && $idempotency_key !== null) {
+            $headers['Idempotency-Key'] = $this->idempotencyKey($idempotency_key);
         }
 
         $pending = Http::withHeaders($headers)->acceptJson()->timeout(30);

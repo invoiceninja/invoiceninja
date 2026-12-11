@@ -12,6 +12,7 @@
 
 namespace App\Console\Commands;
 
+use App\Libraries\MultiDB;
 use App\Models\CompanyGateway;
 use App\PaymentDrivers\VippsPaymentDriver;
 use App\Utils\Traits\MakesHash;
@@ -26,7 +27,9 @@ class VippsRegisterWebhook extends Command
      *
      * @var string
      */
-    protected $signature = 'ninja:vipps-register-webhook {company_gateway_id : Hashed id of the Vipps company gateway}';
+    protected $signature = 'ninja:vipps-register-webhook
+                            {company_gateway_id : Hashed id of the Vipps company gateway}
+                            {--database= : Database connection name (required for multi-database installations)}';
 
     /**
      * The console command description.
@@ -37,7 +40,19 @@ class VippsRegisterWebhook extends Command
 
     public function handle(): int
     {
-        $company_gateway = CompanyGateway::withTrashed()->find($this->resolveId($this->argument('company_gateway_id')));
+        $database = $this->option('database');
+
+        if (config('ninja.db.multi_db_enabled') && ! $database) {
+            $this->error('Specify --database when using multiple databases.');
+
+            return self::FAILURE;
+        }
+
+        MultiDB::setDb($database ?: config('database.default'));
+
+        $company_gateway_id = $this->decodePrimaryKey($this->argument('company_gateway_id'), true);
+        $company_gateway = CompanyGateway::query()->where('is_deleted', false)
+            ->find(is_int($company_gateway_id) ? $company_gateway_id : null);
 
         if (! $company_gateway) {
             $this->error('Company gateway not found.');
@@ -72,12 +87,5 @@ class VippsRegisterWebhook extends Command
         $this->info('Webhook registered and secret stored.');
 
         return self::SUCCESS;
-    }
-
-    private function resolveId(string $hashed_id): ?int
-    {
-        $decoded = $this->decodePrimaryKey($hashed_id);
-
-        return is_numeric($decoded) ? (int) $decoded : null;
     }
 }

@@ -54,7 +54,7 @@ class MobilePayment implements MethodInterface, LivewireMethodInterface
             throw new PaymentFailed('Vipps: payment is not yet confirmed. Please check again shortly or contact support.');
         }
 
-        return redirect()->route('client.payments.show', ['payment' => $this->driver->encodePrimaryKey($payment->id)]);
+        return redirect()->route('client.payments.show', ['payment' => $payment->hashed_id]);
     }
 
     /**

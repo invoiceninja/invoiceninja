@@ -14,7 +14,6 @@ namespace Tests\Unit\PaymentDrivers\Vipps;
 
 use App\PaymentDrivers\Vipps\VippsApi;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -26,7 +25,8 @@ class VippsApiTest extends TestCase
     {
         parent::setUp();
 
-        Cache::flush();
+        config(['cache.default' => 'array']);
+        Http::preventStrayRequests();
     }
 
     private function api(bool $test_mode = true): VippsApi
@@ -83,7 +83,7 @@ class VippsApiTest extends TestCase
             $body = $request->data();
 
             return $request->header('Authorization')[0] === 'Bearer tok'
-                && ! empty($request->header('Idempotency-Key')[0])
+                && $request->header('Idempotency-Key')[0] === 'ref12345'
                 && $body['amount'] === ['currency' => 'NOK', 'value' => 12550]
                 && $body['reference'] === 'ref12345'
                 && $body['userFlow'] === 'WEB_REDIRECT'

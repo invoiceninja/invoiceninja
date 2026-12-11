@@ -1,14 +1,13 @@
 <?php
 
 use App\Models\Gateway;
+use App\Models\GatewayType;
 use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration {
 
     public function up(): void
     {
-        \Illuminate\Database\Eloquent\Model::unguard();
-
         if (! Gateway::find(70)) {
             $fields = new \stdClass;
             $fields->clientId = '';
@@ -28,11 +27,9 @@ return new class extends Migration {
             $gateway->visible = true;
             $gateway->sort_order = 32;
             $gateway->site_url = 'https://developer.vippsmobilepay.com/docs/APIs/epayment-api/';
-            $gateway->default_gateway_type_id = 30;
+            $gateway->default_gateway_type_id = GatewayType::MOBILE_PAYMENT;
             $gateway->save();
         }
-
-        \Illuminate\Database\Eloquent\Model::reguard();
     }
 
     public function down(): void

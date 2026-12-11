@@ -13,18 +13,20 @@
 namespace Tests\Unit\PaymentDrivers\Vipps;
 
 use App\Exceptions\PaymentFailed;
+use App\Factory\InvoiceFactory;
 use App\Http\Requests\Payments\PaymentWebhookRequest;
+use App\Libraries\MultiDB;
 use App\Models\CompanyGateway;
 use App\Models\Currency;
 use App\Models\Gateway;
 use App\Models\GatewayType;
+use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\PaymentHash;
 use App\PaymentDrivers\Vipps\MobilePayment;
 use App\PaymentDrivers\VippsPaymentDriver;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\MockAccountData;
 use Tests\TestCase;
@@ -44,8 +46,9 @@ class VippsMobilePaymentTest extends TestCase
     {
         parent::setUp();
 
+        config(['cache.default' => 'array']);
         $this->makeTestData();
-        Cache::flush();
+        Http::preventStrayRequests();
     }
 
     public function testPaymentDataCreatesVippsPaymentAndStoresRedirectUrl(): void
@@ -101,17 +104,64 @@ class VippsMobilePaymentTest extends TestCase
         }
     }
 
-    public function testValidWebhookCapturesAndRecordsPayment(): void
+    public function testValidWebhookBehindTrustedProxyCapturesAndRecordsPayment(): void
     {
         $this->setClientCurrency('NOK');
         [$driver, $hash] = $this->buildDriver(100.00);
         $this->fakeAuthorized($hash->hash, 10000);
 
-        $response = $driver->processWebhookRequest($this->signedWebhookRequest(['reference' => $hash->hash]));
+        $request = $this->signedWebhookRequest(['reference' => $hash->hash], self::WEBHOOK_SECRET, $driver->company_gateway->webhookUrl());
+        $request->server->set('REMOTE_ADDR', '127.0.0.1');
+        $request->server->set('HTTP_X_FORWARDED_HOST', $request->getHttpHost());
+        $request->server->set('HTTP_X_FORWARDED_PROTO', $request->getScheme());
+        $request->server->set('HTTP_X_FORWARDED_PORT', $request->getPort());
+        config(['ninja.trusted_proxies' => ['127.0.0.1']]);
+        $databases = MultiDB::$dbs;
+        MultiDB::$dbs = [config('database.default')];
+
+        try {
+            $internal_url = 'http://internal-proxy.invalid:8000' . $request->getRequestUri();
+            $response = $this->call('POST', $internal_url, [], [], [], $request->server->all(), $request->getContent());
+            config(['ninja.trusted_proxies' => []]);
+            $untrusted_response = $this->call('POST', $internal_url, [], [], [], $request->server->all(), $request->getContent());
+        } finally {
+            MultiDB::$dbs = $databases;
+        }
 
         $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(401, $untrusted_response->getStatusCode());
         $this->assertSame(1, Payment::where('transaction_reference', $hash->hash)->count());
         $this->assertCount(1, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/capture')));
+        $this->assertEquals(0, $hash->fee_invoice->fresh()->balance);
+    }
+
+    public function testTerminalWebhooksAreAcknowledgedWithoutCreatingPayment(): void
+    {
+        foreach (['ABORTED', 'EXPIRED', 'TERMINATED'] as $state) {
+            [$driver, $hash] = $this->buildDriver(100.00);
+            Http::fake([
+                '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+                '*/epayment/v1/payments/*' => Http::response(['state' => $state]),
+            ]);
+
+            $response = $driver->company_gateway->driver()->processWebhookRequest($this->signedWebhookRequest(['reference' => $hash->hash]));
+
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertNull($hash->fresh()->payment_id);
+            $this->assertSame(0, Payment::where('transaction_reference', $hash->hash)->count());
+        }
+    }
+
+    public function testWebhookCannotProcessAnotherCompanysPaymentHash(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $driver->company_gateway->company_id = 0;
+        Http::fake();
+
+        $response = $driver->processWebhookRequest($this->signedWebhookRequest(['reference' => $hash->hash]));
+
+        $this->assertSame(404, $response->getStatusCode());
+        Http::assertNothingSent();
     }
 
     public function testValidWebhookIsIdempotent(): void
@@ -151,12 +201,14 @@ class VippsMobilePaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function testRefundSendsMinorUnitsAndReturnsSuccess(): void
+    public function testRefundUsesOriginalCurrencyAfterClientCurrencyChanges(): void
     {
         $this->setClientCurrency('NOK');
         [$driver, $hash] = $this->buildDriver(100.00);
         $this->fakeAuthorized($hash->hash, 10000);
         $payment = $driver->processPaymentState($hash);
+        $this->setClientCurrency('DKK');
+        $payment->load('client');
 
         $result = $driver->refund($payment, 40.00);
 
@@ -252,6 +304,76 @@ class VippsMobilePaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function testRegisterWebhookCommandRequiresDatabaseOnMultiDatabaseInstallations(): void
+    {
+        config(['ninja.db.multi_db_enabled' => true]);
+        Http::fake();
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => 'unused'])
+            ->expectsOutput('Specify --database when using multiple databases.')
+            ->assertExitCode(1);
+
+        Http::assertNothingSent();
+    }
+
+    public function testRegisterWebhookCommandUsesSpecifiedDatabase(): void
+    {
+        [$driver] = $this->buildDriver(100.00);
+        $driver->company_gateway->setConfigField('webhookSecret', '');
+        $database = config('database.default');
+        config(['ninja.db.multi_db_enabled' => true, 'database.default' => 'unconfigured']);
+        Http::fake([
+            '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            '*/webhooks/v1/webhooks' => Http::response(['id' => 'wh-1', 'secret' => 'issued-secret']),
+        ]);
+
+        try {
+            $this->artisan('ninja:vipps-register-webhook', [
+                'company_gateway_id' => $driver->company_gateway->hashed_id,
+                '--database' => $database,
+            ])->assertExitCode(0);
+
+            $this->assertSame('issued-secret', $driver->company_gateway->fresh()->getConfigField('webhookSecret'));
+        } finally {
+            config(['database.default' => $database]);
+        }
+    }
+
+    public function testRegisterWebhookCommandRejectsDeletedGateways(): void
+    {
+        [$driver] = $this->buildDriver(100.00);
+        $driver->company_gateway->is_deleted = true;
+        $driver->company_gateway->save();
+        Http::fake();
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => $driver->company_gateway->hashed_id])
+            ->assertExitCode(1);
+
+        $driver->company_gateway->is_deleted = false;
+        $driver->company_gateway->save();
+        $driver->company_gateway->delete();
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => $driver->company_gateway->hashed_id])
+            ->assertExitCode(1);
+
+        Http::assertNothingSent();
+    }
+
+    public function testRegisterWebhookCommandFailsWhenSecretIsMissingFromResponse(): void
+    {
+        [$driver] = $this->buildDriver(100.00);
+        $driver->company_gateway->setConfigField('webhookSecret', '');
+        Http::fake([
+            '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            '*/webhooks/v1/webhooks' => Http::response(['id' => 'wh-1']),
+        ]);
+
+        $this->artisan('ninja:vipps-register-webhook', ['company_gateway_id' => $driver->company_gateway->hashed_id])
+            ->assertExitCode(1);
+
+        $this->assertEmpty($driver->company_gateway->fresh()->getConfigField('webhookSecret'));
+    }
+
     public function testRefundFailureIsReportedNotThrown(): void
     {
         $this->setClientCurrency('NOK');
@@ -314,13 +436,22 @@ class VippsMobilePaymentTest extends TestCase
         ]);
         $cg->save();
 
+        $invoice = InvoiceFactory::create($this->company->id, $this->user->id);
+        $invoice->client_id = $this->client->id;
+        $invoice->number = 'VIPPS-' . str()->random(12);
+        $invoice->status_id = Invoice::STATUS_SENT;
+        $invoice->amount = $amount_with_fee;
+        $invoice->balance = $amount_with_fee;
+        $invoice->save();
+
         $hash = PaymentHash::create([
-            'company_id' => $this->company->id,
             'hash' => str()->random(32),
-            'data' => json_decode(json_encode([
+            'fee_total' => 0,
+            'fee_invoice_id' => $invoice->id,
+            'data' => [
                 'amount_with_fee' => $amount_with_fee,
-                'invoices' => [],
-            ])),
+                'invoices' => [['invoice_id' => $invoice->hashed_id, 'amount' => $amount_with_fee]],
+            ],
         ]);
 
         $driver = new VippsPaymentDriver($cg, $this->client, null);
@@ -342,7 +473,7 @@ class VippsMobilePaymentTest extends TestCase
     {
         Http::fake([
             '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
-            '*/capture' => Http::response(['reference' => $reference]),
+            '*/capture' => Http::response(['aggregate' => ['capturedAmount' => ['currency' => 'NOK', 'value' => $minor]]]),
             '*/refund' => Http::response(['reference' => $reference], $refund_status),
             '*/epayment/v1/payments/*' => Http::response([
                 'reference' => $reference,
@@ -359,11 +490,14 @@ class VippsMobilePaymentTest extends TestCase
     /**
      * Builds a webhook request signed the way Vipps documents it, independently of VippsApi.
      */
-    private function signedWebhookRequest(array $payload, string $secret = self::WEBHOOK_SECRET): PaymentWebhookRequest
+    private function signedWebhookRequest(array $payload, string $secret = self::WEBHOOK_SECRET, string $url = 'https://ninja.example.test/api/v1/payment_webhook/key/gw'): PaymentWebhookRequest
     {
         $body = json_encode($payload + ['name' => 'epayments.payment.authorized.v1']);
-        $path = '/api/v1/payment_webhook/key/gw';
-        $host = 'ninja.example.test';
+        $path = parse_url($url, PHP_URL_PATH);
+        $host = parse_url($url, PHP_URL_HOST);
+        if ($port = parse_url($url, PHP_URL_PORT)) {
+            $host .= ':' . $port;
+        }
         $date = 'Tue, 01 Dec 2026 10:00:00 GMT';
         $content_hash = base64_encode(hash('sha256', $body, true));
 
@@ -371,7 +505,7 @@ class VippsMobilePaymentTest extends TestCase
         $signature = base64_encode(hash_hmac('sha256', $signed, $secret, true));
 
         return PaymentWebhookRequest::create(
-            'https://' . $host . $path,
+            $url,
             'POST',
             [],
             [],

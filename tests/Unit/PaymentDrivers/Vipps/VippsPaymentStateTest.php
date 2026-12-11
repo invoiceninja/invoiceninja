@@ -13,6 +13,8 @@
 namespace Tests\Unit\PaymentDrivers\Vipps;
 
 use App\Exceptions\PaymentFailed;
+use App\Factory\InvoiceFactory;
+use App\Models\Invoice;
 use App\Models\CompanyGateway;
 use App\Models\Gateway;
 use App\Models\GatewayType;
@@ -21,7 +23,7 @@ use App\Models\PaymentHash;
 use App\PaymentDrivers\VippsPaymentDriver;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\MockAccountData;
 use Tests\TestCase;
@@ -39,8 +41,9 @@ class VippsPaymentStateTest extends TestCase
     {
         parent::setUp();
 
+        config(['cache.default' => 'array']);
         $this->makeTestData();
-        Cache::flush();
+        Http::preventStrayRequests();
     }
 
     public function testCreatedStateReturnsNullAndCreatesNoPayment(): void
@@ -63,6 +66,8 @@ class VippsPaymentStateTest extends TestCase
         $this->assertEquals(100.00, $payment->amount);
         $this->assertSame($hash->hash, $payment->transaction_reference);
         $this->assertSame(GatewayType::MOBILE_PAYMENT, (int) $payment->gateway_type_id);
+        $this->assertSame('vipps-' . $hash->hash, $payment->idempotency_key);
+        $this->assertEquals(0, $hash->fee_invoice->fresh()->balance);
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/capture')
             && $request->data()['modificationAmount']['value'] === 10000);
@@ -97,16 +102,140 @@ class VippsPaymentStateTest extends TestCase
         }
     }
 
-    public function testAbortedPaymentThrowsAndCreatesNoPayment(): void
+    public function testAbortedPaymentCreatesNoPayment(): void
     {
         [$driver, $hash] = $this->buildDriver(100.00);
         $this->fakeVipps($hash->hash, 'ABORTED', 0, 0);
 
+        $this->assertNull($driver->processPaymentState($hash));
+        $this->assertSame(0, Payment::where('transaction_reference', $hash->hash)->count());
+    }
+
+    public function testUnconfirmedCaptureDoesNotRecordPayment(): void
+    {
+        foreach ([[], ['value' => 9900, 'currency' => $this->client->getCurrencyCode()], ['value' => 10000, 'currency' => 'XXX']] as $captured) {
+            [$driver, $hash] = $this->buildDriver(100.00);
+            $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 0, $captured);
+
+            try {
+                $driver->processPaymentState($hash);
+                $this->fail('Expected an unconfirmed capture to be rejected.');
+            } catch (PaymentFailed $e) {
+                $this->assertSame('Vipps capture was not confirmed.', $e->getMessage());
+                $this->assertNull($hash->fresh()->payment_id);
+                $this->assertSame(0, Payment::where('transaction_reference', $hash->hash)->count());
+                $this->assertEquals(100, $hash->fee_invoice->fresh()->balance);
+            }
+        }
+    }
+
+    public function testAlreadyCapturedPaymentIsRecordedWithoutAnotherCapture(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 10000);
+
+        $this->assertInstanceOf(Payment::class, $driver->processPaymentState($hash));
+        $this->assertCount(0, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/capture')));
+    }
+
+    public function testReconciliationUsesTheCompanyDatabase(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 10000);
+        $company_database = $driver->company_gateway->company->db;
+        $previous_database = config('database.default');
+        config(['database.default' => 'unconfigured-webhook-connection']);
+
+        try {
+            $payment = $driver->processPaymentState($hash);
+
+            $this->assertSame($company_database, config('database.default'));
+            $this->assertSame($company_database, $payment->getConnectionName());
+            $this->assertSame($payment->id, $hash->fresh()->payment_id);
+            $this->assertEquals(0, $hash->fee_invoice->fresh()->balance);
+        } finally {
+            config(['database.default' => $previous_database]);
+        }
+    }
+
+    public function testFailedLocalCompletionRollsBackAndCanBeRetried(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 0);
+        $fail_once = true;
+
+        Event::listen('eloquent.created: App\\Models\\Payment', function () use (&$fail_once) {
+            if ($fail_once) {
+                $fail_once = false;
+                throw new \RuntimeException('Simulated completion failure.');
+            }
+        });
+
         try {
             $driver->processPaymentState($hash);
-            $this->fail('Expected PaymentFailed was not thrown.');
+            $this->fail('Expected the local completion to fail.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Simulated completion failure.', $e->getMessage());
+        }
+
+        $this->assertSame(0, Payment::where('transaction_reference', $hash->hash)->count());
+        $this->assertNull($hash->fresh()->payment_id);
+        $this->assertEquals(100, $hash->fee_invoice->fresh()->balance);
+
+        $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 10000);
+        $payment = $driver->processPaymentState($hash);
+
+        $this->assertSame($payment->id, $hash->fresh()->payment_id);
+        $this->assertSame(1, Payment::where('transaction_reference', $hash->hash)->count());
+        $this->assertEquals(0, $hash->fee_invoice->fresh()->balance);
+    }
+
+    public function testCompletionIsRecheckedAfterCapture(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $currency = $this->client->getCurrencyCode();
+        $captured = false;
+        $other_payment = null;
+
+        Http::fake(function (Request $request) use ($driver, $hash, $currency, &$captured, &$other_payment) {
+            if (str_ends_with($request->url(), '/accesstoken/get')) {
+                return Http::response(['access_token' => 'tok', 'expires_in' => 3600]);
+            }
+
+            if (str_ends_with($request->url(), '/capture')) {
+                $captured = true;
+                $other_payment = $driver->company_gateway->driver()->processPaymentState($hash);
+            }
+
+            return Http::response([
+                'state' => 'AUTHORIZED',
+                'amount' => ['currency' => $currency, 'value' => 10000],
+                'aggregate' => [
+                    'authorizedAmount' => ['currency' => $currency, 'value' => 10000],
+                    'capturedAmount' => ['currency' => $currency, 'value' => $captured ? 10000 : 0],
+                ],
+            ]);
+        });
+
+        $payment = $driver->processPaymentState($hash);
+
+        $this->assertSame($other_payment->id, $payment->id);
+        $this->assertSame(1, Payment::where('transaction_reference', $hash->hash)->count());
+        $this->assertEquals(100, $hash->fee_invoice->fresh()->paid_to_date);
+    }
+
+    public function testPaymentFromAnotherCompanyIsRejectedBeforeCallingVipps(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $driver->company_gateway->load('company');
+        $driver->company_gateway->company_id = 0;
+        Http::fake();
+
+        try {
+            $driver->processPaymentState($hash);
+            $this->fail('Expected the company mismatch to be rejected.');
         } catch (PaymentFailed $e) {
-            $this->assertSame(0, Payment::where('transaction_reference', $hash->hash)->count());
+            Http::assertNothingSent();
         }
     }
 
@@ -154,13 +283,22 @@ class VippsPaymentStateTest extends TestCase
         ]);
         $cg->save();
 
+        $invoice = InvoiceFactory::create($this->company->id, $this->user->id);
+        $invoice->client_id = $this->client->id;
+        $invoice->number = 'VIPPS-' . str()->random(12);
+        $invoice->status_id = Invoice::STATUS_SENT;
+        $invoice->amount = $amount_with_fee;
+        $invoice->balance = $amount_with_fee;
+        $invoice->save();
+
         $hash = PaymentHash::create([
-            'company_id' => $this->company->id,
             'hash' => str()->random(32),
-            'data' => json_decode(json_encode([
+            'fee_total' => 0,
+            'fee_invoice_id' => $invoice->id,
+            'data' => [
                 'amount_with_fee' => $amount_with_fee,
-                'invoices' => [],
-            ])),
+                'invoices' => [['invoice_id' => $invoice->hashed_id, 'amount' => $amount_with_fee]],
+            ],
         ]);
 
         $driver = new VippsPaymentDriver($cg, $this->client, null);
@@ -170,13 +308,13 @@ class VippsPaymentStateTest extends TestCase
         return [$driver, $hash];
     }
 
-    private function fakeVipps(string $reference, string $state, int $authorized, int $captured): void
+    private function fakeVipps(string $reference, string $state, int $authorized, int $captured, ?array $capture_result = null): void
     {
         $currency = $this->client->getCurrencyCode();
 
         Http::fake([
             '*/accesstoken/get' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
-            '*/capture' => Http::response(['reference' => $reference]),
+            '*/capture' => Http::response(['aggregate' => ['capturedAmount' => $capture_result ?? ['currency' => $currency, 'value' => $authorized]]]),
             '*/epayment/v1/payments/*' => Http::response([
                 'reference' => $reference,
                 'state' => $state,
