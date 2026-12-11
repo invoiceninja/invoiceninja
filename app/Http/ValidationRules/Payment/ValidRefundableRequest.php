@@ -142,7 +142,6 @@ class ValidRefundableRequest implements Rule
      *
      * @param Payment $payment
      * @param array $request_invoices
-     * @return bool
      */
     private function checkTotalRefundableAmount(Payment $payment, array $request_invoices): bool
     {

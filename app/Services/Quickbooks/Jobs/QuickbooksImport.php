@@ -111,7 +111,6 @@ class QuickbooksImport implements ShouldQueue
      *
      * @param  string $entity
      * @param  mixed $records
-     * @return void
      */
     private function processEntitySync(string $entity, $records): void
     {

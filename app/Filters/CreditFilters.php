@@ -28,7 +28,6 @@ class CreditFilters extends QueryFilters
      * - reversed
      *
      * @param string $value The credit status as seen by the client
-     * @return Builder
      */
     public function client_status(string $value = ''): Builder
     {
@@ -71,7 +70,6 @@ class CreditFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -154,7 +152,6 @@ class CreditFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -274,8 +271,6 @@ class CreditFilters extends QueryFilters
     /**
      * We need additional filters when showing credits for the
      * client portal. Need to automatically exclude drafts and cancelled credits.
-     *
-     * @return Builder
      */
     private function contactViewFilter(): Builder
     {

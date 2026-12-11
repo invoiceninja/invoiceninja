@@ -249,7 +249,6 @@ class InvoiceTransformer extends BaseTransformer
      * This converts it into an associative array: ['rate' => '10', 'name' => 'GST'].
      *
      * @param array $field
-     * @return array|string
      */
     private function parseNestedTaxField(array $field): array|string
     {

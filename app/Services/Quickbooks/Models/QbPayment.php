@@ -58,7 +58,6 @@ class QbPayment implements SyncInterface
      * Handles create, update, and void operations.
      *
      * @param array $records
-     * @return void
      */
     public function syncToForeign(array $records): void
     {
@@ -182,7 +181,6 @@ class QbPayment implements SyncInterface
      * as immutable rather than retrying.
      *
      * @param Payment $payment
-     * @return void
      */
     private function voidInQuickbooks(Payment $payment): void
     {
@@ -257,7 +255,6 @@ class QbPayment implements SyncInterface
      *
      * @param string $id QB Payment ID
      * @param string $last_updated ISO8601 timestamp from QB webhook
-     * @return void
      */
     public function sync(string $id, string $last_updated): void
     {
@@ -309,7 +306,6 @@ class QbPayment implements SyncInterface
      * Handle QB webhook delete/void events (pull direction).
      *
      * @param string $id QB Payment ID
-     * @return void
      */
     public function delete(string $id): void
     {
@@ -339,7 +335,6 @@ class QbPayment implements SyncInterface
      * Detect if a QB error is due to a closed accounting period.
      *
      * @param string $errorMessage
-     * @return bool
      */
     private function isClosedPeriodError(string $errorMessage): bool
     {

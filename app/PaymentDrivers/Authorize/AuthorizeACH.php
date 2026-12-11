@@ -35,7 +35,6 @@ class AuthorizeACH implements LivewireMethodInterface
      * livewirePaymentView
      *
      * @param  array $data
-     * @return string
      */
     public function livewirePaymentView(array $data): string
     {
@@ -46,7 +45,6 @@ class AuthorizeACH implements LivewireMethodInterface
      * paymentData
      *
      * @param  array $data
-     * @return array
      */
     public function paymentData(array $data): array
     {

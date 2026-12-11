@@ -385,25 +385,16 @@ class Invoice extends BaseModel
         return $this->belongsTo(Subscription::class)->withTrashed();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphMany
-     */
     public function documents(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany
-     */
     public function payments(): \Illuminate\Database\Eloquent\Relations\MorphToMany
     {
         return $this->morphToMany(Payment::class, 'paymentable')->withTrashed()->withPivot('amount', 'refunded', 'deleted_at')->withTimestamps();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphMany
-     */
     public function paymentables(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
         return $this->morphMany(Paymentable::class, 'paymentable');
@@ -417,9 +408,6 @@ class Invoice extends BaseModel
         return $this->morphToMany(Payment::class, 'paymentable')->withTrashed()->where('is_deleted', 0)->withPivot('amount', 'refunded', 'deleted_at')->withTimestamps();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\MorphMany
-     */
     public function company_ledger(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
         return $this->morphMany(CompanyLedger::class, 'company_ledgerable');
@@ -430,9 +418,6 @@ class Invoice extends BaseModel
         return $this->hasMany(Activity::class)->where('company_id', $this->company_id)->where('client_id', $this->client_id)->orderBy('id', 'DESC')->take(50);
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough
-     */
     public function history(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
     {
         return $this->hasManyThrough(Backup::class, Activity::class);
@@ -453,17 +438,11 @@ class Invoice extends BaseModel
         return $this->hasMany(Task::class);
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne
-     */
     public function task(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Task::class);
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne
-     */
     public function quote(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Quote::class)->where('company_id', $this->company_id);
@@ -474,9 +453,6 @@ class Invoice extends BaseModel
         return $this->hasMany(Expense::class);
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne
-     */
     public function expense(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Expense::class);
@@ -484,8 +460,6 @@ class Invoice extends BaseModel
 
     /**
      * Service entry points.
-     *
-     * @return InvoiceService
      */
     public function service(): InvoiceService
     {
@@ -548,17 +522,11 @@ class Invoice extends BaseModel
         return true;
     }
 
-    /**
-     * @return bool
-     */
     public function isPartial(): bool
     {
         return $this->status_id >= self::STATUS_PARTIAL;
     }
 
-    /**
-     * @return bool
-     */
     public function hasPartial(): bool
     {
         return ($this->partial && $this->partial > 0) === true;
@@ -654,8 +622,6 @@ class Invoice extends BaseModel
      * Prevents the `calculate_taxes` company setting from
      * silently adding taxes to invoices whose totals must
      * not change after the fact.
-     *
-     * @return bool
      */
     public function isTaxImmutable(): bool
     {
@@ -674,7 +640,6 @@ class Invoice extends BaseModel
      * Filtering logic to determine
      * whether an invoice is locked
      * based on the current status of the invoice.
-     * @return bool
      */
     public function isLocked(): bool
     {
@@ -985,8 +950,6 @@ class Invoice extends BaseModel
      * verifactuEnabled
      *
      * Helper to determine whether the invoice / client combination falls under the Verifactu rules.
-     *
-     * @return bool
      */
     public function verifactuEnabled(): bool
     {

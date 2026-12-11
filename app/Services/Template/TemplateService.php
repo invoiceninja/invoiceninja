@@ -96,8 +96,6 @@ class TemplateService
 
     /**
      * Boot Dom Document
-     *
-     * @return self
      */
     private function init(): self
     {
@@ -198,7 +196,6 @@ class TemplateService
      * ninja nodes, and field stacks
      *
      * @param array $data - the payload to be passed into the template
-     * @return self
      */
     public function build(array $data): self
     {
@@ -218,7 +215,6 @@ class TemplateService
      * Initialized a set of HTMLEngine variables
      *
      * @param  array | \Illuminate\Support\Collection $data
-     * @return self
      */
     private function processVariables($data): self
     {
@@ -280,8 +276,6 @@ class TemplateService
 
     /**
      * Returns a Mock Template
-     *
-     * @return self
      */
     public function mock(): self
     {
@@ -313,8 +307,6 @@ class TemplateService
 
     /**
      * Returns the HTML as string
-     *
-     * @return string
      */
     public function getHtml(): string
     {
@@ -323,8 +315,6 @@ class TemplateService
 
     /**
      * Returns the PDF string
-     *
-     * @return string
      */
     public function getPdf(): string
     {
@@ -343,8 +333,6 @@ class TemplateService
 
     /**
      * Get the parsed data
-     *
-     * @return array
      */
     public function getData(): array
     {
@@ -355,7 +343,6 @@ class TemplateService
      * Process data variables
      *
      * @param  array | \Illuminate\Support\Collection $data
-     * @return self
      */
     public function processData($data): self
     {
@@ -366,8 +353,6 @@ class TemplateService
 
     /**
      * Parses all Ninja tags in the document
-     *
-     * @return self
      */
     public function parseNinjaBlocks(): self
     {
@@ -439,8 +424,6 @@ class TemplateService
     }
     /**
      * Parses all variables in the document
-     *
-     * @return self
      */
     public function parseVariables(): self
     {
@@ -467,8 +450,6 @@ class TemplateService
 
     /**
      * Saves the document and updates the compiled string.
-     *
-     * @return self
      */
     public function save(): self
     {
@@ -480,8 +461,6 @@ class TemplateService
 
     /**
      * compose
-     *
-     * @return self
      */
     public function compose(): self
     {
@@ -509,7 +488,6 @@ class TemplateService
      * Maintains exact same functionality as mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8')
      *
      * @param string $html
-     * @return string
      */
     private function convertHtmlToEntities(string $html): string
     {
@@ -530,8 +508,6 @@ class TemplateService
     /**
      * Inject the template components
      * manually
-     *
-     * @return self
      */
     public function setTemplate(array $partials): self
     {
@@ -558,7 +534,6 @@ class TemplateService
      * holders in the template.
      *
      * @param  array $data
-     * @return array
      */
     private function resolveHtmlEngine(array $data): array
     {
@@ -657,7 +632,6 @@ class TemplateService
      * Twig consumables
      *
      * @param  array | \Illuminate\Support\Collection $data
-     * @return array
      */
     private function preProcessDataBlocks($data): array
     {
@@ -691,7 +665,6 @@ class TemplateService
      * Process Invoices into consumable form for Twig templates
      *
      * @param  array | \Illuminate\Support\Collection $invoices
-     * @return array
      */
     public function processInvoices($invoices): array
     {
@@ -792,7 +765,6 @@ class TemplateService
      *
      * @param  array $items
      * @param  Vendor | Client $client_or_vendor
-     * @return array
      */
     public function padLineItems(array $items, Vendor|Client $client_or_vendor): array
     {
@@ -830,7 +802,6 @@ class TemplateService
      * Transforms a Payment into consumable for twig
      *
      * @param  Payment $payment
-     * @return array
      */
     private function transformPayment(Payment $payment, $entity = null): array
     {
@@ -945,7 +916,6 @@ class TemplateService
     ],
      *
      * @param Payment $payment
-     * @return array
      */
     private function getPaymentRefundActivity(Payment $payment): array
     {
@@ -987,7 +957,6 @@ class TemplateService
      *
      *
      * @param  array | \Illuminate\Support\Collection $quotes
-     * @return array
      */
     public function processQuotes($quotes): array
     {
@@ -1057,7 +1026,6 @@ class TemplateService
      * and builds any required relationships
      *
      * @param  array | \Illuminate\Support\Collection $credits
-     * @return array
      */
     public function processCredits($credits): array
     {
@@ -1145,7 +1113,6 @@ class TemplateService
      * Pushes payments through the appropriate transformer
      *
      * @param  array | \Illuminate\Support\Collection $payments
-     * @return array
      */
     public function processPayments($payments): array
     {
@@ -1247,7 +1214,6 @@ class TemplateService
     /**
      *
      * @param  array | \Illuminate\Support\Collection $expenses
-     * @return array
      */
     public function processExpenses($expenses, bool $nested = false): array
     {
@@ -1297,7 +1263,6 @@ class TemplateService
      * @todo refactor
      *
      * @param  \App\Models\Task[] $tasks
-     * @return array
      */
     public function processTasks($tasks, bool $nested = false): array
     {
@@ -1338,7 +1303,6 @@ class TemplateService
      * @todo refactor
      *
      * @param  array | \Illuminate\Support\Collection $projects
-     * @return array
      */
     public function processProjects($projects): array
     {
@@ -1397,7 +1361,6 @@ class TemplateService
     /**
      *
      * @param  array | \Illuminate\Support\Collection $purchase_orders
-     * @return array
      */
     public function processPurchaseOrders($purchase_orders): array
     {
@@ -1477,8 +1440,6 @@ class TemplateService
     
     /**
      * processScalars
-     *
-     * @return self
      */
     public function processScalars(): self
     {
@@ -1518,7 +1479,6 @@ class TemplateService
      * Set Company
      *
      * @param  Company $company
-     * @return self
      */
     public function setCompany(Company $company): self
     {
@@ -1529,8 +1489,6 @@ class TemplateService
 
     /**
      * Get Company
-     *
-     * @return Company
      */
     public function getCompany(): Company
     {
@@ -1542,7 +1500,6 @@ class TemplateService
      * resolved ones from this class
      *
      * @param  mixed $variables
-     * @return self
      */
     public function overrideVariables($variables): self
     {
@@ -1553,8 +1510,6 @@ class TemplateService
 
     /**
      * Parses and finds any field stacks to inject into the DOM Document
-     *
-     * @return self
      */
     public function parseGlobalStacks(): self
     {
@@ -1586,7 +1541,6 @@ class TemplateService
      * Injects field stacks into Template
      *
      * @param  array $stack
-     * @return self
      */
     private function parseStack(array $stack): self
     {
@@ -1610,7 +1564,6 @@ class TemplateService
      * Inject the Company Details into the DOM Document
      *
      * @param  bool $include_labels
-     * @return self
      */
     private function companyDetails(bool $include_labels): self
     {
@@ -1661,7 +1614,6 @@ class TemplateService
      * Injects the Shipping Details into the DOM Document
      *
      * @param  bool $include_labels
-     * @return self
      */
     private function shippingDetails(bool $include_labels = false): self
     {
@@ -1698,7 +1650,6 @@ class TemplateService
      * Injects the Client Details into the DOM Document
      *
      * @param  bool $include_labels
-     * @return self
      */
     private function clientDetails(bool $include_labels = false): self
     {
@@ -1726,8 +1677,6 @@ class TemplateService
      * Resolves the entity.
      *
      * Only required for resolving the entity-details stack
-     *
-     * @return string
      */
     private function resolveEntity(): string
     {
@@ -1751,8 +1700,6 @@ class TemplateService
 
     /**
      * Returns the variable array by first key, if it exists
-     *
-     * @return array
      */
     private function getVarSet(): array
     {
@@ -1761,8 +1708,6 @@ class TemplateService
 
     /**
      * Injects the entity details to the DOM document
-     *
-     * @return self
      */
     private function entityDetails(): self
     {
@@ -1785,7 +1730,6 @@ class TemplateService
      * Generates the field stacks with labels
      *
      * @param  array $variables
-     * @return array
      */
     private function labelledFieldStack(array $variables, string $data_ref): array
     {
@@ -1821,7 +1765,6 @@ class TemplateService
      * Inject Vendor Details into DOM Document
      *
      * @param  bool $include_labels
-     * @return self
      */
     private function vendorDetails(bool $include_labels = false): self
     {
@@ -1851,7 +1794,6 @@ class TemplateService
      * the variable exists
      *
      * @param  string $variable
-     * @return bool
      *
      */
     public function entityVariableCheck(string $variable): bool

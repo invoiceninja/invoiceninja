@@ -305,7 +305,6 @@ class Request extends FormRequest
      * Convert to boolean
      *
      * @param $bool
-     * @return bool
      */
     public function toBoolean($bool): bool
     {

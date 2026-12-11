@@ -127,8 +127,6 @@ class PdfConfiguration
 
     /**
      * init
-     *
-     * @return self
      */
     public function init(): self
     {
@@ -146,8 +144,6 @@ class PdfConfiguration
 
     /**
      * setLocale
-     *
-     * @return self
      */
     private function setLocale(): self
     {
@@ -166,8 +162,6 @@ class PdfConfiguration
 
     /**
      * setCurrency
-     *
-     * @return self
      */
     private function setCurrencyForPdf(): self
     {
@@ -191,8 +185,6 @@ class PdfConfiguration
 
     /**
      * setPdfVariables
-     *
-     * @return self
      */
     public function setPdfVariables(): self
     {
@@ -216,8 +208,6 @@ class PdfConfiguration
 
     /**
      * setEntityType
-     *
-     * @return self
      */
     private function setEntityType(): self
     {
@@ -316,8 +306,6 @@ class PdfConfiguration
 
     /**
      * setDesign
-     *
-     * @return self
      */
     private function setDesign(): self
     {
@@ -333,7 +321,6 @@ class PdfConfiguration
      * formatMoney
      *
      * @param  float $value
-     * @return string
      */
     public function formatMoney($value): string
     {
@@ -493,8 +480,6 @@ class PdfConfiguration
 
     /**
      * date_format
-     *
-     * @return self
      */
     public function setDateFormat(): self
     {

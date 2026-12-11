@@ -64,8 +64,6 @@ class BankTransfer implements LivewireMethodInterface
 
     /**
      * Return URL
-     *
-     * @return string
      */
     private function buildReturnUrl(): string
     {
@@ -123,7 +121,6 @@ class BankTransfer implements LivewireMethodInterface
      * formatDataForUk
      *
      * @param  PaymentIntent $pi
-     * @return array
      */
     public function formatDataForUk(PaymentIntent $pi): array
     {
@@ -144,7 +141,6 @@ class BankTransfer implements LivewireMethodInterface
      * formatDataforMx
      *
      * @param  PaymentIntent $pi
-     * @return array
      */
     public function formatDataforMx(PaymentIntent $pi): array
     {
@@ -166,7 +162,6 @@ class BankTransfer implements LivewireMethodInterface
      * formatDataforEur
      *
      * @param  mixed $pi
-     * @return array
      */
     public function formatDataforEur(PaymentIntent $pi): array
     {
@@ -186,7 +181,6 @@ class BankTransfer implements LivewireMethodInterface
     /**
      *
      * @param PaymentIntent $pi
-     * @return array
      */
     public function formatDataforJp(PaymentIntent $pi): array
     {
@@ -211,7 +205,6 @@ class BankTransfer implements LivewireMethodInterface
     /**
      *
      * @param PaymentIntent $pi
-     * @return array
      */
     public function formatDataforUs(PaymentIntent $pi): array
     {
@@ -234,7 +227,6 @@ class BankTransfer implements LivewireMethodInterface
      * processSuccesfulRedirect
      *
      * @param  PaymentIntent $payment_intent
-     * @return Payment
      */
     public function processSuccesfulRedirect(PaymentIntent $payment_intent): Payment
     {

@@ -530,7 +530,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
      * Returns a setup intent that allows the user
      * to enter card details without initiating a transaction.
      *
-     * @return SetupIntent
      * @throws ApiErrorException
      */
     public function getSetupIntent(): SetupIntent
@@ -1013,8 +1012,6 @@ class StripePaymentDriver extends BaseDriver implements SupportsHeadlessInterfac
      *
      * @param string $payment_method
      * @param mixed $customer
-     *
-     * @return void
      */
     public function attach(string $payment_method, $customer): void
     {

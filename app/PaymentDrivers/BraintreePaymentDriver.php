@@ -319,7 +319,6 @@ class BraintreePaymentDriver extends BaseDriver
      * and must never cause a payment to fail.
      *
      * @param PaymentHash $payment_hash
-     * @return array
      */
     public function getLevel23Data(PaymentHash $payment_hash): array
     {

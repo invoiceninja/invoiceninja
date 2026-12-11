@@ -50,7 +50,6 @@ class EInvoicePeppolController extends BaseController
      * Returns the legal entity ID
      *
      * @param  ShowEntityRequest $request
-     * @return JsonResponse
      */
     public function show(ShowEntityRequest $request, Storecove $storecove): JsonResponse
     {
@@ -136,7 +135,6 @@ class EInvoicePeppolController extends BaseController
      * Update legal properties such as acting as sender or receiver.
      *
      * @param \App\Http\Requests\EInvoice\Peppol\UpdateEntityRequest $request
-     * @return JsonResponse
      */
     public function updateLegalEntity(UpdateEntityRequest $request, Storecove $storecove): JsonResponse
     {
@@ -207,7 +205,6 @@ class EInvoicePeppolController extends BaseController
      *
      * @param  AddTaxIdentifierRequest $request
      * @param  Storecove $storecove
-     * @return \Illuminate\Http\JsonResponse
      */
     public function addAdditionalTaxIdentifier(AddTaxIdentifierRequest $request, Storecove $storecove): JsonResponse
     {

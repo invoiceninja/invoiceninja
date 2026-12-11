@@ -67,8 +67,6 @@ class Qvalia
 
     /**
      * Initializes the base URL, switching to sandbox in test mode.
-     *
-     * @return self
      */
     private function init(): self
     {

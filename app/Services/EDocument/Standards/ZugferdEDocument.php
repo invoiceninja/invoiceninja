@@ -162,8 +162,6 @@ class ZugferdEDocument extends AbstractService
      *
      * The conditions mirror PeppolAttachmentBuilder so that CII and UBL
      * behave the same way.
-     *
-     * @return self
      */
     private function setSupportingDocuments(): self
     {
@@ -238,8 +236,6 @@ class ZugferdEDocument extends AbstractService
      * VATEX-EU-IC-SC   - Intra-Community supply of services to customer in another member state
      * VATEX-EU-AE-SC   - Services to customer outside the EU
      * VATEX-EU-NOT-TAX - Not subject to VAT
-     *
-     * @return self
      */
     private function setDocumentTaxes(): self
     {

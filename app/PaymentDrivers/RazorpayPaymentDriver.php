@@ -115,7 +115,6 @@ class RazorpayPaymentDriver extends BaseDriver
      * Convert the amount to the format that Razorpay supports.
      *
      * @param mixed|float $amount
-     * @return int
      */
     public function convertToRazorpayAmount($amount): int
     {

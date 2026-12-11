@@ -96,7 +96,6 @@ class HtmlEngine
      * setSettings
      *
      * @param  mixed $settings
-     * @return self
      */
     public function setSettings($settings): self
     {
@@ -1039,8 +1038,6 @@ Código seguro de verificación (CSV): {$verifactu_log->status}";
     }
     /**
      * Returns a localized string for tax compliance purposes
-     *
-     * @return string
      */
     private function taxLabel(): string
     {
@@ -1254,7 +1251,6 @@ Código seguro de verificación (CSV): {$verifactu_log->status}";
      *
      * @param  string $link
      * @param  string $text
-     * @return string
      */
     private function buildViewButton(string $link, string $text): string
     {

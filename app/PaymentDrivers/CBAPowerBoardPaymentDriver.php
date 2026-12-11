@@ -142,7 +142,6 @@ class CBAPowerBoardPaymentDriver extends BaseDriver
      * Detach payment method from custom payment driver.
      *
      * @param ClientGatewayToken $token
-     * @return bool
      */
     public function detach(ClientGatewayToken $token): bool
     {

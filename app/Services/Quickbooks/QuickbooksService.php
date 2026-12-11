@@ -82,8 +82,6 @@ class QuickbooksService
      * init
      *
      * Initializes the Quickbooks service by configuring the SDK and checking the token.
-     *
-     * @return self
      */
     private function init(): self
     {
@@ -143,8 +141,6 @@ class QuickbooksService
      * Refresh the service after OAuth token has been updated.
      * This reloads the company from the database and reinitializes the SDK
      * with the new access token.
-     *
-     * @return self
      */
     public function refresh(): self
     {
@@ -161,8 +157,6 @@ class QuickbooksService
      * checkToken
      *
      * Checks if the Quickbooks token is valid and refreshes it if it is not
-     *
-     * @return self
      */
     private function checkToken(): self
     {
@@ -225,8 +219,6 @@ class QuickbooksService
      * markRequiresReconnect
      *
      * Marks the company as requiring reconnection to Quickbooks.
-     *
-     * @return void
      */
     private function markRequiresReconnect(): void
     {
@@ -268,8 +260,6 @@ class QuickbooksService
 
     /**
      * ninjaAccessToken
-     *
-     * @return array
      */
     private function ninjaAccessToken(): array
     {
@@ -284,8 +274,6 @@ class QuickbooksService
      * sdk
      *
      * Wrapper class for fluent type accessors
-     *
-     * @return SdkWrapper
      */
     public function sdk(): SdkWrapper
     {
@@ -294,8 +282,6 @@ class QuickbooksService
 
     /**
      * Performs an initial sync of select entities from Quickbooks to Invoice Ninja.
-     *
-     * @return void
      */
     public function syncFromQb(): void
     {
@@ -309,7 +295,6 @@ class QuickbooksService
      *
      * @param  string $entity
      * @param  string $id
-     * @return mixed
      */
     public function findEntityById(string $entity, string $id): mixed
     {
@@ -322,7 +307,6 @@ class QuickbooksService
      * Returns an array (or null) of Quickbooks entities.
      *
      * @param  string $query
-     * @return mixed
      */
     public function query(string $query): mixed
     {
@@ -334,7 +318,6 @@ class QuickbooksService
      *
      * @param  string $entity
      * @param  \App\Enum\SyncDirection $direction
-     * @return bool
      */
     public function syncable(string $entity, \App\Enum\SyncDirection $direction): bool
     {
@@ -540,8 +523,6 @@ class QuickbooksService
      * Tax codes are never persisted.
      *
      * Tax codes allow us to reference exact Tax Rates for a given Tax Code.
-     *
-     * @return self
      */
     public function loadTaxCodes(): self
     {
@@ -643,8 +624,6 @@ class QuickbooksService
      * syncTaxRates
      *
      * Syncs tax rates from Quickbooks to Invoice Ninja
-     *
-     * @return void
      */
     public function syncTaxRates(): void
     {
@@ -683,8 +662,6 @@ class QuickbooksService
      * disconnect
      *
      * Revokes the current token.
-     *
-     * @return self
      */
     public function disconnect(): self
     {
@@ -706,8 +683,6 @@ class QuickbooksService
      * companySync
      *
      * Syncs the company information from Quickbooks to Invoice Ninja
-     *
-     * @return self
      */
     public function companySync(): self
     {

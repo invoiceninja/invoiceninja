@@ -23,7 +23,6 @@ class ProjectFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -63,7 +62,6 @@ class ProjectFilters extends QueryFilters
      * singular param name for cross-client parity.
      *
      * @param string $assigned_user
-     * @return Builder
      */
     public function assigned_user(string $assigned_user = ''): Builder
     {
@@ -74,7 +72,6 @@ class ProjectFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -185,8 +182,6 @@ class ProjectFilters extends QueryFilters
 
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {

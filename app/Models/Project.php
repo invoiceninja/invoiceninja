@@ -89,8 +89,6 @@ class Project extends BaseModel
 
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -221,8 +219,6 @@ class Project extends BaseModel
 
     /**
     * Service entry points.
-    *
-    * @return ProjectService
     */
     public function service(): ProjectService
     {

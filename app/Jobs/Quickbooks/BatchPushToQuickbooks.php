@@ -145,7 +145,6 @@ class BatchPushToQuickbooks implements ShouldQueue
      * @param QuickbooksService $qbService
      * @param array $entities
      * @param QuickbooksRateLimiter $rateLimiter
-     * @return void
      */
     private function processBatch(QuickbooksService $qbService, array $entities, QuickbooksRateLimiter $rateLimiter): void
     {
@@ -243,7 +242,6 @@ class BatchPushToQuickbooks implements ShouldQueue
      *
      * @param QuickbooksService $qbService
      * @param mixed $entity
-     * @return void
      */
     private function processEntity(QuickbooksService $qbService, $entity): void
     {
@@ -262,7 +260,6 @@ class BatchPushToQuickbooks implements ShouldQueue
      * @param ServiceException $e
      * @param mixed $entity
      * @param QuickbooksRateLimiter $rateLimiter
-     * @return void
      */
     private function handleServiceException(ServiceException $e, $entity, QuickbooksRateLimiter $rateLimiter): void
     {
@@ -295,7 +292,6 @@ class BatchPushToQuickbooks implements ShouldQueue
      * Check if exception is a rate limit error
      *
      * @param ServiceException $e
-     * @return bool
      */
     private function isRateLimitException(ServiceException $e): bool
     {
@@ -360,8 +356,6 @@ class BatchPushToQuickbooks implements ShouldQueue
 
     /**
      * Resolve entities from IDs
-     *
-     * @return array
      */
     private function resolveEntities(): array
     {
@@ -376,8 +370,6 @@ class BatchPushToQuickbooks implements ShouldQueue
 
     /**
      * Get middleware for this job
-     *
-     * @return array
      */
     public function middleware(): array
     {
@@ -388,7 +380,6 @@ class BatchPushToQuickbooks implements ShouldQueue
      * Handle job failure
      *
      * @param \Throwable $exception
-     * @return void
      */
     public function failed(\Throwable $exception): void
     {

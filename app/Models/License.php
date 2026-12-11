@@ -70,8 +70,6 @@ class License extends StaticModel
 
     /**
      * expiry
-     *
-     * @return string
      */
     public function expiry(): string
     {
@@ -197,8 +195,6 @@ class License extends StaticModel
 
     /**
      * isValid
-     *
-     * @return bool
      */
     public function isValid(): bool
     {

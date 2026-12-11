@@ -152,7 +152,6 @@ class AssistantMeter
      * @param  string $model The model it was sent to.
      * @param  int $input_tokens The conversation's estimate.
      * @param  int $prefix_tokens The estimate of the tools and the prompt sent with it.
-     * @return int
      */
     public static function cutOffMicros(array $summary, string $model, int $input_tokens, int $prefix_tokens = 0): int
     {
@@ -249,7 +248,6 @@ class AssistantMeter
      *
      * @param  array<string, mixed> $usage
      * @param  string $model
-     * @return int
      */
     public static function costMicros(array $usage, string $model): int
     {
@@ -281,7 +279,6 @@ class AssistantMeter
      * writes), across its attempts. Null when it reported no input.
      *
      * @param  array<string, mixed> $usage
-     * @return float|null
      */
     public static function cacheReadPercent(array $usage): ?float
     {

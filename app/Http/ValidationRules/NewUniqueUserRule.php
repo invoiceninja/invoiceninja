@@ -40,7 +40,6 @@ class NewUniqueUserRule implements Rule
 
     /**
      * @param $email
-     * @return bool
      */
     private function checkIfEmailExists($email): bool
     {

@@ -143,7 +143,6 @@ class ACSS implements LivewireMethodInterface
      * Generates a token Payment Intent
      *
      * @param  ClientGatewayToken $token
-     * @return PaymentIntent
      */
     private function tokenIntent(ClientGatewayToken $token): PaymentIntent
     {
@@ -253,8 +252,6 @@ class ACSS implements LivewireMethodInterface
 
     /**
      * ?redundant
-     *
-     * @return string
      */
     private function buildReturnUrl(): string
     {

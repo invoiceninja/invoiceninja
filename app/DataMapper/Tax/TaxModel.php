@@ -209,8 +209,6 @@ class TaxModel
 
     /**
      * Initializes the rules and builds any required data.
-     *
-     * @return object
      */
     public function init(): object
     {
@@ -370,8 +368,6 @@ class TaxModel
 
     /**
      * Builds the model for Australian Taxes
-     *
-     * @return self
      */
     private function auRegion(): self
     {
@@ -386,8 +382,6 @@ class TaxModel
 
     /**
      * Builds the model for Australian Subregions
-     *
-     * @return self
      */
     private function auSubRegions(): self
     {
@@ -403,8 +397,6 @@ class TaxModel
 
     /**
      * Builds the model for Singapore Taxes
-     *
-     * @return self
      */
     private function sgRegion(): self
     {
@@ -419,8 +411,6 @@ class TaxModel
 
     /**
      * Builds the model for Singapore Subregions
-     *
-     * @return self
      */
     private function sgSubRegions(): self
     {
@@ -436,8 +426,6 @@ class TaxModel
 
     /**
      * Builds the model for US Taxes
-     *
-     * @return self
      */
     private function usRegion(): self
     {
@@ -450,8 +438,6 @@ class TaxModel
 
     /**
      * Builds the model for EU Taxes
-     *
-     * @return self
      */
     private function euRegion(): self
     {
@@ -466,8 +452,6 @@ class TaxModel
 
     /**
      * Builds the model for US States
-     *
-     * @return self
      */
     private function usSubRegions(): self
     {
@@ -678,8 +662,6 @@ class TaxModel
 
     /**
      * Create the EU member countries
-     *
-     * @return self
      */
     private function euSubRegions(): self
     {

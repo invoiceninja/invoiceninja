@@ -343,9 +343,6 @@ class ClientContact extends Authenticatable implements HasLocalePreference
             ->where('id', $this->decodePrimaryKey($value))->firstOrFail();
     }
 
-    /**
-     * @return string
-     */
     public function avatarUrl(): string
     {
         $avatar = $this->attributes['avatar'] ?? '';

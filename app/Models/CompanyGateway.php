@@ -246,7 +246,6 @@ class CompanyGateway extends BaseModel
      *
      * @param  mixed $field
      * @param  mixed $value
-     * @return void
      */
     public function setConfigField($field, $value): void
     {

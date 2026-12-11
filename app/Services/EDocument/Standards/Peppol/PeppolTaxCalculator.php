@@ -40,7 +40,6 @@ class PeppolTaxCalculator
      * Calculates the PEPPOL code for the tax type
      *
      * @param  string $tax_id
-     * @return string
      */
     public function getTaxType(string $tax_id = ''): string
     {
@@ -334,8 +333,6 @@ class PeppolTaxCalculator
 
     /**
      * getTaxable
-     *
-     * @return float
      */
     public function getTaxable(): float
     {

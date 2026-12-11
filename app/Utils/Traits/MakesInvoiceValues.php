@@ -259,8 +259,6 @@ trait MakesInvoiceValues
      *
      * @param mixed $items
      * @param string $table_type
-     *
-     * @return array
      */
     public function transformLineItems($items, $table_type = '$product'): array
     {   //$start = microtime(true);

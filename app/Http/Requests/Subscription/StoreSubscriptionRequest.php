@@ -73,7 +73,6 @@ class StoreSubscriptionRequest extends Request
 
     /**
      * @param \Illuminate\Validation\Validator $validator
-     * @return void
      */
     public function withValidator(\Illuminate\Validation\Validator $validator): void
     {
@@ -91,7 +90,6 @@ class StoreSubscriptionRequest extends Request
      *
      * @param \Illuminate\Validation\Validator $validator
      * @param string $field
-     * @return void
      */
     private function validateWebhookUrl(\Illuminate\Validation\Validator $validator, string $field): void
     {

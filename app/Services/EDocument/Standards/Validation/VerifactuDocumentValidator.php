@@ -39,8 +39,6 @@ class VerifactuDocumentValidator extends XsltDocumentValidator
 
     /**
      * Validate Verifactu XML document
-     *
-     * @return self
      */
     public function validate(): self
     {

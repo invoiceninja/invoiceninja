@@ -100,8 +100,6 @@ class ZipEntity implements ShouldQueue
 
     /**
      * setEntityString sets the entity_string property based on the entity class
-     *
-     * @return self
      */
     private function setEntityString(): self
     {
@@ -124,7 +122,6 @@ class ZipEntity implements ShouldQueue
      *
      * @param  string $url
      * @param  Company $company
-     * @return \Illuminate\Contracts\Mail\Mailable
      */
     private function getMailable(string $url, Company $company): \Illuminate\Contracts\Mail\Mailable
     {
@@ -142,8 +139,6 @@ class ZipEntity implements ShouldQueue
 
     /**
      * getEntityString
-     *
-     * @return string
      */
     private function getEntityString(): string
     {
@@ -154,7 +149,6 @@ class ZipEntity implements ShouldQueue
      * zipEntity builds the zip file and sets the archive property
      *
      * @param  ArchiveWriter $archive_writer
-     * @return self
      */
     protected function zipEntity(ArchiveWriter $archive_writer): self
     {
@@ -392,7 +386,6 @@ class ZipEntity implements ShouldQueue
      * publish the zip file to the temporary download publisher and send the email
      *
      * @param  TemporaryDownloadPublisher $publisher
-     * @return self
      */
     protected function publish(TemporaryDownloadPublisher $publisher): self
     {

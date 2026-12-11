@@ -127,7 +127,6 @@ class SubscriptionRepository extends BaseRepository
      * Removing the nested keys of the items array
      *
      * @param  mixed $bundle
-     * @return array
      */
     private function convertV3Bundle($bundle): array
     {

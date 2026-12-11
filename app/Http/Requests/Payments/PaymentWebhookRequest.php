@@ -68,8 +68,6 @@ class PaymentWebhookRequest extends Request
 
     /**
      * Resolve company from company_key parameter.
-     *
-     * @return null|\App\Models\Company
      */
     public function getCompany(): ?Company
     {

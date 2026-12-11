@@ -52,8 +52,6 @@ class XsltDocumentValidator
 
     /**
      * Get the appropriate XSD path based on document type
-     *
-     * @return string
      */
     private function getXsdPath(): string
     {
@@ -62,8 +60,6 @@ class XsltDocumentValidator
 
     /**
      * Check if the document is a Credit Note
-     *
-     * @return bool
      */
     public function isCreditNote(): bool
     {
@@ -72,8 +68,6 @@ class XsltDocumentValidator
 
     /**
      * Validate the XSLT document
-     *
-     * @return self
      */
     public function validate(): self
     {

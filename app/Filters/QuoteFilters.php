@@ -26,7 +26,6 @@ class QuoteFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -70,7 +69,6 @@ class QuoteFilters extends QueryFilters
      * - completed
      *
      * @param string $value The invoice status as seen by the client
-     * @return Builder
      */
     public function client_status(string $value = ''): Builder
     {
@@ -113,7 +111,6 @@ class QuoteFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -217,8 +214,6 @@ class QuoteFilters extends QueryFilters
 
     /**
      * Filters the query by the users company ID.
-     *
-     * @return \Illuminate\Database\Eloquent\Builder
      */
     public function entityFilter(): Builder
     {

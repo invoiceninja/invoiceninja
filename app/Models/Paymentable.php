@@ -62,8 +62,6 @@ class Paymentable extends Pivot
     
     /**
      * paymentable
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\MorphTo
      */
     public function paymentable(): \Illuminate\Database\Eloquent\Relations\MorphTo
     {
@@ -72,8 +70,6 @@ class Paymentable extends Pivot
 
     /**
      * payment
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
     public function payment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

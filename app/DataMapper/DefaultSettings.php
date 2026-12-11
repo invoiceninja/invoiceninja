@@ -25,9 +25,6 @@ class DefaultSettings extends BaseSettings
      */
     public static $per_page = 25;
 
-    /**
-     * @return stdClass
-     */
     public static function userSettings(): stdClass
     {
         return (object) [

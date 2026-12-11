@@ -67,7 +67,6 @@ class AssistantSentryScrubber
     /**
      * @param  Event $event
      * @param  EventHint|null $hint
-     * @return Event|null
      */
     public static function beforeSend(Event $event, ?EventHint $hint = null): ?Event
     {
@@ -99,7 +98,6 @@ class AssistantSentryScrubber
     /**
      * @param  Event $transaction
      * @param  EventHint|null $hint
-     * @return Event|null
      */
     public static function beforeSendTransaction(Event $transaction, ?EventHint $hint = null): ?Event
     {

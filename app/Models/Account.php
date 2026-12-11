@@ -216,8 +216,6 @@ class Account extends BaseModel
     
     /**
      * bank_integrations
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function bank_integrations(): \Illuminate\Database\Eloquent\Relations\HasMany
     {

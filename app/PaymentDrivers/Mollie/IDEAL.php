@@ -41,7 +41,6 @@ class IDEAL implements MethodInterface, LivewireMethodInterface
      * Show the authorization page for iDEAL.
      *
      * @param array $data
-     * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
     {
@@ -52,7 +51,6 @@ class IDEAL implements MethodInterface, LivewireMethodInterface
      * Handle the authorization for iDEAL.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
     {
@@ -108,7 +106,6 @@ class IDEAL implements MethodInterface, LivewireMethodInterface
      *
      * @param Exception $exception
      * @throws PaymentFailed
-     * @return void
      */
     public function processUnsuccessfulPayment(\Exception $exception): void
     {
@@ -172,7 +169,6 @@ class IDEAL implements MethodInterface, LivewireMethodInterface
      *
      * @param string $status
      * @param ResourcesPayment $payment
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function processSuccessfulPayment(\Mollie\Api\Resources\Payment $payment, string $status = 'paid'): RedirectResponse
     {
@@ -217,7 +213,6 @@ class IDEAL implements MethodInterface, LivewireMethodInterface
      * Handle 'open' payment status for IDEAL.
      *
      * @param \Mollie\Api\Resources\Payment $payment
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function processOpenPayment(\Mollie\Api\Resources\Payment $payment): RedirectResponse
     {

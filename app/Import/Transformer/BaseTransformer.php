@@ -494,8 +494,6 @@ class BaseTransformer
 
     /**
      * @param $email
-     *
-     * @return ?ClientContact
      */
     public function getContact($email): ?ClientContact
     {
@@ -515,8 +513,6 @@ class BaseTransformer
 
     /**
      * @param $name
-     *
-     * @return int|null
      */
     public function getCountryId($name): ?int
     {
@@ -549,8 +545,6 @@ class BaseTransformer
 
     /**
      * @param $name
-     *
-     * @return int|null
      */
     public function getCountryIdBy2($name): ?int
     {
@@ -878,7 +872,6 @@ class BaseTransformer
      *
      * @param  string $custom_field_key
      * @param  mixed $value
-     * @return mixed
      */
     public function getCustomFieldValue(string $custom_field_key, mixed $value): mixed
     {
