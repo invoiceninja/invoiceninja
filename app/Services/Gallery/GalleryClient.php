@@ -30,6 +30,12 @@ class GalleryClient
     public const SET_ID = '/^s-[a-z0-9-]{2,40}$/';
 
     /**
+     * The most IDs the gallery's GET items takes at once (more is a 422 too_many_ids). Sets are a
+     * handful of templates, well under it.
+     */
+    public const MAX_IDS = 50;
+
+    /**
      * The items behind an item or set ID: latest published versions, with content.
      *
      * @return array{items: list<mixed>, missing: list<mixed>, withdrawn: list<mixed>} as the gallery sent them: check before use
@@ -52,7 +58,7 @@ class GalleryClient
             throw GalleryException::notFound();
         }
 
-        $response = $this->get('items', ['ids' => implode(',', array_slice($ids, 0, 50))]);
+        $response = $this->get('items', ['ids' => implode(',', array_slice($ids, 0, self::MAX_IDS))]);
 
         return [
             'items' => array_values((array) $response->json('items', [])),

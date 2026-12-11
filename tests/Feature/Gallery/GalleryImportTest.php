@@ -13,6 +13,7 @@
 namespace Tests\Feature\Gallery;
 
 use App\Models\Design;
+use App\Services\Gallery\GalleryClient;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
@@ -45,6 +46,9 @@ class GalleryImportTest extends TestCase
     /** @var list<array<string, mixed>> */
     private array $items = [];
 
+    /** @var array<string, mixed> each set's items, as the gallery sends them */
+    private array $sets = [];
+
     /** @var list<array<string, mixed>> */
     private array $counted = [];
 
@@ -69,6 +73,8 @@ class GalleryImportTest extends TestCase
             $this->item('new1', 'template', 'Future statement', self::STATEMENT, ['min_version' => '9.0.0']),
         ];
 
+        $this->sets = ['s-nordic' => [['id' => 'ledger'], ['id' => 'em4'], ['id' => 'ts2']]];
+
         Http::preventStrayRequests();
         Http::fake(function (Request $request) {
             $this->requested[] = $request->url();
@@ -84,8 +90,8 @@ class GalleryImportTest extends TestCase
                 return Http::response(null, 204);
             }
 
-            if ($path === 'sets/s-nordic') {
-                return Http::response(['id' => 's-nordic', 'name' => 'Nordic', 'items' => [['id' => 'ledger'], ['id' => 'em4'], ['id' => 'ts2']]]);
+            if (preg_match('#^sets/(.+)$#', $path, $set) === 1 && array_key_exists($set[1], $this->sets)) {
+                return Http::response(['id' => $set[1], 'name' => 'A set', 'items' => $this->sets[$set[1]]]);
             }
 
             if (str_starts_with($path, 'items?')) {
@@ -157,6 +163,16 @@ class GalleryImportTest extends TestCase
         $this->assertSame('skipped', $results['em4']['status']);
         $this->assertSame('not_a_design', $results['em4']['code']);
         $this->assertSame(2, Design::where('company_id', $this->company->id)->whereIn('name', ['Ledger', 'Color statement'])->count());
+    }
+
+    public function testASetLargerThanTheGalleryTakesAsksForItsFirstFifty()
+    {
+        $this->sets['s-big'] = array_map(fn (int $n) => ['id' => "big{$n}"], range(1, 60));
+
+        $this->import('s-big');
+
+        parse_str((string) parse_url(collect($this->requested)->last(), PHP_URL_QUERY), $query);
+        $this->assertSame(array_map(fn (int $n) => "big{$n}", range(1, GalleryClient::MAX_IDS)), explode(',', $query['ids']));
     }
 
     public function testAnEmailStyleOnItsOwnIsNotADesign()
