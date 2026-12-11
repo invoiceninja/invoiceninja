@@ -199,10 +199,10 @@ class CardPresent
         return true;
     }
 
-    /* The base amount: the invoice part of the payment hash, until recording settles it */
+    /* The collection's authoritative amount, until recording settles it */
     public function amount(): float
     {
-        return (float) collect($this->stripe->payment_hash->invoices())->sum('amount');
+        return (float) $this->stripe->payment_hash->amount_with_fee();
     }
 
     public function isFinal(): bool
