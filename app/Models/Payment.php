@@ -345,7 +345,7 @@ class Payment extends BaseModel
                 return '<h6><span class="badge badge-danger">' . ctrans('texts.payment_status_3') . '</span></h6>';
             case self::STATUS_COMPLETED:
 
-                if ($this->applied == 0) {
+                if ($this->applied == 0 && ! $this->isSettledWithCredit()) {
                     return '<h6><span class="badge badge-info">' . ctrans('texts.unapplied') . '</span></h6>';
                 } elseif ($this->amount > $this->applied) {
                     return '<h6><span class="badge badge-info">' . ctrans('texts.partially_unapplied') . '</span></h6>';
@@ -359,6 +359,15 @@ class Payment extends BaseModel
             default:
                 return '';
         }
+    }
+
+    /**
+     * A credit-only payment has no cash amount, so its applied total stays 0
+     * even when its credit has been allocated to an invoice.
+     */
+    private function isSettledWithCredit(): bool
+    {
+        return $this->amount == 0 && $this->credits()->wherePivot('amount', '>', 0)->exists();
     }
 
     public static function stringStatus(int $status): string
