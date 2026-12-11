@@ -267,6 +267,9 @@ class OpenApiContractTest extends TestCase
             'company_gateways/{company_gateway}/import_customers', 'company_gateways/{company_gateway}/test', 'mailer/check', 'smtp/check',
             'companies/updateOriginTaxData/{company}',
         ],
+        'Stripe Terminal mobile API, covered by StripeTerminalTest' => [
+            'terminal/', 'company_gateways/{company_gateway}/terminal/', 'invoices/{invoice}/terminal/',
+        ],
         'webhook for an external service' => [
             'brevo_', 'mailgun_', 'postmark_inbound_webhook', 'ppcp/webhook', 'sns_webhook',
         ],
