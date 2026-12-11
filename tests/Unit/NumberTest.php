@@ -249,6 +249,16 @@ class NumberTest extends TestCase
         $this->assertEquals(7.99, $converted_amount);
     }
 
+    public function testParsingSingleDecimalDigitCommaCurrency()
+    {
+        $this->assertEquals(7.9, Number::parseFloat('7,9'));
+        $this->assertEquals(0.5, Number::parseFloat('0,5'));
+        $this->assertEquals(-7.9, Number::parseFloat('-7,9'));
+        $this->assertEquals(7.9, Number::parseFloat('€7,9'));
+        //three trailing digits remain a thousand separator
+        $this->assertEquals(1234, Number::parseFloat('1,234'));
+    }
+
     public function testMultiCommaNumber()
     {
         $amount = '100,100.00';
