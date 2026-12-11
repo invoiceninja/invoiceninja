@@ -38,9 +38,6 @@ class ClientTransformer extends EntityTransformer
         'locations',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'activities',
         'ledger',

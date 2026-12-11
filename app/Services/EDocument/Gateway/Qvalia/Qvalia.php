@@ -22,15 +22,12 @@ use Turbo124\Beacon\Facades\LightLogs;
 
 class Qvalia
 {
-    /** @var string $base_url */
     private string $base_url = 'https://api.qvalia.com';
 
-    /** @var string $sandbox_base_url */
     private string $sandbox_base_url = 'https://api-qa.qvalia.com';
 
     private bool $test_mode = true;
 
-    /** @var array $peppol_discovery */
     private array $peppol_discovery = [
         "documentTypes" =>  ["invoice"],
         "network" =>  "peppol",
@@ -39,7 +36,6 @@ class Qvalia
         "identifier" => "DE:VAT",
     ];
 
-    /** @var array $dbn_discovery */
     private array $dbn_discovery = [
         "documentTypes" =>  ["invoice"],
         "network" =>  "dbnalliance",

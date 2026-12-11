@@ -26,9 +26,6 @@ class ProductTransformer extends EntityTransformer
         'documents',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         // 'company',
         'user',

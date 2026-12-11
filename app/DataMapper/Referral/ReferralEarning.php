@@ -14,7 +14,6 @@ namespace App\DataMapper\Referral;
 
 class ReferralEarning
 {
-    /** @var string $version */
     public string $version = 'alpha';
 
     public string $referral_start_date = ''; // The date this referral was registered.

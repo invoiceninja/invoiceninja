@@ -31,9 +31,6 @@ class VendorTransformer extends EntityTransformer
         'documents',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'activities',
         'locations',
