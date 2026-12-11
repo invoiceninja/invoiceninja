@@ -285,6 +285,9 @@ class OpenApiContractTest extends TestCase
         'client portal and shop API, authenticated separately' => [
             'shop/', 'contact/',
         ],
+        'template gallery: draft contract, documented once it settles' => [
+            'gallery/',
+        ],
         'not documented yet' => [
             'documents', 'system_logs', 'credit/{invitation_key}/download_e_credit', 'invoice/{invitation_key}/download_e_invoice',
             'purchase_order/{invitation_key}/download_e_purchase_order', 'quote/{invitation_key}/download_e_quote', 'password_timeout',

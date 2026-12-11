@@ -35,6 +35,7 @@ use App\Http\Controllers\CompanyUserController;
 use App\Http\Controllers\ConnectedAccountController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EInvoiceController;
 use App\Http\Controllers\EInvoicePeppolController;
@@ -290,6 +291,8 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::resource('designs', DesignController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('designs/bulk', [DesignController::class, 'bulk'])->name('designs.bulk');
     Route::post('designs/set/default', [DesignController::class, 'default'])->name('designs.default');
+
+    Route::post('gallery/import', [GalleryController::class, 'import'])->name('gallery.import')->middleware('throttle:30,1');
 
     Route::resource('documents', DocumentController::class); // name = (documents. index / create / show / update / destroy / edit
     Route::get('documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
