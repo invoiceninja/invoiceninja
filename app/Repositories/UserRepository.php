@@ -25,6 +25,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Project;
 use App\Models\CompanyUser;
+use App\Models\CompanyToken;
 use Illuminate\Http\Request;
 use App\Models\PurchaseOrder;
 use App\Models\RecurringQuote;
@@ -118,23 +119,21 @@ class UserRepository extends BaseRepository
             } else {
                 if (auth()->user()->isOwner()) {
                     $cu->fill($data['company_user']);
-                    $cu->restore();
-                    $cu->tokens()->restore();
+                    $this->restoreCompanyUser($cu);
                     $cu->save();
 
                     //05-08-2022
-                    if ($cu->tokens()->count() == 0) {
+                    if ($this->companyTokens($cu)->count() == 0) {
                         (new CreateCompanyToken($cu->company, $cu->user, 'restored_user'))->handle();
                     }
                 } elseif (auth()->user()->isAdmin()) {
                     unset($data['company_user']['is_owner']);
                     $cu->fill($data['company_user']);
-                    $cu->restore();
-                    $cu->tokens()->restore();
+                    $this->restoreCompanyUser($cu);
                     $cu->save();
 
                     //05-08-2022
-                    if ($cu->tokens()->count() == 0) {
+                    if ($this->companyTokens($cu)->count() == 0) {
                         (new CreateCompanyToken($cu->company, $cu->user, 'restored_user'))->handle();
                     }
                 } else {
@@ -170,7 +169,7 @@ class UserRepository extends BaseRepository
                              ->whereCompanyId($company->id)
                              ->first();
 
-            $cu->tokens()->forceDelete();
+            $this->companyTokens($cu)->withTrashed()->forceDelete();
             $cu->forceDelete();
         }
 
@@ -193,8 +192,10 @@ class UserRepository extends BaseRepository
                          ->first();
 
         if ($cu) {
-            $cu->tokens()->delete();
             $cu->delete();
+
+            /* Tokens removed with the membership share its deleted_at, so a restore can tell them from tokens deleted on their own */
+            $this->companyTokens($cu)->update(['deleted_at' => $this->rawDeletedAt($cu)]);
         }
 
         event(new UserWasDeleted($user, auth()->user(), $company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
@@ -242,12 +243,51 @@ class UserRepository extends BaseRepository
                          ->where('company_id', auth()->user()->company()->id)
                          ->first();
 
-        $cu->restore();
-        $cu->tokens()->restore();
+        $this->restoreCompanyUser($cu);
 
         event(new UserWasRestored($user, auth()->user(), auth()->user()->company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
     }
 
+
+    /**
+     * The user's tokens for the company of this membership only.
+     * CompanyUser::tokens() matches on user_id alone and spans every company.
+     */
+    private function companyTokens(CompanyUser $cu)
+    {
+        return CompanyToken::query()
+                           ->where('company_id', $cu->company_id)
+                           ->where('user_id', $cu->user_id);
+    }
+
+    /**
+     * The membership's deleted_at as stored. The model casts it to a Unix timestamp,
+     * which is not a valid value for the company_tokens.deleted_at column.
+     */
+    private function rawDeletedAt(CompanyUser $cu): ?string
+    {
+        return CompanyUser::withTrashed()->whereKey($cu->getKey())->toBase()->value('deleted_at');
+    }
+
+    /**
+     * Restores a deleted membership and the tokens that were deleted with it.
+     * Tokens deleted on their own stay deleted.
+     */
+    private function restoreCompanyUser(CompanyUser $cu): void
+    {
+        if (! $cu->trashed()) {
+            return;
+        }
+
+        $deleted_at = $this->rawDeletedAt($cu);
+
+        $cu->restore();
+
+        $this->companyTokens($cu)
+             ->onlyTrashed()
+             ->where('deleted_at', $deleted_at)
+             ->restore();
+    }
 
     /**
      * If we have multiple users in the system,
