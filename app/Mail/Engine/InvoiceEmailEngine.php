@@ -134,7 +134,7 @@ class InvoiceEmailEngine extends BaseEmailEngine
         if ($this->client->getSetting('pdf_email_attachment') !== false && $this->invoice->company->account->hasFeature(Account::FEATURE_PDF_ATTACHMENT)) {
             $pdf = ((new CreateRawPdf($this->invitation))->handle());
 
-            $this->setAttachments([['file' => base64_encode($pdf), 'name' => $this->invoice->numberFormatter() . '.pdf']]);
+            $this->setAttachments([['file' => base64_encode($pdf), 'name' => $this->invoice->getDownloadFileName()]]);
 
             if ($this->invoice->sync?->dn_completed) {
                 $document = $this->invoice->getSignedPdfDocument();
@@ -143,7 +143,7 @@ class InvoiceEmailEngine extends BaseEmailEngine
                 if ($signed_pdf) {
                     $this->setAttachments([[
                         'file' => base64_encode($signed_pdf),
-                        'name' => $this->invoice->numberFormatter() . '-signed.pdf',
+                        'name' => Str::beforeLast($this->invoice->getDownloadFileName(), '.pdf') . '-signed.pdf',
                     ]]);
 
                     $signed_document_id = $document->id;

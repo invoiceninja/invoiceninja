@@ -138,13 +138,14 @@ class VippsPaymentStateTest extends TestCase
         $this->assertCount(0, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/capture')));
     }
 
-    public function testReconciliationUsesTheCompanyDatabase(): void
+    public function testReconciliationUsesTheCompanyDatabaseOnMultiDatabaseInstallations(): void
     {
         [$driver, $hash] = $this->buildDriver(100.00);
         $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 10000);
         $company_database = $driver->company_gateway->company->db;
         $previous_database = config('database.default');
-        config(['database.default' => 'unconfigured-webhook-connection']);
+        $previous_multi_db = config('ninja.db.multi_db_enabled');
+        config(['ninja.db.multi_db_enabled' => true, 'database.default' => 'unconfigured-webhook-connection']);
 
         try {
             $payment = $driver->processPaymentState($hash);
@@ -154,8 +155,23 @@ class VippsPaymentStateTest extends TestCase
             $this->assertSame($payment->id, $hash->fresh()->payment_id);
             $this->assertEquals(0, $hash->fee_invoice->fresh()->balance);
         } finally {
-            config(['database.default' => $previous_database]);
+            config(['ninja.db.multi_db_enabled' => $previous_multi_db, 'database.default' => $previous_database]);
         }
+    }
+
+    public function testReconciliationKeepsTheConfiguredConnectionOnSingleDatabaseInstallations(): void
+    {
+        [$driver, $hash] = $this->buildDriver(100.00);
+        $this->fakeVipps($hash->hash, 'AUTHORIZED', 10000, 10000);
+        $database = config('database.default');
+        $driver->company_gateway->company->db = 'unconfigured-company-connection';
+        config(['ninja.db.multi_db_enabled' => false]);
+
+        $payment = $driver->processPaymentState($hash);
+
+        $this->assertSame($database, config('database.default'));
+        $this->assertSame($database, $payment->getConnectionName());
+        $this->assertEquals(0, $hash->fee_invoice->fresh()->balance);
     }
 
     public function testFailedLocalCompletionRollsBackAndCanBeRetried(): void
