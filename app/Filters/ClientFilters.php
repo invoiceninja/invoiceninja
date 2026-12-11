@@ -22,7 +22,6 @@ class ClientFilters extends QueryFilters
     /**
      * Filter by name.
      *
-     * @param string $name
      * @return Builder
      */
     public function name(string $name = ''): Builder
@@ -37,7 +36,6 @@ class ClientFilters extends QueryFilters
     /**
      * Filter by balance.
      *
-     * @param string $balance
      * @return Builder
      */
     public function balance(string $balance = ''): Builder
@@ -54,7 +52,6 @@ class ClientFilters extends QueryFilters
     /**
      * Filter between balances.
      *
-     * @param string $balance
      * @return Builder
      */
     public function between_balance(string $balance = ''): Builder
@@ -183,7 +180,6 @@ class ClientFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */

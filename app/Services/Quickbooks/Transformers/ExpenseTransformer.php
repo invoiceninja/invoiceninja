@@ -137,7 +137,6 @@ class ExpenseTransformer extends BaseTransformer
      *
      * Gets the category ID based on the QB ID or creates a new category!
      *
-     * @param  mixed $data
      * @return int
      */
     private function getCategoryId(mixed $data): int

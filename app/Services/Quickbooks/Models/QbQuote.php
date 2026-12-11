@@ -167,7 +167,6 @@ class QbQuote implements SyncInterface
     /**
      * syncNinjaQuote
      *
-     * @param  $record
      * @return void
      */
     public function syncNinjaQuote($record): void

@@ -75,7 +75,6 @@ class DocumentController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param DocumentFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(DocumentFilters $filters)
@@ -98,7 +97,6 @@ class DocumentController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreDocumentRequest $request
      * @return void
      */
     public function store(StoreDocumentRequest $request)
@@ -109,8 +107,6 @@ class DocumentController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowDocumentRequest $request
-     * @param Document $document
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function show(ShowDocumentRequest $request, Document $document)
@@ -135,8 +131,6 @@ class DocumentController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditDocumentRequest $request
-     * @param Document $document
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function edit(EditDocumentRequest $request, Document $document)
@@ -147,8 +141,6 @@ class DocumentController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateDocumentRequest $request
-     * @param Document $document
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function update(UpdateDocumentRequest $request, Document $document)
@@ -166,8 +158,6 @@ class DocumentController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyDocumentRequest $request
-     * @param Document $document
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function destroy(DestroyDocumentRequest $request, Document $document)

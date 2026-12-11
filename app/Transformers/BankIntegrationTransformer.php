@@ -44,7 +44,6 @@ class BankIntegrationTransformer extends EntityTransformer
     ];
 
     /**
-     * @param BankIntegration $bank_integration
      * @return array
      */
     public function transform(BankIntegration $bank_integration)

@@ -54,7 +54,6 @@ class InvoiceService
      * applyPaymentAmount
      *
      * @param  float $amount
-     * @param  ?string $reference
      * @return self
      */
     public function applyPaymentAmount($amount, ?string $reference = null): self
@@ -742,8 +741,6 @@ class InvoiceService
     /**
      * Handles all requirements for verifactu saves
      *
-     * @param  array $invoice_array
-     * @param  bool $new_model
      * @return self
      */
     public function modifyVerifactuWorkflow(array $invoice_array, bool $new_model): self

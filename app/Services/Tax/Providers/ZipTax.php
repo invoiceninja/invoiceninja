@@ -56,8 +56,6 @@ class ZipTax implements TaxProviderInterface
 
     /**
      * callApi
-     *
-     * @param  array $parameters
      */
     private function callApi(array $parameters)
     {

@@ -96,7 +96,6 @@ class ClientService
     /**
      * Seeing too many race conditions under heavy load here.
      *
-     * @param  float $amount
      * @return ClientService
      */
     public function updateBalance(float $amount)
@@ -232,7 +231,6 @@ class ClientService
     /**
      * Generate the client statement.
      *
-     * @param array $options
      * @param bool $send_email determines if we should send this statement direct to the client
      */
     public function statement(array $options = [], bool $send_email = false)

@@ -144,9 +144,6 @@ trait MakesInvoiceValues
 
     /**
      * V2 of building a table body for PDFs.
-     * @param array $default_columns
-     * @param $user_columns
-     * @param string $table_prefix
      * @return string  injectable HTML string
      */
     public function buildTableBody(array $default_columns, $user_columns, string $table_prefix): ?string

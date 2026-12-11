@@ -36,7 +36,6 @@ class InstantBankPay implements MethodInterface, LivewireMethodInterface
     /**
      * Authorization page for Instant Bank Pay.
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponse
      * @throws BindingResolutionException
      */
@@ -48,7 +47,6 @@ class InstantBankPay implements MethodInterface, LivewireMethodInterface
     /**
      * Handle authorization for Instant Bank Pay.
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      * @throws BindingResolutionException
      */

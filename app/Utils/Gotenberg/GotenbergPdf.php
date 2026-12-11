@@ -19,8 +19,6 @@ class GotenbergPdf
     /**
      * Convert HTML to PDF using Gotenberg service
      *
-     * @param string $html
-     * @param string|null $pdfa
      * @return string PDF content
      * @throws \Exception
      */

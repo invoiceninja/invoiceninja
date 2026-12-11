@@ -272,7 +272,6 @@ class Nordigen
     /**
      * isAccountActive
      *
-     * @param  string $account_id
      * @return array
      */
     public function isAccountActive(string $account_id): array
@@ -414,8 +413,6 @@ class Nordigen
     /**
      * getTransactions
      *
-     * @param  string $accountId
-     * @param  ?string $dateFrom
      * @return array
      */
     public function getTransactions(Company $company, string $accountId, ?string $dateFrom = null): array

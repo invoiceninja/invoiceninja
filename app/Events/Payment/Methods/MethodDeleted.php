@@ -36,10 +36,6 @@ class MethodDeleted
 
     /**
      * Create a new event instance.
-     *
-     * @param ClientGatewayToken $payment_method
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(ClientGatewayToken $payment_method, Company $company, array $event_vars)
     {

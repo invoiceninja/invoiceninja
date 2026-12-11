@@ -34,10 +34,6 @@ class PurchaseOrderWasArchived
 
     /**
      * Create a new event instance.
-     *
-     * @param PurchaseOrder $purchase_order
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(PurchaseOrder $purchase_order, Company $company, array $event_vars)
     {

@@ -37,11 +37,6 @@ class ClientPaymentFailureObject
 
     /**
      * Create a new job instance.
-     *
-     * @param $client
-     * @param $error
-     * @param $company
-     * @param $payment_hash
      */
     public function __construct($client, $error, $company, $payment_hash)
     {

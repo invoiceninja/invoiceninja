@@ -35,8 +35,6 @@ class ProjectController extends Controller
     /**
      * Display a specific project with its tasks
      *
-     * @param  ShowProjectRequest  $request
-     * @param  Project  $project
      * @return \Illuminate\View\View
      */
     public function show(ShowProjectRequest $request, Project $project)

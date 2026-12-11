@@ -33,8 +33,6 @@ class InvoiceWorkflowSettings implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Invoice $invoice
      */
     public function __construct(public Invoice $invoice)
     {

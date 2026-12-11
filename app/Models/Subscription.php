@@ -208,7 +208,6 @@ class Subscription extends BaseModel
     /**
      * Calculates the maximum product quantity available
      *
-     * @param  mixed $product
      * @return int
      */
     public function maxQuantity(mixed $product): int

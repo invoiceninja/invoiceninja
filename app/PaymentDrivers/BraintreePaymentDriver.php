@@ -318,7 +318,6 @@ class BraintreePaymentDriver extends BaseDriver
      * Wrapped in try-catch — this is supplemental data for lower interchange rates
      * and must never cause a payment to fail.
      *
-     * @param PaymentHash $payment_hash
      * @return array
      */
     public function getLevel23Data(PaymentHash $payment_hash): array

@@ -40,8 +40,6 @@ class PaymentTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Payment $payment
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeActivities(Payment $payment)

@@ -111,9 +111,6 @@ class InvitationController extends Controller
 
     /**
      * SignedUrlResover
-     *
-     * @param  Request $request
-     * @param  string $hash
      */
     public function signedUrlResover(Request $request, string $hash)
     {

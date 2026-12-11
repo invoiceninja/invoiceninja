@@ -81,7 +81,6 @@ class QuickbooksSettings implements Castable
      * Patches our settings object with the
      * selected changes we authorize.
      *
-     * @param  array $changes
      * @return self
      */
     public function with(array $changes): self

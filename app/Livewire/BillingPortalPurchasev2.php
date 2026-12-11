@@ -567,9 +567,6 @@ class BillingPortalPurchasev2 extends Component
     /**
      * Middle method between selecting payment method &
      * submitting the from to the backend.
-     *
-     * @param $company_gateway_id
-     * @param $gateway_type_id
      */
     public function handleMethodSelectingEvent($company_gateway_id, $gateway_type_id)
     {

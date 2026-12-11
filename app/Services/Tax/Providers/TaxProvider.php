@@ -178,7 +178,6 @@ class TaxProvider
      * configureProvider
      *
      * @param  string $provider
-     * @param  string $country_code
      * @return self
      */
     private function configureProvider(?string $provider, string $country_code): self

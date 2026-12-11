@@ -80,7 +80,6 @@ class UserController extends BaseController
     /**
      * Display a listing of the resource.
      *
-     * @param UserFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -94,7 +93,6 @@ class UserController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateUserRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -108,7 +106,6 @@ class UserController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreUserRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -138,8 +135,6 @@ class UserController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowUserRequest $request
-     * @param User $user
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -151,8 +146,6 @@ class UserController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditUserRequest $request
-     * @param User $user
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -164,8 +157,6 @@ class UserController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateUserRequest $request
-     * @param User $user
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function update(UpdateUserRequest $request, User $user)
@@ -204,8 +195,6 @@ class UserController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyUserRequest $request
-     * @param User $user
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      *
      */
@@ -270,8 +259,6 @@ class UserController extends BaseController
     /**
      * Detach an existing user to a company.
      *
-     * @param DetachCompanyUserRequest $request
-     * @param User $user
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      */
     public function detach(DetachCompanyUserRequest $request, User $user)
@@ -300,8 +287,6 @@ class UserController extends BaseController
     /**
      * Invite an existing user to a company.
      *
-     * @param ReconfirmUserRequest $request
-     * @param User $user
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      */
     public function invite(ReconfirmUserRequest $request, User $user)
@@ -318,8 +303,6 @@ class UserController extends BaseController
     /**
      * Invite an existing user to a company.
      *
-     * @param ReconfirmUserRequest $request
-     * @param User $user
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      */
     public function reconfirm(ReconfirmUserRequest $request, User $user)

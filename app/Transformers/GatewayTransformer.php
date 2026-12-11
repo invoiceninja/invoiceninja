@@ -32,7 +32,6 @@ class GatewayTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Gateway $gateway
      * @return array
      */
     public function transform(Gateway $gateway)

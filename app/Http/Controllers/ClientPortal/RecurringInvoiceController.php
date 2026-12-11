@@ -49,8 +49,6 @@ class RecurringInvoiceController extends Controller
     /**
      * Display the recurring invoice.
      *
-     * @param ShowRecurringInvoiceRequest $request
-     * @param RecurringInvoice $recurring_invoice
      *
      * @return Factory|View
      */

@@ -20,7 +20,6 @@ class LocationObserver
     /**
      * Handle the location "created" event.
      *
-     * @param Location $location
      * @return void
      */
     public function created(Location $location)
@@ -34,7 +33,6 @@ class LocationObserver
     /**
      * Handle the location "updated" event.
      *
-     * @param Location $location
      * @return void
      */
     public function updated(Location $location)
@@ -49,7 +47,6 @@ class LocationObserver
     /**
      * Handle the location "deleted" event.
      *
-     * @param Location $location
      * @return void
      */
     public function deleted(Location $location) {}
@@ -57,7 +54,6 @@ class LocationObserver
     /**
      * Handle the location "restored" event.
      *
-     * @param Location $location
      * @return void
      */
     public function restored(Location $location) {}
@@ -65,7 +61,6 @@ class LocationObserver
     /**
      * Handle the location "force deleted" event.
      *
-     * @param Location $location
      * @return void
      */
     public function forceDeleted(Location $location)

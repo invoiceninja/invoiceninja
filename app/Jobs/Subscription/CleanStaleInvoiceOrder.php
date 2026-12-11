@@ -35,7 +35,6 @@ class CleanStaleInvoiceOrder implements ShouldQueue
     public function __construct() {}
 
     /**
-     * @param InvoiceRepository $repo
      * @return void
      */
     public function handle(InvoiceRepository $repo): void

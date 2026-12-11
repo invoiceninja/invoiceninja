@@ -57,7 +57,6 @@ class VendorController extends BaseController
 
     /**
      * VendorController constructor.
-     * @param VendorRepository $vendor_repo
      */
     public function __construct(VendorRepository $vendor_repo)
     {
@@ -98,7 +97,6 @@ class VendorController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param VendorFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(VendorFilters $filters)
@@ -111,10 +109,7 @@ class VendorController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowVendorRequest $request
-     * @param Vendor $vendor
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/vendors/{id}",
@@ -165,10 +160,7 @@ class VendorController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditVendorRequest $request
-     * @param Vendor $vendor
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/vendors/{id}/edit",
@@ -219,10 +211,7 @@ class VendorController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateVendorRequest $request
-     * @param Vendor $vendor
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -286,9 +275,7 @@ class VendorController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateVendorRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -335,9 +322,7 @@ class VendorController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreVendorRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -392,10 +377,7 @@ class VendorController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyVendorRequest $request
-     * @param Vendor $vendor
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(
@@ -528,10 +510,7 @@ class VendorController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadVendorRequest $request
-     * @param Vendor $vendor
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -592,9 +571,6 @@ class VendorController extends BaseController
     /**
         * Update the specified resource in storage.
         *
-        * @param PurgeVendorRequest $request
-        * @param Vendor $vendor
-        * @param string $mergeable_vendor
         * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
         *
         */

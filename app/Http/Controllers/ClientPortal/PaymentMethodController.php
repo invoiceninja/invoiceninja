@@ -51,7 +51,6 @@ class PaymentMethodController extends Controller
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreatePaymentMethodRequest $request
      * @return \Illuminate\View\View
      */
     public function create(CreatePaymentMethodRequest $request)
@@ -75,7 +74,6 @@ class PaymentMethodController extends Controller
     /**
      * Store a newly created resource in storage.
      *
-     * @param Request $request
      * @return \Illuminate\View\View
      */
     public function store(Request $request)
@@ -95,7 +93,6 @@ class PaymentMethodController extends Controller
     /**
      * Display the specified resource.
      *
-     * @param ClientGatewayToken $payment_method
      * @return Factory|View
      */
     public function show(ShowPaymentMethodRequest $request, ClientGatewayToken $payment_method)
@@ -130,7 +127,6 @@ class PaymentMethodController extends Controller
     /**
      * Remove the specified resource from storage.
      *
-     * @param ClientGatewayToken $payment_method
      * @return \Illuminate\Http\RedirectResponse
      */
     public function destroy(DestroyPaymentMethodRequest $request, ClientGatewayToken $payment_method)

@@ -98,7 +98,6 @@ class Handler extends ExceptionHandler
     /**
      * Report or log an exception.
      *
-     * @param Throwable $exception
      * @return void
      * @throws Throwable
      */
@@ -193,7 +192,6 @@ class Handler extends ExceptionHandler
     /**
      * Determine if the exception is in the "do not report" list.
      *
-     * @param  \Throwable  $e
      * @return bool
      */
     protected function sentryShouldReport(Throwable $e)
@@ -211,7 +209,6 @@ class Handler extends ExceptionHandler
      * Render an exception into an HTTP response.
      *
      * @param Request $request
-     * @param Throwable $exception
      * @throws Throwable
      */
     public function render($request, Throwable $exception)

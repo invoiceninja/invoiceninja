@@ -285,7 +285,6 @@ class UpdateCompanyRequest extends Request
     /**
      * addScheme
      *
-     * @param  string $url
      * @param  string $scheme
      * @return string
      */

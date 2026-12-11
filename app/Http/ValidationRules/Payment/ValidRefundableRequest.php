@@ -140,8 +140,6 @@ class ValidRefundableRequest implements Rule
      *
      * This prevents refunding more than what was actually paid (cash + credits).
      *
-     * @param Payment $payment
-     * @param array $request_invoices
      * @return bool
      */
     private function checkTotalRefundableAmount(Payment $payment, array $request_invoices): bool

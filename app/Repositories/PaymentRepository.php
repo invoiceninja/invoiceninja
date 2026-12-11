@@ -355,8 +355,6 @@ class PaymentRepository extends BaseRepository
     /**
      * If the client is paying in a currency other than
      * the company currency, we need to set a record.
-     * @param $data
-     * @param $payment
      * @return Payment $payment
      */
     public function processExchangeRates($data, $payment)

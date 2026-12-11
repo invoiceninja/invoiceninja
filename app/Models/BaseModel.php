@@ -273,9 +273,7 @@ class BaseModel extends Model
     /**
      * Model helper to send events for webhooks
      *
-     * @param  int    $event_id
      * @param  string $additional_data optional includes
-     *
      * @return void
      */
     public function sendEvent(int $event_id, string $additional_data = ""): void
@@ -310,7 +308,6 @@ class BaseModel extends Model
      *
      * Removes null properties from an array
      *
-     * @param  array $array
      * @return array
      */
     public function filterNullsRecursive(array $array): array
@@ -358,8 +355,6 @@ class BaseModel extends Model
      * along with an array of variables and performs
      * a string replace on the prop.
      *
-     * @param string $field
-     * @param array $variables
      * @return string
      */
     public function parseHtmlVariables(string $field, array $variables): string
@@ -398,7 +393,6 @@ class BaseModel extends Model
      * Merged PDFs associated with the entity / company
      * into a single document
      *
-     * @param  string $pdf
      * @todo need to provide a fallback here in case the headers of the PDF do not allow merging
      * @return mixed
      */

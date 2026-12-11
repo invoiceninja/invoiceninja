@@ -24,7 +24,6 @@ class CreditObserver
     /**
      * Handle the client "created" event.
      *
-     * @param Credit $credit
      * @return void
      */
     public function created(Credit $credit)
@@ -43,7 +42,6 @@ class CreditObserver
     /**
      * Handle the client "updated" event.
      *
-     * @param Credit $credit
      * @return void
      */
     public function updated(Credit $credit)
@@ -72,7 +70,6 @@ class CreditObserver
     /**
      * Handle the client "deleted" event.
      *
-     * @param Credit $credit
      * @return void
      */
     public function deleted(Credit $credit)
@@ -95,7 +92,6 @@ class CreditObserver
     /**
      * Handle the client "restored" event.
      *
-     * @param Credit $credit
      * @return void
      */
     public function restored(Credit $credit)
@@ -106,7 +102,6 @@ class CreditObserver
     /**
      * Handle the client "force deleted" event.
      *
-     * @param Credit $credit
      * @return void
      */
     public function forceDeleted(Credit $credit)

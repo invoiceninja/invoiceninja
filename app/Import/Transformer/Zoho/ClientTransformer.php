@@ -22,8 +22,6 @@ use Illuminate\Support\Str;
 class ClientTransformer extends BaseTransformer
 {
     /**
-     * @param $data
-     *
      * @return array|bool
      */
     public function transform($data)

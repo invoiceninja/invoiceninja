@@ -31,8 +31,6 @@ class CompanyDocumentsDeleted
 
     /**
      * Create a new event instance.
-     *
-     * @param Company $company
      */
     public function __construct(Company $company)
     {

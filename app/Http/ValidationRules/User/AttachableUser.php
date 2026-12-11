@@ -44,7 +44,6 @@ class AttachableUser implements Rule
     }
 
     /**
-     * @param $user_id
      * @return bool
      */
     private function checkUserIsAttachable($email): bool

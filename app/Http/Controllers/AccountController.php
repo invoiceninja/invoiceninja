@@ -61,7 +61,6 @@ class AccountController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param CreateAccountRequest $request
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
      *
      */

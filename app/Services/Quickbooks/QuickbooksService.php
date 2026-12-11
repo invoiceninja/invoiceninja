@@ -307,8 +307,6 @@ class QuickbooksService
      *
      * Returns a Quickbooks entity by ID.
      *
-     * @param  string $entity
-     * @param  string $id
      * @return mixed
      */
     public function findEntityById(string $entity, string $id): mixed
@@ -321,7 +319,6 @@ class QuickbooksService
      *
      * Returns an array (or null) of Quickbooks entities.
      *
-     * @param  string $query
      * @return mixed
      */
     public function query(string $query): mixed
@@ -332,8 +329,6 @@ class QuickbooksService
     /**
      * Flag to determine if a sync is allowed in either direction
      *
-     * @param  string $entity
-     * @param  \App\Enum\SyncDirection $direction
      * @return bool
      */
     public function syncable(string $entity, \App\Enum\SyncDirection $direction): bool

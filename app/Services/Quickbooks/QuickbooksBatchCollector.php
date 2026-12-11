@@ -135,9 +135,6 @@ class QuickbooksBatchCollector
     /**
      * Dispatch a batch job immediately
      *
-     * @param string $entityType
-     * @param string $db
-     * @param int $companyId
      * @param string $priority Priority level
      * @return void
      */
@@ -167,9 +164,6 @@ class QuickbooksBatchCollector
     /**
      * Schedule a batch dispatch after collection window expires
      *
-     * @param string $entityType
-     * @param string $db
-     * @param int $companyId
      * @param string $priority Priority level
      * @param int $collectionWindow Window in seconds
      * @return void
@@ -199,7 +193,6 @@ class QuickbooksBatchCollector
     /**
      * Get collection window based on priority
      *
-     * @param string $priority
      * @return int Seconds
      */
     private static function getCollectionWindow(string $priority): int
@@ -235,7 +228,6 @@ class QuickbooksBatchCollector
      * - qb_batch_collector:client:tenant1:100:normal
      * - qb_batch_collector:client:tenant2:100:normal (different batch!)
      *
-     * @param string $entityType
      * @param string $db Database name (for multi-tenant isolation)
      * @param int $companyId Company ID within that database
      * @param string $priority Priority level
@@ -252,7 +244,6 @@ class QuickbooksBatchCollector
      *
      * Uses same composite db + companyId structure for multi-tenant isolation
      *
-     * @param string $entityType
      * @param string $db Database name (for multi-tenant isolation)
      * @param int $companyId Company ID within that database
      * @param string $priority Priority level
@@ -267,9 +258,6 @@ class QuickbooksBatchCollector
     /**
      * Get current batch size
      *
-     * @param string $entityType
-     * @param string $db
-     * @param int $companyId
      * @param string $priority Priority level
      * @return int
      */

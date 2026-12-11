@@ -85,7 +85,6 @@ class CreditCard implements MethodInterface, LivewireMethodInterface
     /**
      * Handle authorization for credit card.
      *
-     * @param Request $request
      * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request)

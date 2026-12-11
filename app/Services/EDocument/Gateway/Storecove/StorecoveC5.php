@@ -22,7 +22,6 @@ class StorecoveC5
      * Storecove will email the signer a link to authorize
      * the SG:UEN identifier with Singapore IRAS.
      *
-     * @param int $legal_entity_id
      * @param string $identifier The UEN identifier
      * @param string $name Name of the signer
      * @param string $email Email of the signer
@@ -54,7 +53,6 @@ class StorecoveC5
     /**
      * Request a C5 Email Deactivation with IRAS.
      *
-     * @param int $legal_entity_id
      * @param string $identifier The UEN identifier
      * @param string $name Name of the signer
      * @param string $email Email of the signer
@@ -86,7 +84,6 @@ class StorecoveC5
     /**
      * Cancel a pending C5 Email request with IRAS.
      *
-     * @param int $legal_entity_id
      * @param string $identifier The UEN identifier
      * @return array|\Illuminate\Http\Client\Response
      */

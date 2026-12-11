@@ -36,11 +36,6 @@ class InvoiceWasRestored
 
     /**
      * Create a new event instance.
-     *
-     * @param Invoice $invoice
-     * @param $fromDeleted
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(Invoice $invoice, $fromDeleted, Company $company, array $event_vars)
     {

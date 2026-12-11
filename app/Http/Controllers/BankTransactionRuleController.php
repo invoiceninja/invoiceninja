@@ -85,7 +85,6 @@ class BankTransactionRuleController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param BankTransactionRuleFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(BankTransactionRuleFilters $filters)
@@ -98,10 +97,7 @@ class BankTransactionRuleController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowBankTransactionRuleRequest $request
-     * @param BankTransactionRule $bank_transaction_rule
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response|\Illuminate\Http\Response
-     *
      *
      * @OA\Get(
      *      path="/api/v1/bank_transaction_rules/{id}",
@@ -153,10 +149,7 @@ class BankTransactionRuleController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditBankTransactionRuleRequest $request
-     * @param BankTransactionRule $bank_transaction_rule
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
-     *
      *
      * @OA\Get(
      *      path="/api/v1/bank_transaction_rules/{id}/edit",
@@ -207,10 +200,7 @@ class BankTransactionRuleController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateBankTransactionRuleRequest $request
-     * @param BankTransactionRule $bank_transaction_rule
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
-     *
      *
      *
      * @OA\Put(
@@ -269,9 +259,7 @@ class BankTransactionRuleController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateBankTransactionRuleRequest $request
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
-     *
      *
      *
      * @OA\Get(
@@ -317,9 +305,7 @@ class BankTransactionRuleController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreBankTransactionRuleRequest $request
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
-     *
      *
      *
      * @OA\Post(
@@ -368,10 +354,7 @@ class BankTransactionRuleController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyBankTransactionRuleRequest $request
-     * @param BankTransactionRule $bank_transaction_rule
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
-     *
      *
      * @throws \Exception
      * @OA\Delete(

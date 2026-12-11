@@ -142,7 +142,6 @@ class ACSS implements LivewireMethodInterface
     /**
      * Generates a token Payment Intent
      *
-     * @param  ClientGatewayToken $token
      * @return PaymentIntent
      */
     private function tokenIntent(ClientGatewayToken $token): PaymentIntent
@@ -223,7 +222,6 @@ class ACSS implements LivewireMethodInterface
      *
      * Determines if any payment tokens are available and if not, generates a mandate
      *
-     * @param  array $data
 
      */
     public function paymentView(array $data)
@@ -267,8 +265,6 @@ class ACSS implements LivewireMethodInterface
 
     /**
      * PaymentResponseRequest
-     *
-     * @param  PaymentResponseRequest $request
      */
     public function paymentResponse(PaymentResponseRequest $request)
     {
@@ -302,9 +298,6 @@ class ACSS implements LivewireMethodInterface
 
     /**
      * Performs token billing using a ACSS payment method
-     *
-     * @param  ClientGatewayToken $cgt
-     * @param  PaymentHash $payment_hash
      */
     public function tokenBilling(ClientGatewayToken $cgt, PaymentHash $payment_hash)
     {
@@ -333,8 +326,6 @@ class ACSS implements LivewireMethodInterface
 
     /**
      * Creates a payment for the transaction
-     *
-     * @param  string $payment_intent
      */
     public function processSuccessfulPayment(string $payment_intent, array $transaction_references = [])
     {
@@ -386,9 +377,6 @@ class ACSS implements LivewireMethodInterface
     /**
      * Stores the payment token
      *
-     * @param  string $payment_method
-     * @param  string $mandate
-     * @param  string $status
      * @return ClientGatewayToken
      */
     private function storePaymentMethod(string $payment_method, string $mandate, string $status = 'authorized'): ?ClientGatewayToken

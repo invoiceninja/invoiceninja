@@ -45,9 +45,6 @@ class SendRecurring implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param RecurringInvoice $recurring_invoice
-     * @param string $db
      */
     public function __construct(public RecurringInvoice $recurring_invoice, public string $db = 'db-ninja-01') {}
 
@@ -151,7 +148,6 @@ class SendRecurring implements ShouldQueue
      * Sends the recurring invoice emails to
      * the designated contacts
      *
-     * @param Invoice $invoice
      * @return void
      */
     private function sendRecurringEmails(Invoice $invoice): void

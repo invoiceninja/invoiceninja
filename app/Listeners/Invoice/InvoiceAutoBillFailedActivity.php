@@ -25,8 +25,6 @@ class InvoiceAutoBillFailedActivity implements ShouldQueue
     public $delay = 10;
     /**
      * Create the event listener.
-     *
-     * @param ActivityRepository $activity_repo
      */
     public function __construct(ActivityRepository $activity_repo)
     {

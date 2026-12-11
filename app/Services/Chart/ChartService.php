@@ -134,8 +134,6 @@ class ChartService
      *
      * @successor-for chart-summary-batched
      * @see chart_summary()
-     * @param  string $start_date
-     * @param  string $end_date
      * @return array
      */
     public function chart_summary_batched(string $start_date, string $end_date, bool $all_time = false): array
@@ -280,7 +278,6 @@ class ChartService
      * Per currency amount and count of the records in an entity list,
      * keyed by currency id.
      *
-     * @param  string $entity
      * @return array
      */
     public function entity_totals(string $entity): array

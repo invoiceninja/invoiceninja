@@ -43,7 +43,6 @@ class PaymentLinkService
      * Perform the initial purchase of a one time
      * or recurring product
      *
-     * @param  PaymentHash $payment_hash
      * @return  \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse|null
      */
     public function completePurchase(PaymentHash $payment_hash): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse|null
@@ -128,7 +127,6 @@ class PaymentLinkService
     /**
      * isEligible
      * ["message" => "Success", "status_code" => 200];
-     * @param  ClientContact $contact
      * @return array{"message": string, "status_code": int}
      */
     public function isEligible(ClientContact $contact): array
@@ -257,7 +255,6 @@ class PaymentLinkService
     * 'quantity' => $this->quantity,
     * 'contact_id' => $this->contact->id,
     *
-    * @param array $data
     * @return \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse
     */
     public function handleNoPaymentRequired(array $data): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse
@@ -274,7 +271,6 @@ class PaymentLinkService
     }
 
     /**
-     * @param Invoice $invoice
      * @return true
      */
     public function planPaid(Invoice $invoice)
@@ -302,8 +298,6 @@ class PaymentLinkService
     /**
      * Response from payment service on
      * return from a plan change
-     *
-     * @param  PaymentHash $payment_hash
      */
     private function handlePlanChange(PaymentHash $payment_hash): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse
     {

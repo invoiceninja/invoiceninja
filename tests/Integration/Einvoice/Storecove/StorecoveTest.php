@@ -72,9 +72,8 @@ class StorecoveTest extends TestCase
      *
      * Setups a base company and client with data
      * prepped for a test scenario.
-     * 
+     *
      * company/client metadata can be passed in as parameters.
-     * @param  array $params
      * @return array
      */
     private function setupTestData(array $params = []): array

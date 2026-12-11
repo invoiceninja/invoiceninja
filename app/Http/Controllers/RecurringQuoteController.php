@@ -383,11 +383,8 @@ class RecurringQuoteController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyRecurringQuoteRequest $request
-     * @param RecurringQuote $recurring_quote
      *
      * @return     Response
-     *
      *
      * @throws \Exception
      * @OA\Delete(
@@ -575,9 +572,6 @@ class RecurringQuoteController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ActionRecurringQuoteRequest $request
-     * @param RecurringQuote $recurring_quote
-     * @param $action
      */
     public function action(ActionRecurringQuoteRequest $request, RecurringQuote $recurring_quote, $action)
     {

@@ -63,7 +63,6 @@ class AssistantRelay
     private array $segments = [];
 
     /**
-     * @param  UpstreamResponse $upstream
      * @param  float $deadline A microtime(true) after which the relay stops.
      * @param  \Closure(): ?string $stopped Why the relay must stop now (client), or null.
      * @param  \Closure(): void|null $tick Called on every turn of the loop (to save and broadcast the text).
