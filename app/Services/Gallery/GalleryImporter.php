@@ -18,6 +18,7 @@ use App\Models\Design;
 use App\Models\User;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Adds gallery items to a company by ID, as ordinary designs. The gallery is the one trusted
@@ -28,6 +29,9 @@ class GalleryImporter
 {
     use MakesHash;
 
+    /** A design's HTML. */
+    private const SECTIONS = ['includes', 'header', 'body', 'footer'];
+
     public function __construct(private GalleryClient $gallery)
     {
     }
@@ -36,13 +40,14 @@ class GalleryImporter
      * Imports an item or a set. Designs and templates become designs; email and client portal
      * styles aren't designs, so they're skipped with a pointer to copying their code.
      *
-     * @return list<array<string, mixed>> one result per item, in the gallery's order
+     * @return list<array<string, mixed>> one result per item: the skipped ones, then the added ones
      * @throws GalleryException
      */
     public function import(Company $company, User $user, string $id): array
     {
         $found = $this->gallery->resolve($id);
         $results = [];
+        $designs = [];
         $counted = [];
 
         foreach ($found['withdrawn'] as $item) {
@@ -70,8 +75,17 @@ class GalleryImporter
                 continue;
             }
 
-            $design = $this->createDesign($company, $user, $item, $kind);
-            $results[] = ['id' => $item['id'], 'status' => 'added', 'kind' => $kind, 'design_id' => $this->encodePrimaryKey($design->id), 'name' => $design->name];
+            // Checked for every item before any is saved, so a set with a broken design adds nothing.
+            if (! $this->isDesign($item['content'])) {
+                throw GalleryException::unreachable();
+            }
+
+            $designs[] = $item;
+        }
+
+        foreach ($designs as $item) {
+            $design = $this->createDesign($company, $user, $item, $item['kind']);
+            $results[] = ['id' => $item['id'], 'status' => 'added', 'kind' => $item['kind'], 'design_id' => $this->encodePrimaryKey($design->id), 'name' => $design->name];
             $counted[] = ['id' => $item['id'], 'version' => $item['version']];
         }
 
@@ -81,12 +95,38 @@ class GalleryImporter
     }
 
     /**
+     * A design or template's content: its four sections, with something in them or a visual
+     * design's blocks. Anything else would be saved as a blank or broken design.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    private function isDesign(array $content): bool
+    {
+        $validator = Validator::make($content, [
+            'design' => 'required|array',
+            'design.includes' => 'present|string',
+            'design.header' => 'present|string',
+            'design.body' => 'present|string',
+            'design.footer' => 'present|string',
+            'blocks' => 'sometimes|array|list',
+            'customCss' => 'sometimes|nullable|string',
+            'entities' => 'sometimes|nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return false;
+        }
+
+        return trim(implode('', array_intersect_key($content['design'], array_flip(self::SECTIONS)))) !== '' || ! empty($content['blocks']);
+    }
+
+    /**
      * @param  array<string, mixed>  $item
      */
     private function createDesign(Company $company, User $user, array $item, string $kind): Design
     {
         $content = $item['content'];
-        $body = array_map('strval', array_intersect_key((array) ($content['design'] ?? []), array_flip(['includes', 'header', 'body', 'footer'])));
+        $body = array_intersect_key($content['design'], array_flip(self::SECTIONS));
 
         // A visual design's blocks and settings live inside the design. Never an empty blocks: its
         // presence alone makes it a visual design, which renders without its HTML.

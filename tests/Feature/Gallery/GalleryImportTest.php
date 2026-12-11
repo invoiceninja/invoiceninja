@@ -153,6 +153,24 @@ class GalleryImportTest extends TestCase
         $this->assertEquals(self::INVOICE['design'], json_decode(json_encode($html->design), true));
     }
 
+    public function testABlankOrBrokenDesignIsNeverSaved()
+    {
+        $this->items[] = $this->item('blank', 'design', 'Blank', ['design' => ['includes' => '', 'header' => '', 'body' => ' ', 'footer' => '']]);
+        $this->items[] = $this->item('nohtml', 'template', 'No HTML', ['entities' => 'client']);
+        $this->items[] = $this->item('nobody', 'design', 'No body', ['design' => ['includes' => '<style></style>', 'header' => '', 'footer' => '']]);
+        $this->items[] = $this->item('array', 'design', 'Array', ['design' => [...self::INVOICE['design'], 'body' => ['<div></div>']]]);
+        $this->items[] = $this->item('noblocks', 'design', 'No blocks', ['design' => ['includes' => '', 'header' => '', 'body' => '', 'footer' => ''], 'blocks' => 'text']);
+        $this->sets['s-mixed'] = [['id' => 'ledger'], ['id' => 'blank']];
+
+        foreach (['blank', 'nohtml', 'nobody', 'array', 'noblocks', 's-mixed'] as $id) {
+            $this->import($id)->assertStatus(502)->assertJson(['code' => 'gallery_unreachable']);
+        }
+
+        // Nothing from the set is saved either, though Ledger is fine.
+        $this->assertSame(0, Design::where('company_id', $this->company->id)->whereIn('name', ['Blank', 'No HTML', 'No body', 'Array', 'No blocks', 'Ledger'])->count());
+        $this->assertSame([], $this->counted);
+    }
+
     public function testAddingTwiceKeepsBothWithDistinctNames()
     {
         $this->import('ts2')->assertOk();
