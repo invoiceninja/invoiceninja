@@ -318,15 +318,15 @@ class CreateAccountRequest extends Request
         return array_slice($attribution, 0, 30, true) ?: null;
     }
 
-    public static function signupAttribution(mixed $value, string $signupMethod): array
+    public static function signupAttribution(mixed $value, string $signup_method): array
     {
         $attribution = self::sanitizeAttribution($value) ?? [];
 
         $country = strtoupper((string) request()->header('CF-IPCountry'));
         // An unknown country (no header, XX, or T1 for Tor) counts as a consent region.
-        $consentRegion = in_array($country, [...self::CONSENT_COUNTRIES, '', 'XX', 'T1'], true);
+        $consent_region = in_array($country, [...self::CONSENT_COUNTRIES, '', 'XX', 'T1'], true);
 
-        if ($consentRegion && ($attribution['ad_consent'] ?? null) !== '1') {
+        if ($consent_region && ($attribution['ad_consent'] ?? null) !== '1') {
             $attribution = array_diff_key($attribution, array_flip(self::CONSENT_KEYS));
         }
 
@@ -341,12 +341,12 @@ class CreateAccountRequest extends Request
 
         $attribution['consent_region'] = '0';
 
-        if ($consentRegion) {
+        if ($consent_region) {
             $attribution['consent_region'] = '1';
         }
 
         $attribution['ip'] = request()->header('CF-Connecting-IP', request()->ip());
-        $attribution['signup_method'] = $signupMethod;
+        $attribution['signup_method'] = $signup_method;
 
         return $attribution;
     }
@@ -389,6 +389,12 @@ class CreateAccountRequest extends Request
         $input = $this->all();
 
         $input['user_agent'] = request()->server('HTTP_USER_AGENT');
+
+        $rc = self::referralCode();
+
+        if ($rc !== null) {
+            $input['rc'] = $rc;
+        }
 
         $input['attribution'] = self::signupAttribution($input['attribution'] ?? null, 'email');
         $input['platform'] = self::resolvePlatform();

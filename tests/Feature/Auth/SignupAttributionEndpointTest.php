@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -49,6 +50,46 @@ class SignupAttributionEndpointTest extends TestCase
 
         config(['ninja.environment' => 'hosted']);
     }
+
+    #[DataProvider('referralCodeProvider')]
+public function testEmailSignupPreservesReferralCode(array $overrides, ?string $expected_rc): void
+{
+    $email = $this->email();
+
+    $this->postJson($this->signupUrl(), $this->payload($email, $overrides))
+        ->assertSuccessful();
+
+    $account = User::query()->where('email', $email)->firstOrFail()->account;
+
+    $this->assertSame($expected_rc, $account->referral_code);
+    $this->assertArrayNotHasKey('rc', $account->attribution);
+}
+
+public static function referralCodeProvider(): array
+{
+    return [
+        'nested referral' => [
+            ['attribution' => ['rc' => 'friend']],
+            'friend',
+        ],
+        'top-level referral' => [
+            ['rc' => 'direct'],
+            'direct',
+        ],
+        'top-level takes precedence' => [
+            ['rc' => 'direct', 'attribution' => ['rc' => 'friend']],
+            'direct',
+        ],
+        'missing referral' => [
+            [],
+            null,
+        ],
+        'malformed nested referral' => [
+            ['attribution' => ['rc' => ['invalid']]],
+            null,
+        ],
+    ];
+}
 
     public function testAttributionPayloadIsStoredOnTheAccount(): void
     {
