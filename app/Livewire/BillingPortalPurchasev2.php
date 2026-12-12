@@ -269,8 +269,6 @@ class BillingPortalPurchasev2 extends Component
  
         Cache::forget($key);
 
-         $contact = ClientContact::where('email', $this->email)
-
         if ($user_code != $code) {
             $errors = $this->getErrorBag();
             $errors->add('login', ctrans('texts.invalid_code'));
