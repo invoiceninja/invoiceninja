@@ -46,6 +46,7 @@ use Illuminate\Support\Facades\Schema as DbSchema;
 use App\Transformers\EntityTransformer;
 use League\Fractal\Resource\Collection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use InvoiceNinja\EInvoice\Decoder\Schema;
 use League\Fractal\Serializer\JsonApiSerializer;
 use League\Fractal\Pagination\IlluminatePaginatorAdapter;
@@ -234,7 +235,7 @@ class BaseController extends Controller
      *
      * @return void
      */
-    private function buildManager()
+    protected function buildManager()
     {
         $include = '';
 
@@ -556,7 +557,7 @@ class BaseController extends Controller
      *
      * @return int
      */
-    private function resolveQueryLimit(): int
+    protected function resolveQueryLimit(): int
     {
         if (request()->has('per_page')) {
             return min(abs((int) request()->input('per_page', 20)), 5000);
@@ -713,9 +714,16 @@ class BaseController extends Controller
 
         $limit = $this->resolveQueryLimit();
         $paginator = $query->paginate($limit);
-        $query = $paginator->getCollection();// @phpstan-ignore-line
 
-        $resource = new Collection($query, $transformer, $this->entity_type);
+        return $this->renderList($paginator, $transformer, $this->entity_type);
+    }
+
+    protected function renderList(
+        LengthAwarePaginator $paginator,
+        EntityTransformer $transformer,
+        ?string $resourceKey = null
+    ) {
+        $resource = new Collection($paginator->getCollection(), $transformer, $resourceKey);
         $resource->setPaginator(new IlluminatePaginatorAdapter($paginator->appends(request()->query())));
         
         return $this->response($this->manager->createData($resource)->toArray());

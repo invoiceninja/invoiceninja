@@ -1,0 +1,87 @@
+    ClientProduct:
+      type: object
+      properties:
+        invoice_id:
+          description: 'The hashed id of the invoice'
+          type: string
+          example: Opnel5aKBz
+          readOnly: true
+        number:
+          description: 'The invoice number'
+          type: string
+          example: INV-0001
+          readOnly: true
+        date:
+          description: 'The invoice date'
+          type: string
+          format: date
+          example: '2026-01-31'
+          readOnly: true
+        line_hash:
+          description: 'SHA-256 of the original line data. Submit with invoice_id for bulk actions'
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          readOnly: true
+        line:
+          $ref: '#/components/schemas/InvoiceItem'
+    ClientProductBulkAction:
+      required:
+        - action
+        - ids
+      properties:
+        action:
+          type: string
+          enum: [update, delete]
+          example: update
+          description: 'The action to perform'
+        ids:
+          type: array
+          description: 'Invoice and line hash pairs returned by the product list'
+          minItems: 1
+          items:
+            type: object
+            required: [invoice_id, line_hash]
+            additionalProperties: false
+            properties:
+              invoice_id:
+                type: string
+                example: Opnel5aKBz
+              line_hash:
+                type: string
+                pattern: '^[a-f0-9]{64}$'
+                description: 'SHA-256 of the original line data, returned by the list'
+        fields:
+          type: object
+          description: 'Required for update. Values applied to every selected line'
+          properties:
+            product_key:
+              type: string
+            notes:
+              type: string
+            cost:
+              type: number
+            quantity:
+              type: number
+            discount:
+              type: number
+            tax_name1:
+              type: string
+            tax_rate1:
+              type: number
+            tax_name2:
+              type: string
+            tax_rate2:
+              type: number
+            tax_name3:
+              type: string
+            tax_rate3:
+              type: number
+            custom_value1:
+              type: string
+            custom_value2:
+              type: string
+            custom_value3:
+              type: string
+            custom_value4:
+              type: string
+      type: object
