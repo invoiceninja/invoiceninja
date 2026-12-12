@@ -75,3 +75,8 @@ node_modules/
 
 # Native MCP local credentials and test artifacts
 /.local/
+/.vs
+
+# Local Docker development
+/Dockerfile.dev
+/docker-compose.dev.yml
