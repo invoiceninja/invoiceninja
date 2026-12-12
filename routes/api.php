@@ -254,6 +254,9 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('company_gateways/{company_gateway}/test', [CompanyGatewayController::class, 'test'])->name('company_gateways.test');
     Route::post('company_gateways/{company_gateway}/clone', [CompanyGatewayController::class, 'clone'])->name('company_gateways.clone');
     Route::post('company_gateways/{company_gateway}/import_customers', [CompanyGatewayController::class, 'importCustomers'])->name('company_gateways.import_customers');
+    Route::post('company_gateways/{company_gateway}/datacap/acquire_initial_key', [CompanyGatewayController::class, 'datacapAcquireInitialKey'])->name('company_gateways.datacap_acquire_initial_key');
+    Route::post('company_gateways/{company_gateway}/datacap/rotate_key', [CompanyGatewayController::class, 'datacapRotateKey'])->name('company_gateways.datacap_rotate_key');
+    Route::post('company_gateways/{company_gateway}/datacap/set_key', [CompanyGatewayController::class, 'datacapSetKey'])->name('company_gateways.datacap_set_key');
 
     Route::get('terminal/config', [TerminalController::class, 'config'])->name('terminal.config');
     Route::post('company_gateways/{company_gateway}/terminal/connection_token', [TerminalController::class, 'connectionToken'])->name('terminal.connection_token')->middleware('throttle:20,1,terminal_connection_token');
