@@ -188,7 +188,7 @@ return [
                     return [
                         'host' => $host,
                         'port' => $port,
-                        'password' => env('REDIS_SENTINEL_PASSWORD', null),
+                        'password' => env('REDIS_PASSWORD', null),
                     ];
                 },
                 explode(',', env('REDIS_HOST', 'localhost')),
@@ -196,7 +196,7 @@ return [
             ),
             ['options' => [
                 'replication' => 'sentinel',
-                'service' =>  env('REDIS_SENTINEL_SERVICE', 'mymaster'),
+                'service' =>  env('REDIS_SERVICE', 'mymaster'),
                 'sentinel_timeout' => 3.0,
                 // 'load_balancing' => false,
                 'parameters' => [
@@ -213,7 +213,7 @@ return [
                     return [
                         'host' => $host,
                         'port' => $port,
-                        'password' => env('REDIS_SENTINEL_PASSWORD', null),
+                        'password' => env('REDIS_PASSWORD', null),
                     ];
                 },
                 explode(',', env('REDIS_HOST', 'localhost')),
@@ -221,7 +221,7 @@ return [
             ),
             ['options' => [
                 'replication' => 'sentinel',
-                'service' =>  env('REDIS_SENTINEL_SERVICE', 'mymaster'),
+                'service' =>  env('REDIS_SERVICE', 'mymaster'),
                 'sentinel_timeout' => 3.0,
                 'parameters' => [
                     'username' => env('REDIS_USERNAME'),
