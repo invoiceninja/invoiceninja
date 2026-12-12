@@ -20,6 +20,7 @@ use InvoiceNinja\EInvoice\Models\Peppol\AmountType\LineExtensionAmount;
 use InvoiceNinja\EInvoice\Models\Peppol\InvoiceLineType\InvoiceLine;
 use InvoiceNinja\EInvoice\Models\Peppol\CreditNoteLineType\CreditNoteLine;
 use InvoiceNinja\EInvoice\Models\Peppol\TaxCategoryType\ClassifiedTaxCategory;
+use App\Helpers\Invoice\InclusiveTax;
 use App\Services\EDocument\Standards\Peppol;
 
 class PeppolLineBuilder
@@ -65,6 +66,7 @@ class PeppolLineBuilder
     {
         $lines = [];
         $this->peppol->setGlobalTaxCategories([]);
+        $this->peppol->resetLineGrossByTaxCategory();
         $invoice = $this->peppol->getInvoiceModel();
         $taxCalculator = $this->peppol->getTaxCalculator();
         $currencyCode = $invoice->client->currency()->code;
@@ -77,6 +79,12 @@ class PeppolLineBuilder
         foreach ($items as $key => $item) {
 
             $_item = $this->buildItem($item, $taxCalculator);
+
+            if ($invoice->uses_inclusive_taxes && !$isCreditNote) {
+                foreach ($_item->ClassifiedTaxCategory as $category) {
+                    $this->peppol->addLineGrossToTaxCategory(PeppolTaxCalculator::categoryKey($category), (float) $item->line_total);
+                }
+            }
 
             if ($isCreditNote) {
                 $line = new CreditNoteLine();
@@ -206,7 +214,18 @@ class PeppolLineBuilder
         ?float $creditNoteUnitPrice = null,
         ?float $normalizedCreditQuantity = null,
     ): void {
-        $cost = $isCreditNote ? ($creditNoteUnitPrice ?? abs($item->cost)) : $item->cost;
+        // With inclusive taxes, $item->cost is the gross (tax-inclusive) unit price, while
+        // LineExtensionAmount is the line total with the inclusive tax backed out (buildLines).
+        // The price and the line allowance must be net as well (PEPPOL-EN16931-R120).
+        $inclusiveNet = !$isCreditNote && $invoice->uses_inclusive_taxes;
+
+        if ($isCreditNote) {
+            $cost = $creditNoteUnitPrice ?? abs($item->cost);
+        } elseif ($inclusiveNet) {
+            $cost = $this->inclusiveNetUnitPrice($item);
+        } else {
+            $cost = $item->cost;
+        }
 
         if ($item->discount > 0) {
 
@@ -219,7 +238,9 @@ class PeppolLineBuilder
             $creditedQty = $isCreditNote
                 ? (float) ($normalizedCreditQuantity ?? $item->quantity)
                 : (float) $item->quantity;
-            $discountAmount = $this->calculateTotalItemDiscountAmount($item);
+            $discountAmount = $inclusiveNet
+                ? $this->inclusiveNetDiscountAmount($item, (float) $cost)
+                : $this->calculateTotalItemDiscountAmount($item);
 
             // Credit notes: charge iff the discount increases LineExtensionAmount
             // magnitude relative to qty × price (PEPPOL-EN16931-R120). Flat vs
@@ -248,7 +269,7 @@ class PeppolLineBuilder
                 $allowanceCharge->BaseAmount = new \InvoiceNinja\EInvoice\Models\Peppol\AmountType\BaseAmount();
                 $allowanceCharge->BaseAmount->currencyID = $currencyCode;
                 $allowanceCharge->BaseAmount->amount = (string) round(
-                    $isCreditNote ? abs($creditedQty * $cost) : ($item->cost * $item->quantity),
+                    $isCreditNote ? abs($creditedQty * $cost) : ($cost * $item->quantity),
                     2
                 );
 
@@ -268,12 +289,35 @@ class PeppolLineBuilder
             $price = new Price();
             $pa = new PriceAmount();
             $pa->currencyID = $currencyCode;
-            $pa->amount = $isCreditNote
-                ? (string) $cost
-                : ($invoice->uses_inclusive_taxes ? (string) $item->net_cost : (string) $item->cost);
+            $pa->amount = (string) $cost;
             $price->PriceAmount = $pa;
             $line->Price = $price;
         }
+    }
+
+    /**
+     * Net unit price (BT-146) of a line whose cost includes tax, backed out with the
+     * same rate as the line's LineExtensionAmount in buildLines(). It is not rounded to
+     * the currency precision: quantity × a two-decimal net price drifts from
+     * LineExtensionAmount past PEPPOL-EN16931-R120's 0.02 tolerance on larger quantities.
+     */
+    private function inclusiveNetUnitPrice(object $item): float
+    {
+        return InclusiveTax::backout((float) $item->cost, [(float) ($item->tax_rate1 ?? 0)], 6)['net'];
+    }
+
+    /**
+     * Net line discount (BT-136) for a line whose cost includes tax: a percentage applies
+     * to the net base amount written as BaseAmount (BT-137), a flat amount discount has
+     * its tax backed out.
+     */
+    private function inclusiveNetDiscountAmount(object $item, float $netUnitPrice): float
+    {
+        if ($item->is_amount_discount) {
+            return InclusiveTax::backout((float) $item->discount, [(float) ($item->tax_rate1 ?? 0)], 6)['net'];
+        }
+
+        return round($netUnitPrice * (float) $item->quantity, 2) * ((float) $item->discount / 100);
     }
 
     public function calculateTotalItemDiscountAmount($item): float
