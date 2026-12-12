@@ -369,18 +369,41 @@ class RecurringExpense extends BaseModel
             return $data;
         }
 
-        $next_send_date = Carbon::parse($this->next_send_date)->copy();
+        /* Step through the client's calendar dates. Adding the send time offset on every step moves the date by a day when the offset is negative or over 24 hours */
+        $next_send_date = Carbon::parse($this->next_send_date_client ?: $this->next_send_date)->startOfDay();
 
         for ($x = 0; $x < $iterations; $x++) {
-            // we don't add the days... we calc the day of the month!!
-            $this->nextDateByFrequency($next_send_date);
-
             $data[] = [
                 'send_date' => $next_send_date->format('Y-m-d'),
             ];
+
+            $next_send_date = $this->nextDateByFrequencyNoOffset($next_send_date->copy());
+
+            if (! $next_send_date) {
+                break;
+            }
         }
 
         return $data;
+    }
+
+    private function nextDateByFrequencyNoOffset(Carbon $date): ?Carbon
+    {
+        return match ((int) $this->frequency_id) {
+            RecurringInvoice::FREQUENCY_DAILY => $date->addDay(),
+            RecurringInvoice::FREQUENCY_WEEKLY => $date->addWeek(),
+            RecurringInvoice::FREQUENCY_TWO_WEEKS => $date->addWeeks(2),
+            RecurringInvoice::FREQUENCY_FOUR_WEEKS => $date->addWeeks(4),
+            RecurringInvoice::FREQUENCY_MONTHLY => $date->addMonthNoOverflow(),
+            RecurringInvoice::FREQUENCY_TWO_MONTHS => $date->addMonthsNoOverflow(2),
+            RecurringInvoice::FREQUENCY_THREE_MONTHS => $date->addMonthsNoOverflow(3),
+            RecurringInvoice::FREQUENCY_FOUR_MONTHS => $date->addMonthsNoOverflow(4),
+            RecurringInvoice::FREQUENCY_SIX_MONTHS => $date->addMonthsNoOverflow(6),
+            RecurringInvoice::FREQUENCY_ANNUALLY => $date->addYear(),
+            RecurringInvoice::FREQUENCY_TWO_YEARS => $date->addYears(2),
+            RecurringInvoice::FREQUENCY_THREE_YEARS => $date->addYears(3),
+            default => null,
+        };
     }
 
     public function nextDateByFrequency($date)
