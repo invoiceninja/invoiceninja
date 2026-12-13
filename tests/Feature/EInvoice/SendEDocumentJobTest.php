@@ -50,6 +50,7 @@ class SendEDocumentJobTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Client\CheckVat::class]);
 
         $this->makeTestData();
 
