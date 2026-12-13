@@ -12,7 +12,6 @@
 
 namespace Tests\Feature\EInvoice;
 
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 use App\Models\Client;
 use App\Models\Country;
@@ -22,6 +21,7 @@ use Tests\MockAccountData;
 use App\Models\ClientContact;
 use App\DataMapper\Tax\TaxModel;
 use App\DataMapper\CompanySettings;
+use Tests\Concerns\FakesStorecoveDiscovery;
 use App\Services\EDocument\Jobs\SendEDocument;
 use App\Services\EDocument\Gateway\Storecove\Storecove;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -47,15 +47,13 @@ class SendEDocumentJobTest extends TestCase
 {
     use MockAccountData;
     use DatabaseTransactions;
+    use FakesStorecoveDiscovery;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        Http::fake([
-            rtrim(config('ninja.hosted_ninja_url'), '/').'/api/einvoice/peppol/discovery' =>
-                Http::response(['discovered' => true]),
-        ]);
+        $this->fakeStorecoveDiscovery();
         \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Client\CheckVat::class]);
 
         $this->makeTestData();

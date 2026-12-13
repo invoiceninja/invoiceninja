@@ -34,6 +34,8 @@
     <env name="MAIL_MAILER" value="array" force="true"/>
     <env name="DB_CONNECTION" value="mysql" force="true"/>
     <env name="DB_DATABASE" value="invoiceninja_testing" force="true"/>
+    <env name="DB_USERNAME" value="ninja" force="true"/>
+    <env name="DB_PASSWORD" value="ninja" force="true"/>
     <env name="PDF_GENERATOR" value="simulator" force="true"/>
     <env name="DB_STRICT" value="false" force="true"/>
     <env name="BROADCAST_DRIVER" value="log" force="true"/>
