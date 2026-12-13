@@ -21,8 +21,13 @@ class Google implements ProviderInterface
         // $client->setClientId(config('ninja.auth.google.client_id'));
         // return $client->verifyIdToken($token);
 
-        $payload = (new Google_Client())->verifyIdToken($token);
+        try {
+            $payload = (new Google_Client())->verifyIdToken($token);
+        } catch (\UnexpectedValueException $e) {
+            return false;
+        }
         
+
         if (!is_array($payload)) {
             return false;
         }

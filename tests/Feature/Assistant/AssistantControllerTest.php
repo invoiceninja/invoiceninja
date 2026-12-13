@@ -143,24 +143,36 @@ class AssistantControllerTest extends TestCase
 
     public function testSwitchesThatCanNotBeReadHideTheAssistantAndFailNoLogin()
     {
+        $company_user = $this->cu;
+        $company_user->load(['company.account']);
+
+        $original_multi = config('ninja.db.multi_db_enabled');
+        $original_database = config('database.connections.db-ninja-01.database');
+
         // As between a deploy and its migration.
         config(['ninja.db.multi_db_enabled' => true, 'database.connections.db-ninja-01.database' => 'no_such_database']);
         DB::purge('db-ninja-01');
 
-        foreach (['hosted', 'selfhost'] as $environment) {
-            config(['ninja.environment' => $environment]);
-            Cache::forget('assistant:switches');
+        try {
+            foreach (['hosted', 'selfhost'] as $environment) {
+                config(['ninja.environment' => $environment]);
+                Cache::forget('assistant:switches');
+                \Illuminate\Support\Once::flush();
+
+                $availability = AssistantGate::availability($company_user);
+
+                $this->assertFalse($availability['available'], $environment);
+                $this->assertSame('error', $availability['reason'], $environment);
+                $this->assertSame([], $availability['tools'], $environment);
+            }
+        } finally {
+            config([
+                'ninja.db.multi_db_enabled' => $original_multi,
+                'database.connections.db-ninja-01.database' => $original_database,
+            ]);
+            DB::purge('db-ninja-01');
             \Illuminate\Support\Once::flush();
-
-            $availability = AssistantGate::availability($this->companyUser());
-
-            $this->assertFalse($availability['available'], $environment);
-            $this->assertSame('error', $availability['reason'], $environment);
-            $this->assertSame([], $availability['tools'], $environment);
         }
-
-        DB::purge('db-ninja-01');
-        \Illuminate\Support\Once::flush();
     }
 
     public function testAReadsOnlyConversationIsOfferedNoChanges()

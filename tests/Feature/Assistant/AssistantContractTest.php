@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -716,7 +717,7 @@ class AssistantContractTest extends TestCase
         $company_user = $this->companyUser();
         $company_user->forceFill(['is_admin' => false, 'is_owner' => false, 'permissions' => 'view_dashboard,view_invoice'])->save();
         $this->assertEqualsWithDelta($late($days)['amount'], $late($this->forecast($yesterday))['amount'], 0.01);
-        $colleague = \App\Models\User::factory()->create(['account_id' => $this->account->id]);
+        $colleague = \App\Models\User::factory()->create(['account_id' => $this->account->id, 'email' => Str::random(20).'@example.com', 'phone' => null]);
         DB::table('invoices')->where('id', $invoice->id)->update(['user_id' => $colleague->id, 'assigned_user_id' => $this->user->id]);
         $this->assertEqualsWithDelta($before['amount'], $late($this->forecast($yesterday))['amount'], 0.01);
         $company_user->forceFill(['permissions' => 'view_invoice,view_dashboard,view_all'])->save();
@@ -834,7 +835,7 @@ class AssistantContractTest extends TestCase
         // of a project's tasks that it has no others to bill.
         $task = $this->saved('tasks', ['description' => 'Rigging', 'client_id' => $client->hashed_id])['id'];
         $this->companyUser()->forceFill(['is_admin' => false, 'is_owner' => false, 'permissions' => 'create_invoice'])->save();
-        $colleague = \App\Models\User::factory()->create(['account_id' => $this->account->id]);
+        $colleague = \App\Models\User::factory()->create(['account_id' => $this->account->id, 'email' => Str::random(20).'@example.com', 'phone' => null]);
         DB::table('recurring_invoices')->where('id', $active->id)->update(['user_id' => $colleague->id, 'assigned_user_id' => null]);
         $this->assertSame([], $billed());
         $this->assertContains($task, $this->listed('tasks', ['status' => 'active']));

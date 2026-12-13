@@ -15,6 +15,16 @@ class AccountStatusTest extends TestCase
 
     private const ACCOUNT_STATUS_JOB = '\\Modules\\Admin\\Jobs\\Account\\AccountStatus';
 
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+
+        // The job reads its admin company on this connection; share the fixture transaction.
+        $app['config']->set('database.default', 'db-ninja-01');
+
+        return $app;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

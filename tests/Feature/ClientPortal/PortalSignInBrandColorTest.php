@@ -12,6 +12,7 @@
 
 namespace Tests\Feature\ClientPortal;
 
+use App\Libraries\MultiDB;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\MockAccountData;
@@ -25,12 +26,24 @@ class PortalSignInBrandColorTest extends TestCase
     use DatabaseTransactions;
     use MockAccountData;
 
+    private array $original_databases;
+
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->original_databases = MultiDB::$dbs;
         $this->makeTestData();
+        // Resolve the company through the connection holding its fixture transaction.
+        MultiDB::$dbs = [config('database.default')];
         $this->withoutMiddleware(ThrottleRequests::class);
+    }
+
+    protected function tearDown(): void
+    {
+        MultiDB::$dbs = $this->original_databases;
+
+        parent::tearDown();
     }
 
     public function testTheSignInButtonUsesTheCompanyBrandColor()

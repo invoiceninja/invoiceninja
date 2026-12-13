@@ -156,7 +156,6 @@
  *       @OA\Property(property="endless_reminder_frequency_id", type="string", example="1", description="The frequency id of the endless reminder"),
  *       @OA\Property(property="client_online_payment_notification", type="boolean", example=false, description="Determines if a client should receive the notification for a online payment"),
  *       @OA\Property(property="client_manual_payment_notification", type="boolean", example=false, description="Determines if a client should receive the notification for a manually entered payment"),
- *   // Backfilled from CompanySettings::$casts
  *       @OA\Property(property="accept_client_input_quote_approval", type="boolean", example=false, description="Company setting `accept_client_input_quote_approval`."),
  *       @OA\Property(property="allow_billable_task_items", type="boolean", example=true, description="Company setting `allow_billable_task_items`."),
  *       @OA\Property(property="auto_archive_invoice_cancelled", type="boolean", example=false, description="Company setting `auto_archive_invoice_cancelled`."),

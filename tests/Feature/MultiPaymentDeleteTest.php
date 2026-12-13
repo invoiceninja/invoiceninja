@@ -25,6 +25,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 /**
@@ -40,6 +41,8 @@ class MultiPaymentDeleteTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         $this->faker = \Faker\Factory::create();
     }

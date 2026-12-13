@@ -6696,6 +6696,11 @@ $lang = array(
     'weekly_save_failed' => 'Some changes could not be saved',
     'default_task_description' => 'Default Task Description',
     'default_task_description_help' => 'New tasks start with this description',
+    'enable_portal_key_login' => 'Enable Client Portal Automatic Login',
+    'enable_portal_key_login_help' => 'This setting allows clients to log in to the client portal using a permanent link. It is recommended to enable this setting only if you are confident that your clients will not share their login link with unauthorized users.',
+    'enable_portal_key_login_warning' => 'Anyone with a permanent contact link can access the portal. Enable this only if you trust everyone who has these links.',
+    'portal_link_otp_after_days' => 'Days after an email is sent that links to the client portal that requires OTP verification',
+    'portal_link_otp_after_days_help' => 'Specifies the number of days after an email is sent that links to the client portal that requires OTP verification. This is useful to prevent unauthorized users from accessing the client portal.',
 );
 
 return $lang;

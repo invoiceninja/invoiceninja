@@ -8697,7 +8697,7 @@ paths:
                         swap_currency_symbol:
                           type: boolean
                         exchange_rate:
-                          type: integer
+                          type: number
                   sizes:
                     type: array
                     items:

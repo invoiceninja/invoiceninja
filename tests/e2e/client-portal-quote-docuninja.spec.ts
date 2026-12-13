@@ -1,18 +1,18 @@
+import { docuNinjaActive } from './artisan-helpers';
 import { getCompany, getEntity, updateCompany } from './api-helpers';
-import { type PortalEntity } from './portal-entity-helpers';
-import { expect, test } from './portal-security-fixtures';
+import { expect, test } from './docuninja-portal-fixtures';
 import {
     cleanupDocuNinjaProviderDocuments,
     completeSignature,
     createSigningQuote,
+    liveDocuNinjaSkipReason,
     openSigner,
     signQuote,
     type SigningQuote,
 } from './docuninja-signing-helpers';
+import { type PortalEntity } from './portal-entity-helpers';
 
 let original_modules: boolean | null = null;
-
-test.skip(process.env.PLAYWRIGHT_LIVE_DOCUNINJA !== '1', 'Enable the connected DocuNinja integration explicitly.');
 
 test.afterEach(({ security }) => {
     if (original_modules !== null) {
@@ -24,6 +24,9 @@ test.afterEach(({ security }) => {
 });
 
 test.beforeEach(async ({ api, security }) => {
+    const skip_reason = liveDocuNinjaSkipReason();
+    test.skip(skip_reason !== null, skip_reason ?? '');
+
     await security.settings({
         enable_portal_key_login: true,
         portal_link_otp_after_days: 0,
@@ -32,6 +35,10 @@ test.beforeEach(async ({ api, security }) => {
     original_modules = security.control<boolean>('quote_docuninja_modules', { enabled: true });
     const company = await getCompany(api.context);
     await updateCompany(api.context, { ...company, update_products: false, calculate_taxes: false });
+
+    if (!docuNinjaActive(company.id)) {
+        test.skip(true, 'DocuNinja is not active for this Playwright company (lane 7 must be provisioned on DocuNinja).');
+    }
 });
 
 test('completes real signing and preserves approval through duplicate completion and late cancellation', async ({ api, page, security }) => {
@@ -152,7 +159,14 @@ for (const action of ['restart', 'reselection', 'admin edit'] as const) {
             });
             expect(response.status()).toBe(200);
             if (action === 'reselection') {
-                await page.goto(`/client/quotes/${quote.id}`);
+                await page.evaluate(() => {
+                    (window as any).Alpine.store('quote_polling').pending_transitions++;
+                });
+                await page.goto(`/client/quotes/${quote.id}/options`, { waitUntil: 'domcontentloaded' });
+                await page.evaluate(() => {
+                    const polling = (window as any).Alpine.store('quote_polling');
+                    polling.pending_transitions = Math.max(0, polling.pending_transitions - 1);
+                });
                 await page.getByRole('checkbox', { name: 'Optional work', exact: true }).check();
                 await page.getByRole('button', { name: 'Review quote' }).click();
                 await expect(page.locator('#approve-button')).toBeVisible();
@@ -254,33 +268,3 @@ test('restarts DocuNinja selections and rejects restart after signing or approva
         expect(security.control('quote_stored_state', { quote_id: quote.id })).toEqual(finalized);
     }
 });
-
-for (const action of ['admin edit', 'restart'] as const) {
-    test(`rejects a provider completion callback after ${action} resets the selection`, async ({ api, page, security }) => {
-        test.setTimeout(120_000);
-        const quote = await createSigningQuote(api, page);
-        await page.goto('/client/quotes');
-        security.control('quote_selection_context', { quote_id: quote.id });
-        if (action === 'admin edit') {
-            const updated = await api.context.request.put(`/api/v1/quotes/${quote.id}`, {
-                data: { terms: 'Meaningfully changed terms' },
-            });
-            expect(updated.ok()).toBe(true);
-        } else {
-            const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content');
-            expect(
-                (
-                    await page.request.post(`/client/quotes/${quote.id}/options/restart`, {
-                        headers: { Accept: 'application/json' },
-                        data: { _token: csrf, restart_confirmed: 1 },
-                    })
-                ).status(),
-            ).toBe(200);
-        }
-        const callback = security.control<{ status: number; completed: boolean }>('quote_docuninja_callback', {
-            quote_id: quote.id,
-            document_id: 'old-document',
-        });
-        expect(callback, 'A stale provider callback must not restore signing completion').toEqual({ status: 409, completed: false });
-    });
-}

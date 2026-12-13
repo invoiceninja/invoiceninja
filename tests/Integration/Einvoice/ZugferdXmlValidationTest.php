@@ -23,6 +23,7 @@ use App\DataMapper\Tax\TaxModel;
 use App\DataMapper\CompanySettings;
 use App\Services\EDocument\Standards\Validation\XsltDocumentValidator;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -42,6 +43,8 @@ class ZugferdXmlValidationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::preventStrayRequests();
 
         if (config('ninja.testvars.travis')) {
             $this->markTestSkipped('do not run in CI');
@@ -237,6 +240,17 @@ class ZugferdXmlValidationTest extends TestCase
      */
     private function setupTestData(array $params = []): array
     {
+        // VAT validity belongs to the scenario, not a live provider's availability.
+        $valid_vat = $params['has_valid_vat'] ?? false;
+        Http::fake([
+            'vat.businesspress.io/api/vat/validation/validate' => Http::response([
+                'success' => true,
+                'data' => ['valid' => $valid_vat],
+            ]),
+            'ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number' => Http::response([
+                'valid' => $valid_vat,
+            ]),
+        ]);
         $settings = CompanySettings::defaults();
         $settings->vat_number = $params['company_vat'] ?? 'DE923356489';
         $settings->id_number = $params['company_id_number'] ?? '';

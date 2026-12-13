@@ -13,6 +13,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\PasswordProtection;
+use App\Models\Currency;
 use App\Models\Gateway;
 use App\Models\SystemLog;
 use App\Models\Task;
@@ -585,10 +586,14 @@ class OpenApiContractTest extends TestCase
         $this->assertSame($this->decodePrimaryKey($this->created('task_status')), $task->status_id);
     }
 
-    /** Seeded data leaves out values real installations have: a license key, and gateways without a site_url. */
+    /** Cover a license key, fractional exchange rates and gateways without a site_url. */
     public function testStaticsOfAConfiguredInstallationMatchSpec(): void
     {
         config(['ninja.license_key' => 'contract-test-license']);
+
+        $currencies = Currency::query()->orderBy('id')->get();
+        $currencies->first()->exchange_rate = 1.25;
+        app()->instance('currencies', $currencies);
 
         $gateways = Gateway::query()->orderBy('id')->get();
         $gateways->first()->site_url = null;

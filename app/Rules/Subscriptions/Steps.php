@@ -24,6 +24,13 @@ class Steps implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        $allowed_steps = array_column(Purchase::$dependencies, 'id');
+
+        if (!is_string($value) || array_diff(explode(',', $value), $allowed_steps)) {
+            $fail('validation.in')->translate(['attribute' => $attribute]);
+            return;
+        }
+
         $steps = StepService::mapToClassNames($value);
         $errors = StepService::check($steps);
 

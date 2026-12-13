@@ -33,8 +33,10 @@ trait AssistantTestData
         DB::table('assistant_settings')->delete();
         Cache::forget('assistant:switches');
 
-        // Hosted, past the beta, on a verified Pro account.
+        // Hosted, past the beta, on a verified Pro account. Sync so
+        // StreamAssistantTurn runs after the 202 (cached config may still say redis).
         config([
+            'queue.default' => 'sync',
             'ninja.environment' => 'hosted',
             'mcp.enabled' => true,
             'assistant.api_key' => 'test-key',

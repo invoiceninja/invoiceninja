@@ -14,6 +14,7 @@ use App\Mcp\Catalog;
 use App\Models\Client;
 use App\Models\CompanyToken;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Fixtures\Mcp\Fixture;
 use Tests\TestCase;
@@ -28,6 +29,9 @@ class McpApiTest extends TestCase
     {
         parent::setUp();
         config(['mcp.enabled' => true, 'database.default' => config('ninja.db.default')]);
+
+        Artisan::call('db:seed');
+
         $this->fixture = (new Fixture())->create();
     }
 

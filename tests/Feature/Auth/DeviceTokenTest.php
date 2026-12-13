@@ -255,8 +255,10 @@ class DeviceTokenTest extends TestCase
 
         Storage::fake($disk);
 
-        $web_token = $this->login(self::WEB);
+        $this->login(self::WEB);
         $this->login(self::DEVICE);
+
+        $this->assertCount(2, $this->tokens($this->user, $this->company)->get());
 
         Cache::put('device-token-export', 'https://example.test/download');
 
@@ -269,7 +271,11 @@ class DeviceTokenTest extends TestCase
         $export = json_decode($zip->getFromName('backup.json'), true);
         $zip->close();
 
-        $this->assertSame([$web_token], array_column($export['company_tokens'], 'token'));
+        $exported_company_tokens = $export['company_tokens'];
+
+        $this->assertCount(1, $exported_company_tokens);
+        $this->assertSame([false], array_column($exported_company_tokens, 'is_device'));
+        $this->assertArrayNotHasKey('token', $exported_company_tokens[0]);
     }
 
     private function createUser(): User

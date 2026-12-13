@@ -90,7 +90,7 @@ class PaymentFailedMailer implements ShouldQueue
 
             $amount = $this->payment_hash?->amount_with_fee() ?: 0;
             $invoice = Invoice::query()->with('invitations')->whereIn('id', $this->transformKeys(array_column($this->payment_hash->invoices(), 'invoice_id')))->withTrashed()->first();
-            $invitation = $invoice->invitations->first();
+            $invitation = $invoice?->invitations?->first();
         }
 
         //iterate through company_users
@@ -100,8 +100,6 @@ class PaymentFailedMailer implements ShouldQueue
             //if mail is a method type -fire mail!!
             if (($key = array_search('mail', $methods)) !== false) {
                 unset($methods[$key]);
-
-                $invitation = $invoice->invitations->first();
 
                 $mail_obj = (new PaymentFailureObject($this->client, $this->error, $this->company, $amount, $this->payment_hash))->build();
 

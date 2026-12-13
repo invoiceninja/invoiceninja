@@ -45,7 +45,8 @@ class Verify
             $customers = Customer::all(['limit' => 100, 'starting_after' => $starting_after], $this->stripe->stripe_connect_auth);
 
             $total_stripe_customers += count($customers->data);
-            $starting_after = end($customers->data)['id'];
+            $starting_after = end($customers->data)['id'] ?? null;
+
         } while ($customers->has_more);
 
         $stripe_customers = $this->stripe->company_gateway->client_gateway_tokens->map(function ($cgt) {

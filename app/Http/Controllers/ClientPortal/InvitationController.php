@@ -387,12 +387,19 @@ class InvitationController extends Controller
             return $response;
         }
 
+        $client_contact = $invitation->contact;
+
+        if (empty($client_contact->email)) {
+            $client_contact->email = Str::random(15) . "@example.com";
+            $client_contact->save();
+        }
+
         if ($response = $this->passwordResponse($invitation, $return_url)) {
             return $response;
         }
 
-        if ($invitation->contact->trashed()) {
-            $invitation->contact->restore();
+        if ($client_contact->trashed()) {
+            $client_contact->restore();
         }
 
         $is_silent = session()->get('is_silent') ?? false;

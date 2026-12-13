@@ -1716,6 +1716,7 @@ class PeppolTest extends TestCase
         $client_settings = ClientSettings::defaults();
         $client_settings->currency_id = '3';
         $client_settings->enable_e_invoice = true;
+        $client_settings->e_invoice_type = 'PEPPOL';
 
         $client = Client::factory()->create([
             'company_id' => $company->id,

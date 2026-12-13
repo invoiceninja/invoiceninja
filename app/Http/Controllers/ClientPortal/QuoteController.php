@@ -32,6 +32,8 @@ use App\Http\Requests\ClientPortal\Quotes\ShowQuoteRequest;
 use App\Http\Requests\ClientPortal\Quotes\ShowQuotesRequest;
 use App\Http\Requests\ClientPortal\Quotes\ProcessQuotesInBulkRequest;
 use App\Utils\FileNamePattern;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 
 class QuoteController extends Controller
 {
@@ -52,7 +54,7 @@ class QuoteController extends Controller
      *
      * @param ShowQuoteRequest $request
      * @param Quote $quote
-     * @return Factory|View|BinaryFileResponse
+     * @return Factory|View|BinaryFileResponse|JsonResponse|RedirectResponse
      */
     public function show(ShowQuoteRequest $request, Quote $quote)
     {

@@ -1732,8 +1732,7 @@ class CompanyImport implements ShouldQueue
         $stored = false;
 
         if (
-            ! $stored
-            && $this->canFetchRemoteImportDocuments()
+            $this->canFetchRemoteImportDocuments()
             && $this->isAllowedImportStorageUrl(is_string($storage_url) ? $storage_url : null)
             && ! Storage::exists($document_url)
             && is_string($storage_url)

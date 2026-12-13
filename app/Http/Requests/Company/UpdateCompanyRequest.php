@@ -131,6 +131,12 @@ class UpdateCompanyRequest extends Request
     {
         $input = $this->all();
 
+        if (isset($input['settings']) && !is_array($input['settings']) && !is_object($input['settings'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'settings' => trans('validation.array', ['attribute' => 'settings']),
+            ]);
+        }
+
         if (isset($input['portal_domain']) && strlen($input['portal_domain']) > 1) {
             $input['portal_domain'] = $this->addScheme($input['portal_domain']);
             $input['portal_domain'] = rtrim(strtolower($input['portal_domain']), "/");

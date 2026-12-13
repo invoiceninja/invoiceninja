@@ -24,6 +24,7 @@ use App\Services\Quote\QuoteOptions as QuoteOptionsService;
 use App\Services\Pdf\PdfService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -47,6 +48,8 @@ class QuoteOptionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         if (!Route::has('client.quote.options')) {
             $this->markTestSkipped('Route client.quote.options is not defined.');

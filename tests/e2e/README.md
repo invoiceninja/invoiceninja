@@ -61,16 +61,10 @@ The connected signing suite exercises the real widget, Redis preview jobs and
 completed-PDF callback, plus rejection of edits to signed quotes and stale provider callbacks:
 
 ```sh
-PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e -- tests/e2e/client-portal-quote-docuninja.spec.ts --project=chromium --workers=1
+npm run test:e2e:docuninja
 ```
 
 Mobile signing smoke (Pixel 5 + iPhone 13 emulation, touch interactions, viewport checks on `#sign` and primary controls):
-
-```sh
-PLAYWRIGHT_ACCOUNT_OFFSET=6 PLAYWRIGHT_LIVE_DOCUNINJA=1 npm run test:e2e:mobile -- tests/e2e/client-portal-mobile-docuninja.spec.ts
-```
-
-Or:
 
 ```sh
 npm run test:e2e:mobile:docuninja
@@ -320,9 +314,12 @@ each test and restores them afterwards. Use a dedicated test account/database.
 Run these suites sequentially with one worker (the npm script defaults to this),
 because the fixtures temporarily change shared gateway settings.
 
-**VS Code:** use the Playwright extension with the repo's `playwright.config.ts`
-(see `.vscode/settings.json`). `.env` is loaded from `fixtures.ts` and
-`playwright.config.ts`. Escape double quotes inside JSON values (e.g.
+**VS Code / Cursor Playwright extension:** point at `playwright.config.ts`. `.env`
+and `.env.playwright` load before tests run. Running a test from the explorer on
+`client-portal-quote-docuninja.spec.ts` uses lane 7 automatically (`docuninja-portal-fixtures.ts`).
+You still need `DOCUNINJA_API_URL`, `NINJA_HOSTED_SECRET`, the DocuNinja checkout,
+portal + Redis preview workers, and lane 7 provisioned—or the file skips with the
+reason shown in the test output. Escape double quotes inside JSON values (e.g.
 `"buyerPassword":"Y\"!^0!aR"`) or use flat vars:
 `PAYPAL_REST_CLIENT_ID`, `PAYPAL_REST_SECRET`, `PAYPAL_SANDBOX_BUYER_EMAIL`,
 `PAYPAL_SANDBOX_BUYER_PASSWORD`.
@@ -396,6 +393,8 @@ Guest invitation tests must close their extra contexts in `finally` (use
 | Stale Authorize.Net Accept.js key | Authorize.Net e2e skips when the public client key meta is empty |
 | PayPal Express-only company gateway | PayPal tests skip — Express driver was removed; seed PayPal REST (`80af24a6…065`) to cover PayPal |
 | `PLAYWRIGHT_ALLOW_BULK_ZIP` unset | Document bulk zip download (single-worker PHP HTTP self-fetch deadlock) |
+| Missing `DOCUNINJA_API_URL`, `NINJA_HOSTED_SECRET`, or DocuNinja checkout | Connected DocuNinja specs skip at runtime |
+| Lane 7 not provisioned on DocuNinja | `docuNinjaActive()` skip (these specs pin account lane 7 via `docuninja-portal-fixtures.ts`) |
 | DocuNinja inactive / signature pad replaced | Quote canvas signature may skip |
 | `Company::docuninjaActive()` false for the e2e company (needs `APP_ENV=local` or hosted, and an account with invoice settings) | `client-portal-quote-options.spec.ts` DocuNinja group skips. It does not call the remote service: the signed state is simulated with the `docuninja-signature-captured` event after seeding the signing-document record the loader would have written |
 | Cloudflare Turnstile on registration | Self-registration may skip |

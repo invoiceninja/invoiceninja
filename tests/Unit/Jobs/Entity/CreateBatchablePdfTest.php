@@ -28,6 +28,7 @@ class CreateBatchablePdfTest extends TestCase
     #[PreserveGlobalState(false)]
     public function testHandleCachesGeneratedPdfThroughBatchPdfService(): void
     {
+        config(['ninja.db.multi_db_enabled' => true]);
         $invitation = $this->invitation('db-ninja-02');
         $raw_pdf = Mockery::mock('overload:' . CreateRawPdf::class);
         $raw_pdf->shouldReceive('handle')->once()->andReturn('raw-pdf');
@@ -45,6 +46,7 @@ class CreateBatchablePdfTest extends TestCase
     #[PreserveGlobalState(false)]
     public function testHandleLetsBatchPdfExceptionFailTheJob(): void
     {
+        config(['ninja.db.multi_db_enabled' => true]);
         $invitation = $this->invitation('db-ninja-02');
         $raw_pdf = Mockery::mock('overload:' . CreateRawPdf::class);
         $raw_pdf->shouldReceive('handle')->once()->andReturn('raw-pdf');
