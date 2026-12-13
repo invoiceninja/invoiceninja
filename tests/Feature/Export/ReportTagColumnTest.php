@@ -31,7 +31,6 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Routing\Middleware\ThrottleRequests;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use League\Csv\Reader;
 use Tests\TestCase;
@@ -159,16 +158,18 @@ class ReportTagColumnTest extends TestCase
 
         $response->assertStatus(200);
 
-        return $this->poll($response->json('message'))->body();
+        return $this->previewCsv($response->json('message'));
     }
 
-    private function poll($hash)
+    private function previewCsv(string $hash): string
     {
-        return Http::retry(100, 200, throw: false)
-            ->withHeaders([
-                'X-API-SECRET' => config('ninja.api_secret'),
-                'X-API-TOKEN' => $this->token,
-            ])->post(config('ninja.app_url')."/api/v1/exports/preview/{$hash}");
+        // The sync job stores the export in this worker's array cache.
+        return $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->post("/api/v1/exports/preview/{$hash}")
+            ->assertOk()
+            ->streamedContent();
     }
 
     /**

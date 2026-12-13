@@ -23,7 +23,7 @@ class StripeConnectWebhookDispatchTest extends TestCase
     public function testSupportedEventDispatchesPaymentMethodWebhook(string $eventType, string $objectId): void
     {
         Queue::fake();
-        config(['ninja.ninja_connect_secret' => 'whsec_test']);
+        config(['ninja.ninja_connect_secret_v2' => 'whsec_test']);
 
         $payload = json_encode([
             'id' => 'evt_test',
@@ -78,7 +78,7 @@ class StripeConnectWebhookDispatchTest extends TestCase
     public function testInvalidSignatureDoesNotDispatchJob(): void
     {
         Queue::fake();
-        config(['ninja.ninja_connect_secret' => 'whsec_test']);
+        config(['ninja.ninja_connect_secret_v2' => 'whsec_test']);
 
         $response = $this->call(
             'POST',

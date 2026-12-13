@@ -35,6 +35,8 @@
     <env name="DB_DATABASE" value="invoiceninja_testing" force="true"/>
     <env name="PDF_GENERATOR" value="simulator" force="true"/>
     <env name="DB_STRICT" value="false" force="true"/>
+    <env name="BROADCAST_DRIVER" value="log" force="true"/>
+    <env name="SCOUT_QUEUE" value="false" force="true"/>
     <env name="SCOUT_DRIVER" value="null" force="true"/>
     <env name="SENTRY_SAMPLE_RATE" value="0" force="true"/>
     <env name="SENTRY_TRACES_SAMPLE_RATE" value="0" force="true"/>
