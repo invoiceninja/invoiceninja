@@ -27,7 +27,7 @@
     <env name="APP_ENV" value="testing" force="true"/>
     <env name="APP_CONFIG_CACHE" value="bootstrap/cache/config.testing.php" force="true"/>
     <env name="BCRYPT_ROUNDS" value="4" force="true"/>
-    <env name="CACHE_DRIVER" value="file" force="true"/>
+    <env name="CACHE_DRIVER" value="array" force="true"/>
     <env name="SESSION_DRIVER" value="array" force="true"/>
     <env name="QUEUE_CONNECTION" value="sync" force="true"/>
     <env name="MAIL_MAILER" value="array" force="true"/>
