@@ -16,6 +16,7 @@ trait CreatesApplication
     public function createApplication()
     {
         $app = require __DIR__.'/../bootstrap/app.php';
+        ParallelDatabase::configure($app);
 
         // define('STDIN', fopen("php://stdin", "r"));
 

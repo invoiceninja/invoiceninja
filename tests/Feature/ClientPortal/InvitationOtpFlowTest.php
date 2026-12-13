@@ -23,6 +23,7 @@ class InvitationOtpFlowTest extends TestCase
     public function createApplication()
     {
         $app = require __DIR__ . '/../../../bootstrap/app.php';
+        \Tests\ParallelDatabase::configure($app);
         $app->instance('routes.cached', false);
         $app->afterBootstrapping(LoadConfiguration::class, function ($app): void {
             $app->instance('env', 'testing');
