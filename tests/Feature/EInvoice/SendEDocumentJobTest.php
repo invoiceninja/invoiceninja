@@ -12,6 +12,7 @@
 
 namespace Tests\Feature\EInvoice;
 
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 use App\Models\Client;
 use App\Models\Country;
@@ -50,6 +51,11 @@ class SendEDocumentJobTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::fake([
+            rtrim(config('ninja.hosted_ninja_url'), '/').'/api/einvoice/peppol/discovery' =>
+                Http::response(['discovered' => true]),
+        ]);
         \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Client\CheckVat::class]);
 
         $this->makeTestData();

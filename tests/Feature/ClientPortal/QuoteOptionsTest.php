@@ -36,11 +36,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Tests\Concerns\UsesRealPdfGeneration;
 use Tests\TestCase;
 
 class QuoteOptionsTest extends TestCase
 {
     use DatabaseTransactions;
+    use UsesRealPdfGeneration;
 
     private Quote $quote;
     private ClientContact $contact;
@@ -1402,7 +1404,7 @@ class QuoteOptionsTest extends TestCase
         if (! $chromium || ! $pdftotext) {
             $this->markTestSkipped('Requires Chromium and pdftotext for rendered PDF verification.');
         }
-        config(['ninja.pdf_generator' => 'snappdf', 'ninja.snappdf_chromium_path' => $chromium]);
+        $this->useRealPdfGeneration($chromium);
         $this->enableDocuNinja();
         $this->enableApprovalInput();
         $this->contact->forceFill(['is_primary' => false, 'email' => 'signer@example.test'])->save();

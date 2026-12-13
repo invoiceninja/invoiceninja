@@ -27,6 +27,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class StorecoveRouterTest extends TestCase
@@ -38,6 +39,11 @@ class StorecoveRouterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::fake([
+            rtrim(config('ninja.hosted_ninja_url'), '/').'/api/einvoice/peppol/discovery' =>
+                Http::response(['discovered' => true]),
+        ]);
 
         $this->withoutMiddleware(
             ThrottleRequests::class

@@ -13,6 +13,7 @@
 namespace Tests\Feature\Assistant;
 
 use App\Events\Payment\PaymentWasEmailed;
+use App\Helpers\Cache\Atomic;
 use App\Jobs\Cron\AutoBill;
 use App\Jobs\Cron\RecurringInvoicesCron;
 use App\Jobs\Entity\EmailEntity;
@@ -26,6 +27,7 @@ use App\Services\Email\Email;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -53,6 +55,20 @@ class AssistantContractTest extends TestCase
         $this->tearDownAssistant();
 
         parent::tearDown();
+    }
+
+    public function testHostedLocksUseLocalCacheAndRespectExpiry(): void
+    {
+        $key = 'assistant:lock:'.$this->account->id;
+        $this->assertTrue(Atomic::set($key, 'first', 5));
+        $this->assertSame('first', Cache::store('array')->get($key));
+        $this->assertFalse(Atomic::set($key, 'second', 5));
+        $this->assertSame('first', Atomic::get($key));
+
+        $this->travel(6)->seconds();
+        $this->assertTrue(Atomic::set($key, 'second', 5));
+        Atomic::del($key);
+        $this->assertNull(Atomic::get($key));
     }
 
     public function testConvertingAQuoteSavesADraftInvoiceAndNeverASecond()

@@ -12,6 +12,8 @@
 
 namespace Tests\Concerns;
 
+use Beganovich\Snappdf\Snappdf;
+
 /**
  * Opt out of PDF_GENERATOR=simulator for tests that require real HTML→PDF output.
  *
@@ -21,8 +23,24 @@ namespace Tests\Concerns;
  */
 trait UsesRealPdfGeneration
 {
-    protected function useRealPdfGeneration(): void
+    protected function useRealPdfGeneration(?string $binary = null): void
     {
-        config(['ninja.pdf_generator' => config('ninja.pdf_generator_real')]);
+        config(['ninja.pdf_generator' => $binary ? 'snappdf' : config('ninja.pdf_generator_real')]);
+        if (PHP_OS_FAMILY === 'Windows') {
+            if ($binary) {
+                config(['ninja.snappdf_chromium_path' => $binary]);
+            }
+            return;
+        }
+
+        // Snappdf starts a separate browser that cannot see Laravel's HTTP fakes.
+        $binary ??= config('ninja.snappdf_chromium_path') ?: (new Snappdf())->getChromiumPath();
+        $launcher = tempnam(sys_get_temp_dir(), 'ninja-chrome-');
+        $this->beforeApplicationDestroyed(static fn () => unlink($launcher));
+        file_put_contents($launcher, "#!/bin/sh\nexec ".escapeshellarg($binary)
+            .' --disable-background-networking --disable-component-update --no-proxy-server'
+            .' --host-resolver-rules="MAP * ~NOTFOUND" "$@"'."\n");
+        chmod($launcher, 0700);
+        config(['ninja.snappdf_chromium_path' => $launcher]);
     }
 }

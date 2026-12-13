@@ -12,6 +12,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\Util\WebhookSingle;
 use App\Http\Middleware\PasswordProtection;
 use App\Models\Currency;
 use App\Models\Gateway;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -444,6 +446,10 @@ class OpenApiContractTest extends TestCase
     #[DataProvider('otherOperations')]
     public function testOperationMatchesSpec(string $name): void
     {
+        if ($name === 'retry webhook') {
+            Bus::fake([WebhookSingle::class]);
+        }
+
         [$method, $path, $parameters, $body] = self::OTHER[$name] + [2 => [], 3 => []];
 
         $url = strtr($path, array_combine(
