@@ -4,6 +4,7 @@ namespace Tests;
 
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 trait CreatesApplication
 {
@@ -21,6 +22,7 @@ trait CreatesApplication
         $app->make(Kernel::class)->bootstrap();
 
         Hash::setRounds(4);
+        Storage::fake('backup');
 
         return $app;
     }
