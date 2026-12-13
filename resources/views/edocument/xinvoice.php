@@ -394,6 +394,122 @@ $document->getDocumentBuyerAddress($buyeraddressline1, $buyeraddressline2, $buye
             <?php $isfirstpaymentterm = false ?>
         <?php } while ($document->nextDocumentPaymentTerms()); ?>
     <?php } ?>
+    <!--
+        Payment means / bank details
+    -->
+    <?php if ($document->firstGetDocumentPaymentMeans()) { ?>
+        <?php $paymentMeans = []; ?>
+        <?php do { ?>
+            <?php
+                $document->getDocumentPaymentMeans(
+                    $paymentTypeCode,
+                    $paymentInformation,
+                    $paymentCardType,
+                    $paymentCardId,
+                    $paymentCardHolderName,
+                    $buyerIban,
+                    $payeeIban,
+                    $payeeAccountName,
+                    $payeeProprietaryId,
+                    $payeeBic
+                );
+
+                $paymentMeans[] = [
+                    'typeCode' => (string) $paymentTypeCode,
+                    'information' => $paymentInformation,
+                    'payeeIban' => $payeeIban,
+                    'payeeAccountName' => $payeeAccountName,
+                    'payeeBic' => $payeeBic,
+                    'payeeProprietaryId' => $payeeProprietaryId,
+                ];
+            ?>
+        <?php } while ($document->nextGetDocumentPaymentMeans()); ?>
+
+        <?php if (count($paymentMeans) > 0) { ?>
+            <tr>
+                <td colspan="6" class="space3 bold fs-11">Zahlungsinformationen</td>
+            </tr>
+            <?php foreach ($paymentMeans as $paymentMean) { ?>
+                <?php
+                    /*
+                     * Use existing Invoice Ninja payment-type translations where
+                     * their meaning matches the EN 16931 payment-means code.
+                     * For codes without a matching UI translation, use the
+                     * free-text BT-82 value from the XML. If BT-82 is empty,
+                     * fall back to the English UNTDID 4461 description.
+                     */
+                    $paymentTypeTranslationKeys = [
+                        '10' => 'payment_type_Cash',
+                        '20' => 'payment_type_Check',
+                        '30' => 'payment_type_Bank Transfer',
+                        '48' => 'payment_type_credit_card',
+                        '49' => 'payment_type_Direct Debit',
+                        '59' => 'payment_type_SEPA',
+                    ];
+
+                    $paymentTypeEnglishLabels = [
+                        '10' => 'In cash',
+                        '20' => 'Cheque',
+                        '30' => 'Credit transfer',
+                        '42' => 'Payment to bank account',
+                        '48' => 'Bank card',
+                        '49' => 'Direct debit',
+                        '57' => 'Standing agreement',
+                        '58' => 'SEPA credit transfer',
+                        '59' => 'SEPA direct debit',
+                        '97' => 'Clearing between partners',
+                    ];
+
+                    $paymentCode = $paymentMean['typeCode'];
+                    $paymentTypeLabel = '';
+
+                    if (isset($paymentTypeTranslationKeys[$paymentCode])) {
+                        $paymentTypeLabel = ctrans('texts.' . $paymentTypeTranslationKeys[$paymentCode]);
+                    } else {
+                        $paymentTypeLabel = trim((string) $paymentMean['information']);
+
+                        if ($paymentTypeLabel === '' && isset($paymentTypeEnglishLabels[$paymentCode])) {
+                            $paymentTypeLabel = $paymentTypeEnglishLabels[$paymentCode];
+                        }
+                    }
+
+                    $escapePaymentValue = static function ($value) {
+                        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+                    };
+                ?>
+                <?php if ($paymentTypeLabel !== '') { ?>
+                    <tr>
+                        <td colspan="2" class="bold"><?php echo ctrans('texts.payment_type_id'); ?></td>
+                        <td colspan="4"><?php echo $escapePaymentValue($paymentTypeLabel); ?></td>
+                    </tr>
+                <?php } ?>
+                <?php if (!empty($paymentMean['payeeAccountName'])) { ?>
+                    <tr>
+                        <td colspan="2" class="bold"><?php echo ctrans('texts.bank_account_holder'); ?></td>
+                        <td colspan="4"><?php echo $escapePaymentValue($paymentMean['payeeAccountName']); ?></td>
+                    </tr>
+                <?php } ?>
+                <?php if (!empty($paymentMean['payeeIban'])) { ?>
+                    <tr>
+                        <td colspan="2" class="bold"><?php echo ctrans('texts.iban'); ?></td>
+                        <td colspan="4"><?php echo $escapePaymentValue($paymentMean['payeeIban']); ?></td>
+                    </tr>
+                <?php } ?>
+                <?php if (!empty($paymentMean['payeeBic'])) { ?>
+                    <tr>
+                        <td colspan="2" class="bold"><?php echo ctrans('texts.bic_swift'); ?></td>
+                        <td colspan="4"><?php echo $escapePaymentValue($paymentMean['payeeBic']); ?></td>
+                    </tr>
+                <?php } ?>
+                <?php if (!empty($paymentMean['payeeProprietaryId'])) { ?>
+                    <tr>
+                        <td colspan="2" class="bold"><?php echo ctrans('texts.account_number'); ?></td>
+                        <td colspan="4"><?php echo $escapePaymentValue($paymentMean['payeeProprietaryId']); ?></td>
+                    </tr>
+                <?php } ?>
+            <?php } ?>
+        <?php } ?>
+    <?php } ?>
     <tr><td colspan="6" class=""><bold>Hinweise:</bold></td></tr>
     <?php $document->getDocumentNotes($documentNotes); ?>
     <?php foreach ($documentNotes as $documentNote) { ?>
