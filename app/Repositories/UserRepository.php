@@ -123,7 +123,7 @@ class UserRepository extends BaseRepository
                     $cu->save();
 
                     //05-08-2022
-                    if ($this->companyTokens($cu)->count() == 0) {
+                    if ($cu->tokens()->count() == 0) {
                         (new CreateCompanyToken($cu->company, $cu->user, 'restored_user'))->handle();
                     }
                 } elseif (auth()->user()->isAdmin()) {
@@ -133,7 +133,7 @@ class UserRepository extends BaseRepository
                     $cu->save();
 
                     //05-08-2022
-                    if ($this->companyTokens($cu)->count() == 0) {
+                    if ($cu->tokens()->count() == 0) {
                         (new CreateCompanyToken($cu->company, $cu->user, 'restored_user'))->handle();
                     }
                 } else {
@@ -169,7 +169,7 @@ class UserRepository extends BaseRepository
                              ->whereCompanyId($company->id)
                              ->first();
 
-            $this->companyTokens($cu)->withTrashed()->forceDelete();
+            $cu->tokens()->forceDelete();
             $cu->forceDelete();
         }
 
@@ -194,8 +194,8 @@ class UserRepository extends BaseRepository
         if ($cu) {
             $cu->delete();
 
-            /* Tokens removed with the membership share its deleted_at, so a restore can tell them from tokens deleted on their own */
-            $this->companyTokens($cu)->update(['deleted_at' => $this->rawDeletedAt($cu)]);
+            /* Delete revokes the user's keys in every company. They share the membership's deleted_at, so a restore can tell them from keys revoked on their own. */
+            $cu->tokens()->update(['deleted_at' => $this->rawDeletedAt($cu)]);
         }
 
         event(new UserWasDeleted($user, auth()->user(), $company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
@@ -243,22 +243,18 @@ class UserRepository extends BaseRepository
                          ->where('company_id', auth()->user()->company()->id)
                          ->first();
 
-        $this->restoreCompanyUser($cu);
+        /* The user may have been deleted from another company than this one, so look at every deleted membership */
+        $deleted_at = CompanyUser::onlyTrashed()->where('user_id', $user->id)->toBase()->pluck('deleted_at')->all();
+
+        if ($cu->trashed()) {
+            $cu->restore();
+        }
+
+        $this->restoreKeysRevokedAt($user->id, $deleted_at);
 
         event(new UserWasRestored($user, auth()->user(), auth()->user()->company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
     }
 
-
-    /**
-     * The user's tokens for the company of this membership only.
-     * CompanyUser::tokens() matches on user_id alone and spans every company.
-     */
-    private function companyTokens(CompanyUser $cu)
-    {
-        return CompanyToken::query()
-                           ->where('company_id', $cu->company_id)
-                           ->where('user_id', $cu->user_id);
-    }
 
     /**
      * The membership's deleted_at as stored. The model casts it to a Unix timestamp,
@@ -270,8 +266,9 @@ class UserRepository extends BaseRepository
     }
 
     /**
-     * Restores a deleted membership and the tokens that were deleted with it.
-     * Tokens deleted on their own stay deleted.
+     * Restores a deleted membership and the keys that were revoked when it was deleted.
+     * Keys revoked on their own stay revoked, and a membership that was not deleted
+     * revives nothing.
      */
     private function restoreCompanyUser(CompanyUser $cu): void
     {
@@ -283,10 +280,26 @@ class UserRepository extends BaseRepository
 
         $cu->restore();
 
-        $this->companyTokens($cu)
-             ->onlyTrashed()
-             ->where('deleted_at', $deleted_at)
-             ->restore();
+        $this->restoreKeysRevokedAt($cu->user_id, [$deleted_at]);
+    }
+
+    /**
+     * Restores the user's keys that a delete revoked at one of these times,
+     * in the companies the user still belongs to.
+     */
+    private function restoreKeysRevokedAt(int $user_id, array $deleted_at): void
+    {
+        $deleted_at = array_filter($deleted_at);
+
+        if (count($deleted_at) === 0) {
+            return;
+        }
+
+        CompanyToken::onlyTrashed()
+            ->where('user_id', $user_id)
+            ->whereIn('deleted_at', $deleted_at)
+            ->whereIn('company_id', CompanyUser::query()->where('user_id', $user_id)->select('company_id'))
+            ->restore();
     }
 
     /**
