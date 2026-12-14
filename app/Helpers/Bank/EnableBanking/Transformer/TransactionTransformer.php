@@ -162,6 +162,7 @@ class TransactionTransformer implements BankRevenueInterface
         }
 
         $data = [];
+        $occurrences = [];
 
         foreach ($transactions as $transaction) {
             if (data_get($transaction, 'status') !== 'BOOK') {
@@ -170,9 +171,24 @@ class TransactionTransformer implements BankRevenueInterface
 
             $transformed = $this->transformTransaction($transaction);
 
-            if ($transformed) {
-                $data[] = $transformed;
+            if (!$transformed) {
+                continue;
             }
+
+            // Transactions without an entry_reference get a content fingerprint as id. Two genuine,
+            // identical-looking transactions share a fingerprint, so number the repeats within the
+            // batch (_2, _3, ...) to keep them as separate records. The first keeps the plain id.
+            $id = $transformed['nordigen_transaction_id'];
+
+            if (str_starts_with($id, 'eb_')) {
+                $occurrences[$id] = ($occurrences[$id] ?? 0) + 1;
+
+                if ($occurrences[$id] > 1) {
+                    $transformed['nordigen_transaction_id'] = $id . '_' . $occurrences[$id];
+                }
+            }
+
+            $data[] = $transformed;
         }
 
         return $data;
@@ -276,26 +292,39 @@ class TransactionTransformer implements BankRevenueInterface
     /**
      * Determine a stable identifier for the transaction (used for de-duplication).
      *
-     * entry_reference and transaction_id are both optional in the EnableBanking API. When
-     * neither is present, fall back to a deterministic hash of the immutable transaction data.
+     * entry_reference is documented as stable within an account, so it is used when present.
+     * transaction_id is only a token to fetch the transaction details: it can change between
+     * fetches, so it must never be used as an identifier (the sync window deliberately overlaps,
+     * which would otherwise import the same transaction again under a new token).
+     *
+     * Without an entry_reference, fall back to a deterministic fingerprint of the immutable
+     * transaction data. Identical-looking transactions are told apart in transform() by their
+     * occurrence number within the batch.
      */
     private function transactionId(array $transaction, string $date): string
     {
-        $id = data_get($transaction, 'entry_reference') ?? data_get($transaction, 'transaction_id');
+        $id = data_get($transaction, 'entry_reference');
 
         if ($id) {
             return (string) $id;
         }
 
+        $remittance = data_get($transaction, 'remittance_information');
+
         return 'eb_' . sha1(json_encode([
             $date,
-            data_get($transaction, 'transaction_amount.amount'),
+            (string) data_get($transaction, 'transaction_amount.amount'),
             data_get($transaction, 'transaction_amount.currency'),
             data_get($transaction, 'credit_debit_indicator'),
-            data_get($transaction, 'remittance_information'),
+            is_array($remittance) ? array_values($remittance) : $remittance,
             data_get($transaction, 'reference_number'),
+            data_get($transaction, 'note'),
+            data_get($transaction, 'debtor.name'),
             data_get($transaction, 'debtor_account.iban'),
+            data_get($transaction, 'creditor.name'),
             data_get($transaction, 'creditor_account.iban'),
+            data_get($transaction, 'bank_transaction_code.code'),
+            data_get($transaction, 'merchant_category_code'),
         ]));
     }
 

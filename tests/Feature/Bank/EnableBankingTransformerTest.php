@@ -105,14 +105,63 @@ class EnableBankingTransformerTest extends TestCase
         $this->assertEquals(50.00, $data['amount']);
     }
 
-    public function testTransformTransactionFallsBackToTransactionId()
+    public function testTransactionIdTokenIsNeverUsedAsIdentifier()
     {
         $transaction = $this->sampleTransaction(['transaction_id' => 'tx-42']);
         unset($transaction['entry_reference']);
 
         $data = (new TransactionTransformer($this->company))->transformTransaction($transaction);
 
-        $this->assertEquals('tx-42', $data['nordigen_transaction_id']);
+        $this->assertStringStartsWith('eb_', $data['nordigen_transaction_id']);
+        $this->assertStringNotContainsString('tx-42', $data['nordigen_transaction_id']);
+    }
+
+    public function testChangingTransactionIdTokenYieldsSameIdentifier()
+    {
+        $transformer = new TransactionTransformer($this->company);
+        $base = $this->sampleTransaction();
+        unset($base['entry_reference']);
+
+        $first = $transformer->transform(['transactions' => [array_merge($base, ['transaction_id' => 'token-A'])]]);
+        $second = $transformer->transform(['transactions' => [array_merge($base, ['transaction_id' => 'token-B'])]]);
+
+        $this->assertCount(1, $first);
+        $this->assertEquals($first[0]['nordigen_transaction_id'], $second[0]['nordigen_transaction_id']);
+    }
+
+    public function testIdenticalLookingTransactionsStaySeparate()
+    {
+        $transformer = new TransactionTransformer($this->company);
+        $base = $this->sampleTransaction();
+        unset($base['entry_reference']);
+
+        $batch = ['transactions' => [
+            array_merge($base, ['transaction_id' => 'token-A']),
+            array_merge($base, ['transaction_id' => 'token-B']),
+        ]];
+
+        $first = $transformer->transform($batch);
+        $this->assertCount(2, $first);
+        $this->assertNotEquals($first[0]['nordigen_transaction_id'], $first[1]['nordigen_transaction_id']);
+
+        // a later sync with fresh tokens produces the very same two identifiers
+        $batch['transactions'][0]['transaction_id'] = 'token-C';
+        $batch['transactions'][1]['transaction_id'] = 'token-D';
+        $second = $transformer->transform($batch);
+
+        $this->assertEquals(
+            array_column($first, 'nordigen_transaction_id'),
+            array_column($second, 'nordigen_transaction_id')
+        );
+    }
+
+    public function testEntryReferenceKeepsPrecedenceOverFingerprint()
+    {
+        $data = (new TransactionTransformer($this->company))->transformTransaction(
+            $this->sampleTransaction(['transaction_id' => 'tx-42'])
+        );
+
+        $this->assertEquals('5561990681', $data['nordigen_transaction_id']);
     }
 
     public function testTransformTransactionHashesWhenNoIdentifierIsPresent()
