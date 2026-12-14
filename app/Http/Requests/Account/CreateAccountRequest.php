@@ -17,6 +17,7 @@ use App\Http\ValidationRules\Account\BlackListRule;
 use App\Http\ValidationRules\Account\EmailBlackListRule;
 use App\Http\ValidationRules\NewUniqueUserRule;
 use App\Utils\Ninja;
+use Illuminate\Validation\Validator;
 
 class CreateAccountRequest extends Request
 {
@@ -259,7 +260,7 @@ class CreateAccountRequest extends Request
         ];
     }
 
-    public function withValidator($validator)
+    public function withValidator(Validator $validator)
     {
         if ($validator->errors()->isNotEmpty()) {
             return;
