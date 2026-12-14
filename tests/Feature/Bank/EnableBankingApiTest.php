@@ -323,6 +323,83 @@ class EnableBankingApiTest extends TestCase
             ->count());
     }
 
+    private function fakeTransactions(array $transactions): void
+    {
+        // Http::fake() appends stubs and the first match wins: start from a clean factory
+        Http::swap(new \Illuminate\Http\Client\Factory());
+
+        Http::fake([
+            'api.enablebanking.com/sessions/*' => Http::response(['status' => 'AUTHORIZED']),
+            'api.enablebanking.com/accounts/acc-uid/transactions*' => Http::response([
+                'transactions' => $transactions,
+                'continuation_key' => null,
+            ]),
+        ]);
+    }
+
+    private function storedTotal(BankIntegration $bank_integration): int
+    {
+        return BankTransaction::where('bank_integration_id', $bank_integration->id)
+            ->where('date', '2026-01-01') // the dates used by transaction(); excludes fixture rows
+            ->count();
+    }
+
+    private function storedCount(BankIntegration $bank_integration, array $ids): int
+    {
+        return BankTransaction::where('bank_integration_id', $bank_integration->id)
+            ->whereIn('nordigen_transaction_id', $ids)
+            ->count();
+    }
+
+    public function testSyncRekeysATransactionWhoseEntryReferenceChanged()
+    {
+        $bank_integration = $this->enableBankingIntegration(['from_date' => '2025-12-01']);
+
+        $this->fakeTransactions([$this->transaction('old-ref')]);
+        $this->runSyncJob($bank_integration);
+        $this->assertEquals(1, $this->storedCount($bank_integration, ['old-ref']));
+
+        // the bank corrected the booking: same transaction, new reference
+        $bank_integration->update(['from_date' => '2025-12-01']); // keep the test data inside the window
+        $this->fakeTransactions([$this->transaction('new-ref')]);
+        $this->runSyncJob($bank_integration);
+
+        $this->assertEquals(0, $this->storedCount($bank_integration, ['old-ref']));
+        $this->assertEquals(1, $this->storedCount($bank_integration, ['new-ref']));
+        $this->assertEquals(1, $this->storedTotal($bank_integration));
+    }
+
+    public function testSyncKeepsIdenticalLookingTransactionsWithDistinctReferences()
+    {
+        $bank_integration = $this->enableBankingIntegration(['from_date' => '2025-12-01']);
+
+        $this->fakeTransactions([$this->transaction('twin-1'), $this->transaction('twin-2')]);
+        $this->runSyncJob($bank_integration);
+
+        $this->assertEquals(2, $this->storedCount($bank_integration, ['twin-1', 'twin-2']));
+
+        // a repeated sync changes nothing
+        $bank_integration->update(['from_date' => '2025-12-01']);
+        $this->runSyncJob($bank_integration);
+        $this->assertEquals(2, $this->storedTotal($bank_integration));
+    }
+
+    public function testSyncRekeysOnlyOneOfTwoIdenticalTransactionsPerNewReference()
+    {
+        $bank_integration = $this->enableBankingIntegration(['from_date' => '2025-12-01']);
+
+        $this->fakeTransactions([$this->transaction('a'), $this->transaction('b')]);
+        $this->runSyncJob($bank_integration);
+
+        // 'a' is re-referenced, 'b' is unchanged: no duplicate and no merge of the twins
+        $bank_integration->update(['from_date' => '2025-12-01']);
+        $this->fakeTransactions([$this->transaction('a2'), $this->transaction('b')]);
+        $this->runSyncJob($bank_integration);
+
+        $this->assertEquals(2, $this->storedTotal($bank_integration));
+        $this->assertEquals(2, $this->storedCount($bank_integration, ['a2', 'b']));
+    }
+
     public function testGetTransactionsEndpointSyncsEnableBanking()
     {
         Http::fake([

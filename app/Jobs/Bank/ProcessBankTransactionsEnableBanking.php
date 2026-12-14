@@ -193,8 +193,10 @@ class ProcessBankTransactionsEnableBanking implements ShouldQueue
 
         $now = now();
 
+        $stale = $this->staleCandidates($transactions);
+
         foreach ($transactions as $transaction) {
-            
+
             // Check if transaction already exists
             if (BankTransaction::where('company_id', $this->company->id)
                 ->where('nordigen_transaction_id', $transaction['nordigen_transaction_id'])
@@ -202,6 +204,13 @@ class ProcessBankTransactionsEnableBanking implements ShouldQueue
                 ->where('is_deleted', 0)
                 ->withTrashed()
                 ->exists()) {
+                continue;
+            }
+
+            // The bank may have corrected a booked transaction (booking date, order within a day),
+            // which changes a generated entry_reference. Re-key the stored row instead of importing
+            // the same transaction a second time.
+            if ($this->rekeyStaleTransaction($stale, $transaction)) {
                 continue;
             }
 
@@ -220,5 +229,60 @@ class ProcessBankTransactionsEnableBanking implements ShouldQueue
 
         $this->bank_integration->from_date = now()->subDays(5);
         $this->bank_integration->save();
+    }
+
+    /**
+     * Stored transactions inside the fetched window that the bank no longer returns under
+     * their stored identifier. Everything the bank still returns is in the batch, so these
+     * are the only rows that can be an earlier copy of a re-referenced transaction.
+     *
+     * Only the columns needed for the comparison are read, and the batch ids are filtered in
+     * PHP (no large IN clause, which can hit the bindings limit on some databases).
+     *
+     * @param array $transactions the transformed batch
+     * @return array<int, object>
+     */
+    private function staleCandidates(array $transactions): array
+    {
+        $in_batch = array_flip(array_column($transactions, 'nordigen_transaction_id'));
+
+        return \DB::table('bank_transactions')
+            ->where('company_id', $this->company->id)
+            ->where('bank_integration_id', $this->bank_integration->id)
+            ->where('is_deleted', 0)
+            ->where('date', '>=', \Carbon\Carbon::parse($this->from_date)->format('Y-m-d'))
+            ->get(['id', 'nordigen_transaction_id', 'amount', 'base_type', 'currency_id', 'description'])
+            ->reject(fn ($row) => isset($in_batch[$row->nordigen_transaction_id]))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Re-key a stored row that is the same transaction as $transaction under a new reference.
+     * A stored row is claimed at most once, so genuinely distinct but identical-looking
+     * transactions are never merged.
+     */
+    private function rekeyStaleTransaction(array &$stale, array $transaction): bool
+    {
+        foreach ($stale as $key => $candidate) {
+            if ((float) $candidate->amount !== (float) $transaction['amount']
+                || $candidate->base_type !== $transaction['base_type']
+                || (int) $candidate->currency_id !== (int) $transaction['currency_id']
+                || (string) $candidate->description !== (string) $transaction['description']) {
+                continue;
+            }
+
+            \DB::table('bank_transactions')->where('id', $candidate->id)->update([
+                'nordigen_transaction_id' => $transaction['nordigen_transaction_id'],
+                'date' => $transaction['date'],
+                'updated_at' => now(),
+            ]);
+
+            unset($stale[$key]);
+
+            return true;
+        }
+
+        return false;
     }
 }
