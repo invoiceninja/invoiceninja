@@ -1675,7 +1675,7 @@ class PaymentTest extends TestCase
 
         $this->assertEquals(1900.0, $invoice->balance);
         $this->assertEquals(900.0, $invoice->partial);
-        $this->assertEquals(Invoice::STATUS_SENT, $invoice->status_id);
+        $this->assertEquals(Invoice::STATUS_PARTIAL, $invoice->status_id);
         $this->assertEquals(100.0, $invoice->paid_to_date);
 
         $this->assertEquals(1900.0, $client->balance);
