@@ -6701,6 +6701,8 @@ $lang = array(
     'enable_portal_key_login_warning' => 'Anyone with a permanent contact link can access the portal. Enable this only if you trust everyone who has these links.',
     'portal_link_otp_after_days' => 'Days after an email is sent that links to the client portal that requires OTP verification',
     'portal_link_otp_after_days_help' => 'Specifies the number of days after an email is sent that links to the client portal that requires OTP verification. This is useful to prevent unauthorized users from accessing the client portal.',
-);
+    'delete_vendor_location_confirmation' => 'This will remove the location from the vendor\'s record.',
+
+    );
 
 return $lang;
