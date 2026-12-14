@@ -14,7 +14,6 @@ namespace Tests\Integration;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Cache;
-use Tests\MockAccountData;
 use Tests\TestCase;
 
 /**
@@ -22,14 +21,15 @@ use Tests\TestCase;
  */
 class CheckCacheTest extends TestCase
 {
-    use MockAccountData;
     use DatabaseTransactions;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->makeTestData();
+        Cache::forget('date_formats');
+        $this->app->forgetInstance('date_formats');
+        app('date_formats');
     }
 
     public function testWarmedUpCache()
