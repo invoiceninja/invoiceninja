@@ -38,13 +38,13 @@ use App\Services\EDocument\Standards\Validation\XsltDocumentValidator;
  * - BR-CO-13             TaxExclusiveAmount = BT-106 − document allowances + document charges
  * - BR-CO-15             TaxInclusiveAmount = TaxExclusiveAmount + VAT total
  * - BR-S-08              per VAT rate: taxable amount = line nets − allowances + charges at that rate
+ * - BR-S-09              per VAT rate: VAT = taxable amount × rate
  *
  * and that nothing is left to pay beyond the tax-inclusive total. When the Saxon extension
  * is installed, the XML is also run through the bundled CEN and Peppol schematron.
  *
- * The scenarios use line discounts only. A document-level (invoice) discount on an
- * invoice with inclusive taxes fails BR-CO-10 / BR-CO-13 independently of the line
- * prices covered here, and needs its own change.
+ * Scenarios cover line discounts and invoice-level discounts, as percentages and as amounts,
+ * over one and two VAT rates.
  */
 class PeppolInclusiveTaxTest extends TestCase
 {
@@ -67,8 +67,9 @@ class PeppolInclusiveTaxTest extends TestCase
     /**
      * @param array<int, array{0: float, 1: float, 2: float, 3?: float, 4?: bool}> $lines
      *        quantity, tax-inclusive cost, VAT rate, line discount, line discount is an amount
+     * @param float $discount invoice-level discount, a percentage or a tax-inclusive amount
      */
-    private function inclusiveInvoice(array $lines): Invoice
+    private function inclusiveInvoice(array $lines, float $discount = 0, bool $isAmountDiscount = false): Invoice
     {
         $settings = CompanySettings::defaults();
         $settings->vat_number = 'DE923356489';
@@ -152,8 +153,8 @@ class PeppolInclusiveTaxTest extends TestCase
             'date' => now()->format('Y-m-d'),
             'due_date' => now()->addDays(14)->format('Y-m-d'),
             'uses_inclusive_taxes' => true,
-            'discount' => 0,
-            'is_amount_discount' => false,
+            'discount' => $discount,
+            'is_amount_discount' => $isAmountDiscount,
             'tax_rate1' => 0,
             'tax_name1' => '',
             'tax_rate2' => 0,
@@ -264,7 +265,40 @@ class PeppolInclusiveTaxTest extends TestCase
             $charges = $this->sum($xpath, "/inv:Invoice/cac:AllowanceCharge[cbc:ChargeIndicator='true'][number(cac:TaxCategory/cbc:Percent) = {$rate}]/cbc:Amount");
 
             $this->assertEqualsWithDelta($taxable, $lineNets - $allowances + $charges, 0.001, "BR-S-08 at {$rate} %");
+            $this->assertEqualsWithDelta($this->amount($xpath, 'cbc:TaxAmount', $subtotal), $taxable * $rate / 100, 0.01, "BR-S-09 at {$rate} %");
         }
+    }
+
+    /**
+     * The document pays what the saved invoice charges.
+     */
+    private function assertPayableIsInvoiceAmount(DOMXPath $xpath, Invoice $invoice): void
+    {
+        $this->assertEqualsWithDelta(
+            (float) $invoice->amount,
+            $this->amount($xpath, '/inv:Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount'),
+            0.001,
+            'PayableAmount must be the invoice amount'
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string}> amount, base amount and percentage of each
+     *                                                              document allowance, keyed by VAT rate
+     */
+    private function documentAllowances(DOMXPath $xpath): array
+    {
+        $allowances = [];
+        foreach ($xpath->query("/inv:Invoice/cac:AllowanceCharge[cbc:ChargeIndicator='false']") as $allowance) {
+            $rate = (string) (float) $xpath->query('cac:TaxCategory/cbc:Percent', $allowance)->item(0)->nodeValue;
+            $allowances[$rate] = [
+                $xpath->query('cbc:Amount', $allowance)->item(0)?->nodeValue,
+                $xpath->query('cbc:BaseAmount', $allowance)->item(0)?->nodeValue,
+                $xpath->query('cbc:MultiplierFactorNumeric', $allowance)->item(0)?->nodeValue,
+            ];
+        }
+
+        return $allowances;
     }
 
     public function testLinePercentageDiscount(): void
@@ -329,5 +363,122 @@ class PeppolInclusiveTaxTest extends TestCase
         ]);
 
         $this->assertPeppolArithmetic($this->xpath($invoice));
+    }
+
+    public function testInvoicePercentageDiscount(): void
+    {
+        // 5 × 11.90 incl. 19 % (net 50.00), 10 % off the invoice: 53.55 to pay, of which 8.55 VAT
+        $invoice = $this->inclusiveInvoice([[5, 11.90, 19]], 10);
+        $xpath = $this->xpath($invoice);
+
+        $this->assertPeppolArithmetic($xpath);
+        $this->assertPayableIsInvoiceAmount($xpath, $invoice);
+        $this->assertSame(['19' => ['5.00', '50.00', '10.00']], $this->documentAllowances($xpath));
+        $this->assertSame('45.00', number_format($this->amount($xpath, '/inv:Invoice/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount'), 2));
+        $this->assertSame('53.55', number_format($this->amount($xpath, '/inv:Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount'), 2));
+    }
+
+    public function testInvoiceAmountDiscount(): void
+    {
+        // 5 × 11.90 incl. 19 %, 5.95 off the invoice: the allowance is the net 5.00
+        $invoice = $this->inclusiveInvoice([[5, 11.90, 19]], 5.95, true);
+        $xpath = $this->xpath($invoice);
+
+        $this->assertPeppolArithmetic($xpath);
+        $this->assertPayableIsInvoiceAmount($xpath, $invoice);
+        $this->assertSame(['19' => ['5.00', null, null]], $this->documentAllowances($xpath));
+    }
+
+    public function testInvoicePercentageDiscountOverTwoRates(): void
+    {
+        // 3 × 11.90 incl. 19 % (net 30.00) and 7 × 3.21 incl. 7 % (net 21.00), 10 % off
+        $invoice = $this->inclusiveInvoice([[3, 11.90, 19], [7, 3.21, 7]], 10);
+        $xpath = $this->xpath($invoice);
+
+        $this->assertPeppolArithmetic($xpath);
+        $this->assertPayableIsInvoiceAmount($xpath, $invoice);
+        $this->assertEquals([
+            '19' => ['3.00', '30.00', '10.00'],
+            '7' => ['2.10', '21.00', '10.00'],
+        ], $this->documentAllowances($xpath));
+    }
+
+    public function testInvoiceAmountDiscountOverTwoRates(): void
+    {
+        // The gross discount is spread in proportion to each rate's gross total, as on the invoice
+        $invoice = $this->inclusiveInvoice([[3, 11.90, 19], [7, 3.21, 7]], 4.99, true);
+        $xpath = $this->xpath($invoice);
+
+        $this->assertPeppolArithmetic($xpath);
+        $this->assertPayableIsInvoiceAmount($xpath, $invoice);
+    }
+
+    public function testLineAndInvoicePercentageDiscounts(): void
+    {
+        $invoice = $this->inclusiveInvoice([[4, 23.80, 19, 15], [9, 1.07, 7]], 5);
+        $xpath = $this->xpath($invoice);
+
+        $this->assertPeppolArithmetic($xpath);
+        $this->assertPayableIsInvoiceAmount($xpath, $invoice);
+    }
+
+    public function testLineAndInvoiceAmountDiscounts(): void
+    {
+        $invoice = $this->inclusiveInvoice([[6, 9.99, 19, 3.00, true], [2, 49.95, 7]], 7.50, true);
+        $xpath = $this->xpath($invoice);
+
+        $this->assertPeppolArithmetic($xpath);
+        $this->assertPayableIsInvoiceAmount($xpath, $invoice);
+    }
+
+    public function testInvoiceDiscountOverManyMixedLines(): void
+    {
+        $lines = [
+            [1, 0.99, 19],
+            [250, 0.37, 7, 3],
+            [4, 129.00, 19, 20.00, true],
+            [13, 7.77, 7, 33.33],
+            [3.75, 48.50, 19, 1.25, true],
+        ];
+
+        $this->assertPeppolArithmetic($this->xpath($this->inclusiveInvoice($lines, 7.5)));
+        $this->assertPeppolArithmetic($this->xpath($this->inclusiveInvoice($lines, 25.00, true)));
+    }
+
+    public function testRandomInvoicesWithInvoiceDiscounts(): void
+    {
+        mt_srand(13594);
+
+        for ($n = 0; $n < 20; $n++) {
+            $lines = [];
+            for ($l = 0, $count = mt_rand(1, 4); $l < $count; $l++) {
+                $isAmount = (bool) mt_rand(0, 1);
+                $lines[] = [
+                    [1, 2, 3, 7, 12, 18, 100, 2.5, 0.75][mt_rand(0, 8)],
+                    mt_rand(50, 20000) / 100,
+                    [19, 7][mt_rand(0, 1)],
+                    [0, $isAmount ? mt_rand(1, 500) / 100 : mt_rand(1, 30)][mt_rand(0, 1)],
+                    $isAmount,
+                ];
+            }
+
+            $isAmountDiscount = (bool) mt_rand(0, 1);
+            $discount = $isAmountDiscount ? mt_rand(1, 1000) / 100 : mt_rand(1, 25);
+
+            $invoice = $this->inclusiveInvoice($lines, $discount, $isAmountDiscount);
+            $xpath = $this->xpath($invoice);
+
+            $this->assertPeppolArithmetic($xpath);
+
+            // The VAT breakdown is computed per rate (BR-S-09) while the invoice rounds VAT per
+            // line, so over several lines the totals can differ by a cent or two. Invoices with
+            // exclusive taxes have the same difference.
+            $this->assertEqualsWithDelta(
+                (float) $invoice->amount,
+                $this->amount($xpath, '/inv:Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount'),
+                0.03,
+                "random invoice {$n}"
+            );
+        }
     }
 }

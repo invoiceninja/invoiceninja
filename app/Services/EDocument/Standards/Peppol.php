@@ -16,6 +16,7 @@ use App\Models\Credit;
 use App\Models\Company;
 use App\Models\Invoice;
 use App\Helpers\Invoice\Taxer;
+use App\Helpers\Invoice\InclusiveTax;
 use App\Utils\Traits\MakesHash;
 use App\Services\AbstractService;
 use App\Helpers\Invoice\InvoiceSum;
@@ -119,6 +120,9 @@ class Peppol extends AbstractService implements MutatorInterface
      * 
      **/
     private float $allowance_total = 0;
+
+    /** @var array<string, float> gross line totals per tax category key, for inclusive taxes */
+    private array $line_gross_by_tax_category = [];
 
     /** 
      * 
@@ -659,7 +663,28 @@ class Peppol extends AbstractService implements MutatorInterface
         $allowances = [];
 
         // Invoice-level discount — split by resolved VAT category and rate for BR-S-08 / R041.
-        if ($this->invoice->discount > 0) {
+        if ($this->invoice->discount > 0 && $this->invoice->uses_inclusive_taxes && !$this->documentKind->isCreditNote()) {
+            // With inclusive taxes the lines are net, but the discount is not: a percentage
+            // applies to the gross total and an amount is a gross amount. Each VAT category
+            // gets a net allowance, so that lines − allowances is the taxable amount the
+            // invoice charged VAT on (BR-CO-13, BR-S-08).
+            foreach ($this->inclusiveDocumentDiscountByTaxCategory() as $key => $netAmount) {
+                $allowanceCharge = $this->makeDocumentAllowanceCharge($netAmount < 0);
+                $allowanceCharge->Amount->amount = number_format(abs($netAmount), 2, '.', '');
+
+                if (!$this->invoice->is_amount_discount) {
+                    $allowanceCharge->BaseAmount = new \InvoiceNinja\EInvoice\Models\Peppol\AmountType\BaseAmount();
+                    $allowanceCharge->BaseAmount->currencyID = $this->invoice->client->currency()->code;
+                    $allowanceCharge->BaseAmount->amount = number_format(abs((float) ($this->lineNetByTaxCategory()[$key] ?? 0)), 2, '.', '');
+                    $mfn = new \InvoiceNinja\EInvoice\Models\Peppol\NumericType\MultiplierFactorNumeric();
+                    $mfn->value = number_format(round((float) $this->invoice->discount, 2), 2, '.', '');
+                    $allowanceCharge->MultiplierFactorNumeric = $mfn;
+                }
+
+                $allowanceCharge->TaxCategory[] = $this->taxCategoryForKey((string) $key);
+                $allowances[] = $allowanceCharge;
+            }
+        } elseif ($this->invoice->discount > 0) {
             if (!$this->invoice->is_amount_discount) {
                 $totalBase = $this->normalizeAmount($this->calc->getSubtotal());
                 $totalDiscount = round($totalBase * ($this->invoice->discount / 100), 2);
@@ -752,7 +777,12 @@ class Peppol extends AbstractService implements MutatorInterface
 
         $lea = new LineExtensionAmount();
         $lea->currencyID = $this->invoice->client->currency()->code;
-        $lea->amount = $this->invoice->uses_inclusive_taxes ? (string) round($amount - $totalTaxes, 2) : (string) $subtotal;
+        // With inclusive taxes the lines carry net amounts, so their sum is the net line total (BR-CO-10).
+        $inclusiveInvoice = $this->invoice->uses_inclusive_taxes && !$this->documentKind->isCreditNote();
+        $lineNet = $inclusiveInvoice ? $this->sumLineExtensionAmounts() : 0.0;
+        $lea->amount = $inclusiveInvoice
+            ? (string) $lineNet
+            : ($this->invoice->uses_inclusive_taxes ? (string) round($amount - $totalTaxes, 2) : (string) $subtotal);
         $lmt->LineExtensionAmount = $lea;
 
         $tea = new \InvoiceNinja\EInvoice\Models\Peppol\AmountType\TaxExclusiveAmount();
@@ -772,9 +802,13 @@ class Peppol extends AbstractService implements MutatorInterface
                 $totalDiscount += (float) $adjustment->Amount->amount;
             }
         }
-        $tea->amount = $this->invoice->uses_inclusive_taxes
-            ? (string) round($amount - $totalTaxes, 2)
-            : (string) round($subtotal - $totalDiscount + $totalSurcharges, 2);
+        if ($inclusiveInvoice) {
+            $tea->amount = (string) round($lineNet - $totalDiscount + $totalSurcharges, 2);
+        } else {
+            $tea->amount = $this->invoice->uses_inclusive_taxes
+                ? (string) round($amount - $totalTaxes, 2)
+                : (string) round($subtotal - $totalDiscount + $totalSurcharges, 2);
+        }
         $lmt->TaxExclusiveAmount = $tea;
 
         $tia = new \InvoiceNinja\EInvoice\Models\Peppol\AmountType\TaxInclusiveAmount();
@@ -1283,6 +1317,105 @@ class Peppol extends AbstractService implements MutatorInterface
         }
 
         return array_filter(array_map(fn ($value) => $value / 100, $cents), fn ($value) => $value != 0);
+    }
+
+    /**
+     * Net invoice-level discount per VAT category for an invoice with inclusive taxes.
+     *
+     * InvoiceSumInclusive takes the discount off the gross amounts: a percentage reduces
+     * every line by that percentage, and an amount is spread over the lines in proportion
+     * to their gross totals. The VAT is then what is included in those reduced gross
+     * amounts. So for each category the taxable amount is its discounted gross total with
+     * the tax backed out, and the allowance is what separates it from the net lines. This
+     * keeps lines − allowances + VAT equal to the invoice amount (BR-CO-13, BR-CO-15).
+     *
+     * @return array<string, float> keyed by tax category key
+     */
+    private function inclusiveDocumentDiscountByTaxCategory(): array
+    {
+        $nets = $this->lineNetByTaxCategory();
+        $gross = $this->line_gross_by_tax_category;
+        $discount = (float) $this->invoice->discount;
+
+        if ($this->invoice->is_amount_discount) {
+            $grossTotal = array_sum($gross);
+            if (abs($grossTotal) < 0.005) {
+                throw new \App\Exceptions\PeppolValidationException(
+                    'Cannot allocate a document discount across VAT categories with a zero total. Use explicit adjustment lines.',
+                    'line_items',
+                );
+            }
+
+            // Spread the gross discount in cents by largest remainder.
+            $targetCents = (int) round($discount * 100);
+            $cents = [];
+            $remainders = [];
+            foreach ($gross as $key => $weight) {
+                $exact = $targetCents * $weight / $grossTotal;
+                $cents[$key] = (int) floor($exact);
+                $remainders[$key] = $exact - $cents[$key];
+            }
+            $keys = array_keys($gross);
+            usort($keys, fn ($a, $b) => ($remainders[$b] <=> $remainders[$a]) ?: strcmp((string) $a, (string) $b));
+            $remaining = $targetCents - array_sum($cents);
+            for ($i = 0; $i < $remaining; $i++) {
+                $cents[$keys[$i % count($keys)]]++;
+            }
+
+            $discountedGross = [];
+            foreach ($gross as $key => $value) {
+                $discountedGross[$key] = round($value - $cents[$key] / 100, 2);
+            }
+        } else {
+            $discountedGross = [];
+            foreach ($gross as $key => $value) {
+                $discountedGross[$key] = round($value * (1 - $discount / 100), 2);
+            }
+        }
+
+        $result = [];
+        foreach ($discountedGross as $key => $value) {
+            $taxable = InclusiveTax::backout($value, [$this->taxCategoryPercent((string) $key)], 2)['net'];
+            $result[$key] = round((float) ($nets[$key] ?? 0) - $taxable, 2);
+        }
+
+        return array_filter($result, fn ($value) => $value != 0);
+    }
+
+    /**
+     * Records a line's gross (tax-inclusive) total under its tax category, for the
+     * invoice-level discount of an invoice with inclusive taxes.
+     */
+    public function addLineGrossToTaxCategory(string $key, float $amount): void
+    {
+        $this->line_gross_by_tax_category[$key] = round(($this->line_gross_by_tax_category[$key] ?? 0) + $amount, 2);
+    }
+
+    public function resetLineGrossByTaxCategory(): void
+    {
+        $this->line_gross_by_tax_category = [];
+    }
+
+    private function taxCategoryPercent(string $key): float
+    {
+        return (float) ($this->globalTaxCategories[$key]->Percent ?? 0);
+    }
+
+    /**
+     * Sum of the emitted lines' LineExtensionAmount (BT-131), i.e. BT-106 per BR-CO-10.
+     */
+    private function sumLineExtensionAmounts(): float
+    {
+        $lines = $this->documentKind->isCreditNote()
+            ? ($this->p_invoice->CreditNoteLine ?? [])
+            : ($this->p_invoice->InvoiceLine ?? []);
+
+        $sum = '0';
+        foreach ($lines as $line) {
+            $sum = bcadd($sum, (string) $line->LineExtensionAmount->amount, 2);
+        }
+
+        return (float) $sum;
     }
 
     private function taxCategoryForKey(string $key): \InvoiceNinja\EInvoice\Models\Peppol\TaxCategoryType\TaxCategory

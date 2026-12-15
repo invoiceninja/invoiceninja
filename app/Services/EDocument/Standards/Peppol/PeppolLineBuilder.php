@@ -66,6 +66,7 @@ class PeppolLineBuilder
     {
         $lines = [];
         $this->peppol->setGlobalTaxCategories([]);
+        $this->peppol->resetLineGrossByTaxCategory();
         $invoice = $this->peppol->getInvoiceModel();
         $taxCalculator = $this->peppol->getTaxCalculator();
         $currencyCode = $invoice->client->currency()->code;
@@ -78,6 +79,12 @@ class PeppolLineBuilder
         foreach ($items as $key => $item) {
 
             $_item = $this->buildItem($item, $taxCalculator);
+
+            if ($invoice->uses_inclusive_taxes && !$isCreditNote) {
+                foreach ($_item->ClassifiedTaxCategory as $category) {
+                    $this->peppol->addLineGrossToTaxCategory(PeppolTaxCalculator::categoryKey($category), (float) $item->line_total);
+                }
+            }
 
             if ($isCreditNote) {
                 $line = new CreditNoteLine();
