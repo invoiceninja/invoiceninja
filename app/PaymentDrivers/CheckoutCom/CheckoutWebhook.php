@@ -24,6 +24,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 
 class CheckoutWebhook implements ShouldQueue
 {
@@ -111,7 +112,7 @@ class CheckoutWebhook implements ShouldQueue
 
             $driver = $this->company_gateway->driver($payment_hash->fee_invoice->client)->init()->setPaymentMethod($meta['gateway_type_id']);
 
-            $payment_hash->data = array_merge((array) $payment_hash->data, $this->webhook_array); // @phpstan-ignore-line
+            $payment_hash->data = array_merge((array) $payment_hash->data, Arr::except($this->webhook_array, PaymentHash::EXCLUDED_KEYS)); // @phpstan-ignore-line
             $payment_hash->save();
             $driver->setPaymentHash($payment_hash);
 

@@ -76,9 +76,6 @@ class CustomPaymentDriver extends BaseDriver
         $data['title'] = $this->company_gateway->getConfigField('name');
         $data['instructions'] = strtr($this->company_gateway->getConfigField('text'), $variables['values']);
 
-        $this->payment_hash->data = array_merge((array) $this->payment_hash->data, $data);
-        $this->payment_hash->save();
-
         $data['gateway'] = $this;
         $data['payment_hash'] = $this->payment_hash->hash;
 

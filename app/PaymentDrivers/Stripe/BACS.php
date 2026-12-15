@@ -19,6 +19,7 @@ use App\Models\Client;
 use App\Models\ClientGatewayToken;
 use App\Models\GatewayType;
 use App\Models\Payment;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Models\SystemLog;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
@@ -125,7 +126,7 @@ class BACS implements LivewireMethodInterface
             'payment_hash' => $this->stripe->payment_hash->hash,
             'payment_intent' => $this->stripe->createPaymentIntent($payment_intent_data),
         ];
-        $state = array_merge($state, $request->all());
+        $state = array_merge($state, $request->except(PaymentHash::EXCLUDED_KEYS));
 
         $state['customer'] = $state['payment_intent']->customer;
 

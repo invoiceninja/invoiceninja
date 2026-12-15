@@ -15,6 +15,7 @@ namespace App\PaymentDrivers\Stripe;
 use App\Models\Payment;
 use App\Models\SystemLog;
 use App\Models\GatewayType;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Jobs\Util\SystemLogger;
 use App\Exceptions\PaymentFailed;
@@ -58,7 +59,7 @@ class Alipay implements LivewireMethodInterface
         $this->stripe->setPaymentHash($request->getPaymentHash());
         $this->stripe->client = $this->stripe->payment_hash->fee_invoice->client;
 
-        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->all());
+        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->except(PaymentHash::EXCLUDED_KEYS));
         $this->stripe->payment_hash->save();
 
         if ($request->payment_intent) {

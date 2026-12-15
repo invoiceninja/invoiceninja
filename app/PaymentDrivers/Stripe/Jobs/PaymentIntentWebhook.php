@@ -31,6 +31,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 use Stripe\PaymentIntent;
 
 class PaymentIntentWebhook implements ShouldQueue
@@ -292,7 +293,7 @@ class PaymentIntentWebhook implements ShouldQueue
         $payment_method_type = $meta['gateway_type_id'];
         $driver = $company_gateway->driver($client)->init()->setPaymentMethod($payment_method_type);
 
-        $payment_hash->data = array_merge((array) $payment_hash->data, $this->stripe_request);
+        $payment_hash->data = array_merge((array) $payment_hash->data, Arr::except($this->stripe_request, PaymentHash::EXCLUDED_KEYS));
         $payment_hash->save();
         $driver->setPaymentHash($payment_hash);
 
@@ -372,7 +373,7 @@ class PaymentIntentWebhook implements ShouldQueue
         $payment_method_type = $meta['gateway_type_id'];
         $driver = $company_gateway->driver($client)->init()->setPaymentMethod($payment_method_type);
 
-        $payment_hash->data = array_merge((array) $payment_hash->data, $this->stripe_request);
+        $payment_hash->data = array_merge((array) $payment_hash->data, Arr::except($this->stripe_request, PaymentHash::EXCLUDED_KEYS));
         $payment_hash->save();
         $driver->setPaymentHash($payment_hash);
 
@@ -407,7 +408,7 @@ class PaymentIntentWebhook implements ShouldQueue
         $payment_method_type = $meta['gateway_type_id'];
         $driver = $company_gateway->driver($client)->init()->setPaymentMethod($payment_method_type);
 
-        $payment_hash->data = array_merge((array) $payment_hash->data, $this->stripe_request);
+        $payment_hash->data = array_merge((array) $payment_hash->data, Arr::except($this->stripe_request, PaymentHash::EXCLUDED_KEYS));
         $payment_hash->save();
         $driver->setPaymentHash($payment_hash);
 

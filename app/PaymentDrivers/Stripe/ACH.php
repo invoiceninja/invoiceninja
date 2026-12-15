@@ -791,27 +791,23 @@ class ACH implements LivewireMethodInterface
             throw new PaymentFailed('ACH verification and authorization are required before payment.', 400);
         }
 
-        $state = [
+        $state = array_filter([
+            ...$request->only(['amount', 'currency', 'customer']),
             'payment_method' => $request->payment_method_id,
-            'gateway_type_id' => $request->company_gateway_id,
-            'amount' => $this->stripe->convertToStripeAmount($request->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'currency' => $request->currency,
-            'customer' => $request->customer,
-        ];
-
-        $state = array_merge($state, $request->all());
-        $state['source'] = $source->token;
+            'gateway_type_id' => $source->gateway_type_id,
+            'source' => $source->token,
+        ], 'is_scalar');
 
         $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
         $this->stripe->payment_hash->save();
 
-        $amount = array_sum(array_column($this->stripe->payment_hash->invoices(), 'amount')) + $this->stripe->payment_hash->fee_total;
+        $amount = $this->stripe->payment_hash->amount_with_fee();
 
         $description = $this->stripe->getDescription(false);
 
-        $state = $source->meta->state ?? null;
+        $mandate_state = $source->meta->state ?? null;
 
-        if ($state === 'inactive' && ! $request->filled('setup_intent_id')) {
+        if ($mandate_state === 'inactive' && ! $request->filled('setup_intent_id')) {
             throw new PaymentFailed('ACH authorization is required before making this payment.', 400);
         }
 
@@ -837,36 +833,8 @@ class ACH implements LivewireMethodInterface
 
         $this->stripe->syncAchPaymentMethodBillingAddress($source);
 
-        // if (substr($source->token, 0, 2) === 'pm') {
         return $this->paymentIntentTokenBilling($amount, $description, $source);
-        // }
-
-        try {
-            $state['charge'] = \Stripe\Charge::create([
-                'amount' => $state['amount'],
-                'currency' => $state['currency'],
-                'customer' => $state['customer'],
-                'source' => $state['source'],
-                'description' => $description,
-            ], $this->stripe->stripe_connect_auth);
-
-            $state = array_merge($state, $request->all());
-
-            $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
-            $this->stripe->payment_hash->save();
-
-            if ($state['charge']->status === 'pending' && is_null($state['charge']->failure_message)) {
-                return $this->processPendingPayment($state);
-            }
-
-            return $this->processUnsuccessfulPayment($state);
-        } catch (Exception $e) {
-            if ($e instanceof CardException) {
-                return redirect()->route('client.payment_methods.verification', ['payment_method' => $source->hashed_id, 'method' => GatewayType::BANK_TRANSFER]);
-            }
-
-            throw new PaymentFailed($e->getMessage(), $e->getCode());
-        }
+        
     }
 
     public function processPendingPayment($state, $client_present = true, array $transaction_references = [])

@@ -84,7 +84,7 @@ class ProcessPayment extends Component
                 // ->driver($invitation->contact->client) // @phpstan-ignore-line
                 ->driver($responder_data['payload']['client']) // @phpstan-ignore-line
                 ->setPaymentMethod($data['payment_method_id'])
-                ->setPaymentHash($responder_data['payload']['ph']);
+                ->setPaymentHash(\Illuminate\Support\Arr::pull($responder_data['payload'], 'ph'));
 
             $this->payment_data_payload = $driver->processPaymentViewData($responder_data['payload']);
 

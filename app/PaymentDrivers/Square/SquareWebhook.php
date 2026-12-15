@@ -29,6 +29,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 
 class SquareWebhook implements ShouldQueue
 {
@@ -163,7 +164,7 @@ class SquareWebhook implements ShouldQueue
                 ->where('hash', $square_payment_object->getReferenceId())
                 ->firstOrFail();
 
-            $payment_hash->data = array_merge((array) $payment_hash->data, (array) $square_payment);
+            $payment_hash->data = array_merge((array) $payment_hash->data, Arr::except((array) $square_payment, PaymentHash::EXCLUDED_KEYS));
             $payment_hash->save();
 
             $this->driver->setPaymentHash($payment_hash);

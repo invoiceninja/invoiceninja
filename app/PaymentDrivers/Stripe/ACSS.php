@@ -282,7 +282,7 @@ class ACSS implements LivewireMethodInterface
         /** @var \Stripe\PaymentIntent $intent */
         $intent = $this->tokenIntent($cgt);
 
-        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->all());
+        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->except(PaymentHash::EXCLUDED_KEYS));
         $this->stripe->payment_hash->save();
 
         if ($intent->status && $intent->status == 'processing') {

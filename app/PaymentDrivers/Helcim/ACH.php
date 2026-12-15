@@ -713,7 +713,10 @@ class ACH implements MethodInterface, LivewireMethodInterface
      */
     public function paymentData(array $data): array
     {
-        $paymentHash = $this->preparePaymentHash($this->helcim_driver->payment_hash, $data);
+        $paymentHash = $this->preparePaymentHash(
+            $this->helcim_driver->payment_hash,
+            \Illuminate\Support\Arr::only($data, ['invoices', 'amount_with_fee', 'credits'])
+        );
         $currency = $this->helcim_driver->client->currency()->code;
 
         $data['gateway']           = $this->helcim_driver;
