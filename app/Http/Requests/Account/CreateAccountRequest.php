@@ -256,7 +256,7 @@ class CreateAccountRequest extends Request
             'utm_campaign'      => 'sometimes|nullable|string',
             'utm_term'          => 'sometimes|nullable|string',
             'utm_content'       => 'sometimes|nullable|string',
-            'cf-turnstile'      => new \InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent(),
+            'cf-turnstile'      => new \InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent(), //@phpstan-ignore-line
         ];
     }
 
