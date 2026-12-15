@@ -337,7 +337,7 @@ class DeviceTokenTest extends TestCase
     {
         Queue::fake();
 
-        request()->headers->add($headers);
+        request()->headers->add($headers + ['CF-IPCountry' => 'US']);
 
         $account = (new CreateAccount([
             'first_name' => 'Device',
@@ -353,6 +353,7 @@ class DeviceTokenTest extends TestCase
     {
         return $this->flushHeaders()->withHeaders(array_merge([
             'X-API-TOKEN' => $token,
+            'CF-IPCountry' => 'US',
         ], $headers));
     }
 }

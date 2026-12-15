@@ -30,7 +30,7 @@ class SpamFiltersControllerTest extends TestCase
     {
         parent::setUp();
 
-        if (! class_exists(SpamFiltersController::class)) {
+        if (! class_exists(SpamFiltersController::class) || ! class_exists(Modules\Admin\Services\Spam\SpamFilterCache::class)) {
             $this->markTestSkipped('Admin spam filters are not installed.');
         }
 

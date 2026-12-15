@@ -36,6 +36,7 @@ use Illuminate\Support\Str;
 use Tests\MockAccountData;
 use Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Gateway fees are quoted at payment initiation and written to the invoice only when the
@@ -150,6 +151,14 @@ class GatewayFeeConcurrencyTest extends TestCase
     /** The processing webhook: a PENDING payment, which confirms the fee. */
     private function pendingPayment(CompanyGateway $cg, PaymentHash $payment_hash): Payment
     {
+        return $this->recordGatewayPayment($cg, $payment_hash, Payment::STATUS_PENDING);
+    }
+
+    private function recordGatewayPayment(
+        CompanyGateway $cg,
+        PaymentHash $payment_hash,
+        int $status = Payment::STATUS_COMPLETED
+    ): Payment {
         return (new BaseDriver($cg, $this->client))
             ->setPaymentHash($payment_hash)
             ->createPayment([
@@ -157,7 +166,7 @@ class GatewayFeeConcurrencyTest extends TestCase
                 'gateway_type_id' => GatewayType::CREDIT_CARD,
                 'payment_type' => PaymentType::VISA,
                 'transaction_reference' => 'txn_' . Str::random(12),
-            ], Payment::STATUS_PENDING);
+            ], $status);
     }
 
     /** What every driver failure path does: unwind the payment, then mark it failed. */
@@ -567,6 +576,29 @@ class GatewayFeeConcurrencyTest extends TestCase
 
     /* --------------------------------------------------------------- end to end */
 
+    #[TestWith([0])]
+    #[TestWith([5])]
+    public function testPaymentBelowDepositReducesOutstandingBalanceByPrincipalOnly(float $fee): void
+    {
+        $gateway = $this->gateway($fee);
+        $invoice = $this->sentInvoice(1000);
+        $invoice->partial = 200;
+        $invoice->partial_due_date = now()->addDays(7)->toDateString();
+        $invoice->due_date = now()->addDays(30)->toDateString();
+        $invoice->saveQuietly();
+        $client_balance = $this->client->fresh()->balance;
+        $hash = $this->initiate($invoice, $gateway, 100);
+
+        $this->recordGatewayPayment($gateway, $hash);
+
+        $invoice->refresh();
+        $this->assertSame(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertEquals(1000 + $fee, $invoice->amount);
+        $this->assertEquals(100 + $fee, $invoice->paid_to_date);
+        $this->assertEquals(900, $invoice->balance);
+        $this->assertEquals($client_balance - 100, $this->client->fresh()->balance);
+    }
+
     /** Quote, charge, confirm, apply - the invoice settles and the books balance. */
     public function testAPaymentWithAFeeSettlesTheInvoice(): void
     {
@@ -576,14 +608,7 @@ class GatewayFeeConcurrencyTest extends TestCase
 
         $this->assertEquals(105, round((float) $payment_hash->data->amount_with_fee, 2));
 
-        $payment = (new BaseDriver($cg, $this->client))
-            ->setPaymentHash($payment_hash)
-            ->createPayment([
-                'amount' => $payment_hash->data->amount_with_fee,
-                'gateway_type_id' => GatewayType::CREDIT_CARD,
-                'payment_type' => PaymentType::VISA,
-                'transaction_reference' => 'txn_' . Str::random(12),
-            ]);
+        $payment = $this->recordGatewayPayment($cg, $payment_hash);
 
         $final = Invoice::withTrashed()->find($invoice->id);
 

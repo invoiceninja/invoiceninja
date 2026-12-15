@@ -72,6 +72,8 @@ class StripeTerminalTest extends TestCase
     {
         parent::setUp();
 
+        // Only use the gateways created for the terminal scenarios.
+        config(['ninja.testvars.stripe' => null]);
         $this->makeTestData();
         Cache::flush();
 
@@ -583,7 +585,7 @@ class StripeTerminalTest extends TestCase
 
         $this->account->plan = 'free';
         $this->account->save();
-        config(['ninja.terminal_enabled' => false, 'ninja.production' => true]);
+        config(['ninja.terminal_enabled' => false, 'ninja.production' => true, 'ninja.environment' => 'hosted']);
 
         $this->collect()->assertStatus(403)->assertJson(['error_code' => 'disabled']);
         config(['ninja.terminal_enabled' => true]);

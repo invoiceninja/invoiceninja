@@ -34,6 +34,11 @@ class SignupAttributionEndpointTest extends TestCase
 
     protected function setUp(): void
     {
+
+        if(!class_exists(InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent::class)){
+            $this->markTestSkipped('TurnstileUserAgent class does not exist');
+        }
+        
         \Mockery::mock('overload:' . \Modules\Admin\Jobs\Account\NinjaUser::class)
             ->shouldReceive('handle')
             ->once()

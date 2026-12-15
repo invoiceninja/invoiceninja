@@ -42,17 +42,16 @@ class UpdateLocationRequest extends Request
 
         $rules = [];
 
-        if ($this->input('name')) {
-            $rules['name'] = Rule::unique('locations')->where('client_id', $this->client_id)->ignore($this->location->id);
+        if ($this->input('name') && $this->location->client_id) {
+            $rules['name'] = Rule::unique('locations')->where('client_id', $this->location->client_id)->ignore($this->location->id);
         }
-
-        $rules['client_id'] = 'required_without:vendor_id|nullable|integer|bail|exists:clients,id,company_id,' . $user->companyId();
+        elseif ($this->input('name') && $this->location->vendor_id) {
+            $rules['name'] = Rule::unique('locations')->where('vendor_id', $this->location->vendor_id)->ignore($this->location->id);
+        }
 
         $rules['country_id'] = 'integer|exists:countries,id';
 
         $rules = $this->globalRules($rules);
-
-        $rules['vendor_id'] = 'required_without:client_id|nullable|integer|bail|exists:vendors,id,company_id,' . $user->companyId();
 
         return $rules;
     }
@@ -62,6 +61,8 @@ class UpdateLocationRequest extends Request
         $input = $this->all();
 
         $input = $this->decodePrimaryKeys($input);
+
+        unset($input['client_id'], $input['vendor_id']);
 
         $this->replace($input);
     }

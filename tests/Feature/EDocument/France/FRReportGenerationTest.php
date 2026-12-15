@@ -5,6 +5,7 @@ namespace Tests\Feature\EDocument\France;
 use App\DataMapper\CompanySettings;
 use App\DataMapper\Tax\TaxModel;
 use App\Factory\InvoiceItemFactory;
+use App\Jobs\Client\CheckVat;
 use App\Models\Client;
 use App\Models\ClientContact;
 use App\Models\Country;
@@ -16,6 +17,7 @@ use App\Services\EDocument\Standards\France\Models\B2BITaxSubtotal;
 use App\Services\EDocument\Standards\Peppol;
 use Faker\Factory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Queue;
 use InvoiceNinja\EInvoice\EInvoice;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
@@ -41,6 +43,8 @@ class FRReportGenerationTest extends TestCase
     {
         parent::setUp();
 
+        // Keep the buyer's VAT status fixed for the report.
+        Queue::fake([CheckVat::class]);
         $this->faker = Factory::create();
         $this->makeTestData();
     }

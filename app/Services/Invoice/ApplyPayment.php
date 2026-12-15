@@ -42,6 +42,7 @@ class ApplyPayment extends AbstractService
                  ->updatePartial($amount_paid)
                  ->updateBalance($amount_paid)
                  ->updatePaidToDate($amount_paid * -1)
+                 ->updateStatus()
                  ->save();
         } else {
             // --- Stage 2: Paying the exact invoice balance ------------
