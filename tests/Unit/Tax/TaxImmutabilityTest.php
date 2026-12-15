@@ -13,16 +13,22 @@
 namespace Tests\Unit\Tax;
 
 use App\DataMapper\CompanySettings;
+use App\DataMapper\FeesAndLimits;
 use App\DataMapper\InvoiceItem;
 use App\DataMapper\Tax\TaxModel;
 use App\DataMapper\Tax\ZipTax\Response;
 use App\Factory\InvoiceFactory;
+use App\Factory\QuoteFactory;
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\CompanyGateway;
+use App\Models\GatewayType;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Models\Quote;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -84,11 +90,12 @@ class TaxImmutabilityTest extends TestCase
         $this->makeTestData();
     }
 
-    private function buildInvoiceWithTaxableClient(int $status_id, bool $inclusive = false): Invoice
+    private function buildInvoiceWithTaxableClient(int $status_id, bool $inclusive = false, string $lock = 'off'): Invoice
     {
         $settings = CompanySettings::defaults();
         $settings->country_id = '840';
         $settings->currency_id = '1';
+        $settings->lock_invoices = $lock;
 
         $tax_data = new TaxModel();
         $tax_data->seller_subregion = 'CA';
@@ -125,6 +132,13 @@ class TaxImmutabilityTest extends TestCase
         $line_item->tax_id = Product::PRODUCT_TYPE_PHYSICAL;
 
         $invoice->line_items = [$line_item];
+
+        if ($status_id === Invoice::STATUS_PARTIAL) {
+            $invoice->amount = $line_item->cost;
+            $invoice->paid_to_date = 2;
+            $invoice->balance = $invoice->amount - $invoice->paid_to_date;
+        }
+
         $invoice->save();
 
         return $invoice;
@@ -188,15 +202,70 @@ class TaxImmutabilityTest extends TestCase
         $this->assertEquals(8.75, $line_items[0]->tax_rate1);
     }
 
-    public function testPartialInvoiceMutationStillAllowed(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testPartialInvoiceMutationStillAllowed(bool $inclusive): void
     {
-        $invoice = $this->buildInvoiceWithTaxableClient(Invoice::STATUS_PARTIAL);
+        $invoice = $this->buildInvoiceWithTaxableClient(Invoice::STATUS_PARTIAL, $inclusive);
+        $items = $invoice->line_items;
+        $extra = clone $items[0];
+        $extra->cost = 100;
+        $invoice->line_items = [$items[0], $extra];
 
         $invoice = $invoice->calc()->getInvoice();
         $line_items = $invoice->line_items;
 
         $this->assertEquals('Sales Tax', $line_items[0]->tax_name1);
         $this->assertEquals(8.75, $line_items[0]->tax_rate1);
+        $this->assertEquals(8.75, $line_items[1]->tax_rate1);
+    }
+
+    #[TestWith(['when_sent', false])]
+    #[TestWith(['when_sent', true])]
+    #[TestWith(['when_paid', false])]
+    #[TestWith(['when_paid', true])]
+    public function testLockedPartialInvoiceKeepsItsOriginalTaxRates(string $lock, bool $inclusive): void
+    {
+        $invoice = $this->buildInvoiceWithTaxableClient(Invoice::STATUS_PARTIAL, $inclusive, $lock);
+
+        $invoice = $invoice->calc()->getInvoice()->fresh();
+
+        $this->assertEquals(0, $invoice->line_items[0]->tax_rate1);
+        $this->assertEquals(0, $invoice->total_taxes);
+        $this->assertEquals(10, $invoice->amount);
+        $this->assertEquals(8, $invoice->balance);
+    }
+
+    public function testGatewayFeeQuoteOnLockedPartialInvoiceOnlyTaxesTheFee(): void
+    {
+        $invoice = $this->buildInvoiceWithTaxableClient(Invoice::STATUS_PARTIAL, lock: 'when_sent');
+
+        $fees = new FeesAndLimits();
+        $fees->fee_amount = 1;
+        $fees->fee_tax_name1 = 'Fee tax';
+        $fees->fee_tax_rate1 = 10;
+        $gateway = new CompanyGateway();
+        $gateway->fees_and_limits = [GatewayType::CREDIT_CARD => $fees];
+
+        $quote = $invoice->service()->quoteGatewayFee($gateway, GatewayType::CREDIT_CARD, 8);
+
+        $this->assertEquals(1, $quote['net']);
+        $this->assertEquals(1.10, $quote['gross']);
+        $this->assertEquals(8, $invoice->fresh()->balance);
+    }
+
+    public function testInvoiceLockWhenPaidStillAllowsAutomaticTaxOnApprovedQuotes(): void
+    {
+        $invoice = $this->buildInvoiceWithTaxableClient(Invoice::STATUS_PARTIAL, lock: 'when_paid');
+        $quote = QuoteFactory::create($invoice->company_id, $invoice->user_id);
+        $quote->client_id = $invoice->client_id;
+        $quote->line_items = $invoice->line_items;
+        $quote->status_id = Quote::STATUS_APPROVED;
+        $quote->save();
+
+        // Approved quotes and partially paid invoices share the same numeric status.
+        $quote = $quote->calc()->getQuote();
+        $this->assertEquals(8.75, $quote->line_items[0]->tax_rate1);
     }
 
     public function testPaidInvoiceWithInclusiveTaxesIsNotMutated(): void

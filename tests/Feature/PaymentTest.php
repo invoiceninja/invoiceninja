@@ -1665,10 +1665,6 @@ class PaymentTest extends TestCase
         ];
     }
 
-    /**
-     * Apply amount = 100 — under the partial (1000). Stage 1 of ApplyPayment:
-     * partial is decremented (900), status stays SENT, balance=1900.
-     */
     public function testApplyPaymentBelowPartial()
     {
         [$client, $invoice, $payment] = $this->setupAndApplyPaymentOfAmount(100);
@@ -1682,6 +1678,42 @@ class PaymentTest extends TestCase
         $this->assertEquals(10000.0, $client->paid_to_date);
 
         $this->assertEquals(100.0, $payment->applied);
+    }
+
+    public function testDepositPaidInStagesPreservesTheDueDateUntilMet(): void
+    {
+        [$client, $invoice] = $this->buildSentInvoiceForApplyPayment(cost: 1000, partial: 200);
+        $deposit_due = now()->addDays(7)->toDateString();
+        $invoice->partial_due_date = $deposit_due;
+        $invoice->due_date = now()->addDays(30)->toDateString();
+        $invoice->saveQuietly();
+
+        $this->applyPaymentDirectly($client, $invoice, 100);
+        $invoice->refresh();
+
+        $this->assertSame(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertEquals(900, $invoice->balance);
+        $this->assertEquals(100, $invoice->getPayableAmount());
+        $this->assertSame($deposit_due, $invoice->partial_due_date?->toDateString());
+
+        $client->service()->calculatePaidToDate();
+        $this->assertEquals(100, $client->fresh()->paid_to_date);
+
+        $this->applyPaymentDirectly($client, $invoice, 100);
+        $invoice->refresh();
+
+        $this->assertSame(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertFalse($invoice->hasPartial());
+        $this->assertNull($invoice->partial_due_date);
+        $this->assertEquals(800, $invoice->getPayableAmount());
+
+        $this->applyPaymentDirectly($client, $invoice, 800);
+        $invoice->refresh();
+
+        $this->assertSame(Invoice::STATUS_PAID, $invoice->status_id);
+        $this->assertEquals(0, $invoice->balance);
+        $this->assertEquals(1000, $invoice->paid_to_date);
+        $this->assertEquals(0, $client->fresh()->balance);
     }
 
     /**
