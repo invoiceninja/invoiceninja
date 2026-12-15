@@ -59,6 +59,32 @@ class PaymentTest extends TestCase
     }
 
 
+    public function testClientPaidToDateRecalculationIncludesUnderpaidDepositOnSentInvoice(): void
+    {
+        [$client, $invoice] = $this->buildSentInvoiceForApplyPayment(cost: 1000, partial: 200);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/payments', [
+            'client_id' => $client->hashed_id,
+            'amount' => 100,
+            'date' => now()->toDateString(),
+            'invoices' => [
+                ['invoice_id' => $invoice->hashed_id, 'amount' => 100],
+            ],
+        ])->assertOk();
+
+        $invoice->refresh();
+        $this->assertEquals(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertEquals(100, $invoice->paid_to_date);
+        $this->assertEquals(100, $client->refresh()->paid_to_date);
+
+        $client->service()->calculatePaidToDate();
+
+        $this->assertEquals($invoice->paid_to_date, $client->refresh()->paid_to_date);
+    }
+
     public function testDeletedCreditPayment()
     {
 
