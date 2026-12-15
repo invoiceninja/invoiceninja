@@ -330,6 +330,7 @@ class SubscriptionService
                                 ->where('recurring_id', $recurring_invoice->id)
                                 ->where('is_deleted', 0)
                                 ->where('status_id', Invoice::STATUS_PAID)
+                                ->orderBy('id', 'desc')
                                 ->first();
 
         $refund = $this->calculateProRataRefundForSubscription($last_invoice);
@@ -494,8 +495,6 @@ class SubscriptionService
             return [];
         }
 
-        $handle_discount = false;
-
         /* depending on whether we are creating an invoice or a credit*/
         $multiplier = $is_credit ? 1 : -1;
 
@@ -507,26 +506,20 @@ class SubscriptionService
 
         $days_in_frequency = $invoice->subscription->service()->getDaysInFrequency();
 
-        $ratio = ($days_in_frequency - $days_of_subscription_used) / $days_in_frequency;
+        $ratio = max(0, ($days_in_frequency - $days_of_subscription_used) / $days_in_frequency);
 
         $line_items = [];
 
-        //Handle when we are refunding a discounted invoice. Need to consider the
-        //total discount and also the line item discount.
-        if ($invoice->discount > 0) {
-            $handle_discount = true;
-        }
-
+        //Only refund what was paid. Line and invoice discounts are taken off here, so
+        //the invoice or credit that receives these items must not apply them again.
+        $paid_ratio = $invoice->discount > 0 ? 1 - $this->calculateDiscountRatio($invoice) : 1;
 
         foreach ($invoice->line_items as $item) {
             if ($item->product_key != ctrans('texts.refund') && ($item->type_id == "1" || $item->type_id == "2")) {
-                $discount_ratio = 1;
+                $net_cost = $item->quantity != 0 ? $item->line_total / $item->quantity : 0;
 
-                if ($handle_discount) {
-                    $discount_ratio = $this->calculateDiscountRatio($invoice);
-                }
-
-                $item->cost = ($item->cost * $ratio * $multiplier * $discount_ratio);
+                $item->cost = ($net_cost * $ratio * $multiplier * $paid_ratio);
+                $item->discount = 0;
                 $item->product_key = ctrans('texts.refund');
                 $item->notes = ctrans('texts.refund') . ": " . $item->notes;
 
@@ -539,7 +532,7 @@ class SubscriptionService
 
 
     /**
-     * We only charge for the used days
+     * The share of the line items that the invoice discount takes off
      *
      * @param  Invoice $invoice
      * @return float
@@ -547,7 +540,9 @@ class SubscriptionService
     public function calculateDiscountRatio($invoice): float
     {
         if ($invoice->is_amount_discount) {
-            return $invoice->discount / ($invoice->amount + $invoice->discount);
+            $sub_total = collect($invoice->line_items)->sum('line_total');
+
+            return $sub_total > 0 ? min(1, $invoice->discount / $sub_total) : 0;
         } else {
             return $invoice->discount / 100;
         }
@@ -913,9 +908,6 @@ class SubscriptionService
         $credit->status_id = Credit::STATUS_SENT;
         $credit->date = now()->format('Y-m-d');
         $credit->subscription_id = $this->subscription->id;
-        $credit->discount = $last_invoice->discount;
-        $credit->is_amount_discount = $last_invoice->is_amount_discount;
-
         $credit->line_items = $this->calculateProRataRefundItems($last_invoice, true);
 
         $data = [
