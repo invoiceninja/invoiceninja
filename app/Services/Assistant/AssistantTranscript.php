@@ -61,7 +61,7 @@ class AssistantTranscript
             $messages[] = self::message('user', $input);
         }
 
-        return '['.implode(',', $messages).']';
+        return '[' . implode(',', $messages) . ']';
     }
 
     /**
@@ -193,7 +193,7 @@ class AssistantTranscript
     public static function text(AssistantMessage $row): string
     {
         return $row->output === null ? '' : implode('', array_map(
-            fn (\stdClass $block) => $block->type === 'text' ? $block->text : '',
+            fn(\stdClass $block) => $block->type === 'text' ? $block->text : '',
             json_decode($row->output),
         ));
     }
@@ -211,8 +211,8 @@ class AssistantTranscript
         }
 
         return array_values(array_map(
-            fn (\stdClass $block) => ['id' => $block->id, 'name' => $block->name, 'input' => $block->input],
-            array_filter(json_decode($row->output), fn (\stdClass $block) => $block->type === 'tool_use'),
+            fn(\stdClass $block) => ['id' => $block->id, 'name' => $block->name, 'input' => $block->input],
+            array_filter(json_decode($row->output), fn(\stdClass $block) => $block->type === 'tool_use'),
         ));
     }
 
@@ -259,7 +259,7 @@ class AssistantTranscript
      */
     private static function message(string $role, array $blocks): string
     {
-        return '{"role":"'.$role.'","content":['.implode(',', array_filter($blocks)).']}';
+        return '{"role":"' . $role . '","content":[' . implode(',', array_filter($blocks)) . ']}';
     }
 
     /**

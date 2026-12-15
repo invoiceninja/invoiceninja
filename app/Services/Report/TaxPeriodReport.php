@@ -197,12 +197,12 @@ class TaxPeriodReport extends BaseExport
         $this->streamQuery($cash_invoices)
             ->each(function (Invoice $invoice): void {
                 $paymentables = Paymentable::query()
-                    ->with(['payment' => fn ($query) => $query->withTrashed()])
+                    ->with(['payment' => fn($query) => $query->withTrashed()])
                     ->where('paymentable_type', 'invoices')
                     ->where('paymentable_id', $invoice->id)
                     ->whereIn('payment_id', $invoice->payments->pluck('id'))
                     ->whereNull('deleted_at')
-                    ->whereHas('payment', fn ($query) => $query->withTrashed()->where('is_deleted', false))
+                    ->whereHas('payment', fn($query) => $query->withTrashed()->where('is_deleted', false))
                     ->get();
 
                 (new InvoiceTransactionEventEntryCash())->runForPaymentables($invoice, $paymentables);
@@ -416,7 +416,7 @@ class TaxPeriodReport extends BaseExport
             return 0.0;
         }
 
-        return (float) $payment_history->sum(fn (PaymentHistory $payment): float => $payment->amount - $payment->refunded);
+        return (float) $payment_history->sum(fn(PaymentHistory $payment): float => $payment->amount - $payment->refunded);
     }
 
     /**
@@ -894,9 +894,9 @@ class TaxPeriodReport extends BaseExport
             ->get();
 
             if ($this->cash_accounting) {
-                if ($events->contains(fn (TransactionEvent $event): bool => data_get($event->payment_request, 'mutation_type') === 'invoice_reversed')) {
+                if ($events->contains(fn(TransactionEvent $event): bool => data_get($event->payment_request, 'mutation_type') === 'invoice_reversed')) {
                     $events = $events->reject(
-                        fn (TransactionEvent $event): bool => $event->event_id === TransactionEvent::INVOICE_UPDATED
+                        fn(TransactionEvent $event): bool => $event->event_id === TransactionEvent::INVOICE_UPDATED
                             && ($event->metadata->tax_report->tax_summary->status ?? null) === 'reversed',
                     );
                 }
@@ -1028,7 +1028,7 @@ class TaxPeriodReport extends BaseExport
      */
     private function emitItemRowsPerPayment(Invoice $invoice, TaxSummary $tax_summary, array $tax_details, array $payments, bool $include_legacy_summary = false, array $correction_context = []): void
     {
-        $total_payment_amount = array_sum(array_map(fn (PaymentHistory $p) => $p->amount, $payments));
+        $total_payment_amount = array_sum(array_map(fn(PaymentHistory $p) => $p->amount, $payments));
 
         if ($total_payment_amount <= 0) {
             foreach ($tax_details as $tax_detail_data) {
@@ -1270,7 +1270,7 @@ class TaxPeriodReport extends BaseExport
         }
 
         $periods = $payment_history
-            ->map(fn (PaymentHistory $payment): string => Carbon::parse($payment->date)->endOfMonth()->format('Y-m-d'))
+            ->map(fn(PaymentHistory $payment): string => Carbon::parse($payment->date)->endOfMonth()->format('Y-m-d'))
             ->unique()
             ->values();
 
@@ -1452,7 +1452,7 @@ class TaxPeriodReport extends BaseExport
         }
 
         return array_merge([$summary_headers], array_map(
-            fn (array $row): array => array_map(fn (string $header): mixed => $row[$header] ?? '', $summary_headers),
+            fn(array $row): array => array_map(fn(string $header): mixed => $row[$header] ?? '', $summary_headers),
             array_values($summary),
         ));
     }
@@ -1592,7 +1592,7 @@ class TaxPeriodReport extends BaseExport
 
         foreach ($source_rows as $row) {
             $group_key = implode('|', array_map(
-                fn (string $header): string => (string) $this->groupedFilingValue($row, $header),
+                fn(string $header): string => (string) $this->groupedFilingValue($row, $header),
                 $group_headers,
             ));
 
@@ -1639,7 +1639,7 @@ class TaxPeriodReport extends BaseExport
         }
 
         return array_merge([$headers], array_map(
-            fn (array $row): array => array_map(fn (string $header): mixed => $row[$header] ?? '', $headers),
+            fn(array $row): array => array_map(fn(string $header): mixed => $row[$header] ?? '', $headers),
             array_values($summary),
         ));
     }
@@ -1732,7 +1732,7 @@ class TaxPeriodReport extends BaseExport
             $row['City'] ?? '',
             $this->districtFromReportingBucket($row),
             $row[ctrans('texts.postal_code')] ?? '',
-        ], fn (mixed $value): bool => trim((string) $value) !== '');
+        ], fn(mixed $value): bool => trim((string) $value) !== '');
 
         return implode('|', $parts);
     }
@@ -1783,7 +1783,7 @@ class TaxPeriodReport extends BaseExport
         }
 
         return array_merge([$correction_headers], array_map(
-            fn (array $row): array => array_map(fn (string $header): mixed => $row[$header] ?? '', $correction_headers),
+            fn(array $row): array => array_map(fn(string $header): mixed => $row[$header] ?? '', $correction_headers),
             $correction_rows,
         ));
     }
@@ -2004,7 +2004,7 @@ class TaxPeriodReport extends BaseExport
             }
         }
 
-        return implode('|', array_map(fn (string $header): string => (string) ($row[$header] ?? ''), $headers));
+        return implode('|', array_map(fn(string $header): string => (string) ($row[$header] ?? ''), $headers));
     }
 
     private function accountingBasisLabel(): string

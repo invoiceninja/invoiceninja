@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\EDocument\Gateway\Storecove\Routing;
 
 class StorecoveRoutingRules
@@ -20,9 +22,7 @@ class StorecoveRoutingRules
 
     public const COL_ROUTING_IDENTIFIER = 3;
 
-    public function __construct(private ?array $routingRules = null)
-    {
-    }
+    public function __construct(private ?array $routingRules = null) {}
 
     public function hasCountry(string $country): bool
     {

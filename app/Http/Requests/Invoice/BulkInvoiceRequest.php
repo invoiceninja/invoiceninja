@@ -55,15 +55,18 @@ class BulkInvoiceRequest extends Request
 
     public function withValidator(Validator $validator): void
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
 
         /** @var \App\Models\User $user */
         $user = auth()->user();
         $action = $this->input('action');
 
         $validator->after(function (Validator $validator) use ($user, $action): void {
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+
             Invoice::withTrashed()
                 ->whereIn('id', $this->transformKeys($this->input('ids', [])))
                 ->where('company_id', $user->company()->id)
@@ -83,7 +86,7 @@ class BulkInvoiceRequest extends Request
                 });
         });
 
-        if($this->input('action') == 'template') {
+        if ($this->input('action') == 'template') {
             $validator->after(function (Validator $validator) {
                 $user = auth()->user();
                 $template = Design::withTrashed()->where('company_id', $user->company()->id)->where('id', $this->decodePrimaryKey($this->input('template_id')))->first();

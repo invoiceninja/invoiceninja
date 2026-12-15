@@ -73,8 +73,7 @@ class AssistantRelay
         private float $deadline,
         private \Closure $stopped,
         private ?\Closure $tick = null,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  \Closure(string, string): void $emit Takes each event's name and data text.
@@ -163,7 +162,7 @@ class AssistantRelay
             'ended_by' => $this->completed ? 'upstream' : ($this->upstream_error ? 'upstream_error' : $ended_by),
             'relayed_chars' => $this->relayed_chars,
             'first_byte_at' => $this->first_byte_at,
-            'segments' => array_map(fn (array $segment) => [
+            'segments' => array_map(fn(array $segment) => [
                 'model' => $segment['model'],
                 'started_at' => $segment['started_at'],
                 'chars' => $segment['chars'],
@@ -217,7 +216,7 @@ class AssistantRelay
                 if ($field === 'event') {
                     $name = $value;
                 } elseif ($field === 'data') {
-                    $data = $data === null ? $value : $data."\n".$value;
+                    $data = $data === null ? $value : $data . "\n" . $value;
                 }
             }
 
@@ -304,7 +303,7 @@ class AssistantRelay
                 $this->stop_reason = $event['delta']['stop_reason'] ?? $this->stop_reason;
 
                 if (is_array($event['usage'] ?? null)) {
-                    $this->usage = array_merge($this->usage, array_filter($event['usage'], fn ($value) => $value !== null));
+                    $this->usage = array_merge($this->usage, array_filter($event['usage'], fn($value) => $value !== null));
                 }
                 break;
 

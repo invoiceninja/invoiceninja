@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Livewire;
 
 use Livewire\Component;
@@ -231,7 +233,7 @@ class Sign extends Component
 
         try {
             app(QuoteOptions::class)->restart($quote, $this->selection_key);
-        } catch (ValidationException | HttpException $exception) {
+        } catch (ValidationException|HttpException $exception) {
             if ($exception instanceof HttpException && $exception->getStatusCode() !== 409) {
                 throw $exception;
             }

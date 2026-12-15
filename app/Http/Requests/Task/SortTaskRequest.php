@@ -85,7 +85,7 @@ class SortTaskRequest extends Request
 
         if (isset($input['status_ids']) && is_array($input['status_ids'])) {
             $input['status_ids'] = array_map(
-                fn ($status_id) => $this->decodeRequestId($status_id),
+                fn($status_id) => $this->decodeRequestId($status_id),
                 $input['status_ids'],
             );
         }
@@ -101,7 +101,7 @@ class SortTaskRequest extends Request
                 }
 
                 $task_ids[$status_id] = array_map(
-                    fn ($task_id) => $this->decodeRequestId($task_id),
+                    fn($task_id) => $this->decodeRequestId($task_id),
                     $task_list,
                 );
             }

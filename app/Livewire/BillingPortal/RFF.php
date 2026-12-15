@@ -82,7 +82,7 @@ class RFF extends Component
             auth()->guard('contact')->user()->client
         );
 
-        if(isset($this->context['form']['payment_method_id'])){
+        if (isset($this->context['form']['payment_method_id'])) {
             $driver->setPaymentMethod($this->context['form']['payment_method_id']);
         }
 

@@ -421,8 +421,9 @@ class ClientController extends BaseController
                 ->orderBy('id', 'desc')
                 ->first();
 
-            if (!$log) 
+            if (!$log) {
                 return response()->json(['message' => 'Bounce ID not found'], 400);
+            }
 
             $resolved_bounce_id = false;
 
@@ -528,7 +529,7 @@ class ClientController extends BaseController
 
     public function checkVat(ShowClientRequest $request, Client $client)
     {
-        Cache::put('vat_status_'.$client->client_hash, 'pending', 3600);
+        Cache::put('vat_status_' . $client->client_hash, 'pending', 3600);
 
         CheckVat::dispatch($client, $client->company);
 
@@ -537,10 +538,10 @@ class ClientController extends BaseController
 
     public function vatStatus(ShowClientRequest $request, Client $client)
     {
-        $status = Cache::get('vat_status_'.$client->client_hash);
+        $status = Cache::get('vat_status_' . $client->client_hash);
 
-        if($status != 'pending'){
-            Cache::forget('vat_status_'.$client->client_hash);
+        if ($status != 'pending') {
+            Cache::forget('vat_status_' . $client->client_hash);
         }
 
         return response()->json(['message' => $status], 200);

@@ -127,8 +127,7 @@ class PaymentRepository extends BaseRepository
         ?string $original_date,
         ?string $new_date,
         Collection $paymentables,
-    ): Collection
-    {
+    ): Collection {
         if (! $original_date
             || ! $new_date
             || $new_date === $original_date

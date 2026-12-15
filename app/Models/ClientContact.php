@@ -181,7 +181,7 @@ class ClientContact extends Authenticatable implements HasLocalePreference
 
     public function toSearchableArray(): array
     {
-        
+
         return [
             'id' => $this->company->db . ":" . $this->id,
             'name' => $this->present()->search_display(),

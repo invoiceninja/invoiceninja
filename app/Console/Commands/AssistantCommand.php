@@ -48,7 +48,7 @@ class AssistantCommand extends Command
         $action = (string) $this->argument('action');
 
         if ($tool !== '' && ! in_array($tool, AssistantTools::WRITE_TOOLS, true)) {
-            $this->error('The tool must be one of: '.implode(', ', AssistantTools::WRITE_TOOLS));
+            $this->error('The tool must be one of: ' . implode(', ', AssistantTools::WRITE_TOOLS));
 
             return self::FAILURE;
         }

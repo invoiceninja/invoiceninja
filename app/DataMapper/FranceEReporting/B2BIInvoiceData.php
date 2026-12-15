@@ -135,11 +135,11 @@ final readonly class B2BIInvoiceData implements Arrayable, JsonSerializable
             'accountingSupplierParty' => $this->accountingSupplierParty->toB2BIAccountingPartyArray(),
             'accountingCustomerParty' => $this->accountingCustomerParty->toB2BIAccountingPartyArray(),
             'taxSubtotals' => array_values(array_map(
-                static fn (TaxSubtotalData $taxSubtotal): array => $taxSubtotal->toB2BITransactionArray(),
+                static fn(TaxSubtotalData $taxSubtotal): array => $taxSubtotal->toB2BITransactionArray(),
                 $this->taxSubtotals,
             )),
             'invoiceLines' => array_values(array_map([self::class, 'storecoveInvoiceLine'], $this->invoiceLines)),
-        ], static fn (mixed $value): bool => ! is_null($value) && $value !== []);
+        ], static fn(mixed $value): bool => ! is_null($value) && $value !== []);
     }
 
     /**
@@ -151,14 +151,14 @@ final readonly class B2BIInvoiceData implements Arrayable, JsonSerializable
         $unknownKeys = array_diff(array_keys($line), ['description', 'amountExcludingVat', 'tax']);
 
         if ($unknownKeys !== []) {
-            throw new \InvalidArgumentException('B2Bi invoice line contains unsupported fields: '.implode(', ', $unknownKeys).'.');
+            throw new \InvalidArgumentException('B2Bi invoice line contains unsupported fields: ' . implode(', ', $unknownKeys) . '.');
         }
 
         $tax = ReportDataValidator::assertArray($line['tax'] ?? null, 'b2biInvoices.invoiceLines.tax');
         $unknownTaxKeys = array_diff(array_keys($tax), ['percentage', 'category', 'country']);
 
         if ($unknownTaxKeys !== []) {
-            throw new \InvalidArgumentException('B2Bi invoice line tax contains unsupported fields: '.implode(', ', $unknownTaxKeys).'.');
+            throw new \InvalidArgumentException('B2Bi invoice line tax contains unsupported fields: ' . implode(', ', $unknownTaxKeys) . '.');
         }
 
         $category = ReportDataValidator::assertNonEmptyString($tax['category'] ?? null, 'b2biInvoices.invoiceLines.tax.category');
@@ -198,7 +198,7 @@ final readonly class B2BIInvoiceData implements Arrayable, JsonSerializable
     private static function taxSubtotalsFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $taxSubtotal): TaxSubtotalData => TaxSubtotalData::fromArray(
+            static fn(mixed $taxSubtotal): TaxSubtotalData => TaxSubtotalData::fromArray(
                 ReportDataValidator::assertArray($taxSubtotal, 'b2biInvoices.taxSubtotals.*'),
             ),
             ReportDataValidator::assertList($data, 'b2biInvoices.taxSubtotals'),

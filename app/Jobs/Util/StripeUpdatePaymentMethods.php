@@ -35,10 +35,8 @@ class StripeUpdatePaymentMethods implements ShouldQueue
     public $tries = 1;
 
     public $timeout = 3600;
-    
-    public function __construct(public Company $company)
-    {
-    }
+
+    public function __construct(public Company $company) {}
 
     /**
      * Execute the job.

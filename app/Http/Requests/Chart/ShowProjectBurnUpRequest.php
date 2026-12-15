@@ -63,7 +63,7 @@ class ShowProjectBurnUpRequest extends Request
         $input = $this->all();
 
         $input['include_drafts'] = filter_var($input['include_drafts'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        $input['bucket_type'] = $input['bucket_type'] ?? 'daily';
+        $input['bucket_type'] ??= 'daily';
         $project = $this->project();
 
         if ($user && isset($input['date_range'])) {

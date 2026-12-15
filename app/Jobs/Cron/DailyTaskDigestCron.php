@@ -95,7 +95,7 @@ class DailyTaskDigestCron implements ShouldQueue
                     && $target_utc->lessThanOrEqualTo($window_end_utc);
             })
             ->pluck('id')
-            ->map(static fn ($id): string => (string) $id)
+            ->map(static fn($id): string => (string) $id)
             ->values()
             ->all();
     }

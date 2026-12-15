@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\EDocument\Standards\France\Models;
 
 use Symfony\Component\Serializer\Attribute\SerializedPath;
@@ -56,7 +58,7 @@ class B2BITaxSubtotal
             'taxableAmount' => is_null($this->taxable_amount) ? null : ReportDataValidator::numericValue($this->taxable_amount, 'b2biInvoices.taxSubtotals.taxableAmount'),
             'taxAmount' => is_null($this->tax_amount) ? null : ReportDataValidator::numericValue($this->tax_amount, 'b2biInvoices.taxSubtotals.taxAmount'),
             'country' => $country,
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     public static function normalizeTaxCategory(?string $category): ?string

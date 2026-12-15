@@ -79,12 +79,12 @@ class SdkWrapper
 
     public function company()
     {
-        return $this->execute(fn () => $this->sdk->getCompanyInfo());
+        return $this->execute(fn() => $this->sdk->getCompanyInfo());
     }
 
     public function getPreferences()
     {
-        return $this->execute(fn () => $this->sdk->getCompanyPreferences());
+        return $this->execute(fn() => $this->sdk->getCompanyPreferences());
     }
     /*
     accessTokenKey
@@ -270,22 +270,22 @@ class SdkWrapper
 
     public function findById(string $entity, mixed $id): mixed
     {
-        return $this->execute(fn () => $this->sdk->FindById($entity, $id));
+        return $this->execute(fn() => $this->sdk->FindById($entity, $id));
     }
 
     public function add(mixed $entity): mixed
     {
-        return $this->execute(fn () => $this->sdk->Add($entity));
+        return $this->execute(fn() => $this->sdk->Add($entity));
     }
 
     public function update(mixed $entity): mixed
     {
-        return $this->execute(fn () => $this->sdk->Update($entity));
+        return $this->execute(fn() => $this->sdk->Update($entity));
     }
 
     public function voidEntity(mixed $entity): mixed
     {
-        return $this->execute(fn () => $this->sdk->Void($entity));
+        return $this->execute(fn() => $this->sdk->Void($entity));
     }
 
     public function fetchRecordsPage(string $entity, int $startPosition = 1, int $limit = self::MAXRESULTS): array

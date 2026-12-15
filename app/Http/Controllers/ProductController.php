@@ -481,7 +481,7 @@ class ProductController extends BaseController
             $tax_id = $request->input('tax_id');
 
             $editable_ids = $products->lazyById(100)
-                ->filter(fn ($product) => $user->can('edit', $product))
+                ->filter(fn($product) => $user->can('edit', $product))
                 ->pluck('id')
                 ->all();
 

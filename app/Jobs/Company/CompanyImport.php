@@ -1665,7 +1665,7 @@ class CompanyImport implements ShouldQueue
             return null;
         }
 
-        $candidate = $root.'/'.ltrim(str_replace('\\', '/', $relative_path), '/');
+        $candidate = $root . '/' . ltrim(str_replace('\\', '/', $relative_path), '/');
 
         if (is_link($candidate)) {
             nlog("Skipping import extract symlink: {$relative_path}");
@@ -1679,7 +1679,7 @@ class CompanyImport implements ShouldQueue
             return null;
         }
 
-        $root_prefix = $root.DIRECTORY_SEPARATOR;
+        $root_prefix = $root . DIRECTORY_SEPARATOR;
 
         if (! str_starts_with($resolved, $root_prefix)) {
             return null;
@@ -1723,7 +1723,7 @@ class CompanyImport implements ShouldQueue
             return false;
         }
 
-        return str_starts_with($url, $this->old_company_key.'/');
+        return str_starts_with($url, $this->old_company_key . '/');
     }
 
     private function storeImportedDocumentBytes(string $document_url, string $new_document_url, mixed $storage_url): bool
@@ -1737,7 +1737,7 @@ class CompanyImport implements ShouldQueue
             && ! Storage::exists($document_url)
             && is_string($storage_url)
         ) {
-            $remote_url = $storage_url.$document_url;
+            $remote_url = $storage_url . $document_url;
 
             if ($this->isAllowedRemoteUrl($remote_url)) {
                 $response = Http::withOptions(['allow_redirects' => false])
@@ -1758,7 +1758,7 @@ class CompanyImport implements ShouldQueue
         }
 
         if (! $stored) {
-            $extract_path = $this->resolvedImportExtractFilePath('documents/'.$document_url);
+            $extract_path = $this->resolvedImportExtractFilePath('documents/' . $document_url);
 
             if ($extract_path !== null) {
                 $stored = Storage::disk($disk)->put(
@@ -2153,7 +2153,7 @@ class CompanyImport implements ShouldQueue
 
                 if (!$this->isValidFilePath($obj->filename)) {
                     nlog("Skipping backup with invalid path: {$obj->filename}");
-                } elseif ($extract_path = $this->resolvedImportExtractFilePath('backups/'.$obj->filename)) {
+                } elseif ($extract_path = $this->resolvedImportExtractFilePath('backups/' . $obj->filename)) {
                     $file = file_get_contents($extract_path);
                     $new_obj->filename = str_replace($this->old_company_key, $this->company->company_key, $obj->filename);
                     $new_obj->save();

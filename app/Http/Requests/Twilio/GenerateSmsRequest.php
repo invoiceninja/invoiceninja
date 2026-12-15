@@ -36,10 +36,8 @@ class GenerateSmsRequest extends Request
 
     public function withValidator(\Illuminate\Validation\Validator $validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
+
         $user = auth()->user();
 
         $key = "phone_verification_code_{$user->id}_{$user->account_id}";
@@ -49,6 +47,11 @@ class GenerateSmsRequest extends Request
 
             \Illuminate\Support\Facades\Cache::put($key, $count + 1, 300);
             $validator->after(function ($validator) {
+
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
                 $validator->errors()->add('phone', 'You requested a verification code recently. Please retry again in a few minutes.');
             });
 

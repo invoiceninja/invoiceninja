@@ -88,17 +88,17 @@ class TaskTransformer extends EntityTransformer
 
     public function includeClient(Task $task): ?Item
     {
-     
+
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
         if (!$task->client) {
             return null;
         }
 
-        if($this->user?->cannot('view', $task->client)) {
+        if ($this->user?->cannot('view', $task->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
-     
+
         return $this->includeItem($task->client, $transformer, Client::class);
     }
 
@@ -115,18 +115,18 @@ class TaskTransformer extends EntityTransformer
 
     public function includeProject(Task $task): ?Item
     {
-        
-        if(!$task->project) {
+
+        if (!$task->project) {
             return null;
         }
 
-        if($this->user?->cannot('view', $task->project)) {
+        if ($this->user?->cannot('view', $task->project)) {
             return $this->includeItem($task->project, new ProjectProfileTransformer($this->serializer, $this->user), Project::class);
         }
 
         return $this->includeItem($task->project, new ProjectTransformer($this->serializer, $this->user), Project::class);
-        
-        
+
+
     }
 
     public function transform(Task $task)

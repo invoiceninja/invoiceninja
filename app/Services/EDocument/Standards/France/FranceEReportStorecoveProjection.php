@@ -225,7 +225,7 @@ final class FranceEReportStorecoveProjection
             throw new InvalidArgumentException('France e-report issue date must be after its period end.');
         }
 
-        $issuedAt = CarbonImmutable::parse($report->issueDate.' '.$report->issueTime.' '.$report->timeZone);
+        $issuedAt = CarbonImmutable::parse($report->issueDate . ' ' . $report->issueTime . ' ' . $report->timeZone);
 
         if ($issuedAt->setTimezone('Europe/Paris')->format('O') !== $report->timeZone) {
             throw new InvalidArgumentException('France e-report timeZone must match Europe/Paris on its issue date.');
@@ -274,7 +274,7 @@ final class FranceEReportStorecoveProjection
         $unknown = array_diff(array_keys($data), $allowed);
 
         if ($unknown !== []) {
-            throw new InvalidArgumentException("{$field} contains unsupported fields: ".implode(', ', $unknown).'.');
+            throw new InvalidArgumentException("{$field} contains unsupported fields: " . implode(', ', $unknown) . '.');
         }
     }
 

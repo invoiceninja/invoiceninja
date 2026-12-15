@@ -1132,7 +1132,7 @@ class PdfBuilder
                 $line_tax_label = LineTaxLabelResolver::resolve(
                     $item,
                     $this->service->company->country()->iso_3166_2 ?? 'US',
-                    fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
+                    fn(float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
                 );
 
                 $data[$key][$table_type . '.tax_rate1'] = $line_tax_label
@@ -1331,7 +1331,7 @@ class PdfBuilder
     {
         $column_type = 'product';
         $type_id = 1;
-        
+
 
         if ($type == 'task') {
             $column_type = 'task';
@@ -1747,7 +1747,7 @@ class PdfBuilder
      */
     public function optionalProductTable(): array
     {
-        $optional_items = collect($this->service->getLineItems())->filter(fn ($item) => $item->is_optional ?? false);
+        $optional_items = collect($this->service->getLineItems())->filter(fn($item) => $item->is_optional ?? false);
 
         if (count($optional_items) == 0) {
             return [];

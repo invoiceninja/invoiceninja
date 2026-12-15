@@ -16,20 +16,19 @@ use App\Models\Quote;
 use App\Utils\Traits\GeneratesCounter;
 use Illuminate\Database\QueryException;
 use App\Models\Client;
+
 class ApplyNumber
 {
     use GeneratesCounter;
 
     private bool $completed = true;
 
-    public function __construct(private Client $client)
-    {
-    }
+    public function __construct(private Client $client) {}
 
     public function run($quote, bool $for_approval = false)
     {
 
-        if (trim((string)$quote->number) !== '') {
+        if (trim((string) $quote->number) !== '') {
             return $quote;
         }
 

@@ -53,26 +53,28 @@ class BulkTaskRequest extends Request
 
     public function withValidator($validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
+
 
         $validator->after(function ($validator) {
 
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             if ($this->action == 'bulk_update') {
-                
+
                 $user = auth()->user();
 
                 $unauthorized = Task::withTrashed()
                     ->whereIn('id', $this->transformKeys($this->ids))
                     ->company()
                     ->get()
-                    ->contains(fn (Task $task) => $user->cannot('edit', $task));
+                    ->contains(fn(Task $task) => $user->cannot('edit', $task));
 
                 if ($unauthorized) {
                     $validator->errors()->add('ids', 'You are not authorized to update these tasks.');
                 }
-            
+
             }
         });
 

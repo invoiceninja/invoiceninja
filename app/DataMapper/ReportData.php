@@ -84,7 +84,7 @@ final readonly class ReportData implements Arrayable, Castable, JsonSerializable
             'schemaVersion' => $this->schemaVersion,
             'frReport' => $this->frReport?->toArray(),
             'frReportEntry' => $this->frReportEntry?->toArray(),
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     /**

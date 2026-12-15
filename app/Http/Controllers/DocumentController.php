@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Http\Controllers;
 
 use App\Filters\DocumentFilters;
@@ -188,9 +190,9 @@ class DocumentController extends BaseController
 
         if ($action == 'download') {
 
-            $downloadable_documents = $documents->filter(function($document) use ($user) {
-                                                return $user->can('view', $document);
-                                            })
+            $downloadable_documents = $documents->filter(function ($document) use ($user) {
+                return $user->can('view', $document);
+            })
                                             ->pluck('id');
 
             if ($downloadable_documents->isEmpty()) {
@@ -198,7 +200,7 @@ class DocumentController extends BaseController
             }
 
             ZipEntity::dispatch($downloadable_documents, $user->company(), auth()->user(), Document::class); //@phpstan-ignore-line
-            
+
             return response()->json(['message' => ctrans('texts.sent_message')], 200);
         }
 

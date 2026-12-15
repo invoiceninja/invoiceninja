@@ -19,6 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class SystemLogFilters extends QueryFilters
 {
+    public function status(?string $filter = ''): Builder
+    {
+        return $this->builder;
+    }
+
     public function type_id(string $type_id = ''): Builder
     {
         if (strlen($type_id) == 0) {

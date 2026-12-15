@@ -52,7 +52,7 @@ class RequiredFields extends Component
     public bool $is_loading = true;
 
     public array $errors = [];
-    
+
     public $_key;
 
     public function mount(): void

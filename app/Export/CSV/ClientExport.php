@@ -252,12 +252,12 @@ class ClientExport extends BaseExport
         }
 
         if (in_array('client.classification', $this->input['report_keys']) && isset($client->classification)) {
-            $classification = $client->classification ?? '';    
+            $classification = $client->classification ?? '';
             $entity['client.classification'] = ctrans("texts.{$classification}");
         }
 
         if (in_array('client.industry_id', $this->input['report_keys']) && isset($client->industry_id)) {
-            $name = $client->industry->name ?? '';    
+            $name = $client->industry->name ?? '';
             $entity['client.industry_id'] = ctrans("texts.industry_{$name}");
         }
 

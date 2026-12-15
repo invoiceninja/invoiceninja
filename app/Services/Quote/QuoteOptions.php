@@ -30,13 +30,13 @@ class QuoteOptions
         'line_items', 'discount', 'is_amount_discount', 'uses_inclusive_taxes',
         'tax_name1', 'tax_rate1', 'tax_name2', 'tax_rate2', 'tax_name3', 'tax_rate3',
         'custom_surcharge1', 'custom_surcharge2', 'custom_surcharge3', 'custom_surcharge4',
-        'terms', 'public_notes', 'number', 'po_number', 'footer'
+        'terms', 'public_notes', 'number', 'po_number', 'footer',
     ];
 
     public function financials(Quote $quote, array $line_items): array
     {
         $financials = (new QuoteFinancials())->extract($this->documentHtml($quote, $line_items), $line_items);
-        $financials['totals'] = array_values(array_filter($financials['totals'], fn ($total) => $total['key'] !== 'paid_to_date'));
+        $financials['totals'] = array_values(array_filter($financials['totals'], fn($total) => $total['key'] !== 'paid_to_date'));
 
         return $financials;
     }
@@ -44,7 +44,7 @@ class QuoteOptions
     public function displayItems(Quote $quote, array $selected_options = []): array
     {
         $optional_indexes = collect($quote->line_items ?? [])
-            ->filter(fn ($item) => $item->is_optional ?? false)->keys()->all();
+            ->filter(fn($item) => $item->is_optional ?? false)->keys()->all();
         $items = $this->preview($quote, $optional_indexes)->line_items;
         $selected_items = $this->preview($quote, $selected_options)->line_items;
         $selected_index = 0;
@@ -79,7 +79,7 @@ class QuoteOptions
         $selected_options = $this->validateSelection($quote, $selected_options);
         $preview = clone $quote;
         $preview->line_items = collect($quote->line_items ?? [])->filter(
-            fn ($item, $index) => ! data_get($item, 'is_optional', false) || in_array($index, $selected_options, true)
+            fn($item, $index) => ! data_get($item, 'is_optional', false) || in_array($index, $selected_options, true)
         )->map(function ($item) {
             $item = clone $item;
             $item->is_optional = false;
@@ -96,7 +96,7 @@ class QuoteOptions
     public function validateSelection(Quote $quote, array $selected_options): array
     {
         $optional_indexes = collect($quote->line_items ?? [])
-            ->filter(fn ($item) => data_get($item, 'is_optional', false))->keys()->all();
+            ->filter(fn($item) => data_get($item, 'is_optional', false))->keys()->all();
 
         Validator::make(['selected_options' => $selected_options], [
             'selected_options' => ['array'],
@@ -172,7 +172,7 @@ class QuoteOptions
                             ->where('company_id', $quote->company_id)
                             ->where('id', $quote->id)
                             ->firstOrFail();
-                            
+
             if (! $quote->hasOptionSelection()
                 || hash_equals($quote->backup->option_selection['revision'], $this->revision($quote))) {
                 return $quote;

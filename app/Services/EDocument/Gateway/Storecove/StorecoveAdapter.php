@@ -181,12 +181,12 @@ class StorecoveAdapter
 
 
             $client_country_code = $invoice->client->country->iso_3166_2;
-            $nexus_vat_number = isset($invoice->company->tax_data->regions->EU->subregions->{$client_country_code}->vat_number) 
-                                && strlen($invoice->company->tax_data->regions->EU->subregions->{$client_country_code}->vat_number) > 1 
+            $nexus_vat_number = isset($invoice->company->tax_data->regions->EU->subregions->{$client_country_code}->vat_number)
+                                && strlen($invoice->company->tax_data->regions->EU->subregions->{$client_country_code}->vat_number) > 1
                                 ? true
                                 : false;
-            
-            if($nexus_vat_number){
+
+            if ($nexus_vat_number) {
                 $this->storecove_invoice->setConsumerTaxMode(true);
             }
 

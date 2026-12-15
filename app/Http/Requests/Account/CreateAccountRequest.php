@@ -262,12 +262,12 @@ class CreateAccountRequest extends Request
 
     public function withValidator(Validator $validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
         $validator->after(function ($validator) {
 
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
             try {
                 $domain = explode("@", $this->input('email'))[1] ?? "";
@@ -332,7 +332,7 @@ class CreateAccountRequest extends Request
         }
 
         if (blank($attribution['ga_client_id'] ?? null)) {
-            $attribution['ga_client_id'] = random_int(100000000, 999999999).'.'.time();
+            $attribution['ga_client_id'] = random_int(100000000, 999999999) . '.' . time();
             $attribution['ga_client_id_generated'] = '1';
         }
 

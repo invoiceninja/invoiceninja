@@ -72,7 +72,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
     {
         set_time_limit(600);
 
-        sleep(rand(1,5));
+        sleep(rand(1, 5));
 
         //Loop through everything until we are up to date - improve handling of delayed accounts
         $this->from_date = $this->from_date ? Carbon::parse($this->from_date)->subWeeks(2)->format('Y-m-d') : '2021-01-01';
@@ -119,7 +119,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
                 if ($e instanceof \App\Exceptions\YodleeApiException) {
                     $error = json_decode($e->getMessage(), true);
-            
+
                     if (
                         ($error['errorCode'] ?? '') === 'Y800'
                         && ($error['errorMessage'] ?? '') === 'Invalid value for accountId'
@@ -136,7 +136,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
                     $e->getMessage(),
                 ];
 
-                
+
                 $this->bank_integration->company->notification(new GenericNinjaAdminNotification($content))->ninja();
                 BankMatchingService::dispatch($this->company->id, $this->company->db);
                 return;
@@ -280,7 +280,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
     public function middleware()
     {
-        return [(new WithoutOverlapping($this->bank_integration_account_id.$this->bank_integration->bank_account_id))->releaseAfter(60)];
+        return [(new WithoutOverlapping($this->bank_integration_account_id . $this->bank_integration->bank_account_id))->releaseAfter(60)];
     }
 
     public function backoff()

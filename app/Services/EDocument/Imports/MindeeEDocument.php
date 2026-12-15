@@ -98,7 +98,7 @@ class MindeeEDocument extends AbstractService
             $expense = ExpenseFactory::create($this->company->id, $this->company->owner()->id);
             $expense->date = $documentdate;
             $expense->public_notes = $documentno;
-            $expense->currency_id = $currency ? $currency->id : $this->company->settings->currency_id; 
+            $expense->currency_id = $currency ? $currency->id : $this->company->settings->currency_id;
             $expense->save();
 
             $this->saveDocuments([

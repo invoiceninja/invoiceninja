@@ -458,7 +458,7 @@ class BaseImport
         if (property_exists($_syn_request_class, 'import_mode')) {
             $_syn_request_class->import_mode = true;
         }
- 
+
         $_syn_request_class->prepareForValidation();
 
         $validator = Validator::make($_syn_request_class->all(), $_syn_request_class->rules());

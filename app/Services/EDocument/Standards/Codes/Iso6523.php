@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -13,7 +14,6 @@ namespace App\Services\EDocument\Standards\Codes;
 
 class Iso6523
 {
-
     private array $iso6523 = [
         '0002' => 'System Information et Repertoire des Entreprise et des Etablissements: SIRENE',
         '0003' => 'Codification Numerique des Etablissments Financiers En Belgique',

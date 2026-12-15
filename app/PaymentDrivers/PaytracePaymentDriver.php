@@ -209,7 +209,7 @@ class PaytracePaymentDriver extends BaseDriver
 
         return [
             'Content-Type' => 'application/json',
-            'Authorization' => 'Bearer '.$auth_data->access_token,
+            'Authorization' => 'Bearer ' . $auth_data->access_token,
         ];
     }
 

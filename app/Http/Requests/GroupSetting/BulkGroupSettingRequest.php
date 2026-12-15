@@ -17,7 +17,6 @@ use Illuminate\Validation\Rule;
 
 class BulkGroupSettingRequest extends Request
 {
-
     public function authorize(): bool
     {
         return true;

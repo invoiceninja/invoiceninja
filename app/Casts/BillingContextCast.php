@@ -59,7 +59,7 @@ class BillingContextCast implements CastsAttributes
             'pricing' => $pricing === ['plan_price' => 0.0, 'docuninja_price' => 0.0] ? null : $pricing,
             'docuninja_pending_prune' => $value->docuninja_pending_prune ?: null,
             'billing_state' => $value->billing_state->value,
-        ], static fn ($value): bool => $value !== null);
+        ], static fn($value): bool => $value !== null);
 
         return [$key => json_encode($data)];
     }
@@ -71,9 +71,10 @@ class BillingContextCast implements CastsAttributes
 
         if (
             ($is_trial || in_array($plan, ['pro', 'enterprise'], true))
-            && (!($model->plan_expires ?? null)
+            && (
+                !($model->plan_expires ?? null)
             || Carbon::parse($model->plan_expires)->lt(now()->subHours(23))
-        )) {
+            )) {
             return BillingState::Expired;
         }
 

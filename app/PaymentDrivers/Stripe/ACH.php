@@ -42,7 +42,7 @@ class ACH implements LivewireMethodInterface
 {
     use MakesHash;
 
-    public function __construct(public StripePaymentDriver $stripe){}
+    public function __construct(public StripePaymentDriver $stripe) {}
 
     /**
      * Instant Verification methods with fall back to microdeposits.
@@ -111,7 +111,7 @@ class ACH implements LivewireMethodInterface
 
             $pending_microdeposits = $setup_intent->status === 'requires_action'
             && ($setup_intent->next_action->type ?? null) === 'verify_with_microdeposits';
-        
+
             if ($payment_method->customer !== $setup_intent->customer
                 && !($payment_method->customer === null && $pending_microdeposits)) {
                 throw new PaymentFailed('Stripe customer mismatch.');

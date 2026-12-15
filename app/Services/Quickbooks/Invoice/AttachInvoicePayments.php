@@ -20,9 +20,7 @@ use App\Services\Quickbooks\Transformers\PaymentTransformer;
 
 class AttachInvoicePayments
 {
-    public function __construct(private QuickbooksService $service)
-    {
-    }
+    public function __construct(private QuickbooksService $service) {}
 
     /**
      * @param  array<int, mixed>  $payment_ids

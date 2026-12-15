@@ -92,7 +92,7 @@ final readonly class FRReportEntryData implements Arrayable, JsonSerializable
             'b2cTransaction' => $this->b2cTransaction?->toArray(),
             'b2biPayment' => $this->b2biPayment?->toArray(),
             'b2cPayment' => $this->b2cPayment?->toArray(),
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     /**
@@ -114,7 +114,7 @@ final readonly class FRReportEntryData implements Arrayable, JsonSerializable
             $this->b2cTransaction,
             $this->b2biPayment,
             $this->b2cPayment,
-        ], static fn (mixed $entry): bool => ! is_null($entry))) !== 1) {
+        ], static fn(mixed $entry): bool => ! is_null($entry))) !== 1) {
             throw new InvalidArgumentException('FRReportEntryData requires exactly one report entry object.');
         }
     }

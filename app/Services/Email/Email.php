@@ -333,7 +333,7 @@ class Email implements ShouldQueue
                 $this->cleanUpMailers();
 
                 $this->entityEmailFailed($message);
-                
+
                 return;
             }
 
@@ -352,18 +352,18 @@ class Email implements ShouldQueue
             $this->cleanUpMailers();
             $this->logMailError($e->getMessage());
             return;
-            
+
         } catch (\Symfony\Component\Mime\Exception\RfcComplianceException $e) {
             nlog("Mailer failed with a Logic Exception {$e->getMessage()}");
             $this->cleanUpMailers();
             $this->logMailError($e->getMessage());
-            
+
             return;
         } catch (\Symfony\Component\Mime\Exception\LogicException $e) {
             nlog("Mailer failed with a Logic Exception {$e->getMessage()}");
             $this->cleanUpMailers();
             $this->logMailError($e->getMessage());
-            
+
             return;
         } catch (\Google\Service\Exception $e) {
 
@@ -383,7 +383,7 @@ class Email implements ShouldQueue
             $this->cleanUpMailers();
 
             $this->entityEmailFailed($message);
-            
+
             return;
         } catch (\Exception|\RuntimeException $e) {
             nlog("Mailer failed with {$e->getMessage()}");
@@ -428,7 +428,7 @@ class Email implements ShouldQueue
 
                 $this->entityEmailFailed($message);
                 $this->cleanUpMailers();
-                
+
                 return;
             }
 
@@ -608,7 +608,7 @@ class Email implements ShouldQueue
         /** Force free/trials onto specific mail driver */
         if (Ninja::isHosted() && (!$this->company->account->isPaid() || ($this->company->account->isNewHostedAccount() && $this->email_object->settings->email_sending_method == 'default'))) {
 
-        // if (Ninja::isHosted() && $this->email_object->settings->email_sending_method == 'default' && (!$this->company->account->isPaid() || $this->company->account->isNewHostedAccount())) {
+            // if (Ninja::isHosted() && $this->email_object->settings->email_sending_method == 'default' && (!$this->company->account->isPaid() || $this->company->account->isNewHostedAccount())) {
             $this->email_object->settings->email_sending_method = 'default';
             $this->mailer = 'mailgun';
             $this->setHostedMailgunMailer();
@@ -618,7 +618,7 @@ class Email implements ShouldQueue
         if (Ninja::isHosted() && $this->company->account->isPaid() && $this->email_object->settings->email_sending_method == 'default') {
 
             $email = '';
-            
+
             try {
 
                 $address_object = reset($this->email_object->to);

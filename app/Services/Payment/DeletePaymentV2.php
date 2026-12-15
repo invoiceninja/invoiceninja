@@ -317,7 +317,7 @@ class DeletePaymentV2
         $mutation_key = $this->mutation_key;
 
         Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('payment_id', $this->payment->id)
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')

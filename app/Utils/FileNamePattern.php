@@ -43,9 +43,7 @@ class FileNamePattern
     /** @var \WeakMap<Invoice|Quote|Credit|PurchaseOrder, array<string, ?string>>|null */
     private static ?\WeakMap $names = null;
 
-    public function __construct(private Invoice|Quote|Credit|PurchaseOrder $entity)
-    {
-    }
+    public function __construct(private Invoice|Quote|Credit|PurchaseOrder $entity) {}
 
     /**
      * The relations make() reads, for eager loading a list of documents.
@@ -60,7 +58,7 @@ class FileNamePattern
             ? ['vendor.company', 'vendor.language']
             : ['client.company', 'client.group_settings'];
 
-        return array_map(fn ($relation) => $prefix . $relation, $relations);
+        return array_map(fn($relation) => $prefix . $relation, $relations);
     }
 
     /**
@@ -132,7 +130,7 @@ class FileNamePattern
                 $map['{' . $key . '}'] = $value;
             }
 
-            $cleaned = array_map(fn ($piece) => $this->clean(strtr($piece, $map), $locale, $slug), $pieces);
+            $cleaned = array_map(fn($piece) => $this->clean(strtr($piece, $map), $locale, $slug), $pieces);
             $cleaned[0] = ltrim($cleaned[0], ' .-_');
             $cleaned[count($cleaned) - 1] = rtrim($cleaned[count($cleaned) - 1], ' .-_');
 
@@ -201,40 +199,40 @@ class FileNamePattern
         $helpers = new Helpers();
         $company = $owner->company;
         // Clients and vendors load their contacts with them, primary first.
-        $contact = fn () => $owner->contacts->first();
+        $contact = fn() => $owner->contacts->first();
 
         $values = [
-            '$number' => fn () => (string) $this->entity->number,
-            '$entity' => fn () => $this->entityLabel($owner, $locale),
-            '$date' => fn () => $this->entity->date ? Carbon::parse($this->entity->date)->format('Y-m-d') : '',
-            '$due_date' => fn () => $this->entity->due_date ? Carbon::parse($this->entity->due_date)->format('Y-m-d') : '',
-            '$company.name' => fn () => (string) $owner->getSetting('name'),
-            '$contact.first_name' => fn () => (string) $contact()?->first_name,
-            '$contact.last_name' => fn () => (string) $contact()?->last_name,
+            '$number' => fn() => (string) $this->entity->number,
+            '$entity' => fn() => $this->entityLabel($owner, $locale),
+            '$date' => fn() => $this->entity->date ? Carbon::parse($this->entity->date)->format('Y-m-d') : '',
+            '$due_date' => fn() => $this->entity->due_date ? Carbon::parse($this->entity->due_date)->format('Y-m-d') : '',
+            '$company.name' => fn() => (string) $owner->getSetting('name'),
+            '$contact.first_name' => fn() => (string) $contact()?->first_name,
+            '$contact.last_name' => fn() => (string) $contact()?->last_name,
         ];
 
         if ($this->entity instanceof PurchaseOrder) {
-            $values['$vendor.name'] = fn () => (string) $owner->present()->name();
-            $values['$vendor.number'] = fn () => (string) $owner->number;
-            $values['$vendor.id_number'] = fn () => (string) $owner->id_number;
+            $values['$vendor.name'] = fn() => (string) $owner->present()->name();
+            $values['$vendor.number'] = fn() => (string) $owner->number;
+            $values['$vendor.id_number'] = fn() => (string) $owner->id_number;
 
             foreach ([1, 2, 3, 4] as $i) {
-                $values['$vendor.custom' . $i] = fn () => (string) $helpers->formatCustomFieldValue($company->custom_fields, 'vendor' . $i, $owner->{'custom_value' . $i}, $company); //@phpstan-ignore-line
+                $values['$vendor.custom' . $i] = fn() => (string) $helpers->formatCustomFieldValue($company->custom_fields, 'vendor' . $i, $owner->{'custom_value' . $i}, $company); //@phpstan-ignore-line
             }
         } else {
-            $values['$po_number'] = fn () => (string) $this->entity->po_number;
-            $values['$client.name'] = fn () => (string) $this->entity->present()->clientName();
-            $values['$client.number'] = fn () => (string) $owner->number;
-            $values['$client.id_number'] = fn () => (string) $owner->id_number;
+            $values['$po_number'] = fn() => (string) $this->entity->po_number;
+            $values['$client.name'] = fn() => (string) $this->entity->present()->clientName();
+            $values['$client.number'] = fn() => (string) $owner->number;
+            $values['$client.id_number'] = fn() => (string) $owner->id_number;
 
             foreach ([1, 2, 3, 4] as $i) {
-                $values['$client.custom' . $i] = fn () => (string) $helpers->formatCustomFieldValue($company->custom_fields, 'client' . $i, $owner->{'custom_value' . $i}, $owner);
+                $values['$client.custom' . $i] = fn() => (string) $helpers->formatCustomFieldValue($company->custom_fields, 'client' . $i, $owner->{'custom_value' . $i}, $owner);
             }
         }
 
-        $values = array_filter($values, fn ($key) => $key == '$number' || str_contains($pattern, $key), ARRAY_FILTER_USE_KEY);
+        $values = array_filter($values, fn($key) => $key == '$number' || str_contains($pattern, $key), ARRAY_FILTER_USE_KEY);
 
-        return array_map(fn ($value) => $value(), $values);
+        return array_map(fn($value) => $value(), $values);
     }
 
     /** The document type, with the company's custom translation if it has one. */

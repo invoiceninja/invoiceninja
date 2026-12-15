@@ -51,7 +51,7 @@ class ImportJsonRequest extends Request
             }
             $metadata = json_decode($this->input('metadata'), true);
             if (! is_array($metadata)) {
-                return; 
+                return;
             }
             foreach (['fileHash', 'fileName', 'totalChunks', 'currentChunk'] as $key) {
                 if (! array_key_exists($key, $metadata)) {

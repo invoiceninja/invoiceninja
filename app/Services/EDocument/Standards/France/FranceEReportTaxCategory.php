@@ -14,9 +14,7 @@ final class FranceEReportTaxCategory
         'outside_scope',
     ];
 
-    private function __construct()
-    {
-    }
+    private function __construct() {}
 
     public static function normalize(?string $category): ?string
     {

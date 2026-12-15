@@ -48,7 +48,7 @@ class QuoteApprovedNotification implements ShouldQueue
             /* The User */
             $user = $company_user->user;
 
-            if ($company_user->trashed() || ! $user ) {
+            if ($company_user->trashed() || ! $user) {
                 continue;
             }
 

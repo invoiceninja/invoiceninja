@@ -56,15 +56,15 @@ class BulkActionQuoteRequest extends Request
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-        
+
             $quotes = Quote::withTrashed()
                         ->with('client')
                         ->whereIn('id', $this->transformKeys($this->input('ids')))
                         ->company()
                         ->get();
-                
+
             if (in_array($this->input('action'), ['mark_sent', 'send_email', 'email'])) {
-                if ($quotes->contains(fn (Quote $quote) => $quote->hasLapsedValidUntil())) {
+                if ($quotes->contains(fn(Quote $quote) => $quote->hasLapsedValidUntil())) {
                     $validator->errors()->add(
                         'ids',
                         ctrans('texts.expired_quote_validation_error'),

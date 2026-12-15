@@ -185,9 +185,9 @@ class Product extends BaseModel
         return self::class;
     }
 
-     /**
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
-     */
+    /**
+    * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+    */
     public function company()
     {
         return $this->belongsTo(Company::class);

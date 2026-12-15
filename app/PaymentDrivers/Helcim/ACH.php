@@ -101,7 +101,7 @@ class ACH implements MethodInterface, LivewireMethodInterface
         try {
             return Cache::lock($this->authorizationResponseLockKey((string) $secretToken), 60)->block(
                 5,
-                fn () => $this->processAuthorizationResponse($request, (string) $transactionData, (string) $secretToken)
+                fn() => $this->processAuthorizationResponse($request, (string) $transactionData, (string) $secretToken)
             );
         } catch (\Exception $e) {
             SystemLogger::dispatch(
@@ -541,7 +541,7 @@ class ACH implements MethodInterface, LivewireMethodInterface
         try {
             return Cache::lock($this->paymentOperationLockKey($paymentHash), 60)->block(
                 5,
-                fn (): Payment => $this->createSavedTokenPaymentWithinLock($token, $paymentHash)
+                fn(): Payment => $this->createSavedTokenPaymentWithinLock($token, $paymentHash)
             );
         } catch (LockTimeoutException) {
             throw new PaymentFailed('This Helcim ACH withdrawal is already being processed. Please try again shortly.', 409);
@@ -827,8 +827,7 @@ class ACH implements MethodInterface, LivewireMethodInterface
         PaymentHash $paymentHash,
         string $currency,
         string $expectedFingerprint
-    ): array
-    {
+    ): array {
         $cacheKey = $this->paymentCheckoutSessionKey($paymentHash);
 
         try {

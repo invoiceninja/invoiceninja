@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Mailer\CheckMailerRequest;
@@ -229,7 +231,7 @@ class MailerController extends BaseController
             "From: {$sendingUser->email}",
             "To: {$recipient->email}",
             'Subject: Invoice Ninja mailer test',
-            'Message-ID: <'.Str::uuid().'@invoiceninja.com>',
+            'Message-ID: <' . Str::uuid() . '@invoiceninja.com>',
             'MIME-Version: 1.0',
             'Content-Type: text/plain; charset=UTF-8',
             '',

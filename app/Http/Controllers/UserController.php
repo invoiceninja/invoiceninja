@@ -72,7 +72,7 @@ class UserController extends BaseController
 
         // User responses expose membership fields without expanding membership relations.
         return array_values(array_unique(array_map(
-            static fn (string $include) => str_starts_with($include, 'company_user.') ? 'company_user' : $include,
+            static fn(string $include) => str_starts_with($include, 'company_user.') ? 'company_user' : $include,
             $includes
         )));
     }

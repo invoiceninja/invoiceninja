@@ -33,11 +33,11 @@ class UpdateUserRequest extends Request
     {
 
         $user = auth()->user();
-        
+
         if ($user->id == $this->user->id) {
             return true;
         }
-    
+
         return $user->isAdmin()
             && $this->user->company_users()->where('company_id', $user->companyId())->exists()
             && (!$this->user->hasOwnerFlag() || $user->isOwner());
@@ -57,11 +57,11 @@ class UpdateUserRequest extends Request
 
         if (Ninja::isHosted() && $this->email_is_changing) {
             $rules['email'] = [
-                'bail', 
-                'sometimes', 
-                'email:rfc,dns', 
+                'bail',
+                'sometimes',
+                'email:rfc,dns',
                 'max:255',
-                'indisposable:mx', 
+                'indisposable:mx',
                 new UniqueUserRule($this->user, $input['email']),
                 new BlackListRule(),
                 new EmailBlackListRule(),

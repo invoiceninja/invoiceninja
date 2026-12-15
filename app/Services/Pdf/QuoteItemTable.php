@@ -20,7 +20,7 @@ class QuoteItemTable
 {
     public function render(string $html, array $line_items, ?array $selected_options = null): string
     {
-        if (! collect($line_items)->contains(fn ($item) => $item->is_optional ?? false)) {
+        if (! collect($line_items)->contains(fn($item) => $item->is_optional ?? false)) {
             return $html;
         }
 

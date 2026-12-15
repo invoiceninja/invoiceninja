@@ -31,7 +31,7 @@ class TriggeredActions extends AbstractService
 
     public function run()
     {
-        if ($this->invoice->status_id == Invoice::STATUS_DRAFT &&$this->request->has('mark_sent') && $this->request->input('mark_sent') == 'true') {
+        if ($this->invoice->status_id == Invoice::STATUS_DRAFT && $this->request->has('mark_sent') && $this->request->input('mark_sent') == 'true') {
             $this->invoice = $this->invoice->service()->markSent()->save(); //update notification NOT sent
             $this->updated = true;
         }

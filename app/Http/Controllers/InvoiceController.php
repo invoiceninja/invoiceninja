@@ -612,9 +612,9 @@ class InvoiceController extends BaseController
             try {
                 $merged_pdf = app(BatchPdfService::class)->render(
                     Invoice::class,
-                        $invoices->pluck('id')->all(),
-                        $user->company()->db,
-                    );
+                    $invoices->pluck('id')->all(),
+                    $user->company()->db,
+                );
             } finally {
                 Atomic::del($request->lock_key);
             }
@@ -1127,7 +1127,7 @@ class InvoiceController extends BaseController
 
         return $this->itemResponse($invoice->fresh());
     }
-    
+
     /**
      * update_reminders
      *
@@ -1142,7 +1142,7 @@ class InvoiceController extends BaseController
 
         return response()->json(['message' => 'Updating reminders'], 200);
     }
-    
+
     /**
      * paymentSchedule
      *
@@ -1158,14 +1158,14 @@ class InvoiceController extends BaseController
         return $this->itemResponse($invoice->fresh());
 
     }
-    
+
     /**
      * deletePaymentSchedule
      *
      * @param  DeletePaymentScheduleRequest $request
      * @param  Invoice $invoice
      */
-    public function deletePaymentSchedule(DeletePaymentScheduleRequest $request,Invoice $invoice)
+    public function deletePaymentSchedule(DeletePaymentScheduleRequest $request, Invoice $invoice)
     {
         $repo = new SchedulerRepository();
 

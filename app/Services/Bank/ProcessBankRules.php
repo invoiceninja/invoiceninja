@@ -47,12 +47,12 @@ class ProcessBankRules extends AbstractService
     public function run()
     {
 
-        if($this->bank_transaction->status_id != BankTransaction::STATUS_UNMATCHED ||
-        !empty($this->bank_transaction->expense_id) ||
-        !empty($this->bank_transaction->payment_id) ||
-        !empty($this->bank_transaction->invoice_ids) ||
-        $this->bank_transaction->bank_integration->is_deleted ||
-        $this->bank_transaction->bank_integration->trashed()
+        if ($this->bank_transaction->status_id != BankTransaction::STATUS_UNMATCHED
+        || !empty($this->bank_transaction->expense_id)
+        || !empty($this->bank_transaction->payment_id)
+        || !empty($this->bank_transaction->invoice_ids)
+        || $this->bank_transaction->bank_integration->is_deleted
+        || $this->bank_transaction->bank_integration->trashed()
         ) {
             return;
         }
@@ -75,7 +75,7 @@ class ProcessBankRules extends AbstractService
         // Process credit rules
         $this->credit_rules = $this->bank_transaction->company->credit_rules();
 
-        if($this->credit_rules->count() == 0) {
+        if ($this->credit_rules->count() == 0) {
             return;
         }
 
@@ -84,7 +84,7 @@ class ProcessBankRules extends AbstractService
                         ->where('company_id', $this->bank_transaction->company_id)
                         ->whereIn('status_id', [1,2,3])
                         ->where('is_deleted', 0)
-                        ->get();                        
+                        ->get();
 
         foreach ($this->credit_rules as $bank_transaction_rule) {
             if (!is_array($bank_transaction_rule['rules'])) {

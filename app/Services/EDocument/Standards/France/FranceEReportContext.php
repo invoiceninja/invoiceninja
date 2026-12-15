@@ -51,6 +51,6 @@ final readonly class FranceEReportContext
 
     public function period(): string
     {
-        return $this->periodStart.' - '.$this->periodEnd;
+        return $this->periodStart . ' - ' . $this->periodEnd;
     }
 }

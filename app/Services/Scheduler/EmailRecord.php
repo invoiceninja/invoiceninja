@@ -34,8 +34,7 @@ class EmailRecord
         if ($entity instanceof Invoice && $entity->company->verifactuEnabled() && !$entity->hasSentAeat()) {
             $entity->invitations()->update(['email_error' => 'primed']); // Flag the invitations as primed for AEAT submission
             $entity->service()->sendVerifactu();
-        } 
-        elseif ($entity) {
+        } elseif ($entity) {
 
             $template = $this->scheduler->parameters['template'] ?? $this->scheduler->parameters['entity'];
 

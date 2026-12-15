@@ -16,9 +16,7 @@ final class BankAccountEligibility
     private ?array $paymentMandates = null;
     private array $mandates = [];
 
-    public function __construct(private Customer $customer, private array $requestOptions, private bool $allow_processing = false)
-    {
-    }
+    public function __construct(private Customer $customer, private array $requestOptions, private bool $allow_processing = false) {}
 
     public function resolve(PaymentMethod $method): ?Mandate
     {

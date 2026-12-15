@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Libraries\OAuth\Providers;
 
 use Google_Client;
@@ -26,7 +28,7 @@ class Google implements ProviderInterface
         } catch (\UnexpectedValueException $e) {
             return false;
         }
-        
+
 
         if (!is_array($payload)) {
             return false;
@@ -63,7 +65,7 @@ class Google implements ProviderInterface
         if (!$this->verifyAccessTokenAudience($access_token)) {
             return false;
         }
-        
+
         $client = new Google_Client();
         $client->setClientId(config('ninja.auth.google.client_id'));
         $client->setClientSecret(config('ninja.auth.google.client_secret'));

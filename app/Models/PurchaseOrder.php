@@ -25,6 +25,7 @@ use App\Services\PurchaseOrder\PurchaseOrderService;
 use App\Events\PurchaseOrder\PurchaseOrderWasEmailed;
 use App\Models\Traits\HasTags;
 use App\Models\Traits\IndexableItems;
+
 /**
  * App\Models\PurchaseOrder
  *
@@ -133,7 +134,7 @@ use App\Models\Traits\IndexableItems;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Tag> $tags
  * @method static \Illuminate\Database\Eloquent\Builder|PurchaseOrder withTrashed()
  * @method static \Illuminate\Database\Eloquent\Builder|PurchaseOrder withoutTrashed()
- * 
+ *
  * @mixin \Eloquent
  */
 class PurchaseOrder extends BaseModel
@@ -237,7 +238,7 @@ class PurchaseOrder extends BaseModel
 
     public function toSearchableArray(): array
     {
-        
+
         $locale = $this->company->locale();
         App::setLocale($locale);
         $vendorName = $this->vendor ? $this->vendor->present()->name() : '';
@@ -249,7 +250,7 @@ class PurchaseOrder extends BaseModel
             'user_id' => (string) $this->user_id,
             'assigned_user_id' => (string) $this->assigned_user_id,
             'number' => (string) $this->number,
-            'is_deleted' => (bool)$this->is_deleted,
+            'is_deleted' => (bool) $this->is_deleted,
             'amount' => (float) $this->amount,
             'balance' => (float) $this->balance,
             'due_date' => $this->due_date,

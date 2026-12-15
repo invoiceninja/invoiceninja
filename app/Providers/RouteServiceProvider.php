@@ -60,7 +60,7 @@ class RouteServiceProvider extends ServiceProvider
             } else {
                 return [
                     Limit::perMinute(4)->by($request->ip()),
-                    Limit::perMinute(10)->by($request->email ?? '')
+                    Limit::perMinute(10)->by($request->email ?? ''),
                 ];
             }
         });
@@ -71,7 +71,7 @@ class RouteServiceProvider extends ServiceProvider
             } else {
                 return [
                     Limit::perMinute(4)->by($request->ip()),
-                    Limit::perMinute(10)->by($request->email ?? '')
+                    Limit::perMinute(10)->by($request->email ?? ''),
                 ];
             }
         });
@@ -98,7 +98,7 @@ class RouteServiceProvider extends ServiceProvider
             if (Ninja::isSelfHost()) {
                 return Limit::none();
             } else {
-                
+
                 $limits = [
                     Limit::perMinute(200)->by($request->ip()),
                 ];
@@ -106,7 +106,7 @@ class RouteServiceProvider extends ServiceProvider
                 if ($token = $request->header('X-API-TOKEN')) {
                     $limits[] = Limit::perMinute(200)->by(sha1($token));
                 }
-                
+
                 return $limits;
 
             }
@@ -145,7 +145,7 @@ class RouteServiceProvider extends ServiceProvider
                 Limit::perDay(10)->by($identity),
             ];
         });
-        
+
         RateLimiter::for('honeypot', function (Request $request) {
             return Limit::perMinute(2)->by($request->ip());
         });

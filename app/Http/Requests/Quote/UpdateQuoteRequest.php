@@ -81,11 +81,14 @@ class UpdateQuoteRequest extends Request
 
     public function withValidator(Validator $validator): void
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
+
 
         $validator->after(function (Validator $validator): void {
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             $sending = $this->boolean('mark_sent')
                 || $this->boolean('send_email')
                 || $this->boolean('email');

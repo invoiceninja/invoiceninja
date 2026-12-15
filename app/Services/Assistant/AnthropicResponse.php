@@ -65,7 +65,7 @@ class AnthropicResponse implements UpstreamResponse
             // Behind an egress proxy, its "200 Connection established" is not
             // the upstream's status.
             CURLOPT_SUPPRESS_CONNECT_HEADERS => true,
-            CURLOPT_HEADERFUNCTION => fn ($handle, string $line) => $response->readHeader($line),
+            CURLOPT_HEADERFUNCTION => fn($handle, string $line) => $response->readHeader($line),
             CURLOPT_WRITEFUNCTION => function ($handle, string $data) use ($response) {
                 $response->buffer .= $data;
 

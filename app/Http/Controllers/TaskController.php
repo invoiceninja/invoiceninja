@@ -704,8 +704,8 @@ class TaskController extends BaseController
 
                 if ($task_record->isDirty(['status_order', 'status_id'])) {
                     $task_record->save();
-                } 
-                
+                }
+
             }
         }
 

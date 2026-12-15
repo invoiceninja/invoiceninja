@@ -118,7 +118,7 @@ class PromptPay implements LivewireMethodInterface
         $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
         $this->stripe->payment_hash->save();
 
-        $references = array_values(array_filter([$payment_intent->id, $payment_intent->latest_charge ?? null], fn ($v) => is_string($v) && $v !== ''));
+        $references = array_values(array_filter([$payment_intent->id, $payment_intent->latest_charge ?? null], fn($v) => is_string($v) && $v !== ''));
 
         /* The webhook may have already settled this payment in parallel. */
         if (count($references) > 0) {

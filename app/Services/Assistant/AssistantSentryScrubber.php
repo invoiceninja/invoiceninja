@@ -82,7 +82,7 @@ class AssistantSentryScrubber
         $event->setRequest($request);
 
         $event->setBreadcrumb(array_map(
-            fn (Breadcrumb $crumb) => new Breadcrumb($crumb->getLevel(), $crumb->getType(), $crumb->getCategory(), $crumb->getMessage(), [], $crumb->getTimestamp()),
+            fn(Breadcrumb $crumb) => new Breadcrumb($crumb->getLevel(), $crumb->getType(), $crumb->getCategory(), $crumb->getMessage(), [], $crumb->getTimestamp()),
             $event->getBreadcrumbs(),
         ));
 
@@ -129,7 +129,7 @@ class AssistantSentryScrubber
         foreach ($request['headers'] as $name => $value) {
             if (in_array(strtolower((string) $name), self::SECRET_HEADERS, true)) {
                 $request['headers'][$name] = is_array($value)
-                    ? array_map(fn () => KeyValueDataFilter::FILTERED_VALUE, $value)
+                    ? array_map(fn() => KeyValueDataFilter::FILTERED_VALUE, $value)
                     : KeyValueDataFilter::FILTERED_VALUE;
                 $filtered = true;
             }
@@ -148,7 +148,7 @@ class AssistantSentryScrubber
      */
     public static function markJob(): void
     {
-        \Sentry\configureScope(fn (Scope $scope) => $scope->setTag(self::JOB_TAG, '1'));
+        \Sentry\configureScope(fn(Scope $scope) => $scope->setTag(self::JOB_TAG, '1'));
     }
 
     /**
@@ -168,13 +168,13 @@ class AssistantSentryScrubber
         if (is_string($url)) {
             $path = (string) parse_url($url, PHP_URL_PATH);
 
-            if (str_contains($path, self::PATH) || preg_match('#'.preg_quote(self::MCP_PATH, '#').'/?$#', $path) === 1) {
+            if (str_contains($path, self::PATH) || preg_match('#' . preg_quote(self::MCP_PATH, '#') . '/?$#', $path) === 1) {
                 return true;
             }
         }
 
         // A queue job or command has a placeholder request at `/`.
         return app()->bound('request')
-            && request()->is(trim(self::PATH, '/').'/*', trim(self::MCP_PATH, '/'));
+            && request()->is(trim(self::PATH, '/') . '/*', trim(self::MCP_PATH, '/'));
     }
 }

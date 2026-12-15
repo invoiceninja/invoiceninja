@@ -27,9 +27,9 @@ class DomainTool extends Tool
         $openApi = app(OpenApi::class);
         foreach ($operations as $operation => $spec) {
             $summary = $openApi->operation($spec)['summary'] ?? 'See REST API (not yet described in OpenAPI)';
-            $details[] = $operation.'('.implode(', ', $spec['parameters']).'): '.mb_substr($summary, 0, 100);
+            $details[] = $operation . '(' . implode(', ', $spec['parameters']) . '): ' . mb_substr($summary, 0, 100);
         }
-        $this->description = $this->title.' REST operations: '.implode('; ', $details).'. Pass path parameters as parameters, REST filters as query, and the REST JSON payload as data. Original controller validation and permissions apply. Mutating operations may send mail or invoke configured gateways.';
+        $this->description = $this->title . ' REST operations: ' . implode('; ', $details) . '. Pass path parameters as parameters, REST filters as query, and the REST JSON payload as data. Original controller validation and permissions apply. Mutating operations may send mail or invoke configured gateways.';
     }
 
     public function shouldRegister(): bool

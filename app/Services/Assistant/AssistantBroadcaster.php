@@ -55,9 +55,7 @@ class AssistantBroadcaster
      * @param  int $attempt Which try at it: an app drops one of an earlier try.
      * @param  string|null $channel The user's own (channel()); null broadcasts nothing.
      */
-    public function __construct(private string $message_id, private int $attempt, private ?string $channel)
-    {
-    }
+    public function __construct(private string $message_id, private int $attempt, private ?string $channel) {}
 
     /**
      * The user's private channel, without its `private-` prefix, named for
@@ -114,7 +112,7 @@ class AssistantBroadcaster
             // The class only: a socket server's answer may echo the payload.
             if (! $this->failed) {
                 $this->failed = true;
-                Log::warning('assistant broadcast failed: '.get_class($e));
+                Log::warning('assistant broadcast failed: ' . get_class($e));
             }
         }
 
@@ -130,7 +128,7 @@ class AssistantBroadcaster
      */
     public static function broadcasting(): bool
     {
-        $driver = config('broadcasting.connections.'.config('broadcasting.default').'.driver');
+        $driver = config('broadcasting.connections.' . config('broadcasting.default') . '.driver');
 
         return is_string($driver) && ! in_array($driver, ['log', 'null'], true);
     }

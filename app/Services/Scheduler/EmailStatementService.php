@@ -51,8 +51,7 @@ class EmailStatementService
                 try {
                     $statement_properties = $this->calculateStatementProperties($_client);
                     $_client->service()->statement($statement_properties, true);
-                }
-                catch (\Throwable $th) {
+                } catch (\Throwable $th) {
                     nlog("EXCEPTION:: EmailStatementService:: could not email statement for client {$_client->id} :: " . $th->getMessage());
                 }
 

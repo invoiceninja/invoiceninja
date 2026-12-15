@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Exceptions;
 
 use App\Services\Quickbooks\TaxCodeComponentKey;
@@ -22,7 +24,7 @@ class QuickbooksMissingTaxCode extends Exception
     public static function forComponentGroups(array $componentGroups, ?Throwable $previous = null): self
     {
         $labels = array_map(
-            fn (array $components): string => self::componentGroupLabel($components),
+            fn(array $components): string => self::componentGroupLabel($components),
             array_values($componentGroups)
         );
 
@@ -42,7 +44,7 @@ class QuickbooksMissingTaxCode extends Exception
      */
     private static function componentGroupLabel(array $components): string
     {
-        $labels = array_map(fn (array $component): string => self::componentLabel($component), $components);
+        $labels = array_map(fn(array $component): string => self::componentLabel($component), $components);
 
         return implode(' + ', $labels);
     }

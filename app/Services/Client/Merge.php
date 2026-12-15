@@ -82,7 +82,7 @@ class Merge extends AbstractService
         $this->mergable_client->tasks()->update(['client_id' => $this->client->id]);
         $this->mergable_client->documents()->withTrashed()->update(['documentable_id' => $this->client->id]);
         $this->mergable_client->transaction_events()->update(['client_id' => $this->client->id]);
-        
+
 
         /* Loop through contacts an only merge distinct contacts by email */
         $this->mergable_client->contacts->each(function ($contact) {

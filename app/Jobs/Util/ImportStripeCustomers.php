@@ -35,10 +35,8 @@ class ImportStripeCustomers implements ShouldQueue
     public $tries = 1;
 
     public $timeout = 3600;
-    
-    public function __construct(public Company $company)
-    {
-    }
+
+    public function __construct(public Company $company) {}
 
     /**
      * Execute the job.
@@ -64,7 +62,7 @@ class ImportStripeCustomers implements ShouldQueue
         return [
             (new WithoutOverlapping("import_stripe_customers:{$this->company->company_key}"))
             ->expireAfter($this->timeout + 60)
-            ->dontRelease()
+            ->dontRelease(),
         ];
     }
 

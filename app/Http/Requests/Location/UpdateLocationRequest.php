@@ -44,8 +44,7 @@ class UpdateLocationRequest extends Request
 
         if ($this->input('name') && $this->location->client_id) {
             $rules['name'] = Rule::unique('locations')->where('client_id', $this->location->client_id)->ignore($this->location->id);
-        }
-        elseif ($this->input('name') && $this->location->vendor_id) {
+        } elseif ($this->input('name') && $this->location->vendor_id) {
             $rules['name'] = Rule::unique('locations')->where('vendor_id', $this->location->vendor_id)->ignore($this->location->id);
         }
 

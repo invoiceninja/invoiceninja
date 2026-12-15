@@ -56,7 +56,7 @@ class PrintEntityBatch implements ShouldQueue
                         ->map(function ($entity) use ($batch_key) {
 
                             $invitation = $entity->invitations->first() ?? $entity->invitations()->withTrashed()->first();
-                            
+
                             if (!$invitation) {
                                 return null;
                             }
@@ -67,7 +67,7 @@ class PrintEntityBatch implements ShouldQueue
                         ->filter()
                         ->values()
                         ->toArray();
-                                    
+
         $mergedPdf = null;
 
         $batch = Bus::batch($invites)

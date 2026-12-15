@@ -37,7 +37,7 @@ trait Utilities
         $paymentIntentId = $source['payment_intent'] ?? null;
 
         if (is_string($id) && str_starts_with($id, 'pi_')) {
-            $paymentIntentId = $paymentIntentId ?? $id;
+            $paymentIntentId ??= $id;
             $id = null;
         }
 
@@ -59,7 +59,7 @@ trait Utilities
             $candidates[] = $nestedChargeId;
         }
 
-        $candidates = array_values(array_unique(array_filter($candidates, fn ($v) => is_string($v) && $v !== ''))); // @phpstan-ignore-line
+        $candidates = array_values(array_unique(array_filter($candidates, fn($v) => is_string($v) && $v !== ''))); // @phpstan-ignore-line
 
         if (empty($candidates)) {
             return null;

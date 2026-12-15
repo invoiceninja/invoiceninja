@@ -258,15 +258,15 @@ class BillingPortalPurchasev2 extends Component
 
         $key = "subscriptions:otp:{$this->email}";
         $code = Cache::get($key);
- 
+
         if ($code === null
             || !(is_string($user_code) || is_int($user_code))
             || !hash_equals((string) $code, (string) $user_code)) {
-             $errors = $this->getErrorBag();
-             $errors->add('login', ctrans('texts.invalid_code'));
-             return $this;
-         }
- 
+            $errors = $this->getErrorBag();
+            $errors->add('login', ctrans('texts.invalid_code'));
+            return $this;
+        }
+
         Cache::forget($key);
 
         if ($user_code != $code) {

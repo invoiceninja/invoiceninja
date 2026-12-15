@@ -32,6 +32,7 @@ use App\Helpers\Invoice\InvoiceSumInclusive;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\Traits\HasTags;
 use App\Models\Traits\IndexableItems;
+
 /**
  * App\Models\Credit
  *
@@ -155,7 +156,7 @@ class Credit extends BaseModel
     use MakesReminders;
     use Searchable;
     use HasTags;
-    Use IndexableItems;
+    use IndexableItems;
     /**
      * Get the index name for the model.
      *
@@ -232,7 +233,7 @@ class Credit extends BaseModel
 
     public function toSearchableArray(): array
     {
-        
+
         $locale = $this->company->locale();
         App::setLocale($locale);
 

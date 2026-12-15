@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\EDocument\Standards\France\Models;
 
 use Symfony\Component\Serializer\Attribute\SerializedPath;
@@ -90,10 +92,10 @@ class B2BIParty
                     'zip' => $this->zip,
                     'city' => $this->city,
                     'country' => $this->country,
-                ], static fn (mixed $value): bool => ! is_null($value) && $value !== ''),
-            ], static fn (mixed $value): bool => ! is_null($value) && $value !== []),
+                ], static fn(mixed $value): bool => ! is_null($value) && $value !== ''),
+            ], static fn(mixed $value): bool => ! is_null($value) && $value !== []),
             'publicIdentifiers' => $this->publicIdentifiers(),
-        ], static fn (mixed $value): bool => $value !== []);
+        ], static fn(mixed $value): bool => $value !== []);
     }
 
     /**
@@ -125,7 +127,7 @@ class B2BIParty
             }
 
             $identifiers[] = [
-                'scheme' => $this->country.':VAT',
+                'scheme' => $this->country . ':VAT',
                 'id' => $id,
             ];
         }
@@ -139,6 +141,6 @@ class B2BIParty
             return 'FR:SIRENE';
         }
 
-        return trim(($this->country ?? '').':'.($this->legal_identifier_scheme ?: 'ID'), ':');
+        return trim(($this->country ?? '') . ':' . ($this->legal_identifier_scheme ?: 'ID'), ':');
     }
 }

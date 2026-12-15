@@ -42,7 +42,7 @@ class BulkActionPaymentRequest extends Request
     {
         $validator->after(function ($validator) {
 
-            if($this->action === 'delete') {
+            if ($this->action === 'delete') {
                 $deleted_invoices_exist = Payment::with('invoices')
                                                             ->whereIn('id', $this->transformKeys($this->ids))
                                                             ->whereHas('invoices', function ($query) {

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,9 +9,10 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
-namespace App\Services\EDocument\Standards\France\Models;
-use App\DataMapper\FranceEReporting\ReportDataValidator;
 
+namespace App\Services\EDocument\Standards\France\Models;
+
+use App\DataMapper\FranceEReporting\ReportDataValidator;
 use Symfony\Component\Serializer\Attribute\SerializedPath;
 
 class B2BIInvoiceLine
@@ -76,7 +78,7 @@ class B2BIInvoiceLine
             'description' => $this->description ?? $this->name,
             'amountExcludingVat' => is_null($this->amount_excluding_tax) ? null : ReportDataValidator::numericValue($this->amount_excluding_tax, 'b2biInvoices.invoiceLines.amountExcludingVat'),
             'tax' => $this->taxToArray($country),
-        ], static fn (mixed $value): bool => ! is_null($value) && $value !== []);
+        ], static fn(mixed $value): bool => ! is_null($value) && $value !== []);
     }
 
     /**
@@ -94,6 +96,6 @@ class B2BIInvoiceLine
             'percentage' => is_null(data_get($tax, 'cbc:Percent')) ? null : ReportDataValidator::numericValue(data_get($tax, 'cbc:Percent'), 'b2biInvoices.invoiceLines.tax.percentage'),
             'category' => B2BITaxSubtotal::normalizeTaxCategory(data_get($tax, 'cbc:ID.#')),
             'country' => $country,
-        ], static fn (mixed $value): bool => ! is_null($value) && $value !== '');
+        ], static fn(mixed $value): bool => ! is_null($value) && $value !== '');
     }
 }

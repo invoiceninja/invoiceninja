@@ -38,7 +38,7 @@ class BankMatchingService implements ShouldQueue
             ->where('company_id', $this->company_id)
             ->where('status_id', BankTransaction::STATUS_UNMATCHED)
             ->whereHas('bank_integration', function ($query) {
-                    $query->where('is_deleted', false)->whereNull('deleted_at');
+                $query->where('is_deleted', false)->whereNull('deleted_at');
             })
             ->cursor()
             ->each(function ($bt) {

@@ -77,11 +77,13 @@ class StoreSubscriptionRequest extends Request
      */
     public function withValidator(\Illuminate\Validation\Validator $validator): void
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
         $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+
             $this->validateWebhookUrl($validator, 'webhook_configuration.post_purchase_url');
         });
     }

@@ -41,7 +41,7 @@ class PaymentCapturedWebhook implements ShouldQueue
 
         $company_gateway = CompanyGateway::query()
             ->where('id', $this->company_gateway_id)
-            ->whereHas('company', fn ($query) => $query->where('company_key', $this->company_key))
+            ->whereHas('company', fn($query) => $query->where('company_key', $this->company_key))
             ->where('is_deleted', 0)
             ->first();
 
@@ -50,11 +50,11 @@ class PaymentCapturedWebhook implements ShouldQueue
         }
 
         $payment_hash = PaymentHash::query()
-            ->whereHas('fee_invoice', fn ($query) => $query->where('company_id', $company_gateway->company_id))
+            ->whereHas('fee_invoice', fn($query) => $query->where('company_id', $company_gateway->company_id))
             ->when(
                 $this->entity['notes']['payment_hash'] ?? null,
-                fn ($query, $payment_hash) => $query->where('hash', $payment_hash),
-                fn ($query) => $query->where('data->order_id', $this->entity['order_id'])
+                fn($query, $payment_hash) => $query->where('hash', $payment_hash),
+                fn($query) => $query->where('data->order_id', $this->entity['order_id'])
             )
             ->first();
 

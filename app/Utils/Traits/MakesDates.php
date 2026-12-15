@@ -136,7 +136,7 @@ trait MakesDates
         $today = now()->format('Y-m-d');
 
         $fin_year_start = now();
-        
+
         if (in_array($data['date_range'], ['this_year', 'last_year'])) {
             $fin_year_start = \Carbon\Carbon::createFromDate(now()->year, $first_month_of_year, 1);
 
@@ -172,7 +172,7 @@ trait MakesDates
 
         // Without a date_range, the current period is start_date - end_date
         $date_range = $data['date_range'] ?? EmailStatement::CUSTOM_RANGE;
-        
+
         if (in_array($date_range, ['this_year', 'last_year'])) {
             $fin_year_start = \Carbon\Carbon::createFromDate(now()->year, $first_month_of_year, 1);
 

@@ -601,7 +601,7 @@ class QuoteController extends BaseController
                 $quotes->pluck('id')->all(),
                 $user->company()->db,
             );
-            
+
             return response()->streamDownload(function () use ($merged_pdf) {
                 echo $merged_pdf;
             }, 'print.pdf', [

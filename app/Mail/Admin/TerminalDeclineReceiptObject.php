@@ -37,8 +37,7 @@ class TerminalDeclineReceiptObject
         public string $brand,
         public string $last4,
         public int $declined_at,
-    ) {
-    }
+    ) {}
 
     public function build(): stdClass
     {
@@ -67,10 +66,10 @@ class TerminalDeclineReceiptObject
             $subject = ctrans('texts.terminal_decline_receipt_subject', ['company' => $merchant]);
 
             $body = '<p>' . e($intro) . '</p><table style="margin: 0 auto;">'
-                . collect($rows)->map(fn ($value, $label) => '<tr><td style="padding: 4px 12px;">' . e($label) . '</td><td style="padding: 4px 12px;"><b>' . e($value) . '</b></td></tr>')->implode('')
+                . collect($rows)->map(fn($value, $label) => '<tr><td style="padding: 4px 12px;">' . e($label) . '</td><td style="padding: 4px 12px;"><b>' . e($value) . '</b></td></tr>')->implode('')
                 . '</table>';
 
-            $text = $intro . "\n\n" . collect($rows)->map(fn ($value, $label) => "{$label}: {$value}")->implode("\n");
+            $text = $intro . "\n\n" . collect($rows)->map(fn($value, $label) => "{$label}: {$value}")->implode("\n");
 
             $mail_obj = new stdClass();
             $mail_obj->amount = $this->amount;

@@ -75,7 +75,7 @@ class InvoiceTransformer extends BaseTransformer
         }
 
         $settings = new \stdClass();
-        (string)$settings->currency_id = $this->getCurrencyByCode($invoice_data, 'Currency');
+        (string) $settings->currency_id = $this->getCurrencyByCode($invoice_data, 'Currency');
 
         $transformed['client'] = [
             'name'              => $this->getString($invoice_data, 'Name'),
@@ -310,7 +310,7 @@ class InvoiceTransformer extends BaseTransformer
             if ($key == 0) {
                 continue;
             }
-            
+
             if (isset($row[5]) && is_array($row[5])) {
                 $row[5] = $this->parseNestedTaxField($row[5]);
             }

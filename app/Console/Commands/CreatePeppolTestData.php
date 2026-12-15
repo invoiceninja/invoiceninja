@@ -97,7 +97,7 @@ class CreatePeppolTestData extends Command
         'VA' => 0, // Vatican City
         'XX' => 634328, // GLN 5070004489700 -  Tests pass!
     ];
-    
+
     /**
      * Country-specific defaults for realistic Peppol test data.
      *

@@ -161,7 +161,7 @@ class CreateAccount
     {
         // Meta wants an fbc even when only the click id survived the handoff.
         if (! isset($attribution['fbc']) && isset($attribution['fbclid'])) {
-            $attribution['fbc'] = 'fb.1.'.now()->getTimestampMs().'.'.$attribution['fbclid'];
+            $attribution['fbc'] = 'fb.1.' . now()->getTimestampMs() . '.' . $attribution['fbclid'];
         }
 
         $account->attribution = $attribution;

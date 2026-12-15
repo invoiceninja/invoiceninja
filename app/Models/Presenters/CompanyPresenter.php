@@ -96,7 +96,7 @@ class CompanyPresenter extends EntityPresenter
         try {
             $response = Http::withOptions([
                 'allow_redirects' => false,
-                'verify' => !Ninja::isSelfHost(), 
+                'verify' => !Ninja::isSelfHost(),
             ])->timeout(5)
             ->get($settings->company_logo);
             return $response->successful() ? "data:image/png;base64," . base64_encode($response->body()) : "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -119,9 +119,9 @@ class CompanyPresenter extends EntityPresenter
         if ($logo_url) {
             try {
                 $response = Http::withOptions([
-                    'verify' => !Ninja::isSelfHost(), 
+                    'verify' => !Ninja::isSelfHost(),
                     'allow_redirects' => false,
-                    ])
+                ])
                     ->timeout(5)
                     ->get($logo_url);
 

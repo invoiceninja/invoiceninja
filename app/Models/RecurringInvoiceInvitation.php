@@ -43,7 +43,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $hashed_id
  * @property \App\Models\RecurringInvoice $recurring_invoice
  * @property \App\Models\User $user
- * 
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|BaseModel exclude($columns)
  * @method static \Illuminate\Database\Eloquent\Builder|RecurringInvoiceInvitation newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|RecurringInvoiceInvitation newQuery()

@@ -78,7 +78,7 @@ class PurchaseOrderTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $purchase_order->client)) {
+        if ($this->user?->cannot('view', $purchase_order->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 

@@ -62,7 +62,7 @@ class BulkClientRequest extends Request
             if (Design::withTrashed()->where('company_id', $user->company()->id)->where('id', $this->decodePrimaryKey($this->template_id))->doesntExist()) {
                 $validator->errors()->add('template_id', 'Template not found');
             }
-            
+
         });
     }
 

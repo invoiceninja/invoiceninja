@@ -65,7 +65,7 @@ class InvitationController extends Controller
         request()->session()->invalidate();
         request()->session()->regenerateToken();
         auth()->guard('vendor')->loginUsingId($vendor_contact->id, true);
-        
+
         session()->put('is_silent', request()->has('silent'));
 
         if (auth()->guard('vendor')->user() && ! session()->get('is_silent') && ! $invitation->viewed_date) {
@@ -119,13 +119,13 @@ class InvitationController extends Controller
     {
         $data = Cache::get($hash);
 
-        if(!$data){
+        if (!$data) {
             return abort(404);
         }
 
         MultiDB::findAndSetDbByCompanyKey($data['company_key']);
 
-        if($data['contact_key'] ?? false){
+        if ($data['contact_key'] ?? false) {
             $contact = VendorContact::withTrashed()->where('contact_key', $data['contact_key'])->firstOrFail();
 
             request()->session()->invalidate();
@@ -137,7 +137,7 @@ class InvitationController extends Controller
 
         $entity_type = $data['entity'] ?? null;
         $invitation_key = $data['key'] ?? null;
-        
+
         $invitation = PurchaseOrderInvitation::withTrashed()->with($entity_type)->where('key', $invitation_key)->firstOrFail();
 
         request()->session()->invalidate();

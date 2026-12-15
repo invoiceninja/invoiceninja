@@ -87,12 +87,12 @@ trait HarvestsSurchargeTaxCategories
     private function collectTaxCategoriesFromInvoice(): Collection
     {
         return collect([1, 2, 3])
-            ->map(fn (int $i) => [
+            ->map(fn(int $i) => [
                 'name' => (string) ($this->invoice->{"tax_name{$i}"} ?? ''),
                 'percentage' => (float) ($this->invoice->{"tax_rate{$i}"} ?? 0),
                 'tax_id' => '1',
             ])
-            ->filter(fn (array $tax) => strlen($tax['name']) > 1)
+            ->filter(fn(array $tax) => strlen($tax['name']) > 1)
             ->values();
     }
 
@@ -101,19 +101,19 @@ trait HarvestsSurchargeTaxCategories
      */
     private function collectTaxCategoriesFromFirstLineItem(): Collection
     {
-        $first = collect($this->invoice->line_items)->first(fn ($item) => ! ($item->is_optional ?? false));
+        $first = collect($this->invoice->line_items)->first(fn($item) => ! ($item->is_optional ?? false));
 
         if (! $first) {
             return collect();
         }
 
         return collect([1, 2, 3])
-            ->map(fn (int $i) => [
+            ->map(fn(int $i) => [
                 'name' => (string) ($first->{"tax_name{$i}"} ?? ''),
                 'percentage' => (float) ($first->{"tax_rate{$i}"} ?? 0),
                 'tax_id' => $first->tax_id ?? '1',
             ])
-            ->filter(fn (array $tax) => strlen($tax['name']) > 1)
+            ->filter(fn(array $tax) => strlen($tax['name']) > 1)
             ->values();
     }
 }

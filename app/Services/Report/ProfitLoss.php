@@ -275,12 +275,12 @@ class ProfitLoss
             ->candidateBounds($start_date, $end_date, $timezone);
 
         Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')
             ->where('created_at', '>=', $query_start)
             ->where('created_at', '<', $query_end)
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false))
@@ -316,7 +316,7 @@ class ProfitLoss
                 TransactionEvent::PAYMENT_CASH,
                 TransactionEvent::PAYMENT_REFUNDED,
             ])
-            ->whereHas('invoice.client', fn ($query) => $query->where('is_deleted', false))
+            ->whereHas('invoice.client', fn($query) => $query->where('is_deleted', false))
             ->whereBetween('period', [
                 Carbon::parse($start_date)->startOfMonth()->toDateString(),
                 Carbon::parse($end_date)->endOfMonth()->toDateString(),
@@ -329,7 +329,7 @@ class ProfitLoss
             ->where('company_id', $this->company->id)
             ->whereIn('id', $events->pluck('payment_id')->filter()->unique())
             ->pluck('exchange_rate', 'id')
-            ->map(fn ($exchange_rate): float => (float) ($exchange_rate ?: 1))
+            ->map(fn($exchange_rate): float => (float) ($exchange_rate ?: 1))
             ->all();
         $rows = app(CashTaxEventProjector::class)->project(
             $events,
@@ -370,14 +370,14 @@ class ProfitLoss
             ->where('company_id', $this->company->id)
             ->where('payment_id', 0)
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
-            ->whereHas('invoice.client', fn ($query) => $query->where('is_deleted', false))
+            ->whereHas('invoice.client', fn($query) => $query->where('is_deleted', false))
             ->whereBetween('period', [
                 Carbon::parse($start_date)->startOfMonth()->toDateString(),
                 Carbon::parse($end_date)->endOfMonth()->toDateString(),
             ])
             ->orderBy('id')
             ->lazyById(200)
-            ->each(fn (TransactionEvent $event): bool => $runner->attemptLegacyPaymentIdBackfillForEvent($this->company, $event));
+            ->each(fn(TransactionEvent $event): bool => $runner->attemptLegacyPaymentIdBackfillForEvent($this->company, $event));
     }
 
     /**
@@ -721,9 +721,9 @@ class ProfitLoss
                 ->where('is_deleted', false)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', now()->format('Y-m-d'))
-                ->where(fn ($query) => $query
+                ->where(fn($query) => $query
                     ->whereNull('client_id')
-                    ->orWhereHas('client', fn ($client_query) => $client_query->where('is_deleted', false)))
+                    ->orWhereHas('client', fn($client_query) => $client_query->where('is_deleted', false)))
                 ->min('date'),
         ];
 
@@ -735,14 +735,14 @@ class ProfitLoss
                 ->whereIn('status_id', [Invoice::STATUS_SENT, Invoice::STATUS_PARTIAL, Invoice::STATUS_PAID])
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', now()->format('Y-m-d'))
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
                 ->min('date');
         } else {
             $first_payment_application = Paymentable::query()
                 ->where('paymentable_type', 'invoices')
                 ->whereNull('deleted_at')
                 ->where('created_at', '>', 0)
-                ->whereHas('payment', fn ($query) => $query
+                ->whereHas('payment', fn($query) => $query
                     ->withTrashed()
                     ->where('company_id', $this->company->id)
                     ->where('is_deleted', false))

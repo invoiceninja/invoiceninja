@@ -185,7 +185,7 @@ class PaymentTransformer extends BaseTransformer
             'number' => data_get($qb_data, 'DocNumber', null),
             'private_notes' => data_get($qb_data, 'PrivateNote', null),
             'currency_id' => (string) $this->resolveCurrency(data_get($qb_data, 'CurrencyRef.value') ?? data_get($qb_data, 'CurrencyRef')),
-            'client_id' => $this->getClientId(data_get($qb_data, 'CustomerRef.value') ??data_get($qb_data, 'CustomerRef', null)),
+            'client_id' => $this->getClientId(data_get($qb_data, 'CustomerRef.value') ?? data_get($qb_data, 'CustomerRef', null)),
         ];
     }
 
@@ -276,7 +276,7 @@ class PaymentTransformer extends BaseTransformer
             $payment->fill($ninja_payment_data);
             $payment->save();
 
-            if(!$payment->currency_id) {
+            if (!$payment->currency_id) {
                 $payment->currency_id = $payment->client->settings->currency_id ?? $payment->company->settings->currency_id;
                 $payment->saveQuietly();
             }

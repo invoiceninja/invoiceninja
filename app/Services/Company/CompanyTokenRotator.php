@@ -31,7 +31,7 @@ class CompanyTokenRotator
             ->where('created_at', '<=', $this->threshold())
             ->orderBy('id')
             ->get()
-            ->sum(fn (CompanyToken $company_token) => $this->rotateIfDue($company_token) ? 1 : 0);
+            ->sum(fn(CompanyToken $company_token) => $this->rotateIfDue($company_token) ? 1 : 0);
     }
 
     public function rotateIfDue(CompanyToken $company_token): bool

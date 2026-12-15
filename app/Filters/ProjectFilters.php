@@ -80,13 +80,13 @@ class ProjectFilters extends QueryFilters
     {
         $sort_col = explode('|', $sort);
 
-        if (!is_array($sort_col) || 
-        count($sort_col) != 2 || 
-        (!in_array($sort_col[0], \Illuminate\Support\Facades\Schema::getColumnListing('projects')) && 
-        !str_starts_with($sort_col[0], 'client.') && 
-        !str_starts_with($sort_col[0], 'contact.') && 
-        !str_starts_with($sort_col[0], 'project_tag_ids') && 
-        !str_starts_with($sort_col[0], 'documents'))) {
+        if (!is_array($sort_col)
+        || count($sort_col) != 2
+        || (!in_array($sort_col[0], \Illuminate\Support\Facades\Schema::getColumnListing('projects'))
+        && !str_starts_with($sort_col[0], 'client.')
+        && !str_starts_with($sort_col[0], 'contact.')
+        && !str_starts_with($sort_col[0], 'project_tag_ids')
+        && !str_starts_with($sort_col[0], 'documents'))) {
             return $this->builder;
         }
 
@@ -103,8 +103,8 @@ class ProjectFilters extends QueryFilters
             ->select('projects.*')
             ->groupBy('projects.id')
             ->orderByRaw('CASE WHEN GROUP_CONCAT(tags.name) IS NULL THEN 1 ELSE 0 END')
-            ->orderByRaw('GROUP_CONCAT(tags.name ORDER BY tags.name SEPARATOR ",") '.$dir);
-        
+            ->orderByRaw('GROUP_CONCAT(tags.name ORDER BY tags.name SEPARATOR ",") ' . $dir);
+
         }
 
         if ($sort_col[0] == 'documents') {
@@ -171,7 +171,7 @@ class ProjectFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-                return $this->builder->orderByRaw("
+            return $this->builder->orderByRaw("
             (CASE
                 WHEN projects.number REGEXP '^[0-9]+[[:space:]]+[(]'
                     THEN REGEXP_SUBSTR(projects.number, '^[0-9]+')

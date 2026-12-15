@@ -53,14 +53,14 @@ final readonly class TransactionReportData implements Arrayable, JsonSerializabl
         return array_filter([
             'period' => $this->period,
             'b2biInvoices' => array_values(array_map(
-                static fn (B2BIInvoiceData $invoice): array => $invoice->toArray(),
+                static fn(B2BIInvoiceData $invoice): array => $invoice->toArray(),
                 $this->b2biInvoices,
             )),
             'b2cTransactions' => array_values(array_map(
-                static fn (B2CTransactionData $transaction): array => $transaction->toArray(),
+                static fn(B2CTransactionData $transaction): array => $transaction->toArray(),
                 $this->b2cTransactions,
             )),
-        ], static fn (mixed $value): bool => $value !== []);
+        ], static fn(mixed $value): bool => $value !== []);
     }
 
     /**
@@ -86,7 +86,7 @@ final readonly class TransactionReportData implements Arrayable, JsonSerializabl
     private static function b2biInvoicesFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $invoice): B2BIInvoiceData => B2BIInvoiceData::fromArray(
+            static fn(mixed $invoice): B2BIInvoiceData => B2BIInvoiceData::fromArray(
                 ReportDataValidator::assertArray($invoice, 'transactionReport.b2biInvoices.*'),
             ),
             ReportDataValidator::assertList($data, 'transactionReport.b2biInvoices'),
@@ -99,7 +99,7 @@ final readonly class TransactionReportData implements Arrayable, JsonSerializabl
     private static function b2cTransactionsFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $transaction): B2CTransactionData => B2CTransactionData::fromArray(
+            static fn(mixed $transaction): B2CTransactionData => B2CTransactionData::fromArray(
                 ReportDataValidator::assertArray($transaction, 'transactionReport.b2cTransactions.*'),
             ),
             ReportDataValidator::assertList($data, 'transactionReport.b2cTransactions'),

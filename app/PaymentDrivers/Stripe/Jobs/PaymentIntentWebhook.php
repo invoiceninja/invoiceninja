@@ -113,7 +113,7 @@ class PaymentIntentWebhook implements ShouldQueue
 
         foreach ($this->stripe_request as $transaction) {
 
-            if(\App\Utils\Ninja::isHosted()) {
+            if (\App\Utils\Ninja::isHosted()) {
                 $charge = data_get($transaction, 'charges.data.0') ?? [
                     'id' => data_get($transaction, 'latest_charge'),
                     'amount' => data_get($transaction, 'amount_received'),
@@ -125,16 +125,15 @@ class PaymentIntentWebhook implements ShouldQueue
                 $upgrade_quote_key = data_get($charge, 'metadata.upgrade_quote_key')
                                         ?: data_get($transaction, 'metadata.upgrade_quote_key');
 
-                                        
+
                 if ($ninja_promo && class_exists(\Modules\Admin\Jobs\Stripe\CampaignCharge::class)) {
                     \Modules\Admin\Jobs\Stripe\CampaignCharge::dispatch($charge)->delay(5);
                     continue;
-                }
-                elseif ($upgrade_quote_key && class_exists(\Modules\Admin\Jobs\Stripe\UpgradeQuote::class)) {
+                } elseif ($upgrade_quote_key && class_exists(\Modules\Admin\Jobs\Stripe\UpgradeQuote::class)) {
                     \Modules\Admin\Jobs\Stripe\UpgradeQuote::dispatch($upgrade_quote_key, $transaction)->delay(5);
                     continue;
                 }
-                
+
             }
 
             $payment = self::findPaymentByStripeReference($company->id, $transaction);

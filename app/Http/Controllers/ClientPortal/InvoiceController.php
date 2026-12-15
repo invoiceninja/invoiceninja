@@ -288,7 +288,7 @@ class InvoiceController extends Controller
         if ($default_flow) {
             $docuninja_active = $invoices->first()->company->docuninjaActive();
             $signature_required = $invoices->first()->client->getSetting('require_invoice_signature');
-            
+
             $signature_accepted = $invoices->every(fn($i) => $i->sync?->dn_completed === true);
 
             $set_docuninja = $docuninja_active && !$signature_accepted && $signature_required;

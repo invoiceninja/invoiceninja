@@ -72,13 +72,13 @@ class InvoicePay extends Component
     public $required_fields = false;
 
     public $docu_ninja_active = false;
-    
+
     public $docu_ninja_ready = false;
 
     public ?int $signing_invitation_id = null;
 
     public ?string $signing_key = null;
-    
+
     public array $unsigned_invitation_queue = [];
 
     #[On('terms-accepted')]
@@ -176,9 +176,9 @@ class InvoicePay extends Component
 
         $invoices = $this->markPayableInvoicesSent($invite->contact->client_id);
         // $payable_invoices = $this->buildPayableInvoicesPayload($invoices);
-        $payable_invoices = ($this->getContext($invite->key)['payable_invoices'] ?? []) ? : $this->buildPayableInvoicesPayload($invoices);
+        $payable_invoices = ($this->getContext($invite->key)['payable_invoices'] ?? []) ?: $this->buildPayableInvoicesPayload($invoices);
 
-        
+
         $this->bulkSetContext($invite->key, [
             'company_gateway_id' => $company_gateway_id,
             'gateway_type_id' => $gateway_type_id,
@@ -270,10 +270,10 @@ class InvoicePay extends Component
     {
         // return "purchase-" . md5(microtime());
         $component = $this->component();
-        
+
         return 'purchase-' . md5(implode('|', [
             $slot,
-            $component ,
+            $component,
             $this->signing_invitation_id ?? $this->invitation_id,
             $this->signing_key ?? '',
             $component === ProcessPayment::class ? $this->payment_attempt_key : '',
@@ -303,7 +303,7 @@ class InvoicePay extends Component
         ]);
 
         $invoices = $this->loadPayableInvoices($invite->contact->client_id);
-                        
+
         //required fields
         $this->terms_accepted = !$settings->show_accept_invoice_terms;
         $this->signature_accepted = !$settings->require_invoice_signature;
@@ -312,7 +312,7 @@ class InvoicePay extends Component
 
         /** for multi invoice payments, build a queue of unsigned invitations so the client signs each in turn */
         if ($this->docu_ninja_active && $settings->require_invoice_signature) {
-            $unsigned = $invoices->filter(fn ($i) => $i->sync?->dn_completed !== true);
+            $unsigned = $invoices->filter(fn($i) => $i->sync?->dn_completed !== true);
 
             $queue = $unsigned->map(function ($invoice) use ($invite) {
                 return \App\Models\InvoiceInvitation::where('invoice_id', $invoice->id)
@@ -324,10 +324,10 @@ class InvoicePay extends Component
                 $this->signature_accepted = true;
             } else {
                 $this->signature_accepted = false;
-                $this->unsigned_invitation_queue = $queue->skip(1)->pluck('id')->map(fn ($id) => (int) $id)->toArray();
+                $this->unsigned_invitation_queue = $queue->skip(1)->pluck('id')->map(fn($id) => (int) $id)->toArray();
                 $this->advanceSigning($queue->first());
             }
-        } elseif ($invoices->every(fn ($i) => $i->sync?->dn_completed === true)) {
+        } elseif ($invoices->every(fn($i) => $i->sync?->dn_completed === true)) {
             $this->signature_accepted = true;
         }
 
@@ -354,7 +354,7 @@ class InvoicePay extends Component
             ->where('client_id', $client_id)
             ->where('is_deleted', 0)
             ->get()
-            ->filter(fn (Invoice $invoice) => $invoice->isPayable())
+            ->filter(fn(Invoice $invoice) => $invoice->isPayable())
             ->values();
     }
 

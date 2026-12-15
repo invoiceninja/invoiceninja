@@ -50,8 +50,7 @@ class ConfirmGatewayFee extends AbstractService
         private PaymentHash $payment_hash,
         private ?CompanyGateway $company_gateway = null,
         private array $data = []
-    ) {
-    }
+    ) {}
 
     public function run(): ?Invoice
     {
@@ -69,7 +68,7 @@ class ConfirmGatewayFee extends AbstractService
             }
 
             $existing = collect($invoice->line_items)
-                            ->first(fn ($item) => ($item->unit_code ?? '') === $this->payment_hash->hash);
+                            ->first(fn($item) => ($item->unit_code ?? '') === $this->payment_hash->hash);
 
             /**
              * Idempotency. Mollie, Braintree, GoCardless and CheckoutCom all confirm

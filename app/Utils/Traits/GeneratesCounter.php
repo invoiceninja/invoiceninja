@@ -40,7 +40,7 @@ trait GeneratesCounter
 
     //todo in the form validation, we need to ensure that if a prefix and pattern is set we throw a validation error,
     //only one type is allow else this will cause confusion to the end user
-    
+
     /**
      * Gets the next Peppol credit number using the credit counter pattern.
      *

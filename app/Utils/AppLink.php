@@ -30,10 +30,10 @@ class AppLink
      */
     public static function forRecord(string $app_root, BaseModel $record): string
     {
-        $link = rtrim((string) config('ninja.app_url'), '/').'/app/'.$app_root.'/'.$record->hashed_id;
+        $link = rtrim((string) config('ninja.app_url'), '/') . '/app/' . $app_root . '/' . $record->hashed_id;
         $company = $record->company->hashed_id;
 
         // Without it the record opens against whatever workspace is active.
-        return $company ? $link.'?company='.$company : $link;
+        return $company ? $link . '?company=' . $company : $link;
     }
 }

@@ -26,20 +26,20 @@ final class CashTaxEventProjector
     public function aggregateForFilingPeriod(Collection $events): Collection
     {
         $legacy = $events->filter(
-            fn (TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') !== 2,
+            fn(TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') !== 2,
         );
         $version_two = $events->filter(
-            fn (TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') === 2,
+            fn(TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') === 2,
         );
 
         $aggregated = $version_two
-            ->groupBy(fn (TransactionEvent $event): string => implode('|', [
+            ->groupBy(fn(TransactionEvent $event): string => implode('|', [
                 data_get($event->payment_request, 'source_paymentable_id'),
                 $event->period->toDateString(),
             ]))
             ->flatMap(function (Collection $group): array {
                 $source = $group->first(
-                    fn (TransactionEvent $event): bool => ! data_get($event->payment_request, 'tax_correction_kind'),
+                    fn(TransactionEvent $event): bool => ! data_get($event->payment_request, 'tax_correction_kind'),
                 );
 
                 if (! $source || $group->count() === 1) {
@@ -179,7 +179,7 @@ final class CashTaxEventProjector
         }
 
         $total = (float) $payment_history->sum(
-            fn (PaymentHistory $payment): float => $payment->amount - $payment->refunded,
+            fn(PaymentHistory $payment): float => $payment->amount - $payment->refunded,
         );
 
         if (abs($total) < 0.0001) {
@@ -207,10 +207,10 @@ final class CashTaxEventProjector
         $metadata = $first->metadata->toArray();
         $tax_report = $metadata['tax_report'];
         $tax_report['tax_summary']['taxable_amount'] = $events->sum(
-            fn (TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->taxable_amount ?? 0),
+            fn(TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->taxable_amount ?? 0),
         );
         $tax_report['tax_summary']['tax_amount'] = $events->sum(
-            fn (TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->tax_amount ?? 0),
+            fn(TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->tax_amount ?? 0),
         );
         $tax_report['tax_summary']['status'] = $payment_amount >= 0 ? 'updated' : 'adjustment';
 
@@ -245,7 +245,7 @@ final class CashTaxEventProjector
 
         foreach ($tax_report['sales_totals'] ?? [] as $key => $amount) {
             $tax_report['sales_totals'][$key] = $events->sum(
-                fn (TransactionEvent $event): float => (float) data_get(
+                fn(TransactionEvent $event): float => (float) data_get(
                     $event->metadata->toArray(),
                     "tax_report.sales_totals.{$key}",
                     0,
@@ -283,7 +283,7 @@ final class CashTaxEventProjector
             })
             ->all();
         $sales_totals = collect($event->metadata->tax_report->sales_totals ?? [])
-            ->map(fn (float|int $amount): float => (float) $amount * $ratio * $exchange_rate)
+            ->map(fn(float|int $amount): float => (float) $amount * $ratio * $exchange_rate)
             ->all();
 
         return [

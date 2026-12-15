@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Cache;
 
 class Atomic
 {
-
     private static function prefixed(string $key): string
     {
         return config('cache.prefix') . $key;

@@ -370,9 +370,7 @@ class PayPalBasePaymentDriver extends BaseDriver
         return is_array($response) ? $response : [];
     }
 
-    protected function beforeCheckout(): void
-    {
-    }
+    protected function beforeCheckout(): void {}
 
     protected function resolveSdkClientId(): string
     {
@@ -387,9 +385,7 @@ class PayPalBasePaymentDriver extends BaseDriver
     /**
      * @param  array<string, mixed>  $unit
      */
-    protected function enrichPurchaseUnit(array &$unit): void
-    {
-    }
+    protected function enrichPurchaseUnit(array &$unit): void {}
 
     public function handleDuplicateInvoiceId(string $orderID, int $attempt = 1): \Illuminate\Http\Client\Response
     {
