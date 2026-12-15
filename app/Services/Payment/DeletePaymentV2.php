@@ -127,13 +127,17 @@ class DeletePaymentV2
 
                 $balance_net_credit_amount = BcMath::mul($net_credit_amount, $balance_multiplier, 2);
 
-                $paymentable_credit->service()
+                // Reload each credit application. Repeated uses of the same credit
+                // otherwise restore from the same stale starting balance.
+                $credit = Credit::withTrashed()->find($paymentable_credit->id);
+
+                $credit->service()
                                    ->updateBalance($balance_net_credit_amount)
                                    ->updatePaidToDate($balance_net_credit_amount)
                                    ->setStatus(Credit::STATUS_SENT)
                                    ->save();
 
-                if (!$paymentable_credit->is_deleted) {
+                if (!$credit->is_deleted) {
                     $client = $this->payment->client->fresh();
 
                     $client->service()

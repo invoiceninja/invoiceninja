@@ -329,7 +329,16 @@ class PaymentRepository extends BaseRepository
                     $paymentable->save();
 
                     $credit = $credit->service()->markSent()->save();
-                    (new ApplyCreditPayment($credit, $payment, $paid_credit['amount']))->handle();
+                    $credit_applied = (new ApplyCreditPayment($credit, $payment, $paid_credit['amount']))->handle();
+
+                    // Creation already counted requested credits toward client paid-to-date.
+                    // Existing payments must count each newly applied credit once.
+                    if ($is_existing_payment && $credit_applied) {
+                        $payment->client
+                            ->service()
+                            ->updatePaidToDate($paid_credit['amount'])
+                            ->save();
+                    }
                 }
             }
         }

@@ -96,6 +96,9 @@ class Merge extends AbstractService
             }
         });
 
+        $this->client->refresh();
+        $this->mergable_client->refresh();
+
         $old_balance = $this->client->balance;
 
         $this->client->paid_to_date = BcMath::add(
