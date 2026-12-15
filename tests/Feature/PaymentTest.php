@@ -31,6 +31,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -83,6 +84,74 @@ class PaymentTest extends TestCase
         $client->service()->calculatePaidToDate();
 
         $this->assertEquals($invoice->paid_to_date, $client->refresh()->paid_to_date);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testClientMergePreservesPartiallyAppliedPaymentUntilDeletion(bool $keep_payer): void
+    {
+        [$payer, $invoice] = $this->buildSentInvoiceForApplyPayment(cost: 200);
+        $other = Client::factory()->create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+        ]);
+        [$target, $source] = $keep_payer ? [$payer, $other] : [$other, $payer];
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+            'X-API-PASSWORD' => config('ninja.testvars.password'),
+        ]);
+        $payment_id = $this->postJson('/api/v1/payments', [
+            'client_id' => $payer->hashed_id,
+            'amount' => 150,
+            'date' => now()->toDateString(),
+        ])->assertOk()->json('data.id');
+
+        $this->putJson("/api/v1/payments/{$payment_id}", [
+            'invoices' => [['invoice_id' => $invoice->hashed_id, 'amount' => 100]],
+        ])->assertOk();
+        $this->assertEquals(150, $payer->fresh()->paid_to_date);
+
+        $this->postJson("/api/v1/clients/{$target->hashed_id}/{$source->hashed_id}/merge")->assertOk();
+        $target->refresh();
+        $this->assertEquals(150, $target->paid_to_date);
+        $this->assertEquals(50, $target->payment_balance);
+        $this->assertEquals(100, $target->balance);
+        $this->assertEquals(100, $invoice->fresh()->paid_to_date);
+
+        $this->postJson('/api/v1/payments/bulk?action=delete', ['ids' => [$payment_id]])->assertOk();
+        $target->refresh();
+        $this->assertEquals(0, $target->paid_to_date);
+        $this->assertEquals(0, $target->payment_balance);
+        $this->assertEquals(200, $target->balance);
+        $this->assertEquals(200, $invoice->fresh()->balance);
+    }
+
+    public function testClientMergeCombinesPaymentsReceivedAfterBothClientsWereLoaded(): void
+    {
+        [$target, $source] = Client::factory()->count(2)->create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+        ]);
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ]);
+
+        foreach ([[$target, 25.10], [$source, 40.15]] as [$client, $amount]) {
+            $this->postJson('/api/v1/payments', [
+                'client_id' => $client->hashed_id,
+                'amount' => $amount,
+                'date' => now()->toDateString(),
+            ])->assertOk();
+        }
+
+        $merged = $target->service()->merge($source)->save();
+
+        $this->assertEquals(65.25, $merged->paid_to_date);
+        $this->assertEquals(65.25, $merged->payment_balance);
+        $this->assertEquals(0, $merged->balance);
     }
 
     public function testDeletedCreditPayment()

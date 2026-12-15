@@ -16,11 +16,11 @@ use App\Factory\CompanyLedgerFactory;
 use App\Models\Activity;
 use App\Models\Client;
 use App\Models\CompanyLedger;
-use App\Models\TransactionEvent;
 use App\Services\AbstractService;
 use App\Services\EDocument\Standards\France\FranceScopeInvalidationRecorder;
 use Illuminate\Support\Facades\DB;
-
+use App\Models\Invoice;
+use App\Utils\BcMath;
 class Merge extends AbstractService
 {
     public $client;
@@ -96,13 +96,23 @@ class Merge extends AbstractService
             }
         });
 
-
-        $this->mergable_client->forceDelete();
-
         $old_balance = $this->client->balance;
 
-        $this->client = $this->client->service()->calculateBalance()->calculatePaidToDate()->updatePaymentBalance()->save();
+        $this->client->paid_to_date = BcMath::add(
+            $this->client->paid_to_date,
+            $this->mergable_client->paid_to_date
+        );
+        
+        // Recalculate outstanding invoice balances.
+        $this->client->balance = $this->client->invoices()
+            ->whereIn('status_id', [Invoice::STATUS_SENT, Invoice::STATUS_PARTIAL])
+            ->where('is_deleted', false)
+            ->sum('balance');
+        
+        // Recalculate available payment and credit balances.
+        $this->client->payment_balance = $this->client->service()->getPaymentBalance();
         $this->client->credit_balance = $this->client->service()->getCreditBalance();
+        
         $this->client->saveQuietly();
 
         $this->updateLedger($this->client->balance - $old_balance);
@@ -113,6 +123,9 @@ class Merge extends AbstractService
                 clientId: $this->client->id,
             );
         }
+
+
+        $this->mergable_client->forceDelete();
 
         return $this->client;
     }
