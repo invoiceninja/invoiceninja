@@ -78,12 +78,12 @@ class ValidCreditsRules implements Rule
                 return false;
             }
 
-            if ($cred->status_id == Credit::STATUS_DRAFT) {
-                $cred->service()->markSent()->save();
-                $cred = $cred->fresh();
-            }
+            // Drafts have a zero balance until the repository issues them at application time.
+            $available = $cred->status_id == Credit::STATUS_DRAFT
+                ? $cred->amount
+                : $cred->balance;
 
-            if ($cred->balance < $credit['amount']) {
+            if ($available < $credit['amount']) {
                 $this->error_msg = ctrans('texts.insufficient_credit_balance');
                 return false;
             }
