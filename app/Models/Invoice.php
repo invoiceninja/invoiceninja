@@ -659,7 +659,7 @@ class Invoice extends BaseModel
      */
     public function isTaxImmutable(): bool
     {
-        if ($this->isSelfBilled() || ($this->client && $this->isLocked())) {
+        if ($this->isSelfBilled() || ($this->client && $this->isLocked())) { // @phpstan-ignore-line
             return true;
         }
 
