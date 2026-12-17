@@ -79,17 +79,6 @@
                     .querySelector('div[data-ref="gateway-container"]')
                     .scrollIntoView({behavior: "smooth"});
             });
-
-            Livewire.on('update-shipping-data', (event) => {
-                for (field in event) {
-                    let element = document.querySelector(`input[name=${field}]`);
-
-                    if (element) {
-                        element.value = event[field];
-                    }
-                }
-            });
-
         });
 
         document.addEventListener('DOMContentLoaded', function() {

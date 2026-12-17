@@ -35,7 +35,7 @@ class UpdateContactRequest extends Request
             'email' => [
                 'required',
                 'email:rfc,dns',
-                Rule::unique('client_contacts', 'email')->ignore($this->user('contact')),
+                Rule::unique('client_contacts', 'email')->where('company_id', $this->user('contact')->company_id)->ignore($this->user('contact')->id),
             ],
             'password' => 'sometimes|nullable|min:6|confirmed',
         ];

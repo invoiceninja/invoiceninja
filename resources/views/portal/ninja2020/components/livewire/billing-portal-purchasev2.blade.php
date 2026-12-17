@@ -21,11 +21,6 @@
                     <input type="hidden" name="action" value="payment">
                     <input type="hidden" name="company_gateway_id" value="{{ $company_gateway_id }}"/>
                     <input type="hidden" name="payment_method_id" value="{{ $payment_method_id }}"/>
-                    <input type="hidden" name="contact_first_name" value="{{ $this->contact ? $this->contact->first_name : '' }}">
-                    <input type="hidden" name="contact_last_name" value="{{ $this->contact ? $this->contact->last_name : '' }}">
-                    <input type="hidden" name="contact_email" value="{{ $this->contact ? $this->contact->email : '' }}">
-                    <input type="hidden" name="client_city" value="{{ $this->contact ? $this->contact->client->city : '' }}">
-                    <input type="hidden" name="client_postal_code" value="{{ $this->contact ? $this->contact->client->postal_code : '' }}">
                 </form>
             </div>
 
@@ -384,7 +379,7 @@
                             @foreach($methods as $method)
                                 <button
                                     x-on:click="buttonDisabled = true" x-bind:disabled="buttonDisabled"
-                                    wire:click="handleMethodSelectingEvent('{{ $method['company_gateway_id'] }}', '{{ $method['gateway_type_id'] }}',  '{{ $method['is_paypal'] }}')"
+                                    wire:click="handleMethodSelectingEvent('{{ $method['company_gateway_id'] }}', '{{ $method['gateway_type_id'] }}')"
                                     class="relative -ml-px inline-flex items-center space-x-2 rounded border border-gray-300 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
                                     {{ $method['label'] }}
                                 </button>

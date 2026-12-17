@@ -85,6 +85,42 @@ class PayPalRestDriverTest extends TestCase
         return $payment_hash;
     }
 
+    public static function incompleteContactProvider(): array
+    {
+        return [
+            'missing contact details' => ['', '', ''],
+            'portal placeholder' => ['Jane', '', 'missing@example.com'],
+            'invalid address' => ['', 'Doe', 'invalid'],
+        ];
+    }
+
+    #[DataProvider('incompleteContactProvider')]
+    public function testWalletOmitsIncompleteContactDetails(string $first_name, string $last_name, string $email): void
+    {
+        $this->client->contacts()->update(compact('first_name', 'last_name', 'email'));
+        $driver = $this->buildGateway()->driver($this->client->fresh())->setPaymentMethod(GatewayType::PAYPAL);
+
+        $wallet = $driver->getPaymentSource()['paypal'];
+
+        $this->assertArrayNotHasKey('name', $wallet);
+        $this->assertArrayNotHasKey('email_address', $wallet);
+        $this->assertSame('PAY_NOW', $wallet['experience_context']['user_action']);
+    }
+
+    public function testWalletIncludesCompleteContactDetails(): void
+    {
+        $this->contact->first_name = 'Jane';
+        $this->contact->last_name = 'Doe';
+        $this->contact->email = 'jane@example.org';
+        $this->contact->save();
+        $driver = $this->buildGateway()->driver($this->client->fresh())->setPaymentMethod(GatewayType::PAYPAL);
+
+        $wallet = $driver->getPaymentSource()['paypal'];
+
+        $this->assertSame(['given_name' => 'Jane', 'surname' => 'Doe'], $wallet['name']);
+        $this->assertSame('jane@example.org', $wallet['email_address']);
+    }
+
     public function testCreateOrderFormatsAmountToCurrencyPrecision(): void
     {
         $cg = $this->buildGateway();
@@ -162,6 +198,65 @@ class PayPalRestDriverTest extends TestCase
         $this->assertSame(2, $attempt);
         $this->assertSame([$this->invoice->number, $this->invoice->number . '-2'], $invoice_ids);
         $this->assertSame('ORDER456', $order_id);
+    }
+
+    public static function shippingResponseProvider(): array
+    {
+        return ['address accepted' => [204], 'address rejected' => [422]];
+    }
+
+    #[DataProvider('shippingResponseProvider')]
+    public function testShippingCollectedAfterOrderCreationIsAddedBeforeCapture(int $status): void
+    {
+        $cg = $this->buildGateway();
+        $cg->require_shipping_address = true;
+        $payment_hash = $this->buildPaymentHash();
+        $this->client->forceFill(['shipping_country_id' => null, 'country_id' => null])->saveQuietly();
+        $driver = $cg->driver($this->client->fresh())->setPaymentHash($payment_hash)->setPaymentMethod(GatewayType::PAYPAL);
+        $this->assertNull($driver->getShippingAddress());
+
+        $this->client->forceFill([
+            'shipping_address1' => '100 Main Street',
+            'shipping_city' => 'Austin',
+            'shipping_state' => 'TX',
+            'shipping_postal_code' => '78701',
+            'shipping_country_id' => 840,
+        ])->saveQuietly();
+
+        Http::fake([
+            '*/v1/oauth2/token*' => Http::response(['access_token' => 'abc123', 'expires_in' => 3600]),
+            '*/v2/checkout/orders/ORDER-SHIPPING' => Http::response(['message' => 'Invalid address'], $status),
+            '*/v2/checkout/orders/ORDER-SHIPPING/capture' => Http::response([
+                'status' => 'COMPLETED',
+                'purchase_units' => [[
+                    'payments' => ['captures' => [[
+                        'id' => 'CAPTURE-SHIPPING',
+                        'status' => 'COMPLETED',
+                        'amount' => ['value' => '100.00'],
+                    ]]],
+                ]],
+            ]),
+        ]);
+
+        $driver = $cg->driver($this->client->fresh())->setPaymentHash($payment_hash)->setPaymentMethod(GatewayType::PAYPAL);
+        $response = $driver->processPaymentResponse(request()->merge([
+            'gateway_response' => json_encode(['orderID' => 'ORDER-SHIPPING']),
+            'gateway_type_id' => GatewayType::PAYPAL,
+            'payment_hash' => $payment_hash->hash,
+        ]));
+
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && $request[0]['op'] === 'add'
+            && $request[0]['path'] === "/purchase_units/@reference_id=='default'/shipping/address"
+            && $request[0]['value']['postal_code'] === '78701');
+
+        if ($status === 422) {
+            $this->assertSame(400, $response->getStatusCode());
+            Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/capture'));
+        } else {
+            $this->assertSame(200, $response->getStatusCode());
+            Http::assertSent(fn ($request) => str_ends_with($request->url(), '/capture'));
+        }
     }
 
     public function testProcessPaymentResponseReturnsPayPalErrorForNonDuplicate422(): void

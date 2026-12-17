@@ -44,7 +44,7 @@ class RFF extends Component
         $data = $this->validate([
             'contact_first_name' => 'required',
             'contact_last_name' => 'required',
-            'contact_email' => 'required|email:rfc',
+            'contact_email' => 'required|email:rfc,dns|unique:client_contacts,email,NULL,id,company_id,' . auth()->guard('contact')->user()->company_id,
         ]);
 
         $contact = auth()->guard('contact');

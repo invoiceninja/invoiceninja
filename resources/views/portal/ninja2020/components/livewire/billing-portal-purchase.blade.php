@@ -144,18 +144,13 @@
                             <input type="hidden" name="action" value="payment">
                             <input type="hidden" name="company_gateway_id" value="{{ $company_gateway_id }}"/>
                             <input type="hidden" name="payment_method_id" value="{{ $payment_method_id }}"/>
-                            <input type="hidden" name="contact_first_name" value="{{ $contact->first_name }}">
-                            <input type="hidden" name="contact_last_name" value="{{ $contact->last_name }}">
-                            <input type="hidden" name="contact_email" value="{{ $contact->email }}">
-                            <input type="hidden" name="client_city" value="{{ $contact->client->city }}">
-                            <input type="hidden" name="client_postal_code" value="{{ $contact->client->postal_code }}">
                             
                         </form>
 
                         @if($steps['started_payment'] == false)
                             @foreach($this->methods as $method)
                                 <button
-                                    wire:click="handleMethodSelectingEvent('{{ $method['company_gateway_id'] }}', '{{ $method['gateway_type_id'] }}', '{{ $method['is_paypal'] }}'); $wire.$refresh(); "
+                                    wire:click="handleMethodSelectingEvent('{{ $method['company_gateway_id'] }}', '{{ $method['gateway_type_id'] }}'); $wire.$refresh(); "
                                     class="px-3 py-2 border rounded mr-4 hover:border-blue-600">
                                     {{ $method['label'] }}
                                 </button>

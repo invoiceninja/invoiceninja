@@ -31,21 +31,6 @@ class InvoicePay extends Component
     use MakesHash;
     use WithSecureContext;
 
-    public $client_address_array = [
-        'address1',
-        'address2',
-        'city',
-        'state',
-        'postal_code',
-        'country_id',
-        'shipping_address1',
-        'shipping_address2',
-        'shipping_city',
-        'shipping_state',
-        'shipping_postal_code',
-        'shipping_country_id',
-    ];
-
     #[Locked]
     public string $payment_attempt_key = '';
 

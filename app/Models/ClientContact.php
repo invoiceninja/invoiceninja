@@ -389,13 +389,4 @@ class ClientContact extends Authenticatable implements HasLocalePreference
     {
         return AppLink::forRecord('clients', $this->client);
     }
-
-    public function showRff(): bool
-    {
-        // if (\strlen($this->first_name ?? '') === 0 || \strlen($this->last_name ?? '') === 0 || \strlen($this->email ?? '') === 0) {
-        //     return true;
-        // }
-
-        return false;
-    }
 }

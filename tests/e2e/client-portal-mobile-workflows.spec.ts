@@ -323,15 +323,12 @@ test('legacy dismissal and a different tenant do not grant consent', async ({ pa
 
 test('payment cancellation rebuilds the steps and submits the newly selected gateway once', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    const fields = ['company_gateway_id', 'payment_method_id', 'signature', 'contact_first_name', 'contact_last_name', 'contact_email', 'client_city', 'client_postal_code'];
+    const fields = ['company_gateway_id', 'payment_method_id', 'signature'];
     await mount(page, `<meta name="require-invoice-signature" content="1"><meta name="show-invoice-terms" content="1">
         <form id="payment-form">${fields.map(name => `<input type="hidden" name="${name}" value="">`).join('')}</form>
-        <button class="dropdown-gateway-button" data-company-gateway-id="one" data-gateway-type-id="1" data-is-paypal="0">First gateway</button>
-        <button class="dropdown-gateway-button" data-company-gateway-id="two" data-gateway-type-id="2" data-is-paypal="1">PayPal</button>
-        <dialog id="displayRequiredFieldsModal"><button data-dialog-close>Close</button>
-            <input name="rff_first_name" value="First"><input name="rff_last_name" value="Last"><input name="rff_email" value="client@example.test">
-            <input name="rff_city" value="Sydney"><input name="rff_postal_code" value="2000"><button id="rff-next-step">Next</button>
-        </dialog>${views.signature}${views.terms}`, 'resources/js/clients/invoices/payment.js');
+        <button class="dropdown-gateway-button" data-company-gateway-id="one" data-gateway-type-id="1">First gateway</button>
+        <button class="dropdown-gateway-button" data-company-gateway-id="two" data-gateway-type-id="2">PayPal</button>
+        ${views.signature}${views.terms}`, 'resources/js/clients/invoices/payment.js');
     await page.evaluate(() => {
         (window as any).submissions = 0;
         (document.getElementById('payment-form') as HTMLFormElement).submit = () => { (window as any).submissions++; };
@@ -341,12 +338,11 @@ test('payment cancellation rebuilds the steps and submits the newly selected gat
     await page.locator('#signature-next-step').click();
     await page.locator('#close-terms-button').click();
     await page.getByRole('button', { name: 'PayPal', exact: true }).click();
-    await expect(page.locator('#displayRequiredFieldsModal')).toBeVisible();
-    await page.locator('#rff-next-step').click();
+    await expect(page.locator('#displaySignatureModal')).toBeVisible();
     await page.locator('#signature-next-step').click();
     await page.locator('#accept-terms-button').click();
     await expect(page.locator('[name="company_gateway_id"]')).toHaveValue('two');
-    await expect(page.locator('[name="client_city"]')).toHaveValue('Sydney');
+    await expect(page.locator('[name="payment_method_id"]')).toHaveValue('2');
     expect(await page.evaluate(() => (window as any).submissions)).toBe(1);
 });
 

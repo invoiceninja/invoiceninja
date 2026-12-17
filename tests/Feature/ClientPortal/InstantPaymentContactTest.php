@@ -78,11 +78,19 @@ class InstantPaymentContactTest extends TestCase
         $this->assertSame('keep-me@example.org', $contact->fresh()->email);
     }
 
-    public function testValidContactEmailUpdatesStoredEmail(): void
+    public function testPaymentSubmissionDoesNotUpdateContactOrClientDetails(): void
     {
         $contact = $this->client->contacts()->where('is_primary', true)->first();
         $contact->email = 'old@example.org';
+        $contact->first_name = 'Original';
+        $contact->last_name = 'Name';
         $contact->save();
+        $this->client->forceFill([
+            'city' => '',
+            'postal_code' => '',
+            'shipping_city' => '',
+            'shipping_postal_code' => '',
+        ])->saveQuietly();
 
         $this->actingAs($contact, 'contact');
 
@@ -93,14 +101,20 @@ class InstantPaymentContactTest extends TestCase
             'contact_email' => 'new@example.org',
             'contact_first_name' => 'Updated',
             'contact_last_name' => 'Person',
+            'client_city' => 'Sydney',
+            'client_postal_code' => '2000',
         ]);
 
         (new InstantPayment($request))->run();
 
         $contact->refresh();
 
-        $this->assertSame('new@example.org', $contact->email);
-        $this->assertSame('Updated', $contact->first_name);
-        $this->assertSame('Person', $contact->last_name);
+        $this->assertSame('old@example.org', $contact->email);
+        $this->assertSame('Original', $contact->first_name);
+        $this->assertSame('Name', $contact->last_name);
+        $this->assertSame('', $contact->client->city);
+        $this->assertSame('', $contact->client->postal_code);
+        $this->assertSame('', $contact->client->shipping_city);
+        $this->assertSame('', $contact->client->shipping_postal_code);
     }
 }

@@ -22,7 +22,6 @@ use App\Libraries\MultiDB;
 use App\Mail\Subscription\OtpCode;
 use App\Models\Client;
 use App\Models\ClientContact;
-use App\Models\Invoice;
 use App\Models\RecurringInvoice;
 use App\Models\Subscription;
 use App\Repositories\ClientContactRepository;
@@ -33,11 +32,10 @@ use App\Utils\Traits\MakesHash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
-use Laracasts\Presenter\Exceptions\PresenterException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Illuminate\Validation\Rule;
 
 class BillingPortalPurchasev2 extends Component
 {
@@ -550,7 +548,7 @@ class BillingPortalPurchasev2 extends Component
             'contact_last_name' => ['required'],
             'client_city' => ['required'],
             'client_postal_code' => ['required'],
-            'contact_email' => ['required', 'email'],
+            'contact_email' => ['required', 'email:rfc,dns', Rule::unique('client_contacts', 'email')->where('company_id', $this->contact->company_id)->ignore($this->contact->id)],
         ]);
 
         $contact = $this->contact();

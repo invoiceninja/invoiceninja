@@ -93,6 +93,26 @@ class RFFServiceTest extends TestCase
         $this->assertTrue(Validator::make(['contact_email' => 'user@example.org'], $rules)->passes());
     }
 
+    public function testContactEmailRulesIgnoreOnlyTheCurrentContactInTheCompany(): void
+    {
+        $this->contact->email = 'current@example.org';
+        $this->contact->save();
+        $other_contact = $this->client->contacts()->whereKeyNot($this->contact->id)->firstOrFail();
+        $other_contact->email = 'other@example.org';
+        $other_contact->save();
+
+        $rules = RFFService::rulesForFields([
+            ['name' => 'contact_email', 'validation' => 'required,email:rfc'],
+        ], $this->contact);
+
+        $this->assertContains('email:rfc,dns', $rules['contact_email']);
+        $this->assertTrue(Validator::make(['contact_email' => $this->contact->email], $rules)->passes());
+
+        $validator = Validator::make(['contact_email' => $other_contact->email], $rules);
+        $this->assertTrue($validator->fails());
+        $this->assertArrayHasKey('Unique', $validator->failed()['contact_email']);
+    }
+
     public function testPassesExistingValuesWithValidContactData(): void
     {
         $contact = $this->client->contacts()->where('is_primary', true)->first();

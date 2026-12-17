@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Illuminate\Validation\Rule;
 
 class BillingPortalPurchase extends Component
 {
@@ -409,7 +410,7 @@ class BillingPortalPurchase extends Component
             'contact_last_name' => ['required'],
             'client_city' => ['required'],
             'client_postal_code' => ['required'],
-            'contact_email' => ['required', 'email'],
+            'contact_email' => ['required', 'email:rfc,dns', Rule::unique('client_contacts', 'email')->where('company_id', $this->contact->company_id)->ignore($this->contact->id)],
         ]);
 
         $this->contact->first_name = $validated['contact_first_name'];
@@ -432,7 +433,7 @@ class BillingPortalPurchase extends Component
      * @param $company_gateway_id
      * @param $gateway_type_id
      */
-    public function handleMethodSelectingEvent($company_gateway_id, $gateway_type_id, $is_paypal = false)
+    public function handleMethodSelectingEvent($company_gateway_id, $gateway_type_id)
     {
         $this->company_gateway_id = $company_gateway_id;
         $this->payment_method_id = $gateway_type_id;

@@ -412,25 +412,26 @@ class PayPalBasePaymentDriver extends BaseDriver
 
     public function getShippingAddress(): ?array
     {
-        return $this->company_gateway->require_shipping_address
-        ? [
-            "address"
-                => [
-                    "address_line_1" => strlen($this->client->shipping_address1 ?? '') > 1 ? $this->client->shipping_address1 : $this->client->address1,
-                    "address_line_2" => $this->client->shipping_address2,
-                    "admin_area_2" => strlen($this->client->shipping_city ?? '') > 1 ? $this->client->shipping_city : $this->client->city,
-                    "admin_area_1" => strlen($this->client->shipping_state ?? '') > 1 ? $this->client->shipping_state : $this->client->state,
-                    "postal_code" => strlen($this->client->shipping_postal_code ?? '') > 1 ? $this->client->shipping_postal_code : $this->client->postal_code,
-                    "country_code" => $this->client->present()->shipping_country_code(),
-                ],
-        ]
+        if (!$this->company_gateway->require_shipping_address) {
+            return ['name' => ['full_name' => $this->client->present()->name()]];
+        }
 
-        : [
-            "name" => [
-                "full_name" => $this->client->present()->name(),
-            ],
+        $address = [
+            'address_line_1' => strlen($this->client->shipping_address1 ?? '') > 1 ? $this->client->shipping_address1 : $this->client->address1,
+            'address_line_2' => $this->client->shipping_address2,
+            'admin_area_2' => strlen($this->client->shipping_city ?? '') > 1 ? $this->client->shipping_city : $this->client->city,
+            'admin_area_1' => strlen($this->client->shipping_state ?? '') > 1 ? $this->client->shipping_state : $this->client->state,
+            'postal_code' => strlen($this->client->shipping_postal_code ?? '') > 1 ? $this->client->shipping_postal_code : $this->client->postal_code,
+            'country_code' => $this->client->shipping_country?->iso_3166_2 ?? $this->client->country?->iso_3166_2,
         ];
 
+        // RequiredClientInfo collects missing shipping details before approval.
+        if (!$address['address_line_1'] || !$address['admin_area_2'] || !$address['admin_area_1']
+            || !$address['postal_code'] || !$address['country_code']) {
+            return null;
+        }
+
+        return ['address' => $address];
     }
 
     public function getBillingAddress(): array
@@ -478,16 +479,23 @@ class PayPalBasePaymentDriver extends BaseDriver
 
         $order = [
             "paypal" => [
-                "name" => [
-                    "given_name" => $this->client->present()->first_name(),
-                    "surname" => $this->client->present()->last_name(),
-                ],
-                "email_address" => $this->client->present()->email(),
                 "experience_context" => [
                     "user_action" => "PAY_NOW",
                 ],
             ],
         ];
+
+        $first_name = trim($this->client->present()->first_name());
+        $last_name = trim($this->client->present()->last_name());
+        $email = trim($this->client->present()->email());
+
+        if ($first_name !== '' && $last_name !== '') {
+            $order['paypal']['name'] = ['given_name' => $first_name, 'surname' => $last_name];
+        }
+
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) && !Str::endsWith(strtolower($email), '@example.com')) {
+            $order['paypal']['email_address'] = $email;
+        }
 
         /** If we have a complete address, add it to the order, otherwise leave it blank! */
         if (
@@ -871,20 +879,21 @@ class PayPalBasePaymentDriver extends BaseDriver
         $orderID = $response['orderID'] ?? $this->payment_hash->data->orderID;
 
         if ($this->company_gateway->require_shipping_address) {
-            $shipping_data = [[
-                "op" => "replace",
-                "path" => "/purchase_units/@reference_id=='default'/shipping/address",
-                "value" => [
-                    "address_line_1" => strlen($this->client->shipping_address1 ?? '') > 1 ? $this->client->shipping_address1 : $this->client->address1,
-                    "address_line_2" => $this->client->shipping_address2,
-                    "admin_area_2" => strlen($this->client->shipping_city ?? '') > 1 ? $this->client->shipping_city : $this->client->city,
-                    "admin_area_1" => strlen($this->client->shipping_state ?? '') > 1 ? $this->client->shipping_state : $this->client->state,
-                    "postal_code" => strlen($this->client->shipping_postal_code ?? '') > 1 ? $this->client->shipping_postal_code : $this->client->postal_code,
-                    "country_code" => $this->client->present()->shipping_country_code(),
-                ],
-            ]];
+            $shipping = $this->getShippingAddress();
+            if (!$shipping) {
+                return response()->json(['message' => ctrans('texts.required_payment_information_more')], 400);
+            }
 
-            $this->gatewayRequest("/v2/checkout/orders/{$orderID}", 'patch', $shipping_data);
+            // The order may have been created before RequiredClientInfo collected the address.
+            $shipping_response = $this->gatewayRequest("/v2/checkout/orders/{$orderID}", 'patch', [[
+                "op" => "add",
+                "path" => "/purchase_units/@reference_id=='default'/shipping/address",
+                "value" => $shipping['address'],
+            ]]);
+
+            if (!$shipping_response->successful()) {
+                return response()->json(['message' => $this->extractPayPalErrorMessage($shipping_response)], 400);
+            }
         }
 
         $r = $this->gatewayRequest("/v2/checkout/orders/{$orderID}/capture", 'post', ['body' => '']);
