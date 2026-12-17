@@ -169,7 +169,7 @@ class ARDetailReport extends BaseExport
             $client->present()->name(),
             $client->number,
             $client->id_number,
-            intval(abs(Carbon::parse($invoice->due_date)->diffInDays(now()))),
+            $this->daysPastDue($invoice),
             Number::formatMoney($invoice->amount, $client),
             Number::formatMoney($invoice->balance, $client),
         ];
@@ -177,6 +177,20 @@ class ARDetailReport extends BaseExport
         $this->storeInvoiceRow($client->currency()->code, $item);
 
         return $item;
+    }
+
+    /**
+     * Whole days past the due date, counted as the summary report counts them.
+     * Negative while the invoice is not due yet, null when it has no due date:
+     * the summary puts both in its Current column.
+     */
+    private function daysPastDue(Invoice $invoice): ?int
+    {
+        if (!$invoice->due_date) {
+            return null;
+        }
+
+        return (int) Carbon::parse($invoice->due_date)->startOfDay()->diffInDays(now()->startOfDay());
     }
 
     private function storeInvoiceRow(string $currency_code, array $row): void
