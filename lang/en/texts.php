@@ -6702,6 +6702,10 @@ $lang = array(
     'portal_link_otp_after_days' => 'Days after an email is sent that links to the client portal that requires OTP verification',
     'portal_link_otp_after_days_help' => 'Specifies the number of days after an email is sent that links to the client portal that requires OTP verification. This is useful to prevent unauthorized users from accessing the client portal.',
     'delete_vendor_location_confirmation' => 'This will remove the location from the vendor\'s record.',
+    'text_style' => 'Text Style',
+    'typography_preview_sample' => 'The quick brown fox jumps over 123',
+    'decrease_font_size' => 'Decrease font size',
+    'increase_font_size' => 'Increase font size',
 
     );
 
