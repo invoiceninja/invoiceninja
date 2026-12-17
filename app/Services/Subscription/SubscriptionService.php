@@ -435,17 +435,28 @@ class SubscriptionService
 
         $amount = $invoice->calc()->getTotal();
 
-        $start_date = Carbon::parse($invoice->date);
+        return round($this->calculateUnusedRatio($invoice) * $amount, 2);
+    }
 
-        $current_date = now();
+    /**
+     * The share of the days in the invoiced cycle that are left.
+     *
+     * The cycle runs from the invoice date to the date the next invoice is due to be
+     * sent. Days are counted in the timezone of the client, as recurring invoices are.
+     *
+     * @param  \App\Models\Invoice | \App\Models\Credit $invoice
+     * @return float 1 on the first day, 0 once the cycle is over
+     */
+    private function calculateUnusedRatio($invoice): float
+    {
+        $recurring_invoice = new RecurringInvoice();
+        $recurring_invoice->frequency_id = ($invoice->recurring_invoice->frequency_id ?? $invoice->subscription->frequency_id ?? null) ?: RecurringInvoice::FREQUENCY_MONTHLY;
 
-        $days_of_subscription_used = intval(abs($start_date->diffInDays($current_date)));
+        $start_date = \Illuminate\Support\Carbon::parse($invoice->date);
+        $end_date = $recurring_invoice->nextDateByFrequencyNoOffset($start_date->copy());
+        $current_date = Carbon::parse(now()->setTimezone($invoice->client->timezone()->name)->format('Y-m-d'));
 
-        $days_in_frequency = $this->getDaysInFrequency();
-
-        $pro_rata_refund = round((($days_in_frequency - $days_of_subscription_used) / $days_in_frequency) * $amount, 2);
-
-        return max(0, $pro_rata_refund);
+        return max(0, min(1, $current_date->diffInDays($end_date) / $start_date->diffInDays($end_date)));
     }
 
     /**
@@ -454,31 +465,13 @@ class SubscriptionService
      * @param  \App\Models\Invoice | \App\Models\Credit $invoice
      * @return float
      */
-    private function calculateProRataRefund($invoice, $subscription = null): float
+    private function calculateProRataRefund($invoice): float
     {
         if (!$invoice || !$invoice->date) {
             return 0;
         }
 
-        $start_date = Carbon::parse($invoice->date);
-
-        $current_date = now();
-
-        $days_of_subscription_used = intval(abs($start_date->diffInDays($current_date)));
-
-        if ($subscription) {
-            $days_in_frequency = $subscription->service()->getDaysInFrequency();
-        } else {
-            $days_in_frequency = $this->getDaysInFrequency();
-        }
-
-        if ($days_of_subscription_used >= $days_in_frequency) {
-            return 0;
-        }
-
-        $pro_rata_refund = round((($days_in_frequency - $days_of_subscription_used) / $days_in_frequency) * $invoice->amount, 2);
-
-        return $pro_rata_refund;
+        return round($this->calculateUnusedRatio($invoice) * $invoice->amount, 2);
     }
 
     /**
@@ -498,15 +491,7 @@ class SubscriptionService
         /* depending on whether we are creating an invoice or a credit*/
         $multiplier = $is_credit ? 1 : -1;
 
-        $start_date = Carbon::parse($invoice->date);
-
-        $current_date = now();
-
-        $days_of_subscription_used = intval(abs($start_date->diffInDays($current_date)));
-
-        $days_in_frequency = $invoice->subscription->service()->getDaysInFrequency();
-
-        $ratio = max(0, ($days_in_frequency - $days_of_subscription_used) / $days_in_frequency);
+        $ratio = $this->calculateUnusedRatio($invoice);
 
         $line_items = [];
 
@@ -556,17 +541,7 @@ class SubscriptionService
      */
     private function calculateProRataCharge($invoice): float
     {
-        $start_date = Carbon::parse($invoice->date);
-
-        $current_date = now();
-
-        $days_to_charge = intval(abs($start_date->diffInDays($current_date)));
-
-        $days_in_frequency = $this->getDaysInFrequency();
-
-        nlog("days to charge = {$days_to_charge} days in frequency = {$days_in_frequency}");
-
-        $pro_rata_charge = round(($days_to_charge / $days_in_frequency) * $invoice->amount, 2);
+        $pro_rata_charge = round((1 - $this->calculateUnusedRatio($invoice)) * $invoice->amount, 2);
 
         nlog("pro rata charge = {$pro_rata_charge}");
 
@@ -696,12 +671,12 @@ class SubscriptionService
                                  ->orderBy('id', 'desc')
                                  ->first();
 
-            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice, $old_subscription);
+            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice);
         } elseif ($last_invoice->balance > 0) {
             $pro_rata_charge_amount = $this->calculateProRataCharge($last_invoice);
             nlog("pro rata charge = {$pro_rata_charge_amount}");
         } else {
-            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice, $old_subscription) * -1;
+            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice) * -1;
             nlog("pro rata refund = {$pro_rata_refund_amount}");
         }
 
@@ -763,7 +738,7 @@ class SubscriptionService
             $pro_rata_charge_amount = $this->calculateProRataCharge($last_invoice);
             nlog("pro rata charge = {$pro_rata_charge_amount}");
         } else {
-            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice, $old_subscription) * -1;
+            $pro_rata_refund_amount = $this->calculateProRataRefundForSubscription($last_invoice) * -1;
             nlog("pro rata refund = {$pro_rata_refund_amount}");
         }
 
@@ -803,12 +778,12 @@ class SubscriptionService
 
         if (!$last_invoice) {
             //do nothing
-        } elseif ($last_invoice->balance > 0) {
+        } elseif ($last_invoice->status_id != Invoice::STATUS_PAID) {
             $last_invoice = null;
             // $pro_rata_charge_amount = $this->calculateProRataCharge($last_invoice, $old_subscription);
             // nlog("pro rata charge = {$pro_rata_charge_amount}");
         } else {
-            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice, $old_subscription) * -1;
+            $pro_rata_refund_amount = $this->calculateProRataRefund($last_invoice) * -1;
             nlog("pro rata refund = {$pro_rata_refund_amount}");
         }
 

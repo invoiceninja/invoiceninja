@@ -25,9 +25,10 @@ use Tests\MockAccountData;
 use Tests\TestCase;
 
 /**
- * A client on a 100.00 monthly plan switches on 16 October. The last cycle was
- * paid on 1 October, so 15 of 31 days are used and 16 / 31 of what was paid for
- * it is refunded. Every expected figure is worked out by hand from that.
+ * A client on a 100.00 plan switches. What was paid is refunded for the days left
+ * of the paid cycle, out of the days in that cycle. Unless a test sets other dates,
+ * the cycle was paid on 1 October and the switch is on 16 October, so 16 of 31 days
+ * are left. Every expected figure is worked out by hand from that.
  */
 class PlanSwitchPriceTest extends TestCase
 {
@@ -120,6 +121,110 @@ class PlanSwitchPriceTest extends TestCase
         $this->assertEqualsWithDelta(200, $this->changeInvoice($target)->amount, 0.001);
     }
 
+    /**
+     * @return array<string, array{int, string, string, float}> frequency, start of the cycle, now (UTC), refund
+     */
+    public static function switchDates(): array
+    {
+        return [
+            'first day' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-02-01', '2026-02-01 12:00:00', 100],
+            'last day, 1 of 28 left' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-02-01', '2026-02-28 12:00:00', 3.57],
+            'the day the cycle ends' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-02-01', '2026-03-01 12:00:00', 0],
+            '2 March, the cycle ended on 1 March' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-02-01', '2026-03-02 12:00:00', 0],
+            '13 February, 2 of 31 left' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-01-15', '2026-02-13 12:00:00', 6.45],
+            '31 January to 28 February, 14 of 28 left' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-01-31', '2026-02-14 12:00:00', 50],
+            'leap year, 15 of 29 left' => [RecurringInvoice::FREQUENCY_MONTHLY, '2028-02-01', '2028-02-15 12:00:00', 51.72],
+            'two weeks, 7 of 14 left' => [RecurringInvoice::FREQUENCY_TWO_WEEKS, '2026-03-01', '2026-03-08 12:00:00', 50],
+            'three months, 45 of 90 left' => [RecurringInvoice::FREQUENCY_THREE_MONTHS, '2026-01-01', '2026-02-15 12:00:00', 50],
+            'a year, 73 of 365 left' => [RecurringInvoice::FREQUENCY_ANNUALLY, '2026-01-01', '2026-10-20 12:00:00', 20],
+            'still 28 February for the client, 1 of 28 left' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-02-01', '2026-03-01 05:00:00', 3.57],
+            'still 31 January for the client' => [RecurringInvoice::FREQUENCY_MONTHLY, '2026-02-01', '2026-02-01 05:00:00', 100],
+        ];
+    }
+
+    #[DataProvider('switchDates')]
+    public function testUpgradeRefundsTheDaysLeftOfThePaidCycle(int $frequency, string $date, string $now, float $refund): void
+    {
+        $this->startCycle($frequency, $date, $now);
+
+        $target = $this->makePlan(200);
+
+        $this->assertEqualsWithDelta(200 - $refund, $this->quote($target), 0.001);
+        $this->assertTrue($this->paymentRequired($target));
+        $this->assertEqualsWithDelta(200 - $refund, $this->changeInvoice($target)->amount, 0.001);
+    }
+
+    #[DataProvider('switchDates')]
+    public function testDowngradeCreditsTheDaysLeftOfThePaidCycle(int $frequency, string $date, string $now, float $refund): void
+    {
+        $this->startCycle($frequency, $date, $now);
+
+        $target = $this->makePlan(0);
+
+        $this->assertEqualsWithDelta(-$refund, $this->quote($target), 0.001);
+        $this->assertFalse($this->paymentRequired($target));
+        $this->assertEqualsWithDelta($refund, $this->downgrade($target), 0.001);
+    }
+
+    public function testCheaperPlanIsPaidByTheCreditOnlyWhileTheCycleRuns(): void
+    {
+        $target = $this->makePlan(5);
+
+        $this->startCycle(RecurringInvoice::FREQUENCY_MONTHLY, '2026-01-15', '2026-02-13 12:00:00');
+        $this->assertFalse($this->paymentRequired($target));
+
+        Carbon::setTestNow('2026-02-15 12:00:00');
+        $this->assertTrue($this->paymentRequired($target));
+        $this->assertEqualsWithDelta(5, $this->changeInvoice($target)->amount, 0.001);
+    }
+
+    public function testDaysComeFromThePaidPlanWhenTheNewPlanHasAnotherFrequency(): void
+    {
+        $this->startCycle(RecurringInvoice::FREQUENCY_ANNUALLY, '2026-01-01', '2026-10-20 12:00:00');
+
+        $this->assertEqualsWithDelta(20, $this->downgrade($this->makePlan(5)), 0.001);
+    }
+
+    public function testACancelledInvoiceIsNotRefunded(): void
+    {
+        $this->makeCycle('2026-10-01')->service()->markSent()->handleCancellation()->save();
+
+        $target = $this->makePlan(200);
+
+        $this->assertEqualsWithDelta(200, $this->quote($target), 0.001);
+        $this->assertEqualsWithDelta(200, $this->changeInvoice($target)->amount, 0.001);
+    }
+
+    public function testSecondSwitchOnTheSameDayDoesNotInvoiceANegativeAmount(): void
+    {
+        $refund = InvoiceItemFactory::create();
+        $refund->quantity = 1;
+        $refund->cost = -51.61;
+        $refund->type_id = '1';
+        $refund->product_key = ctrans('texts.refund');
+
+        $last_invoice = $this->makeCycle('2026-10-16', [], ['cost' => 200]);
+        $last_invoice->line_items = [...$last_invoice->line_items, $refund];
+        $last_invoice = $last_invoice->calc()->getInvoice()->service()->markSent()->markPaid()->save();
+        $this->assertEqualsWithDelta(148.39, $last_invoice->amount, 0.001);
+
+        $target = $this->makePlan(150);
+
+        $this->assertEqualsWithDelta(-50, $this->quote($target), 0.001);
+        $this->assertFalse($this->paymentRequired($target));
+        $this->assertEqualsWithDelta(200, $this->downgrade($target), 0.001);
+    }
+
+    private function startCycle(int $frequency, string $date, string $now): void
+    {
+        Carbon::setTestNow($now);
+
+        $this->plan->update(['frequency_id' => $frequency]);
+        $this->plan_recurring->update(['frequency_id' => $frequency]);
+
+        $this->payCycle($date);
+    }
+
     private function quote(Subscription $target): float
     {
         return $this->plan->service()->calculateUpgradePriceV2($this->plan_recurring, $target);
@@ -132,6 +237,31 @@ class PlanSwitchPriceTest extends TestCase
             'subscription' => $this->plan,
             'target' => $target,
         ]);
+    }
+
+    private function paymentRequired(Subscription $target): bool
+    {
+        return $target->service()->changePlanPaymentCheck([
+            'recurring_invoice' => $this->plan_recurring,
+            'subscription' => $this->plan,
+            'target' => $target,
+        ]);
+    }
+
+    /**
+     * @return float The credit for the old plan
+     */
+    private function downgrade(Subscription $target): float
+    {
+        auth()->guard('contact')->login($this->client->contacts()->first());
+
+        $target->service()->createChangePlanCreditV2([
+            'recurring_invoice' => $this->plan_recurring,
+            'subscription' => $this->plan,
+            'target' => $target,
+        ]);
+
+        return (float) Credit::query()->where('client_id', $this->client->id)->where('is_deleted', 0)->sum('amount');
     }
 
     private function makePlan(float $price): Subscription
@@ -153,7 +283,7 @@ class PlanSwitchPriceTest extends TestCase
         ]);
     }
 
-    private function payCycle(string $date, array $invoice = [], array $item = []): Invoice
+    private function makeCycle(string $date, array $invoice = [], array $item = []): Invoice
     {
         $line_item = InvoiceItemFactory::create();
         $line_item->quantity = 1;
@@ -184,6 +314,11 @@ class PlanSwitchPriceTest extends TestCase
             ...$invoice,
         ]);
 
-        return $model->calc()->getInvoice()->service()->markSent()->markPaid()->save()->fresh();
+        return $model->calc()->getInvoice();
+    }
+
+    private function payCycle(string $date, array $invoice = [], array $item = []): Invoice
+    {
+        return $this->makeCycle($date, $invoice, $item)->service()->markSent()->markPaid()->save()->fresh();
     }
 }
