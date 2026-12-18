@@ -406,7 +406,7 @@ class ZipEntity implements ShouldQueue
             contents: $this->archive,
             storage_path: $this->company->file_path() . "downloads/{$file_name}",
             download_name: $file_name,
-            expires_at: now()->addHours(12),
+            expires_at: now()->addHours(24),
             user: $this->user,
         );
 
