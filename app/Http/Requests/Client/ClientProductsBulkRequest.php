@@ -14,6 +14,7 @@ namespace App\Http\Requests\Client;
 
 use App\Http\Requests\Request;
 use App\Models\Invoice;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -47,7 +48,38 @@ class ClientProductsBulkRequest extends Request
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
-        return $this->client->company_id == $user->companyId();
+        if ($this->route('client')->company_id != $user->companyId()) {
+            return false;
+        }
+
+        foreach ($this->invoices() as $invoice) {
+            if (! $user->can('edit', $invoice)) {
+                abort(403, ctrans('texts.authorization_failure'));
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return Collection<string, Invoice> Invoices keyed by their API IDs.
+     */
+    public function invoices(): Collection
+    {
+        return once(function () {
+            // Authorization runs before the nested input rules.
+            $invoice_ids = $this->collect('ids')->pluck('invoice_id')
+                ->filter(fn ($id) => is_string($id))
+                ->uniqueStrict()
+                ->map(fn ($id) => $this->decodePrimaryKey($id, true))
+                ->filter(fn ($id) => is_int($id));
+
+            return Invoice::query()->company()
+                ->where('client_id', $this->route('client')->id)
+                ->whereIn('id', $invoice_ids)
+                ->get()
+                ->keyBy('hashed_id');
+        });
     }
 
     public function rules()
@@ -79,24 +111,10 @@ class ClientProductsBulkRequest extends Request
                 return;
             }
 
-            $ids = collect($this->input('ids'))->pluck('invoice_id')->unique();
-            $invoice_ids = $ids->map(fn ($id) => $this->decodePrimaryKey($id, true))
-                ->filter(fn ($id) => is_int($id))->all();
-
-            $invoices = Invoice::query()->company()
-                ->where('client_id', $this->client->id)
-                ->whereIn('id', $invoice_ids)->get();
-
-            if ($invoices->count() != $ids->count()) {
+            if (array_diff(array_column($this->input('ids'), 'invoice_id'), $this->invoices()->keys()->all())) {
                 $validator->errors()->add('ids', ctrans('texts.not_found'));
 
                 return;
-            }
-
-            foreach ($invoices as $invoice) {
-                if (!auth()->user()->can('edit', $invoice)) {
-                    abort(403, ctrans('texts.authorization_failure'));
-                }
             }
 
             if ($this->input('action') !== 'update') {

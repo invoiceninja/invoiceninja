@@ -15,6 +15,7 @@ namespace Tests\Feature;
 use App\Models\Invoice;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -334,20 +335,43 @@ class ClientProductApiTest extends TestCase
         $this->assertCount(1, $restricted->fresh()->line_items);
     }
 
-    public function testBulkCanEditAnAssignedInvoice(): void
+    public static function invoiceEditCases(): array
+    {
+        return [
+            'owns invoice' => ['owned', [], true],
+            'assigned invoice' => ['assigned', [], true],
+            'edit invoices' => ['other', ['edit_invoice'], true],
+            'edit all' => ['other', ['edit_all'], true],
+            'view invoice and edit client and product' => ['other', ['view_invoice', 'edit_client', 'edit_product'], false],
+        ];
+    }
+
+    #[DataProvider('invoiceEditCases')]
+    public function testBulkUpdateUsesTheSameEditRightsAsInvoiceUpdate(string $relation, array $permissions, bool $can_edit): void
     {
         $other = \App\Models\User::factory()->create(['account_id' => $this->account->id]);
-        $invoice = $this->seedInvoice([$this->item('assigned')], [
-            'user_id' => $other->id, 'assigned_user_id' => $this->user->id,
+        $this->client->user_id = $other->id;
+        $this->client->assigned_user_id = null;
+        $this->client->saveQuietly();
+        $invoice = $this->seedInvoice([$this->item('selected')], [
+            'user_id' => $relation === 'owned' ? $this->user->id : $other->id,
+            'assigned_user_id' => $relation === 'assigned' ? $this->user->id : null,
         ]);
-        $this->restrictPermissions();
+        $this->restrictPermissions($permissions);
+
+        $this->withHeaders($this->headers())->putJson('/api/v1/invoices/' . $invoice->hashed_id, [
+            'private_notes' => 'Invoice update',
+        ])->assertStatus($can_edit ? 200 : 401);
 
         $this->withHeaders($this->headers())->postJson($this->url('/bulk'), [
             'action' => 'update', 'ids' => [$this->target($invoice)], 'fields' => ['cost' => 25],
-        ])->assertOk();
+        ])->assertStatus($can_edit ? 200 : 403);
 
-        $this->assertEquals(25, $invoice->fresh()->line_items[0]->cost);
-        $this->assertEquals(50, $invoice->fresh()->amount);
+        $invoice->refresh();
+        $this->assertEquals($can_edit ? 25 : 10, $invoice->line_items[0]->cost);
+        if ($can_edit) {
+            $this->assertEquals(50, $invoice->amount);
+        }
     }
 
     public function testBulkResolvesReorderedLinesByHash(): void
@@ -396,12 +420,14 @@ class ClientProductApiTest extends TestCase
     public function testBulkRejectsInvoicesOfAnotherCompany(): void
     {
         $company = \App\Models\Company::factory()->create(['account_id' => $this->account->id]);
+        $local = $this->seedInvoice([$this->item('local')]);
         $invoice = $this->seedInvoice([$this->item('foreign')], ['company_id' => $company->id]);
 
         $this->withHeaders($this->headers())->postJson($this->url('/bulk'), [
-            'action' => 'delete', 'ids' => [$this->target($invoice)],
-        ])->assertUnprocessable();
+            'action' => 'delete', 'ids' => [$this->target($local), $this->target($invoice)],
+        ])->assertUnprocessable()->assertJsonValidationErrors('ids');
 
+        $this->assertCount(1, $local->fresh()->line_items);
         $this->assertCount(1, $invoice->fresh()->line_items);
     }
 
@@ -409,7 +435,9 @@ class ClientProductApiTest extends TestCase
     {
         $invoice = $this->seedInvoice([$this->item('keep')]);
         $payloads = [
+            ['action' => 'delete', 'ids' => 'invalid'],
             ['action' => 'delete', 'ids' => [$invoice->hashed_id . '-1']],
+            ['action' => 'delete', 'ids' => [['invoice_id' => [$invoice->hashed_id], 'line_hash' => str_repeat('a', 64)]]],
             ['action' => 'delete', 'ids' => [['invoice_id' => 'invalid', 'line_hash' => str_repeat('a', 64)]]],
             ['action' => 'delete', 'ids' => [['invoice_id' => $invoice->hashed_id, 'line_hash' => 'invalid']]],
             ['action' => 'update', 'ids' => [$this->target($invoice)], 'fields' => ['type_id' => '3']],

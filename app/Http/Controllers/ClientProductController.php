@@ -22,12 +22,10 @@ use App\Repositories\InvoiceRepository;
 use App\Transformers\ClientProductTransformer;
 use App\Utils\Ninja;
 use App\Utils\Traits\CleanLineItems;
-use App\Utils\Traits\MakesHash;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ClientProductController extends BaseController
 {
-    use MakesHash;
     use CleanLineItems;
 
     protected $entity_transformer = ClientProductTransformer::class;
@@ -109,24 +107,14 @@ class ClientProductController extends BaseController
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
+        $invoices = $request->invoices();
         $targets = [];
 
-        foreach ($request->input('ids') as $target) {
-            $invoice_id = $this->decodePrimaryKey($target['invoice_id']);
-            $targets[$invoice_id][$target['line_hash']] = true;
+        foreach ($request->validated('ids') as $target) {
+            $targets[$target['invoice_id']][$target['line_hash']] = true;
         }
 
-        $invoices = Invoice::query()
-            ->company()
-            ->where('client_id', $client->id)
-            ->whereIn('id', array_keys($targets))
-            ->get();
-
-        if ($invoices->count() != count($targets)) {
-            return response()->json(['message' => ctrans('texts.not_found'), 'errors' => ['ids' => [ctrans('texts.not_found')]]], 422);
-        }
-
-        foreach ($invoices as $invoice) {
+        foreach ($invoices as $invoice_id => $invoice) {
             $locked = $invoice->is_deleted
                 || $invoice->isLocked()
                 || in_array($invoice->status_id, [Invoice::STATUS_CANCELLED, Invoice::STATUS_REVERSED])
@@ -136,15 +124,11 @@ class ClientProductController extends BaseController
                 return response()->json(['message' => '', 'errors' => ['ids' => [ctrans('texts.locked_invoice')]]], 422);
             }
 
-            if (!$user->can('edit', $invoice)) {
-                return response()->json(['message' => ctrans('texts.authorization_failure')], 403);
-            }
-
             $hashes = collect($invoice->line_items)
                 ->filter(fn ($line) => (string) data_get($line, 'product_key', '') !== '')
                 ->countBy(fn ($line) => hash('sha256', json_encode($line, JSON_THROW_ON_ERROR)));
 
-            foreach (array_keys($targets[$invoice->id]) as $line_hash) {
+            foreach (array_keys($targets[$invoice_id]) as $line_hash) {
                 // A stale or ambiguous selection must never modify another line.
                 if ($hashes->get($line_hash, 0) !== 1) {
                     return response()->json(['message' => ctrans('texts.not_found'), 'errors' => ['ids' => [ctrans('texts.not_found')]]], 422);
@@ -157,7 +141,7 @@ class ClientProductController extends BaseController
             array_flip(ClientProductsBulkRequest::EDITABLE_FIELDS)
         );
 
-        foreach ($invoices as $invoice) {
+        foreach ($invoices as $invoice_id => $invoice) {
             $old_line_items = $invoice->line_items;
             $new_line_items = [];
 
@@ -165,7 +149,7 @@ class ClientProductController extends BaseController
                 $line_hash = hash('sha256', json_encode($line, JSON_THROW_ON_ERROR));
                 $line = (array) $line;
 
-                if (isset($targets[$invoice->id][$line_hash])) {
+                if (isset($targets[$invoice_id][$line_hash])) {
                     if ($request->input('action') === 'delete') {
                         continue;
                     }
@@ -191,7 +175,7 @@ class ClientProductController extends BaseController
         return response()->json([
             'data' => [
                 'action' => $request->input('action'),
-                'invoice_ids' => $invoices->pluck('hashed_id')->toArray(),
+                'invoice_ids' => $invoices->keys()->all(),
                 'line_count' => collect($targets)->sum(fn ($lines) => count($lines)),
             ],
         ]);
