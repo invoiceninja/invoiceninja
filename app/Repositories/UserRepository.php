@@ -25,6 +25,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Project;
 use App\Models\CompanyUser;
+use App\Models\CompanyToken;
 use Illuminate\Http\Request;
 use App\Models\PurchaseOrder;
 use App\Models\RecurringQuote;
@@ -118,8 +119,7 @@ class UserRepository extends BaseRepository
             } else {
                 if (auth()->user()->isOwner()) {
                     $cu->fill($data['company_user']);
-                    $cu->restore();
-                    $cu->tokens()->restore();
+                    $this->restoreCompanyUser($cu);
                     $cu->save();
 
                     //05-08-2022
@@ -129,8 +129,7 @@ class UserRepository extends BaseRepository
                 } elseif (auth()->user()->isAdmin()) {
                     unset($data['company_user']['is_owner']);
                     $cu->fill($data['company_user']);
-                    $cu->restore();
-                    $cu->tokens()->restore();
+                    $this->restoreCompanyUser($cu);
                     $cu->save();
 
                     //05-08-2022
@@ -193,8 +192,10 @@ class UserRepository extends BaseRepository
                          ->first();
 
         if ($cu) {
-            $cu->tokens()->delete();
             $cu->delete();
+
+            /* Delete revokes the user's keys in every company. They share the membership's deleted_at, so a restore can tell them from keys revoked on their own. */
+            $cu->tokens()->update(['deleted_at' => $this->rawDeletedAt($cu)]);
         }
 
         event(new UserWasDeleted($user, auth()->user(), $company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
@@ -242,12 +243,64 @@ class UserRepository extends BaseRepository
                          ->where('company_id', auth()->user()->company()->id)
                          ->first();
 
-        $cu->restore();
-        $cu->tokens()->restore();
+        /* The user may have been deleted from another company than this one, so look at every deleted membership */
+        $deleted_at = CompanyUser::onlyTrashed()->where('user_id', $user->id)->toBase()->pluck('deleted_at')->all();
+
+        if ($cu->trashed()) {
+            $cu->restore();
+        }
+
+        $this->restoreKeysRevokedAt($user->id, $deleted_at);
 
         event(new UserWasRestored($user, auth()->user(), auth()->user()->company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
     }
 
+
+    /**
+     * The membership's deleted_at as stored. The model casts it to a Unix timestamp,
+     * which is not a valid value for the company_tokens.deleted_at column.
+     */
+    private function rawDeletedAt(CompanyUser $cu): ?string
+    {
+        return CompanyUser::withTrashed()->whereKey($cu->getKey())->toBase()->value('deleted_at');
+    }
+
+    /**
+     * Restores a deleted membership and the keys that were revoked when it was deleted.
+     * Keys revoked on their own stay revoked, and a membership that was not deleted
+     * revives nothing.
+     */
+    private function restoreCompanyUser(CompanyUser $cu): void
+    {
+        if (! $cu->trashed()) {
+            return;
+        }
+
+        $deleted_at = $this->rawDeletedAt($cu);
+
+        $cu->restore();
+
+        $this->restoreKeysRevokedAt($cu->user_id, [$deleted_at]);
+    }
+
+    /**
+     * Restores the user's keys that a delete revoked at one of these times,
+     * in the companies the user still belongs to.
+     */
+    private function restoreKeysRevokedAt(int $user_id, array $deleted_at): void
+    {
+        $deleted_at = array_filter($deleted_at);
+
+        if (count($deleted_at) === 0) {
+            return;
+        }
+
+        CompanyToken::onlyTrashed()
+            ->where('user_id', $user_id)
+            ->whereIn('deleted_at', $deleted_at)
+            ->whereIn('company_id', CompanyUser::query()->where('user_id', $user_id)->select('company_id'))
+            ->restore();
+    }
 
     /**
      * If we have multiple users in the system,

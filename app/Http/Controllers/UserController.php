@@ -257,7 +257,7 @@ class UserController extends BaseController
         $logged_in_user = auth()->user();
 
         $users->each(function ($user, $key) use ($logged_in_user, $action, $return_user_collection) {
-            if ($logged_in_user->can('edit', $user)) {
+            if ($logged_in_user->can($action === 'restore' ? 'restore' : 'edit', $user)) {
                 $this->user_repo->{$action}($user);
 
                 $return_user_collection->push($user->id);

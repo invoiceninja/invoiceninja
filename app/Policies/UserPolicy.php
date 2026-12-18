@@ -43,4 +43,15 @@ class UserPolicy extends EntityPolicy
 
         return $user->isAdmin() && $company_user && ($user->account_id === $user_entity->account_id);
     }
+
+    /**
+     * As edit(), but a user deleted from the acting company still has a soft deleted
+     * membership there, and restoring them from that company has to be allowed.
+     */
+    public function restore(User $user, $user_entity): bool
+    {
+        $company_user = CompanyUser::withTrashed()->whereUserId($user_entity->id)->AuthCompany()->exists();
+
+        return $user->isAdmin() && $company_user && ($user->account_id === $user_entity->account_id);
+    }
 }
