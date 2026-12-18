@@ -6326,6 +6326,7 @@ $lang = array(
     'save_for_later' => 'Desa per més tard',
     'deletion_violation_regulatory' => 'Aquest document no es pot suprimir perquè està subjecte a requisits d&#39;informes reglamentaris.',
     'currency_syrian_pound' => 'lliura siriana',
+    'currency_iranian_rial' => 'Rial iranià',
     'account_plan_expired' => 'Pla de compte caducat',
     'add_files' => 'Afegeix fitxers',
     'add_reminder_schedule' => 'Afegeix una programació de recordatoris',

@@ -6324,6 +6324,7 @@ Gdy przelewy zostaną zaksięgowane na Twoim koncie, wróć do tej strony i klik
     'save_for_later' => 'Zapisz na później',
     'deletion_violation_regulatory' => 'Tego dokumentu nie można usunąć, ponieważ podlega on wymogom sprawozdawczym.',
     'currency_syrian_pound' => 'Funt syryjski',
+    'currency_iranian_rial' => 'Rial irański',
     'account_plan_expired' => 'Plan konta wygasł',
     'add_files' => 'Dodaj pliki',
     'add_reminder_schedule' => 'Dodaj harmonogram przypomnień',
