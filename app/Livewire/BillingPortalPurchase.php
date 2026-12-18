@@ -31,7 +31,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Illuminate\Validation\Rule;
 
 class BillingPortalPurchase extends Component
 {
@@ -410,7 +409,7 @@ class BillingPortalPurchase extends Component
             'contact_last_name' => ['required'],
             'client_city' => ['required'],
             'client_postal_code' => ['required'],
-            'contact_email' => ['required', 'email:rfc,dns', Rule::unique('client_contacts', 'email')->where('company_id', $this->contact->company_id)->ignore($this->contact->id)],
+            'contact_email' => ['required', 'email:rfc', $this->contact->uniqueEmailRule()],
         ]);
 
         $this->contact->first_name = $validated['contact_first_name'];

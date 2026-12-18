@@ -29,13 +29,15 @@ class UpdateContactRequest extends Request
 
     public function rules()
     {
+        $contact = $this->user('contact');
+
         return [
             'first_name' => 'required',
             'last_name' => 'required',
             'email' => [
                 'required',
-                'email:rfc,dns',
-                Rule::unique('client_contacts', 'email')->where('company_id', $this->user('contact')->company_id)->ignore($this->user('contact')->id),
+                'email:rfc',
+                Rule::when($this->input('email') !== $contact->email, Rule::unique('client_contacts', 'email')->ignore($contact)),
             ],
             'password' => 'sometimes|nullable|min:6|confirmed',
         ];

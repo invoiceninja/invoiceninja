@@ -70,9 +70,9 @@ class RequiredFields extends Component
         $this->company_gateway = CompanyGateway::withTrashed()
             ->find($_context['company_gateway_id']);
 
-        $this->fill(RFFService::valuesFor($contact, $this->fields));
+        $this->fill(RFFService::formValuesFor($contact, $this->fields));
 
-        if (!$this->company_gateway->always_show_required_fields && RFFService::passesExistingValues($contact, $this->fields)) {
+        if (empty($_context['review_shipping']) && !$this->company_gateway->always_show_required_fields && RFFService::passesExistingValues($contact, $this->fields)) {
             $this->dispatch('required-fields');
         } else {
             $this->is_loading = false;
@@ -99,6 +99,7 @@ class RequiredFields extends Component
 
             $this->bulkSetContext($this->_key, [
                 'contact' => $fresh_contact,
+                'review_shipping' => false,
             ]);
 
             $this->dispatch('required-fields');

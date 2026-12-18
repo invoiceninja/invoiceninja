@@ -12,6 +12,8 @@
 
 namespace Tests\Feature\ClientPortal;
 
+use App\Models\CompanyGateway;
+use App\Models\GatewayType;
 use App\Services\ClientPortal\InstantPayment;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
@@ -76,6 +78,52 @@ class InstantPaymentContactTest extends TestCase
         (new InstantPayment($request))->run();
 
         $this->assertSame('keep-me@example.org', $contact->fresh()->email);
+    }
+
+    public function testCreditCheckoutDefaultsShippingFromSavedBillingWithoutChangingContactDetails(): void
+    {
+        $this->client->forceFill([
+            'city' => 'Sydney',
+            'postal_code' => '2000',
+            'shipping_city' => '',
+            'shipping_postal_code' => '',
+        ])->saveQuietly();
+        $this->actingAs($this->contact->fresh(), 'contact');
+        $details = $this->contact->only('first_name', 'last_name', 'email');
+
+        $request = Request::create('/client/payments/process', 'POST', [
+            'company_gateway_id' => CompanyGateway::GATEWAY_CREDIT,
+            'payment_method_id' => GatewayType::CREDIT,
+            'payable_invoices' => [['invoice_id' => $this->invoice->hashed_id, 'amount' => $this->invoice->balance]],
+            'contact_email' => 'new@merchant.invalid',
+            'contact_first_name' => 'Updated',
+            'contact_last_name' => 'Person',
+        ]);
+
+        $view = (new InstantPayment($request))->run();
+
+        $this->assertSame('portal.ninja2020.gateways.credit.index', $view->name());
+        $this->assertNotEmpty($view->getData()['payment_hash']);
+        $this->assertSame($details, $this->contact->fresh()->only('first_name', 'last_name', 'email'));
+        $this->assertSame('Sydney', $this->client->fresh()->shipping_city);
+        $this->assertSame('2000', $this->client->fresh()->shipping_postal_code);
+    }
+
+    public function testShippingDefaultsApplyBeforeInvoiceValidationAndPreserveExistingValues(): void
+    {
+        $this->client->forceFill([
+            'city' => 'Sydney',
+            'postal_code' => '2000',
+            'shipping_city' => 'Melbourne',
+            'shipping_postal_code' => '1',
+        ])->saveQuietly();
+        $this->actingAs($this->contact->fresh(), 'contact');
+
+        $request = Request::create('/client/payments/process', 'POST', ['payable_invoices' => []]);
+        (new InstantPayment($request))->run();
+
+        $this->assertSame('Melbourne', $this->client->fresh()->shipping_city);
+        $this->assertSame('2000', $this->client->fresh()->shipping_postal_code);
     }
 
     public function testPaymentSubmissionDoesNotUpdateContactOrClientDetails(): void

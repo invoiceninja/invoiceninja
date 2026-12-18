@@ -661,6 +661,7 @@ export async function prepareSmoothPaymentContext(
 export interface IncompleteClientPaymentContextOptions {
     contact?: PortalClientOptions['contact'];
     requireBillingAddress?: boolean;
+    requirePostalCode?: boolean;
     requireShippingAddress?: boolean;
     alwaysShowRequiredFields?: boolean;
     paymentFlow?: PortalPaymentFlow;
@@ -682,6 +683,7 @@ export async function prepareIncompleteClientPaymentContext(
     );
     const requirementSettings: CompanyGatewayRequirementSettings = {
         require_billing_address: options.requireBillingAddress ?? true,
+        require_postal_code: options.requirePostalCode ?? originalGateway.require_postal_code,
         require_shipping_address: options.requireShippingAddress ?? originalGateway.require_shipping_address,
         always_show_required_fields:
             options.alwaysShowRequiredFields ?? false,

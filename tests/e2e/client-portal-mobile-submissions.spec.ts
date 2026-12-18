@@ -53,7 +53,8 @@ async function sign(page: Page) {
 }
 
 for (const decision of ['approve', 'reject']) {
-    test(`submits quote ${decision} and verifies the persisted result`, async ({ api, page }, testInfo) => {
+    test(`submits quote ${decision} and verifies the persisted result`, async ({ api, page, nativeSignaturePad }, testInfo) => {
+        void nativeSignaturePad;
         const client = await createAndLogInClient(api, page, { settings: {
             require_quote_signature: true, show_accept_quote_terms: true,
             accept_client_input_quote_approval: true,
@@ -105,7 +106,8 @@ async function authenticate(page: Page, succeed: boolean) {
 
 for (const flow of ['default', 'smooth'] as const) {
     for (const authentication of [false, true]) {
-        test(`Stripe ${flow}: ${authentication ? 'failed 3DS authentication then successful retry' : 'successful card payment'}`, async ({ api, page }, testInfo) => {
+        test(`Stripe ${flow}: ${authentication ? 'failed 3DS authentication then successful retry' : 'successful card payment'}`, async ({ api, page, nativeSignaturePad }, testInfo) => {
+            void nativeSignaturePad;
             const keys = JSON.parse(process.env.STRIPE_KEYS || '{}');
             expect(keys.publishableKey?.startsWith('pk_test_'), 'Require Stripe test credentials').toBe(true);
             expect(keys.apiKey?.startsWith('sk_test_'), 'Require Stripe test credentials').toBe(true);

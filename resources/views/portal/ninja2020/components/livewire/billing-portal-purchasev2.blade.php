@@ -346,8 +346,8 @@
                             </div>
                             @endif
 
-                            @if(strlen($this->contact->email ?? '') === 0)
-                            <div class="col-auto mt-3 flex items-center space-x-0 @if($this->contact->email) !== 0) hidden @endif">
+                            @if(strlen($this->contact->email ?? '') === 0 || $errors->has('contact_email'))
+                            <div class="col-auto mt-3 flex items-center space-x-0">
                                 <label for="email" class="w-1/4 text-sm font-medium text-white whitespace-nowrap  text-left">{{ ctrans('texts.email') }}</label>
                                 <input id="email" class="w-3/4 rounded-md border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-gray-700" wire:model="contact_email" />
                             </div>

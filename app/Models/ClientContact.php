@@ -15,6 +15,8 @@ namespace App\Models;
 use App\Utils\AppLink;
 use App\Utils\Ninja;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ConditionalRules;
+use Illuminate\Validation\Rule;
 use Elastic\ScoutDriverPlus\Searchable;
 use App\Jobs\Mail\NinjaMailer;
 use App\Utils\Traits\AppSetup;
@@ -245,6 +247,15 @@ class ClientContact extends Authenticatable implements HasLocalePreference
     public function getContactIdAttribute()
     {
         return $this->encodePrimaryKey($this->id);
+    }
+
+    public function uniqueEmailRule(): ConditionalRules
+    {
+        // Existing contacts may already share an address. Only check proposed changes.
+        return Rule::when(
+            fn ($input) => !is_string($input->contact_email) || Str::lower($input->contact_email) !== Str::lower($this->email ?? ''),
+            [Rule::unique('client_contacts', 'email')->where('company_id', $this->company_id)->ignore($this->id)]
+        );
     }
 
     public function setAvatarAttribute($value)

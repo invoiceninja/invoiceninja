@@ -462,7 +462,7 @@
     "src": "resources/js/setup/setup.js"
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-b2e8a7f6.css",
+    "file": "assets/app-e1c301c3.css",
     "isEntry": true,
     "src": "resources/sass/app.scss"
   }

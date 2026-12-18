@@ -12,43 +12,13 @@
             </path>
         </svg>
     @else
-        <form id="required-client-info-form"
-            x-on:submit.prevent="$wire.handleSubmit(Object.fromEntries(new FormData(document.getElementById('required-client-info-form'))))"
-            class="-ml-4 lg:-ml-5">
-            @foreach($fields as $field)
-                @component('portal.ninja2020.components.general.card-element', ['title' => $field['label']])
-                @if($field['name'] == 'client_country_id' || $field['name'] == 'client_shipping_country_id')
-                    <select id="{{ $field['name'] }}" class="input w-full form-select bg-white" name="{{ $field['name'] }}"
-                        wire:model="{{ $field['name'] }}">
-                        <option value="none"></option>
-
-                        @foreach($countries as $country)
-                            <option value="{{ $country->id }}">
-                                {{ $country->iso_3166_2 }} ({{ $country->name }})
-                            </option>
-                        @endforeach
-                    </select>
-                @else
-                    <input class="input w-full" type="{{ $field['type'] ?? 'text' }}" name="{{ $field['name'] }}"
-                        wire:model="{{ $field['name'] }}">
-                @endif
-
-                @if(count($errors) && array_key_exists($field['name'], $errors))
-                    <p class="mt-2 text-gray-900 border-red-300 px-2 py-1 bg-gray-100">
-                        {{ $errors[$field['name']][0] }}
-                    </p>
-                @endif
-                @endcomponent
-
-            @endforeach
-
-            @php($hasShippingField = collect($fields)->contains(fn($f) => str_starts_with($f['name'], 'client_shipping')))
-            @if($hasShippingField)
-            <div class="bg-white px-4 py-5 flex items-center w-full justify-end">
-                @include('portal.ninja2020.components.general.copy-billing-button', ['padding' => 'py-2'])
-            </div>
-            @endif
-
+        @component('portal.ninja2020.components.general.required-client-form', [
+            'fields' => $fields,
+            'countries' => $countries,
+            'field_errors' => $errors,
+            'smooth' => true,
+            'show_form' => true,
+        ])
             <div class="bg-white px-4 py-5 flex items-center w-full justify-end space-x-3">
                 <svg wire:loading class="animate-spin h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none"
                     viewBox="0 0 24 24">
@@ -62,6 +32,6 @@
                     <span>{{ ctrans('texts.next') }}</span>
                 </button>
             </div>
-        </form>
+        @endcomponent
     @endif
 </div>

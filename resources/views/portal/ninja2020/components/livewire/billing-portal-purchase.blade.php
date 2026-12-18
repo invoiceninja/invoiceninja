@@ -207,8 +207,8 @@
                         </div>
                         @endif
 
-                        @if(strlen($contact->email ?? '') === 0)
-                        <div class="col-auto mt-3 @if($contact->email) !== 0) hidden @endif">
+                        @if(strlen($contact->email ?? '') === 0 || $errors->has('contact_email'))
+                        <div class="col-auto mt-3">
                             <label for="email" class="input-label">{{ ctrans('texts.email') }}</label>
                             <input id="email" class="input w-full" wire:model="contact_email" />
                         </div>

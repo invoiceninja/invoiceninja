@@ -35,7 +35,6 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Illuminate\Validation\Rule;
 
 class BillingPortalPurchasev2 extends Component
 {
@@ -542,16 +541,15 @@ class BillingPortalPurchasev2 extends Component
 
     public function handleRff()
     {
+        $contact = $this->contact();
 
         $validated = $this->validate([
             'contact_first_name' => ['required'],
             'contact_last_name' => ['required'],
             'client_city' => ['required'],
             'client_postal_code' => ['required'],
-            'contact_email' => ['required', 'email:rfc,dns', Rule::unique('client_contacts', 'email')->where('company_id', $this->contact->company_id)->ignore($this->contact->id)],
+            'contact_email' => ['required', 'email:rfc', $contact->uniqueEmailRule()],
         ]);
-
-        $contact = $this->contact();
 
         $this->check_rff = false;
 

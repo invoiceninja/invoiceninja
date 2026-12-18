@@ -45,6 +45,9 @@ class InstantPayment
     {
         /** @var \App\Models\ClientContact $cc */
         $cc = auth()->guard('contact')->user();
+        $cc->client->shipping_postal_code = strlen($cc->client->shipping_postal_code ?? '') > 1 ? $cc->client->shipping_postal_code : $cc->client->postal_code;
+        $cc->client->shipping_city = strlen($cc->client->shipping_city ?? '') > 1 ? $cc->client->shipping_city : $cc->client->city;
+        $cc->pushQuietly();
 
         $is_credit_payment = false;
 

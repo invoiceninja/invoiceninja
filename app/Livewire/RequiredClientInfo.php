@@ -86,6 +86,8 @@ class RequiredClientInfo extends Component
 
     public bool $is_subscription = false;
 
+    public bool $use_shipping_defaults = false;
+
     public function mount()
     {
         MultiDB::setDb($this->db);
@@ -94,7 +96,8 @@ class RequiredClientInfo extends Component
         $company_gateway = CompanyGateway::withTrashed()->with('company')->find($this->company_gateway_id);
         $company = $company_gateway->company;
 
-        $this->fill(RFFService::valuesFor($contact, $this->fields));
+        $this->use_shipping_defaults = !$this->is_subscription && $company_gateway->isPayPal();
+        $this->fill(RFFService::formValuesFor($contact, $this->fields));
 
         if ($company->settings->show_accept_invoice_terms && request()->query('hash')) {
             $this->show_terms = true;
@@ -158,7 +161,7 @@ class RequiredClientInfo extends Component
                 'city' => (string) $contact->client->city,
                 'state' => (string) $contact->client->state,
                 'postal_code' => (string) $contact->client->postal_code,
-                'country' => (string) ($contact->client->country->iso_3166_2 ?? $contact->company->country()->iso_3166_2),
+                'country' => (string) ($contact->client->country->iso_3166_2 ?? $contact->company->country()?->iso_3166_2),
             ],
         );
     }

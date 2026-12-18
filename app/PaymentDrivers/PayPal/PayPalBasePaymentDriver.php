@@ -20,11 +20,13 @@ use App\Models\GatewayType;
 use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use App\Jobs\Util\SystemLogger;
 use App\Utils\Traits\MakesHash;
 use App\Exceptions\PaymentFailed;
 use App\Models\ClientGatewayToken;
 use App\PaymentDrivers\BaseDriver;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use App\PaymentDrivers\PayPal\PayPalWebhook;
 
@@ -410,24 +412,34 @@ class PayPalBasePaymentDriver extends BaseDriver
         return $r;
     }
 
-    public function getShippingAddress(): ?array
+    public function getShippingAddress(bool $vault_order = false): ?array
     {
         if (!$this->company_gateway->require_shipping_address) {
-            return ['name' => ['full_name' => $this->client->present()->name()]];
+            $name = trim($this->client->name ?? '');
+            if (strlen($name) < 2) {
+                $contact = $this->client->contacts->whereNotNull('email')->first();
+                $name = trim($contact?->first_name . ' ' . $contact?->last_name);
+            }
+
+            return $name !== '' ? ['name' => ['full_name' => $name]] : null;
         }
 
         $address = [
-            'address_line_1' => strlen($this->client->shipping_address1 ?? '') > 1 ? $this->client->shipping_address1 : $this->client->address1,
+            'address_line_1' => filled($this->client->shipping_address1) ? $this->client->shipping_address1 : $this->client->address1,
             'address_line_2' => $this->client->shipping_address2,
-            'admin_area_2' => strlen($this->client->shipping_city ?? '') > 1 ? $this->client->shipping_city : $this->client->city,
-            'admin_area_1' => strlen($this->client->shipping_state ?? '') > 1 ? $this->client->shipping_state : $this->client->state,
-            'postal_code' => strlen($this->client->shipping_postal_code ?? '') > 1 ? $this->client->shipping_postal_code : $this->client->postal_code,
-            'country_code' => $this->client->shipping_country?->iso_3166_2 ?? $this->client->country?->iso_3166_2,
+            'admin_area_2' => filled($this->client->shipping_city) ? $this->client->shipping_city : $this->client->city,
+            'admin_area_1' => filled($this->client->shipping_state) ? $this->client->shipping_state : $this->client->state,
+            'postal_code' => filled($this->client->shipping_postal_code) ? $this->client->shipping_postal_code : $this->client->postal_code,
+            'country_code' => $this->client->shipping_country->iso_3166_2 ?? $this->client->country->iso_3166_2,
         ];
 
-        // RequiredClientInfo collects missing shipping details before approval.
-        if (!$address['address_line_1'] || !$address['admin_area_2'] || !$address['admin_area_1']
-            || !$address['postal_code'] || !$address['country_code']) {
+        if (blank($address['country_code'])) {
+            return null;
+        }
+
+        // Only interactive orders can collect missing details before approval.
+        if (!$vault_order && (blank($address['address_line_1']) || blank($address['admin_area_2'])
+            || blank($address['admin_area_1']) || blank($address['postal_code']))) {
             return null;
         }
 
@@ -462,9 +474,6 @@ class PayPalBasePaymentDriver extends BaseDriver
                         "vault" => [
                             "store_in_vault" => "ON_SUCCESS", //must listen to this webhook - VAULT.PAYMENT-TOKEN.CREATED webhook.
                         ],
-                    ],
-                    "experience_context" => [
-                        "shipping_preference" => "SET_PROVIDED_ADDRESS",
                     ],
                     "stored_credential" => [
                         // "payment_initiator" => "MERCHANT", //"CUSTOMER" who initiated the transaction?
@@ -830,8 +839,12 @@ class PayPalBasePaymentDriver extends BaseDriver
             "purchase_units" => [$purchase_unit],
         ];
 
-        if ($shipping = $this->getShippingAddress()) {
+        if ($shipping = $this->getShippingAddress(isset($data['payment_source']['card']['vault_id']))) {
             $order['purchase_units'][0]["shipping"] = $shipping;
+
+            if (isset($shipping['address'], $order['payment_source']['card'])) {
+                $order['payment_source']['card']['experience_context']['shipping_preference'] = 'SET_PROVIDED_ADDRESS';
+            }
         }
 
         if (isset($data['payment_source'])) {
@@ -869,6 +882,10 @@ class PayPalBasePaymentDriver extends BaseDriver
     {
         $this->init();
 
+        if ($request->boolean('refresh_shipping_order')) {
+            return $this->refreshShippingOrder();
+        }
+
         $request['gateway_response'] = str_replace("Error: ", "", $request['gateway_response']);
         $response = json_decode($request['gateway_response'], true);
 
@@ -878,10 +895,14 @@ class PayPalBasePaymentDriver extends BaseDriver
 
         $orderID = $response['orderID'] ?? $this->payment_hash->data->orderID;
 
+        if (isset($this->payment_hash->data->rejected_shipping_order) && $orderID !== ($this->payment_hash->data->orderID ?? null)) {
+            return response()->json(['message' => ctrans('texts.payment_failed')], 400);
+        }
+
         if ($this->company_gateway->require_shipping_address) {
             $shipping = $this->getShippingAddress();
             if (!$shipping) {
-                return response()->json(['message' => ctrans('texts.required_payment_information_more')], 400);
+                return $this->shippingAddressError($orderID, ctrans('texts.required_payment_information_more'));
             }
 
             // The order may have been created before RequiredClientInfo collected the address.
@@ -891,7 +912,16 @@ class PayPalBasePaymentDriver extends BaseDriver
                 "value" => $shipping['address'],
             ]]);
 
-            if (!$shipping_response->successful()) {
+            if ($shipping_response->status() === 422) {
+                $approved = $this->hasApprovedShippingAddress($orderID, $shipping['address']);
+                if ($approved === null) {
+                    return response()->json(['message' => ctrans('texts.unable_to_retrieve_payment')], 400);
+                }
+
+                if (!$approved) {
+                    return $this->shippingAddressError($orderID, $this->extractPayPalErrorMessage($shipping_response));
+                }
+            } elseif (!$shipping_response->successful()) {
                 return response()->json(['message' => $this->extractPayPalErrorMessage($shipping_response)], 400);
             }
         }
@@ -918,6 +948,54 @@ class PayPalBasePaymentDriver extends BaseDriver
         );
 
         return response()->json(['message' => $this->extractPayPalErrorMessage($response_array)], 400);
+    }
+
+    private function shippingAddressError(string $order_id, string $message): JsonResponse
+    {
+        $this->payment_hash->withData('rejected_shipping_order', $order_id);
+
+        return response()->json(['message' => $message, 'edit_shipping' => true], 400);
+    }
+
+    private function refreshShippingOrder(): JsonResponse
+    {
+        $data = $this->payment_hash->data;
+
+        if (!$this->company_gateway->require_shipping_address || $this->payment_hash->payment_id
+            || empty($data->orderID) || $data->orderID !== ($data->rejected_shipping_order ?? null)
+            || !$this->getShippingAddress()) {
+            return response()->json(['message' => ctrans('texts.payment_failed')], 400);
+        }
+
+        // The default checkout keeps the payment hash while the buyer corrects the address.
+        $order_id = $this->createOrder(['amount_with_fee' => $this->payment_hash->amount_with_fee()]);
+
+        return response()->json(['orderID' => $order_id]);
+    }
+
+    /** Return null when we cannot confirm an approved order without a capture. */
+    private function hasApprovedShippingAddress(string $order_id, array $address): ?bool
+    {
+        try {
+            $order = $this->gatewayRequest("/v2/checkout/orders/{$order_id}", 'get', []);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        if (!$order->successful() || $order->json('status') !== 'APPROVED'
+            || $order->json('purchase_units.0.payments.captures')) {
+            return null;
+        }
+
+        $approved = $order->json('purchase_units.0.shipping.address');
+        if (!is_array($approved)) {
+            return false;
+        }
+
+        ksort($approved);
+        ksort($address);
+
+        return array_filter($approved, 'filled') === array_filter($address, 'filled');
     }
 
     /**

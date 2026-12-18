@@ -15,6 +15,7 @@ namespace App\Livewire\Profile\Settings;
 use Livewire\Component;
 use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class General extends Component
 {
@@ -70,7 +71,7 @@ class General extends Component
         $profile = $this->profile();
 
         if ($profile->email != $this->email) {
-            $this->rules['email'][] = 'unique:client_contacts,email';
+            $this->rules['email'][] = Rule::unique('client_contacts', 'email')->ignore($profile->id);
         }
 
         if (! empty($this->password)) {

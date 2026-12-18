@@ -16,11 +16,15 @@ use App\Libraries\MultiDB;
 use App\Models\ClientContact;
 use App\Models\CompanyGateway;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ConditionalRules;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Validator;
 
 class RFFService
 {
+    private const COUNTRY_FIELDS = ['client_country_id', 'client_shipping_country_id'];
+
     private const MAPPINGS = [
         'client_name' => 'name',
         'client_website' => 'website',
@@ -63,7 +67,7 @@ class RFFService
      * Rule strings may be comma- or pipe-delimited.
      *
      * @param  array<int, array{name: string, validation?: string|array, validation_rules?: string|array, filled?: mixed}>  $fields
-     * @return array<string, array<int, string|\Illuminate\Validation\Rules\Unique>>
+     * @return array<string, array<int, string|ConditionalRules|In>>
      */
     public static function rulesForFields(array $fields, ?ClientContact $contact = null): array
     {
@@ -80,15 +84,19 @@ class RFFService
                 ? $raw
                 : preg_split('/[|,]/', (string) $raw, -1, PREG_SPLIT_NO_EMPTY);
 
+            if (in_array($field['name'], self::COUNTRY_FIELDS, true)) {
+                $rules[$field['name']][] = Rule::in(app('countries')->pluck('id'));
+            }
+
             if ($field['name'] === 'contact_email') {
                 $rules['contact_email'][] = 'not_regex:/@example\.com$/i';
                 $contact ??= auth()->guard('contact')->user();
 
                 if ($contact) {
-                    $rules['contact_email'][] = 'email:rfc,dns';
-                    $rules['contact_email'][] = Rule::unique('client_contacts', 'email')
-                        ->where('company_id', $contact->company_id)
-                        ->ignore($contact->id);
+                    if (!in_array('email:rfc', $rules['contact_email'], true)) {
+                        $rules['contact_email'][] = 'email:rfc';
+                    }
+                    $rules['contact_email'][] = $contact->uniqueEmailRule();
                 }
             }
         }
@@ -165,6 +173,22 @@ class RFFService
         }
     }
 
+    /** Let the buyer confirm country defaults before they count as saved details. */
+    public static function formValuesFor(ClientContact $contact, array $fields): array
+    {
+        $data = self::valuesFor($contact, $fields);
+
+        foreach (self::COUNTRY_FIELDS as $name) {
+            if (array_key_exists($name, $data) && !app('countries')->contains('id', $data[$name])) {
+                $data[$name] = $name === 'client_shipping_country_id' && app('countries')->contains('id', $contact->client->country_id)
+                    ? $contact->client->country_id
+                    : $contact->company->country()?->id;
+            }
+        }
+
+        return $data;
+    }
+
     /**
      * Hydrate current contact/client attributes into gateway field-name keys.
      *
@@ -185,7 +209,7 @@ class RFFService
             if (Str::startsWith($name, 'client_')) {
                 $data[$name] = $contact->client->{$column};
             } elseif (Str::startsWith($name, 'contact_')) {
-                $data[$name] = $contact->{$column};
+                $data[$name] = $contact->{$column}; // @phpstan-ignore-line
             }
         }
 

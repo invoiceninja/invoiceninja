@@ -66,6 +66,9 @@ class InvoicePay extends Component
 
     public array $unsigned_invitation_queue = [];
 
+    #[Locked]
+    public ?string $shipping_context_key = null;
+
     #[On('terms-accepted')]
     public function termsAccepted()
     {
@@ -172,10 +175,12 @@ class InvoicePay extends Component
             'payable_invoices' => $payable_invoices,
             'pre_payment' => false,
             'is_recurring' => false,
+            'review_shipping' => false,
             'payment_processed' => null,
         ]);
 
         $this->payment_method_accepted = true;
+        $this->shipping_context_key = null;
 
         $company_gateway = CompanyGateway::query()->find($company_gateway_id);
 
@@ -184,6 +189,29 @@ class InvoicePay extends Component
         }
 
         $this->checkRequiredFields($company_gateway, $gateway_type_id);
+
+        if ($company_gateway->isPayPal() && $company_gateway->require_shipping_address) {
+            $this->shipping_context_key = 'paypal-shipping:' . $this->getId();
+
+            $this->bulkSetContext(
+                $this->shipping_context_key,
+                $this->getContext($invite->key)
+            );
+        }
+    }
+
+    public function reviewShipping(): void
+    {
+        if ($this->component() !== ProcessPayment::class) {
+            return;
+        }
+
+        $invite = \App\Models\InvoiceInvitation::withTrashed()->findOrFail($this->invitation_id);
+        $this->bulkSetContext($this->shipping_context_key ?? $invite->key, [
+            'review_shipping' => true,
+            'signature' => false,
+        ]);
+        $this->required_fields = true;
     }
 
     #[On('required-fields')]
@@ -404,7 +432,7 @@ class InvoicePay extends Component
         //@phpstan-ignore-next-line
         $invite = \App\Models\InvoiceInvitation::with('contact.client', 'company')->withTrashed()->find($this->invitation_id);
 
-        return render('flow2.invoice-pay', ['_key' => $invite->key]);
+        return render('flow2.invoice-pay', ['_key' => $this->shipping_context_key ?? $invite->key]);
     }
 
     public function exception($e, $stopPropagation)

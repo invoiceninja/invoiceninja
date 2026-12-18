@@ -105,12 +105,31 @@ class RFFServiceTest extends TestCase
             ['name' => 'contact_email', 'validation' => 'required,email:rfc'],
         ], $this->contact);
 
-        $this->assertContains('email:rfc,dns', $rules['contact_email']);
+        $this->assertTrue(Validator::make(['contact_email' => 'new@merchant.invalid'], $rules)->passes());
+        $this->assertTrue(Validator::make(['contact_email' => 'CURRENT@example.org'], $rules)->passes());
         $this->assertTrue(Validator::make(['contact_email' => $this->contact->email], $rules)->passes());
 
         $validator = Validator::make(['contact_email' => $other_contact->email], $rules);
         $this->assertTrue($validator->fails());
         $this->assertArrayHasKey('Unique', $validator->failed()['contact_email']);
+    }
+
+    public function testSharedEmailAcceptsInternationalDomainCaseChanges(): void
+    {
+        $this->client->contacts()->update(['email' => 'buyer@école.example.org']);
+        $contact = $this->contact->fresh();
+        $this->assertGreaterThan(1, $this->client->contacts()->count());
+        $rules = RFFService::rulesForFields([['name' => 'contact_email']], $contact);
+
+        $this->assertTrue(Validator::make(['contact_email' => 'buyer@ÉCOLE.example.org'], $rules)->passes());
+    }
+
+    public function testContactEmailStillRequiresValidSyntaxWhenGatewayOnlyRequiresPresence(): void
+    {
+        $rules = RFFService::rulesForFields([['name' => 'contact_email', 'validation' => 'required']], $this->contact);
+
+        $this->assertTrue(Validator::make(['contact_email' => 'bad@'], $rules)->fails());
+        $this->assertTrue(Validator::make(['contact_email' => 'new@merchant.invalid'], $rules)->passes());
     }
 
     public function testPassesExistingValuesWithValidContactData(): void
