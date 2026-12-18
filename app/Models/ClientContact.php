@@ -254,7 +254,17 @@ class ClientContact extends Authenticatable implements HasLocalePreference
         // Existing contacts may already share an address. Only check proposed changes.
         return Rule::when(
             fn ($input) => !is_string($input->contact_email) || Str::lower($input->contact_email) !== Str::lower($this->email ?? ''),
-            [Rule::unique('client_contacts', 'email')->where('company_id', $this->company_id)->ignore($this->id)]
+            [
+                
+                Rule::unique('client_contacts', 'email')
+                    ->where(fn ($query) => $query->whereIn(
+                        'company_id',
+                        Company::query()
+                            ->select('id')
+                            ->where('account_id', $this->company->account_id)
+                    ))
+                    ->ignore($this->id),
+            ]
         );
     }
 
