@@ -252,18 +252,17 @@ class ProductSalesExport extends BaseExport
         $entity['tax_amount'] = (float) ($invoice_item->tax_amount ?? 0);
         $entity['gross_line_total'] = (float) ($invoice_item->gross_line_total ?? 0);
 
-        $entity = $this->decorateAdvancedFields($invoice, $entity);
+        $entity = $this->decorateAdvancedFields($invoice, $invoice_item, $entity);
 
-        $this->sales->push($entity);
+        $this->sales->push($this->toCompanyCurrency($invoice, $entity));
 
         return $entity;
     }
 
-    private function decorateAdvancedFields(Invoice $invoice, $entity): array
+    private function decorateAdvancedFields(Invoice $invoice, $invoice_item, $entity): array
     {
-
-        /** @var float $unit_cost */
-        $unit_cost = $entity['cost'] == 0 ? 1 : $entity['cost'];
+        $quantity = (float) ($invoice_item->quantity ?? 1);
+        $line_cost = (float) $entity['cost'] * $quantity;
 
         $entity['client'] = $invoice->client->present()->name();
         $entity['currency'] = $invoice->client->currency()->code;
@@ -271,10 +270,10 @@ class ProductSalesExport extends BaseExport
         $entity['date'] = Carbon::parse($invoice->date)->format($this->company->date_format());
 
         $entity['discount'] = $this->calculateDiscount($invoice, $entity);
-        $entity['markup'] = round(((($entity['price'] - $entity['discount'] - $entity['cost']) / $unit_cost) * 100), 2);
 
-        $entity['net_total'] = $entity['price'] - $entity['discount'];
-        $entity['profit'] = $entity['price'] - $entity['discount'] - $entity['cost'];
+        $entity['net_total'] = (float) $entity['price'] * $quantity - $entity['discount'];
+        $entity['profit'] = $entity['net_total'] - $line_cost;
+        $entity['markup'] = round(($entity['profit'] / ($line_cost == 0 ? 1 : $line_cost)) * 100, 2);
 
         $total_tax = (float) ($entity['tax_amount'] ?? 0);
         $rate1 = (float) ($entity['tax_rate1'] ?? 0);
@@ -321,6 +320,23 @@ class ProductSalesExport extends BaseExport
     }
 
 
+
+    /**
+     * The summary adds up lines from invoices in different currencies, so each
+     * amount is converted to the company currency at its invoice's own rate.
+     */
+    private function toCompanyCurrency(Invoice $invoice, array $entity): array
+    {
+        $exchange_rate = (float) $invoice->exchange_rate ?: 1;
+
+        foreach (['discount', 'net_total', 'profit', 'line_total', 'tax_amount1', 'tax_amount2', 'tax_amount3', 'tax_amount', 'gross_line_total'] as $key) {
+            if (is_numeric($entity[$key] ?? null)) {
+                $entity[$key] = $entity[$key] / $exchange_rate;
+            }
+        }
+
+        return $entity;
+    }
 
     /**
      * calculateDiscount
