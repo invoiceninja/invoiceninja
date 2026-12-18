@@ -430,8 +430,8 @@ class PayPalBasePaymentDriver extends BaseDriver
             'admin_area_2' => filled($this->client->shipping_city) ? $this->client->shipping_city : $this->client->city,
             'admin_area_1' => filled($this->client->shipping_state) ? $this->client->shipping_state : $this->client->state,
             'postal_code' => filled($this->client->shipping_postal_code) ? $this->client->shipping_postal_code : $this->client->postal_code,
-            'country_code' => $this->client->shipping_country->iso_3166_2 ?? $this->client->country->iso_3166_2,
-        ];
+'country_code' => $this->client->shipping_country?->iso_3166_2 ?? $this->client->country?->iso_3166_2,       
+ ];
 
         if (blank($address['country_code'])) {
             return null;
