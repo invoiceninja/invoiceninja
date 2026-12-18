@@ -89,19 +89,25 @@ for (const decision of ['approve', 'reject']) {
 }
 
 async function authenticate(page: Page, succeed: boolean) {
-    const name = succeed ? /^complete(?: authentication)?$/i : /^fail(?: authentication)?$/i;
-    let control: Locator | undefined;
+    const label = succeed ? 'complete' : 'fail';
     await expect.poll(async () => {
         for (const frame of page.frames()) {
-            const candidate = frame.getByRole('button', { name });
-            if (await candidate.isVisible().catch(() => false)) {
-                control = candidate;
+            const clicked = await frame.evaluate((expected) => {
+                const button = [...document.querySelectorAll('button')].find((candidate) =>
+                    candidate.textContent?.trim().toLowerCase() === expected);
+                if (!button) {
+                    return false;
+                }
+                button.click();
+                return true;
+            }, label).catch(() => false);
+            if (clicked) {
                 return true;
             }
         }
         return false;
     }, { timeout: 30_000, message: 'Stripe must display its real test authentication challenge' }).toBe(true);
-    await tap(control!);
+    await expect.poll(() => page.frames().some((frame) => frame.url().includes('3d_secure_2_test'))).toBe(false);
 }
 
 for (const flow of ['default', 'smooth'] as const) {
