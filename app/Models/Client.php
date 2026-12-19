@@ -1005,6 +1005,8 @@ class Client extends BaseModel implements HasLocalePreference
 
         $terms = &$data['terms'];
         $footer = &$data['footer'];
+        $ex_rate = &$data['exchange_rate'];
+        $public_notes = &$data['public_notes'];
 
         if (empty($terms)) {
             $defaults['terms'] = $this->getSetting($entity_name . '_terms');
@@ -1018,12 +1020,14 @@ class Client extends BaseModel implements HasLocalePreference
             $defaults['footer'] = $data['footer'];
         }
 
-        if (strlen($this->public_notes ?? '') >= 1) {
+        if (empty($public_notes) &&strlen($this->public_notes ?? '') >= 1) {
             $defaults['public_notes'] = $this->public_notes;
         }
 
-        $exchange_rate = new CurrencyApi();
-        $defaults['exchange_rate'] = 1 / $exchange_rate->exchangeRate($this->getSetting('currency_id'), $this->company->settings->currency_id);
+        if(is_null($ex_rate) || $ex_rate == 1){
+            $exchange_rate = new CurrencyApi();
+            $defaults['exchange_rate'] = 1 / $exchange_rate->exchangeRate($this->getSetting('currency_id'), $this->company->settings->currency_id);
+        }
 
         return $defaults;
     }
