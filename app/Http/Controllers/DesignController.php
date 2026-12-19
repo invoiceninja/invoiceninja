@@ -541,7 +541,8 @@ class DesignController extends BaseController
                             })->first();
 
             if ($design) {
-                $this->design_repo->clone($design, $user);
+                 $new_design = $this->design_repo->clone($design, $user);
+                return $this->itemResponse($new_design);
             }
 
             return response()->noContent();
