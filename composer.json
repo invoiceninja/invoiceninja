@@ -90,7 +90,7 @@
         "nordigen/nordigen-php": "^1.1",
         "nwidart/laravel-modules": "^12.0",
         "payfast/payfast-php-sdk": "^1.1",
-        "phpoffice/phpspreadsheet": "^2.2",
+        "phpoffice/phpspreadsheet": "^5.13",
         "pragmarx/google2fa": "^8.0",
         "predis/predis": "^2",
         "propaganistas/laravel-disposable-email": "^2.5",

@@ -50,7 +50,7 @@
     "src": "resources/js/app.js"
   },
   "resources/js/clients/invoices/payment.js": {
-    "file": "assets/payment-83acb434.js",
+    "file": "assets/payment-1978dbb0.js",
     "imports": [
       "_dialog-05be6357.js",
       "_signature-dda9dd4a.js"

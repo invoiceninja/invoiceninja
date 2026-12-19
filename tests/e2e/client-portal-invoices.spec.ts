@@ -74,7 +74,7 @@ test.describe('Client portal invoices', () => {
             page.getByRole('heading', { name: new RegExp(invoice.number ?? '') }),
         ).toBeVisible();
         await expect(
-            page.getByRole('button', { name: /\$42\.00/ }),
+            page.getByRole('definition').filter({ hasText: '$42.00' }).first(),
         ).toBeVisible();
     });
 
@@ -99,7 +99,7 @@ test.describe('Client portal invoices', () => {
             }),
         ).toBeVisible();
         await expect(
-            page.getByRole('button', { name: /\$75\.00/ }),
+            page.getByRole('definition').filter({ hasText: '$75.00' }).first(),
         ).toBeVisible();
         await expect(page.locator('main')).toBeVisible();
     });
@@ -363,7 +363,7 @@ test.describe('Client portal invoices', () => {
             page.getByRole('button', { name: 'View PDF', exact: true }),
         ).toBeVisible();
         await expect(
-            page.getByRole('button', { name: /Balance Due/i }),
+            page.locator('#main-sidebar').getByText('Balance Due', { exact: true }),
         ).toBeVisible();
 
         // Smooth flow either shows method buttons, required-fields, or checkout
@@ -528,7 +528,9 @@ test.describe('Client portal invoice checkout gates', () => {
     test('requires a drawn signature before starting checkout', async ({
         api,
         page,
+        nativeSignaturePad,
     }) => {
+        void nativeSignaturePad;
         const client = await createAndLogInClient(api, page, {
             settings: { ...checkoutSettings, require_invoice_signature: true },
         });
@@ -539,19 +541,6 @@ test.describe('Client portal invoice checkout gates', () => {
 
         await page.goto(`/client/invoices/${invoice.id}`);
         await dismissCookieConsent(page);
-
-        const signatureEnabled = await page
-            .locator('meta[name="require-invoice-signature"]')
-            .getAttribute('content');
-
-        if (signatureEnabled !== '1') {
-            // Invoice signatures need the invoice-settings plan feature, and
-            // DocuNinja replaces the canvas pad when it is active.
-            test.skip(
-                true,
-                'Invoice signatures are unavailable for this account',
-            );
-        }
 
         if (!(await hasPayNowDropdown(page))) {
             test.skip(
@@ -574,7 +563,9 @@ test.describe('Client portal invoice checkout gates', () => {
     test('collects the signature then the terms before starting checkout', async ({
         api,
         page,
+        nativeSignaturePad,
     }) => {
+        void nativeSignaturePad;
         const client = await createAndLogInClient(api, page, {
             settings: {
                 ...checkoutSettings,
@@ -591,14 +582,10 @@ test.describe('Client portal invoice checkout gates', () => {
         await page.goto(`/client/invoices/${invoice.id}`);
         await dismissCookieConsent(page);
 
-        const signatureEnabled = await page
-            .locator('meta[name="require-invoice-signature"]')
-            .getAttribute('content');
-
-        if (signatureEnabled !== '1' || !(await hasPayNowDropdown(page))) {
+        if (!(await hasPayNowDropdown(page))) {
             test.skip(
                 true,
-                'Invoice signatures or a payment gateway are unavailable',
+                'No payment gateway configured for the signature gate',
             );
         }
 
@@ -672,7 +659,9 @@ test.describe('Client portal invoice checkout gates', () => {
     test('requires a drawn signature from the bulk payment page', async ({
         api,
         page,
+        nativeSignaturePad,
     }) => {
+        void nativeSignaturePad;
         const client = await createAndLogInClient(api, page, {
             settings: { ...checkoutSettings, require_invoice_signature: true },
         });
@@ -699,17 +688,6 @@ test.describe('Client portal invoice checkout gates', () => {
         await clickBulkPayNow(page);
         await expect(page).toHaveURL(/\/client\/invoices\/payment/);
         await dismissCookieConsent(page);
-
-        const signatureEnabled = await page
-            .locator('meta[name="require-invoice-signature"]')
-            .getAttribute('content');
-
-        if (signatureEnabled !== '1') {
-            test.skip(
-                true,
-                'Invoice signatures are unavailable for this account',
-            );
-        }
 
         await page.waitForLoadState('networkidle');
         await startPayNowCheckout(page);
@@ -787,7 +765,9 @@ test.describe('Client portal smooth checkout gates', () => {
     test('requires a drawn signature before the smooth payment step', async ({
         api,
         page,
+        nativeSignaturePad,
     }) => {
+        void nativeSignaturePad;
         let client = await createAndLogInClient(api, page, {
             settings: {
                 ...smoothSettings,
@@ -804,21 +784,7 @@ test.describe('Client portal smooth checkout gates', () => {
         await dismissCookieConsent(page);
 
         const signaturePad = page.locator('#signature-pad');
-        const paymentMethods = page
-            .locator('main')
-            .getByText('Payment Methods', { exact: true });
-
-        // Wait for Flow2 to settle before deciding whether signatures are offered.
-        await expect(signaturePad.or(paymentMethods).first()).toBeVisible({
-            timeout: 15_000,
-        });
-
-        if ((await signaturePad.count()) === 0) {
-            test.skip(
-                true,
-                'Invoice signatures are unavailable for this account',
-            );
-        }
+        await expect(signaturePad).toBeVisible({ timeout: 15_000 });
 
         await drawSignature(page);
         await page.locator('#save-button').click();
@@ -828,7 +794,9 @@ test.describe('Client portal smooth checkout gates', () => {
     test('collects terms then the signature in the smooth payment flow', async ({
         api,
         page,
+        nativeSignaturePad,
     }) => {
+        void nativeSignaturePad;
         let client = await createAndLogInClient(api, page, {
             settings: {
                 ...smoothSettings,
@@ -855,13 +823,6 @@ test.describe('Client portal smooth checkout gates', () => {
         await page.locator('#accept-terms-button').click();
 
         const signaturePad = page.locator('#signature-pad');
-        if ((await signaturePad.count()) === 0) {
-            test.skip(
-                true,
-                'Invoice signatures are unavailable for this account',
-            );
-        }
-
         await expect(signaturePad).toBeVisible({ timeout: 15_000 });
         await drawSignature(page);
         await page.locator('#save-button').click();

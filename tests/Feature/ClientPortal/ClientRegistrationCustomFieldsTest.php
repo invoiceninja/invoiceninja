@@ -226,6 +226,21 @@ class ClientRegistrationCustomFieldsTest extends TestCase
 
     // --- POST: success ---
 
+    public function testRegistrationAcceptsAnRfcEmailWithoutDnsAndStillRejectsDuplicates(): void
+    {
+        $email = 'buyer@merchant.invalid';
+        $url = '/client/register/' . $this->company->company_key;
+
+        $this->post($url, $this->validPayload(['email' => 'bad@']))->assertSessionHasErrors('email');
+        $this->post($url, $this->validPayload(['email' => $email]))
+            ->assertRedirect(route('client.dashboard'));
+
+        $this->assertDatabaseHas('client_contacts', ['company_id' => $this->company->id, 'email' => $email]);
+
+        auth()->guard('contact')->logout();
+        $this->post($url, $this->validPayload(['email' => $email]))->assertSessionHasErrors('email');
+    }
+
     public function testRegistrationSucceedsWithValidCustomFieldValues(): void
     {
         $response = $this->post(
