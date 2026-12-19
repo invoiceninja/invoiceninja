@@ -13,6 +13,7 @@
 namespace App\Console\Commands;
 
 use App;
+use App\DataMapper\ClientSettings;
 use App\Factory\ClientContactFactory;
 use App\Factory\VendorContactFactory;
 use App\Jobs\Company\CreateCompanyToken;
@@ -963,7 +964,7 @@ class CheckData extends Command
             });
 
             Client::query()->withTrashed()->whereNull("settings->currency_id")->orWhereJsonContains('settings', ['currency_id' => ''])->cursor()->each(function ($client) {
-                $settings = $client->settings;
+                $settings = $client->settings ?? ClientSettings::defaults();
                 $settings->currency_id = (string) $client->company->settings->currency_id;
                 $client->settings = $settings;
                 $client->saveQuietly();

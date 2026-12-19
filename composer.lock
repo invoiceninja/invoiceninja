@@ -385,16 +385,16 @@
         },
         {
             "name": "aws/aws-sdk-php",
-            "version": "3.415.2",
+            "version": "3.415.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/aws/aws-sdk-php.git",
-                "reference": "293c414b9539b51b22e78f25f00c31ac62b665e0"
+                "reference": "07b76f87d60f7bbc0cc462cada332d7d5ea61c76"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/aws/aws-sdk-php/zipball/293c414b9539b51b22e78f25f00c31ac62b665e0",
-                "reference": "293c414b9539b51b22e78f25f00c31ac62b665e0",
+                "url": "https://api.github.com/repos/aws/aws-sdk-php/zipball/07b76f87d60f7bbc0cc462cada332d7d5ea61c76",
+                "reference": "07b76f87d60f7bbc0cc462cada332d7d5ea61c76",
                 "shasum": ""
             },
             "require": {
@@ -476,9 +476,9 @@
             "support": {
                 "forum": "https://github.com/aws/aws-sdk-php/discussions",
                 "issues": "https://github.com/aws/aws-sdk-php/issues",
-                "source": "https://github.com/aws/aws-sdk-php/tree/3.415.2"
+                "source": "https://github.com/aws/aws-sdk-php/tree/3.415.3"
             },
-            "time": "2026-12-17T19:08:01+00:00"
+            "time": "2026-12-18T19:13:45+00:00"
         },
         {
             "name": "babenkoivan/elastic-adapter",
@@ -1196,16 +1196,16 @@
         },
         {
             "name": "checkout/checkout-sdk-php",
-            "version": "6.14.0",
+            "version": "6.14.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/checkout/checkout-sdk-php.git",
-                "reference": "1a8d1d9bab19e6f8ea8dd2777dc4b78ad868d857"
+                "reference": "1ea475a842d3bdc0997d000717be7c86d7dbdb91"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/checkout/checkout-sdk-php/zipball/1a8d1d9bab19e6f8ea8dd2777dc4b78ad868d857",
-                "reference": "1a8d1d9bab19e6f8ea8dd2777dc4b78ad868d857",
+                "url": "https://api.github.com/repos/checkout/checkout-sdk-php/zipball/1ea475a842d3bdc0997d000717be7c86d7dbdb91",
+                "reference": "1ea475a842d3bdc0997d000717be7c86d7dbdb91",
                 "shasum": ""
             },
             "require": {
@@ -1259,9 +1259,9 @@
             ],
             "support": {
                 "issues": "https://github.com/checkout/checkout-sdk-php/issues",
-                "source": "https://github.com/checkout/checkout-sdk-php/tree/6.14.0"
+                "source": "https://github.com/checkout/checkout-sdk-php/tree/6.14.1"
             },
-            "time": "2026-12-16T15:56:01+00:00"
+            "time": "2026-12-18T08:58:37+00:00"
         },
         {
             "name": "clue/stream-filter",
@@ -2749,16 +2749,16 @@
         },
         {
             "name": "gocardless/gocardless-pro",
-            "version": "8.25.0",
+            "version": "8.26.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gocardless/gocardless-pro-php.git",
-                "reference": "1adf1e449db42441af44dbdc29713f50949c197e"
+                "reference": "d2a82b77c01ab61648259071242eb4badacb00d1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gocardless/gocardless-pro-php/zipball/1adf1e449db42441af44dbdc29713f50949c197e",
-                "reference": "1adf1e449db42441af44dbdc29713f50949c197e",
+                "url": "https://api.github.com/repos/gocardless/gocardless-pro-php/zipball/d2a82b77c01ab61648259071242eb4badacb00d1",
+                "reference": "d2a82b77c01ab61648259071242eb4badacb00d1",
                 "shasum": ""
             },
             "require": {
@@ -2798,9 +2798,9 @@
             ],
             "support": {
                 "issues": "https://github.com/gocardless/gocardless-pro-php/issues",
-                "source": "https://github.com/gocardless/gocardless-pro-php/tree/v8.25.0"
+                "source": "https://github.com/gocardless/gocardless-pro-php/tree/v8.26.0"
             },
-            "time": "2026-12-16T10:47:51+00:00"
+            "time": "2026-12-18T08:07:59+00:00"
         },
         {
             "name": "goetas-webservices/xsd2php-runtime",
@@ -6053,16 +6053,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.10.14",
+            "version": "2.10.15",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "c71371e7c54f5b3c2b935d729ed0f61f3a74ea39"
+                "reference": "6834fd5fd833f721fdfe2786b91a06516a47acd9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/c71371e7c54f5b3c2b935d729ed0f61f3a74ea39",
-                "reference": "c71371e7c54f5b3c2b935d729ed0f61f3a74ea39",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/6834fd5fd833f721fdfe2786b91a06516a47acd9",
+                "reference": "6834fd5fd833f721fdfe2786b91a06516a47acd9",
                 "shasum": ""
             },
             "require": {
@@ -6152,7 +6152,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-17T13:36:52+00:00"
+            "time": "2026-12-18T04:09:16+00:00"
         },
         {
             "name": "league/config",
@@ -11123,16 +11123,16 @@
         },
         {
             "name": "robrichards/xmlseclibs",
-            "version": "3.1.x-dev",
+            "version": "3.2.x-dev",
             "source": {
                 "type": "git",
                 "url": "https://github.com/robrichards/xmlseclibs.git",
-                "reference": "2b010e1eb3019c04de129a2ffe48451b6482cfb0"
+                "reference": "72835d7824f9468caf13cc52b7178ee222b630fd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/robrichards/xmlseclibs/zipball/2b010e1eb3019c04de129a2ffe48451b6482cfb0",
-                "reference": "2b010e1eb3019c04de129a2ffe48451b6482cfb0",
+                "url": "https://api.github.com/repos/robrichards/xmlseclibs/zipball/72835d7824f9468caf13cc52b7178ee222b630fd",
+                "reference": "72835d7824f9468caf13cc52b7178ee222b630fd",
                 "shasum": ""
             },
             "require": {
@@ -11159,9 +11159,9 @@
             ],
             "support": {
                 "issues": "https://github.com/robrichards/xmlseclibs/issues",
-                "source": "https://github.com/robrichards/xmlseclibs/tree/3.1"
+                "source": "https://github.com/robrichards/xmlseclibs/tree/3.2"
             },
-            "time": "2026-12-16T12:56:25+00:00"
+            "time": "2026-12-18T10:55:15+00:00"
         },
         {
             "name": "sabberworm/php-css-parser",
@@ -19011,16 +19011,16 @@
         },
         {
             "name": "laravel/boost",
-            "version": "v2.11.1",
+            "version": "v2.11.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/boost.git",
-                "reference": "2491c9258645fe0fa12bfafeb1e90d40b96341b9"
+                "reference": "df11f33496bb31fb6b452eb78550941c9208a3fc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/boost/zipball/2491c9258645fe0fa12bfafeb1e90d40b96341b9",
-                "reference": "2491c9258645fe0fa12bfafeb1e90d40b96341b9",
+                "url": "https://api.github.com/repos/laravel/boost/zipball/df11f33496bb31fb6b452eb78550941c9208a3fc",
+                "reference": "df11f33496bb31fb6b452eb78550941c9208a3fc",
                 "shasum": ""
             },
             "require": {
@@ -19075,7 +19075,7 @@
                 "issues": "https://github.com/laravel/boost/issues",
                 "source": "https://github.com/laravel/boost"
             },
-            "time": "2026-12-01T13:49:22+00:00"
+            "time": "2026-12-18T07:46:33+00:00"
         },
         {
             "name": "laravel/roster",
@@ -21072,16 +21072,16 @@
         },
         {
             "name": "riverline/multipart-parser",
-            "version": "2.3.0",
+            "version": "2.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Riverline/multipart-parser.git",
-                "reference": "abec534bc0b17e5a5462f0705e2e331458405595"
+                "reference": "d8f75cf068697884a1781cf8b60e68136e16cce5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Riverline/multipart-parser/zipball/abec534bc0b17e5a5462f0705e2e331458405595",
-                "reference": "abec534bc0b17e5a5462f0705e2e331458405595",
+                "url": "https://api.github.com/repos/Riverline/multipart-parser/zipball/d8f75cf068697884a1781cf8b60e68136e16cce5",
+                "reference": "d8f75cf068697884a1781cf8b60e68136e16cce5",
                 "shasum": ""
             },
             "require": {
@@ -21122,9 +21122,9 @@
             ],
             "support": {
                 "issues": "https://github.com/Riverline/multipart-parser/issues",
-                "source": "https://github.com/Riverline/multipart-parser/tree/2.3.0"
+                "source": "https://github.com/Riverline/multipart-parser/tree/2.4.0"
             },
-            "time": "2026-11-05T15:12:49+00:00"
+            "time": "2026-12-18T09:53:17+00:00"
         },
         {
             "name": "sebastian/cli-parser",
@@ -22065,16 +22065,16 @@
         },
         {
             "name": "spatie/backtrace",
-            "version": "1.8.3",
+            "version": "1.8.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/backtrace.git",
-                "reference": "61e6b43927ca220b0ca0b89a1980678bbc9cffde"
+                "reference": "ca71ece4ae217851bbd6fe8c455954b23ed7457b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/backtrace/zipball/61e6b43927ca220b0ca0b89a1980678bbc9cffde",
-                "reference": "61e6b43927ca220b0ca0b89a1980678bbc9cffde",
+                "url": "https://api.github.com/repos/spatie/backtrace/zipball/ca71ece4ae217851bbd6fe8c455954b23ed7457b",
+                "reference": "ca71ece4ae217851bbd6fe8c455954b23ed7457b",
                 "shasum": ""
             },
             "require": {
@@ -22113,7 +22113,7 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/backtrace/issues",
-                "source": "https://github.com/spatie/backtrace/tree/1.8.3"
+                "source": "https://github.com/spatie/backtrace/tree/1.8.4"
             },
             "funding": [
                 {
@@ -22125,7 +22125,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-16T10:40:57+00:00"
+            "time": "2026-12-18T09:52:35+00:00"
         },
         {
             "name": "spatie/error-solutions",
