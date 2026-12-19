@@ -863,7 +863,7 @@ class CompanyImport implements ShouldQueue
 
             $company_token = CompanyTokenFactory::create($this->company->id, $user_id, $this->account->id);
             $company_token->name = $token->name ?? '';
-            $company_token->is_system = (bool) ($token->is_system ?? false);
+            $company_token->is_system = false;
             $company_token->is_deleted = (bool) ($token->is_deleted ?? false);
             $company_token->deleted_at = !empty($token->deleted_at) ? now() : null; // @phpstan-ignore-line
             $company_token->save();
