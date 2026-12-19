@@ -60,8 +60,6 @@ class ThrottleRequestsWithPredis extends \Illuminate\Routing\Middleware\Throttle
      * Handle an incoming request.
      *
      * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
-     * @param  array  $limits
      * @return \Symfony\Component\HttpFoundation\Response
      *
      * @throws \Illuminate\Http\Exceptions\ThrottleRequestsException

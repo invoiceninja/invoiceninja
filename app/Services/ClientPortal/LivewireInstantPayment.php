@@ -76,7 +76,6 @@ class LivewireInstantPayment
      * ?is_recurring
      * ?hash
      *
-     * @param  array $data
      * @return void
      */
     public function __construct(public array $data) {}

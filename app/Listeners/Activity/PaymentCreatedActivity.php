@@ -25,8 +25,6 @@ class PaymentCreatedActivity implements ShouldQueue
     public $delay = 5;
     /**
      * Create the event listener.
-     *
-     * @param ActivityRepository $activity_repo
      */
     public function __construct(ActivityRepository $activity_repo)
     {

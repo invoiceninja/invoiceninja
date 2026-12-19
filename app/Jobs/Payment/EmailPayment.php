@@ -42,10 +42,7 @@ class EmailPayment implements ShouldQueue
     /**
      * Create a new job instance.
      *
-     * @param Payment $payment
-     * @param Company $company
-     * @param ?ClientContact $contact
-     * 
+     *
      */
     public function __construct(public Payment $payment, private Company $company, private ?ClientContact $contact)
     {

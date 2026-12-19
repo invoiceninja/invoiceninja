@@ -110,8 +110,6 @@ class CompanyTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Company $company
-     *
      * @return array
      */
     public function transform(Company $company)

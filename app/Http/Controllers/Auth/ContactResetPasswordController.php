@@ -64,7 +64,6 @@ class ContactResetPasswordController extends Controller
      *
      * If no token is present, display the link request form.
      *
-     * @param Request $request
      * @param  string|null  $token
      * @return Factory|View
      */

@@ -20,8 +20,6 @@ class ProductRepository extends BaseRepository
     use SavesDocuments;
 
     /**
-     * @param array $data
-     * @param Product $product
      * @return Product|null
      */
     public function save(array $data, Product $product): ?Product

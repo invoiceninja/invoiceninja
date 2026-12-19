@@ -45,7 +45,6 @@ class TokenController extends BaseController
 
     /**
      * TokenController constructor.
-     * @param TokenRepository $token_repo
      */
     public function __construct(TokenRepository $token_repo)
     {
@@ -88,7 +87,6 @@ class TokenController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param TokenFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(TokenFilters $filters)
@@ -107,10 +105,7 @@ class TokenController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowTokenRequest $request
-     * @param CompanyToken $token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/tokens/{id}",
@@ -161,10 +156,7 @@ class TokenController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditTokenRequest $request
-     * @param CompanyToken $token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/tokens/{id}/edit",
@@ -217,10 +209,7 @@ class TokenController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateTokenRequest $request
-     * @param CompanyToken $token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -280,9 +269,7 @@ class TokenController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateTokenRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -329,9 +316,7 @@ class TokenController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreTokenRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -380,10 +365,7 @@ class TokenController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyTokenRequest $request
-     * @param CompanyToken $token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(

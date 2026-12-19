@@ -14,8 +14,5 @@ namespace App\PaymentDrivers\Common;
 
 interface SupportsHeadlessInterface
 {
-    /**
-     * @param bool $headless
-     */
     public function setHeadless(bool $headless): self;
 }

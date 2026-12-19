@@ -57,9 +57,6 @@ class DesignRepository extends BaseRepository
         return $design;
     }
 
-    /**
-     * @param $entity
-     */
     public function restore($design)
     {
 

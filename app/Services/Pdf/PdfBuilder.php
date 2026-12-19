@@ -51,7 +51,6 @@ class PdfBuilder
     public DomDocument $document;
 
     /**
-     * @param PdfService $service
      * @return void
      */
     public function __construct(PdfService $service)
@@ -210,7 +209,6 @@ class PdfBuilder
      * Convert HTML string to HTML entities (replacement for deprecated mb_convert_encoding)
      * Maintains exact same functionality as mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8')
      *
-     * @param string $html
      * @return string
      */
     private function convertHtmlToEntities(string $html): string
@@ -345,7 +343,6 @@ class PdfBuilder
      *
      * Merges the sections into the sections array.
      *
-     * @param  array $section
      * @return self
      */
     private function mergeSections(array $section): self
@@ -835,7 +832,6 @@ class PdfBuilder
      * Filters the visible elements for a table row and also
      * assigned the left and right radius classes to the first and last cells
      *
-     * @param  array $element
      * @return array
      */
     private function parseVisibleElements(array $element): array
@@ -1160,8 +1156,6 @@ class PdfBuilder
     /**
      * Filters the visible columns for a table row.
      *
-     * @param  array $items
-     * @param  string $table_type
      *
      * @return array
      */
@@ -1300,8 +1294,6 @@ class PdfBuilder
     /**
      * visibilityCheck
      *
-     * @param  array $column_visibility
-     * @param  string $column
      * @return bool
      */
     private function visibilityCheck(array $column_visibility, string $column): bool
@@ -1477,7 +1469,6 @@ class PdfBuilder
      * Performs a variable check to ensure
      * the variable exists
      *
-     * @param  string $variable
      * @return bool
      *
      */
@@ -1898,7 +1889,6 @@ class PdfBuilder
      * Generates the custom values for the
      * entity.
      *
-     * @param  array $variables
      * @return array
      */
     public function genericDetailsBuilder(array $variables): array
@@ -2101,7 +2091,6 @@ class PdfBuilder
      * Passes an array of items by reference
      * and performs a nl2br
      *
-     * @param  array $items
      * @return void
      *
      */
@@ -2229,7 +2218,6 @@ class PdfBuilder
      *
      * Checks if the given content is most likely markdown
      *
-     * @param  string $content
      * @return bool
      */
     private function isMarkdown(string $content): bool

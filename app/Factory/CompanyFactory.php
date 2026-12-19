@@ -25,7 +25,6 @@ class CompanyFactory
     use MakesHash;
 
     /**
-     * @param int $account_id
      * @return Company
      */
     public function create(int $account_id): Company

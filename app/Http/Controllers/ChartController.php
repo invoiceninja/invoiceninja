@@ -30,9 +30,6 @@ class ChartController extends BaseController
         parent::__construct();
     }
 
-    /**
-     * @param ShowChartRequest $request
-     */
     public function totals(ShowChartRequest $request)
     {
         /** @var \App\Models\User auth()->user() */
@@ -64,9 +61,6 @@ class ChartController extends BaseController
         ), 200);
     }
 
-    /**
-     * @param ShowChartRequest $request
-     */
     public function totalsV2(ShowChartRequest $request)
     {
         /** @var \App\Models\User auth()->user() */
@@ -103,8 +97,6 @@ class ChartController extends BaseController
      *
      * Scoped like the list itself (BaseController::listResponse) rather than
      * the dashboard, so the totals agree with the records the user can list.
-     *
-     * @param ShowEntityTotalsRequest $request
      */
     public function entity_totals(ShowEntityTotalsRequest $request)
     {

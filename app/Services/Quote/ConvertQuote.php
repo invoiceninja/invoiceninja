@@ -38,7 +38,6 @@ class ConvertQuote
     }
 
     /**
-     * @param $quote
      * @return mixed
      */
     public function run($quote)

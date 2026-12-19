@@ -143,7 +143,6 @@ class BaseRule implements RuleInterface
     /**
      * Initializes the tax rule for the entity.
      *
-     * @param  mixed $invoice
      * @return self
      */
     public function setEntity(mixed $invoice): self

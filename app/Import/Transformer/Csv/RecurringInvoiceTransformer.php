@@ -25,8 +25,6 @@ class RecurringInvoiceTransformer extends BaseTransformer
     use CleanLineItems;
 
     /**
-     * @param $data
-     *
      * @return bool|array
      */
     public function transform($line_items_data)

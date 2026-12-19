@@ -44,7 +44,6 @@ class DesignController extends BaseController
 
     /**
      * DesignController constructor.
-     * @param DesignRepository $design_repo
      */
     public function __construct(DesignRepository $design_repo)
     {
@@ -83,7 +82,6 @@ class DesignController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param DesignFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(DesignFilters $filters)
@@ -96,10 +94,7 @@ class DesignController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowDesignRequest $request
-     * @param Design $design
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/designs/{id}",
@@ -150,10 +145,7 @@ class DesignController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditDesignRequest $request
-     * @param Design $design
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/designs/{id}/edit",
@@ -204,10 +196,7 @@ class DesignController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateDesignRequest $request
-     * @param Design $design
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -266,9 +255,7 @@ class DesignController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateDesignRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -314,9 +301,7 @@ class DesignController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreDesignRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -415,10 +400,7 @@ class DesignController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyDesignRequest $request
-     * @param Design $design
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(

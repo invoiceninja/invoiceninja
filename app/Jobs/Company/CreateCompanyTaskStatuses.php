@@ -29,9 +29,6 @@ class CreateCompanyTaskStatuses
 
     /**
      * Create a new job instance.
-     *
-     * @param $company
-     * @param $user
      */
     public function __construct($company, $user)
     {

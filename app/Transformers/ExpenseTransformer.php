@@ -117,8 +117,6 @@ class ExpenseTransformer extends EntityTransformer
     }
 
     /**
-     * @param Expense $expense
-     *
      * @return array
      */
     public function transform(Expense $expense)

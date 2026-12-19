@@ -33872,7 +33872,6 @@ class USStates
      * Accepts an existing code (e.g. "CA", "ca") or a full state name
      * (e.g. "California").
      *
-     * @param  string|null  $name
      * @return string  The two letter code, or an empty string when no match is found.
      */
     public static function getAbbreviation(?string $name): string

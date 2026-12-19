@@ -40,10 +40,6 @@ class PaymentWasEmailedAndFailed
 
     /**
      * PaymentWasEmailedAndFailed constructor.
-     * @param Payment $payment
-     * @param $company
-     * @param string $errors
-     * @param array $event_vars
      */
     public function __construct(Payment $payment, Company $company, string $errors, array $event_vars)
     {

@@ -177,11 +177,6 @@ class Peppol extends AbstractService implements MutatorInterface
     private PeppolAttachmentBuilder $attachmentBuilder;
 
     private CountryHandler $countryHandler;
-    /** 
-     * 
-     * @param Invoice|Credit $invoice
-     * 
-     **/
     public function __construct(public Invoice|Credit $invoice)
     {
         $this->company = $invoice->company;
@@ -208,7 +203,6 @@ class Peppol extends AbstractService implements MutatorInterface
      * never abs(). Per-field abs() collapses an internal offset line into
      * another credit and breaks BR-CO-10 / BR-CO-13 / PEPPOL-EN16931-R120.
      *
-     * @param float|int|string $amount
      * @return float
      */
     public function normalizeAmount(float|int|string $amount): float
@@ -410,7 +404,6 @@ class Peppol extends AbstractService implements MutatorInterface
     /**
      * Transforms a stdClass document to Peppol\Invoice or Peppol\CreditNote
      *
-     * @param  mixed $document
      * @param  string $type 'Invoice' or 'CreditNote'
      * @return self
      */

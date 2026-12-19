@@ -28,8 +28,6 @@ class Controller extends BaseController
     /**
      * Proxy method for rendering views.
      *
-     * @param string $path
-     * @param array $options
      *
      * @return Factory|View
      */

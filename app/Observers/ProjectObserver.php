@@ -23,7 +23,6 @@ class ProjectObserver
     /**
      * Handle the product "created" event.
      *
-     * @param Project $project
      * @return void
      */
     public function created(Project $project)
@@ -42,7 +41,6 @@ class ProjectObserver
     /**
      * Handle the product "updated" event.
      *
-     * @param Project $project
      * @return void
      */
     public function updated(Project $project)
@@ -72,7 +70,6 @@ class ProjectObserver
     /**
      * Handle the product "deleted" event.
      *
-     * @param Project $project
      * @return void
      */
     public function deleted(Project $project)
@@ -95,7 +92,6 @@ class ProjectObserver
     /**
      * Handle the product "restored" event.
      *
-     * @param Project $project
      * @return void
      */
     public function restored(Project $project)
@@ -106,7 +102,6 @@ class ProjectObserver
     /**
      * Handle the product "force deleted" event.
      *
-     * @param Project $project
      * @return void
      */
     public function forceDeleted(Project $project)

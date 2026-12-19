@@ -59,7 +59,6 @@ class PasskeyController extends BaseController
      * payload that the browser's WebAuthn API needs to create a new credential.
      * An optional display name may be provided; otherwise the user's full name is used.
      *
-     * @param  Request       $request
      * @return JsonResponse  The WebAuthn creation options including the challenge token.
      */
     public function registrationOptions(Request $request): JsonResponse
@@ -83,7 +82,6 @@ class PasskeyController extends BaseController
      * the new PasskeyCredential. Returns 422 if registration fails (e.g.
      * invalid attestation, duplicate credential, or maximum limit reached).
      *
-     * @param  Request       $request
      * @return JsonResponse  The newly created credential's hashed ID and name, or an error.
      */
     public function store(Request $request): JsonResponse
@@ -155,7 +153,6 @@ class PasskeyController extends BaseController
      * user is not found, is deleted, or has no passkeys registered — avoiding user
      * enumeration by not distinguishing between these cases.
      *
-     * @param  Request       $request
      * @return JsonResponse  The WebAuthn assertion options including the challenge token.
      */
     public function loginOptions(Request $request): JsonResponse

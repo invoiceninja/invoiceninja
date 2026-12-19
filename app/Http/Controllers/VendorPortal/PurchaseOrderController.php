@@ -80,8 +80,6 @@ class PurchaseOrderController extends Controller
     /**
      * Show specific PurchaseOrder.
      *
-     * @param ShowPurchaseOrderRequest $request
-     * @param PurchaseOrder $purchase_order
      *
      * @return Factory|View
      */

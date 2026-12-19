@@ -37,9 +37,6 @@ class WebhookHandler implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param $event_id
-     * @param $entity
      */
     public function __construct(private int $event_id, private $entity, private Company $company, private string $includes = '') {}
 

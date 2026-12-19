@@ -35,8 +35,6 @@ class ProductTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Product $product
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeUser(Product $product)
@@ -47,8 +45,6 @@ class ProductTransformer extends EntityTransformer
     }
 
     /**
-     * @param Product $product
-     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function includeCompany(Product $product)

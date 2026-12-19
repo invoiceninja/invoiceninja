@@ -27,10 +27,8 @@ class ImportController extends Controller
     /**
      * Store a newly created resource in storage.
      *
-     * @param PreImportRequest $request
      *
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response
-     *
      * @OA\Post(
      *      path="/api/v1/preimport",
      *      operationId="preimport",

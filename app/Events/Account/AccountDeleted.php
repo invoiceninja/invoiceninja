@@ -30,10 +30,6 @@ class AccountDeleted
 
     /**
      * Create a new event instance.
-     *
-     * @param $user
-     * @param $company
-     * @param $event_vars
      */
     public function __construct(public string $account_key, public string $email, public string $ip) {}
 

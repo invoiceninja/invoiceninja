@@ -580,7 +580,6 @@ class CountryDefaults
     /**
      * Get the configuration for a given country, merged with defaults.
      *
-     * @param  string $countryId
      * @return array<string, mixed>
      */
     public static function get(string $countryId): array
@@ -591,7 +590,6 @@ class CountryDefaults
     /**
      * Check if a country has specific configuration.
      *
-     * @param  string $countryId
      * @return bool
      */
     public static function has(string $countryId): bool

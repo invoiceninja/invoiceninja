@@ -30,10 +30,6 @@ class ContactLoggedIn
 
     /**
      * Create a new event instance.
-     *
-     * @param ClientContact $client_contact
-     * @param $company
-     * @param $event_vars
      */
     public function __construct(public ClientContact $client_contact, public Company $company, public array $event_vars)
     {

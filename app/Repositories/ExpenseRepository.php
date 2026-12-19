@@ -193,8 +193,6 @@ class ExpenseRepository extends BaseRepository
     /**
      * Categorize Expenses in bulk
      *
-     * @param  Collection $expenses
-     * @param  int $category_id
      * @return void
      */
     public function categorize(Collection $expenses, int $category_id): void

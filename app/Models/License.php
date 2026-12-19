@@ -99,7 +99,6 @@ class License extends StaticModel
     /**
      * addEntity
      *
-     * @param  TaxEntity $entity
      * @return void
      */
     public function addEntity(TaxEntity $entity)
@@ -121,7 +120,6 @@ class License extends StaticModel
     /**
      * removeEntity
      *
-     * @param  TaxEntity $entity
      * @return void
      */
     public function removeEntity(TaxEntity $entity)
@@ -144,7 +142,6 @@ class License extends StaticModel
     /**
      * updateEntity
      *
-     * @param  TaxEntity $entity
      * @return void
      */
     public function updateEntity(TaxEntity $entity, string $search_key = 'legal_entity_id')

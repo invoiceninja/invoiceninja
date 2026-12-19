@@ -96,9 +96,6 @@ class Qvalia
     /**
     * httpClient
     *
-    * @param  string $uri
-    * @param  string $verb
-    * @param  array $data
     * @param  array $headers
     * @return \Illuminate\Http\Client\Response
     */

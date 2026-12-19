@@ -483,8 +483,6 @@ class PaymentMeans implements PaymentMeansInterface
 
     /**
      * Initializes payment means properties from an existing object, if provided.
-     *
-     * @param  mixed $existing_payment_means
      */
     public function __construct(mixed $existing_payment_means = null)
     {

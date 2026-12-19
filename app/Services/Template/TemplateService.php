@@ -508,7 +508,6 @@ class TemplateService
      * Convert HTML string to HTML entities (replacement for deprecated mb_convert_encoding)
      * Maintains exact same functionality as mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8')
      *
-     * @param string $html
      * @return string
      */
     private function convertHtmlToEntities(string $html): string
@@ -557,7 +556,6 @@ class TemplateService
      * Resolves the labels and values needed to replace the string
      * holders in the template.
      *
-     * @param  array $data
      * @return array
      */
     private function resolveHtmlEngine(array $data): array
@@ -790,7 +788,6 @@ class TemplateService
     /**
      * Pads Line Items with raw and formatted content
      *
-     * @param  array $items
      * @param  Vendor | Client $client_or_vendor
      * @return array
      */
@@ -829,7 +826,6 @@ class TemplateService
     /**
      * Transforms a Payment into consumable for twig
      *
-     * @param  Payment $payment
      * @return array
      */
     private function transformPayment(Payment $payment, $entity = null): array
@@ -944,7 +940,6 @@ class TemplateService
       "send_email" => false,
     ],
      *
-     * @param Payment $payment
      * @return array
      */
     private function getPaymentRefundActivity(Payment $payment): array
@@ -1517,7 +1512,6 @@ class TemplateService
     /**
      * Set Company
      *
-     * @param  Company $company
      * @return self
      */
     public function setCompany(Company $company): self
@@ -1585,7 +1579,6 @@ class TemplateService
     /**
      * Injects field stacks into Template
      *
-     * @param  array $stack
      * @return self
      */
     private function parseStack(array $stack): self
@@ -1609,7 +1602,6 @@ class TemplateService
     /**
      * Inject the Company Details into the DOM Document
      *
-     * @param  bool $include_labels
      * @return self
      */
     private function companyDetails(bool $include_labels): self
@@ -1660,7 +1652,6 @@ class TemplateService
     /**
      * Injects the Shipping Details into the DOM Document
      *
-     * @param  bool $include_labels
      * @return self
      */
     private function shippingDetails(bool $include_labels = false): self
@@ -1697,7 +1688,6 @@ class TemplateService
     /**
      * Injects the Client Details into the DOM Document
      *
-     * @param  bool $include_labels
      * @return self
      */
     private function clientDetails(bool $include_labels = false): self
@@ -1784,7 +1774,6 @@ class TemplateService
     /**
      * Generates the field stacks with labels
      *
-     * @param  array $variables
      * @return array
      */
     private function labelledFieldStack(array $variables, string $data_ref): array
@@ -1820,7 +1809,6 @@ class TemplateService
     /**
      * Inject Vendor Details into DOM Document
      *
-     * @param  bool $include_labels
      * @return self
      */
     private function vendorDetails(bool $include_labels = false): self
@@ -1850,7 +1838,6 @@ class TemplateService
      * Performs a variable check to ensure
      * the variable exists
      *
-     * @param  string $variable
      * @return bool
      *
      */

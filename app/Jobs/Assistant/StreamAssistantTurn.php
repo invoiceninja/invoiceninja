@@ -76,7 +76,6 @@ class StreamAssistantTurn implements ShouldQueue
     private bool $stopped = false;
 
     /**
-     * @param  int $message_id
      * @param  int $attempt Its attempt at it: one the user tried again since is another job's.
      * @param  string $db The company's database.
      * @param  array{account_id: int, company_id: int, user_id: int} $ids Whose it is.

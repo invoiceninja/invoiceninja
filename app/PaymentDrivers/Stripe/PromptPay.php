@@ -37,7 +37,6 @@ class PromptPay implements LivewireMethodInterface
      * PromptPay is a single-use payment method; Stripe does not support
      * SetupIntents / tokenization for it.
      *
-     * @param array $data
      * @return never
      * @throws PaymentFailed
      */
@@ -140,7 +139,6 @@ class PromptPay implements LivewireMethodInterface
     }
 
     /**
-     * @param PaymentIntent $payment_intent
      * @return \Illuminate\Http\RedirectResponse
      */
     private function processSuccessfulPayment(PaymentIntent $payment_intent)
@@ -175,7 +173,6 @@ class PromptPay implements LivewireMethodInterface
     }
 
     /**
-     * @param PaymentIntent $payment_intent
      * @return never
      * @throws PaymentFailed
      */

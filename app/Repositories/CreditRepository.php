@@ -29,7 +29,6 @@ class CreditRepository extends BaseRepository
      * Saves the client and its contacts.
      *
      * @param array $data The data
-     * @param Credit $credit
      * @return     Credit|Credit|null  Credit Object
      * @throws \ReflectionException
      */

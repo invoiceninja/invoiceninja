@@ -941,7 +941,6 @@ class NinjaMailerJob implements ShouldQueue
     /**
      * Attempts to refresh the Microsoft refreshToken
      *
-     * @param  \App\Models\User $user
      * @return mixed
      */
     private function refreshOfficeToken(User $user)

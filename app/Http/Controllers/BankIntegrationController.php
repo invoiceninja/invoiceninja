@@ -55,7 +55,6 @@ class BankIntegrationController extends BaseController
     }
 
     /**
-     * @param BankIntegrationFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function index(BankIntegrationFilters $filters)
@@ -68,8 +67,6 @@ class BankIntegrationController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowBankIntegrationRequest $request
-     * @param BankIntegration $bank_integration
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -82,8 +79,6 @@ class BankIntegrationController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditBankIntegrationRequest $request
-     * @param BankIntegration $bank_integration
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -95,8 +90,6 @@ class BankIntegrationController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateBankIntegrationRequest $request
-     * @param BankIntegration $bank_integration
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -111,9 +104,7 @@ class BankIntegrationController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateBankIntegrationRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      */
     public function create(CreateBankIntegrationRequest $request)
@@ -130,7 +121,6 @@ class BankIntegrationController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreBankIntegrationRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -149,8 +139,6 @@ class BankIntegrationController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyBankIntegrationRequest $request
-     * @param BankIntegration $bank_integration
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @throws \Exception

@@ -387,8 +387,6 @@ class Purify
     /**
      * clean
      *
-     * @param  string $html
-     * @param  bool $is_fragment
      * @param  bool $inline_pdf_images When true, remote image URLs are fetched
      *                                 server-side and replaced with data: URIs
      *                                 before PDF render.

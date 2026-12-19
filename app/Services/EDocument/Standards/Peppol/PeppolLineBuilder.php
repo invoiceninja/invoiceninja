@@ -58,7 +58,6 @@ class PeppolLineBuilder
      *  - Quantity type: CreditedQuantity vs InvoicedQuantity
      *  - Signs from Peppol::normalizeCreditNoteLine() (price unsigned, qty carries leftover sign)
      *
-     * @param  bool $isCreditNote
      * @return array
      */
     private function buildLines(bool $isCreditNote): array
@@ -138,8 +137,6 @@ class PeppolLineBuilder
     /**
      * Builds the Item element with classified tax categories.
      *
-     * @param  object $item
-     * @param  PeppolTaxCalculator $taxCalculator
      * @return Item
      */
     private function buildItem(object $item, PeppolTaxCalculator $taxCalculator): Item
@@ -166,10 +163,6 @@ class PeppolLineBuilder
     /**
      * Builds the line representation of a resolved tax category.
      *
-     * @param  PeppolTaxCalculator $taxCalculator
-     * @param  object $item
-     * @param  float $taxRate
-     * @param  string $taxName
      * @return ClassifiedTaxCategory
      */
     private function buildTaxCategory(PeppolTaxCalculator $taxCalculator, object $item, float $taxRate, string $taxName): ClassifiedTaxCategory
@@ -188,11 +181,6 @@ class PeppolLineBuilder
     /**
      * Builds the Price element and optional AllowanceCharge for line discounts.
      *
-     * @param  InvoiceLine|CreditNoteLine $line
-     * @param  object $item
-     * @param  object $invoice
-     * @param  string $currencyCode
-     * @param  bool $isCreditNote
      * @param  float|null $creditNoteUnitPrice Unsigned unit price from normalizeCreditNoteLine()
      * @param  float|null $normalizedCreditQuantity CreditedQuantity after normalizeCreditNoteLine()
      * @return void

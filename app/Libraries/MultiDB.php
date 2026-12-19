@@ -195,7 +195,6 @@ class MultiDB
     }
 
     /**
-     * @param array $data
      * @return User|null
      */
     public static function hasUser(array $data): ?User
@@ -219,7 +218,6 @@ class MultiDB
     }
 
     /**
-     * @param string $email
      * @return ClientContact|null
      */
     public static function hasContact(string $email): ?ClientContact
@@ -246,7 +244,6 @@ class MultiDB
     }
 
     /**
-     * @param array $search
      * @return ClientContact|null
      */
     public static function findContact(array $search): ?ClientContact
@@ -672,7 +669,6 @@ class MultiDB
     }
 
     /**
-     * @param string $phone
      * @return bool
      */
     public static function hasPhoneNumber(string $phone): bool
@@ -746,7 +742,6 @@ class MultiDB
     }
 
     /**
-     * @param $database
      * @return void
      */
     public static function setDB(string $database): void

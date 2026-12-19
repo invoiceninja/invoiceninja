@@ -49,9 +49,6 @@ class CreateRawPdf
 
     public $entity_string = '';
 
-    /**
-     * @param $invitation
-     */
     public function __construct($invitation, private ?string $type = null)
     {
         if ($invitation === null) {

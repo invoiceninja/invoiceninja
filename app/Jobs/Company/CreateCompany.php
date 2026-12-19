@@ -34,9 +34,6 @@ class CreateCompany
 
     /**
      * Create a new job instance.
-     *
-     * @param array $request
-     * @param $account
      */
     public function __construct(array $request, $account)
     {

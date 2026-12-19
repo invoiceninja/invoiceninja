@@ -48,7 +48,6 @@ class ClientGatewayTokenController extends BaseController
 
     /**
      * ClientGatewayTokenController constructor.
-     * @param ClientGatewayTokenRepository $client_gateway_token_repo
      */
     public function __construct(protected ClientGatewayTokenRepository $client_gateway_token_repo)
     {
@@ -88,7 +87,6 @@ class ClientGatewayTokenController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ListClientGatewayTokenRequest $request
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(ListClientGatewayTokenRequest $request)
@@ -101,10 +99,7 @@ class ClientGatewayTokenController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowClientGatewayTokenRequest $request
-     * @param ClientGatewayToken $client_gateway_token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/client_gateway_tokens/{id}",
@@ -155,10 +150,7 @@ class ClientGatewayTokenController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditClientGatewayTokenRequest $request
-     * @param ClientGatewayToken $client_gateway_token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @OA\Get(
      *      path="/api/v1/client_gateway_tokens/{id}/edit",
@@ -209,10 +201,7 @@ class ClientGatewayTokenController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateClientGatewayTokenRequest $request
-     * @param ClientGatewayToken $client_gateway_token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Put(
@@ -266,9 +255,7 @@ class ClientGatewayTokenController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateClientGatewayTokenRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Get(
@@ -316,9 +303,7 @@ class ClientGatewayTokenController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreClientGatewayTokenRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      *
      * @OA\Post(
@@ -367,10 +352,7 @@ class ClientGatewayTokenController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyClientGatewayTokenRequest $request
-     * @param ClientGatewayToken $client_gateway_token
      * @return Response| \Illuminate\Http\JsonResponse
-     *
      *
      * @throws \Exception
      * @OA\Delete(

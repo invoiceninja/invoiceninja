@@ -80,7 +80,6 @@ class StorecoveAdapter
      *
      * Adds an error to the errors array.
      *
-     * @param  string $error
      * @return self
      */
     private function addError(string $error): self
@@ -118,7 +117,6 @@ class StorecoveAdapter
      * Transform a Ninja invoice/credit into a Storecove model by building a fresh Peppol document.
      *
      * @deprecated Use transformFromPeppol() to avoid double Peppol builds.
-     * @param  \App\Models\Invoice|\App\Models\Credit $invoice
      * @return self
      */
     public function transform(\App\Models\Invoice|\App\Models\Credit $invoice): self
@@ -133,9 +131,6 @@ class StorecoveAdapter
      * Serialization roundtrip: Peppol object → XML → decode → JSON → Storecove model.
      * This is required because the Storecove API JSON structure differs from Peppol UBL.
      *
-     * @param  \App\Models\Invoice|\App\Models\Credit $invoice
-     * @param  \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $peppolDocument
-     * @param  UblDocumentKind $documentKind
      * @param  string|null $validatedUblXml Schematron-valid UBL bytes; when set, used instead of re-encoding $peppolDocument
      * @return self
      */
@@ -390,9 +385,6 @@ class StorecoveAdapter
         return UblXmlEncoder::wrap($e->encode($peppolDocument, 'xml'), $documentKind);
     }
 
-    /**
-     * @param  \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $peppolDocument
-     */
     private function assertDocumentKindMatchesPeppolDocument(
         UblDocumentKind $documentKind,
         \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $peppolDocument,
@@ -540,7 +532,6 @@ class StorecoveAdapter
     /**
      * RemoveEmptyValues
      *
-     * @param  array $array
      * @return array
      */
     private function removeEmptyValues(array $array): array
@@ -565,7 +556,6 @@ class StorecoveAdapter
      * Maps a Peppol tax category code (e.g. 'S', 'Z', 'AE') to its
      * Storecove equivalent (e.g. 'standard', 'zero_rated', 'reverse_charge').
      *
-     * @param  string $code
      * @return string|null
      */
     private function transformTaxCode(string $code): ?string
@@ -601,7 +591,6 @@ class StorecoveAdapter
      * Maps a UNCL4461 payment means code to its Storecove string equivalent
      * (e.g. '30' => 'credit_transfer', '48' => 'card').
      *
-     * @param  string|null $code
      * @return string
      */
     private function transformPaymentMeansCode(?string $code): string

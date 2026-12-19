@@ -22,7 +22,6 @@ class ExpenseFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */
@@ -139,7 +138,6 @@ class ExpenseFilters extends QueryFilters
     /**
      * Filter expenses that only have invoices
      *
-     * @param string $value
      * @return Builder
      */
     public function has_invoices(string $value = ''): Builder

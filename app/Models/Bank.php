@@ -41,8 +41,6 @@ class Bank extends StaticModel
     public $timestamps = false;
 
     /**
-     * @param $finance
-     *
      * @return \App\Libraries\Bank
      */
     public function getOFXBank($finance)
