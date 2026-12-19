@@ -16,8 +16,6 @@ class EmailReport
 {
     /**
      * Defines the template name
-     *
-     * @var string
      */
     public string $template = 'email_report';
 
@@ -25,8 +23,6 @@ class EmailReport
      * An array of clients hashed_ids
      *
      * Leave blank if this action should apply to all clients
-     *
-     * @var array
      */
     public array $clients = [];
 
@@ -48,38 +44,28 @@ class EmailReport
 
     /**
      * The date range the report should include
-     *
-     * @var string
      */
     public string $date_range = 'this_month';
 
     /**
      * If a custom range is select for the date range then
      * the start_date should be supplied in Y-m-d format
-     *
-     * @var string
      */
     public string $start_date = '';
 
     /**
      * If a custom range is select for the date range then
      * the end_date should be supplied in Y-m-d format
-     *
-     * @var string
      */
     public string $end_date = '';
 
     /******************************* Parameters **********************************/
-
-    /** @var string $report_name */
 
     public string $report_name = '';
 
     /**
      * Optional array of report keys for
      * filter the columns of the report
-     *
-     * @var array $report_keys
      *
      * */
     public array $report_keys = [];

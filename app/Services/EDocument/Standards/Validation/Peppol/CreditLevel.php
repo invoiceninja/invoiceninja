@@ -17,7 +17,6 @@ use InvoiceNinja\EInvoice\Models\Peppol\DocumentReferenceType\InvoiceDocumentRef
 
 class CreditLevel
 {
-    /** @var InvoiceDocumentReference */
     #[SerializedName('cac:InvoiceDocumentReference')]
     public InvoiceDocumentReference $InvoiceDocumentReference;
 

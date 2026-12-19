@@ -57,7 +57,6 @@ class ProcessBrevoWebhook implements ShouldQueue
     ];
 
 
-    /** @var ?\App\Models\Company $company*/
     private ?Company $company = null;
 
     /**

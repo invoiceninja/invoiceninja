@@ -22,16 +22,12 @@ class SubscriptionStatus extends AbstractService
 {
     public function __construct(public Subscription $subscription, protected RecurringInvoice $recurring_invoice) {}
 
-    /** @var bool $is_trial */
     public bool $is_trial = false;
 
-    /** @var bool $is_refundable */
     public bool $is_refundable = false;
 
-    /** @var bool $is_in_good_standing */
     public bool $is_in_good_standing = false;
 
-    /** @var Invoice $refundable_invoice */
     public Invoice $refundable_invoice;
 
     public function run(): self

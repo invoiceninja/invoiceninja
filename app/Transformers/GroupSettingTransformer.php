@@ -28,9 +28,6 @@ class GroupSettingTransformer extends EntityTransformer
         'documents',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
     ];
 

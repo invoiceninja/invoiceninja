@@ -12,7 +12,6 @@ namespace App\Services\EDocument\Standards\Codes;
 
 class Tax
 {
-    /** @var array $tax_codes */
     private array $tax_codes = [
         'AE' => [
             'name' => 'Vat Reverse Charge',

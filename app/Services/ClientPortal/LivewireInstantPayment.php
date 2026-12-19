@@ -44,8 +44,6 @@ class LivewireInstantPayment
      * (string) redirect - ie client.invoices.index
      * (array) payload - the data needed to complete the payment
      * (string) component - the payment component to be displayed
-     *
-     * @var array $responder
      */
     private array $responder = [
         'success' => true,

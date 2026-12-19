@@ -39,8 +39,6 @@ class PdfBuilder
 
     /**
      * an array of sections to be injected into the template
-     *
-     * @var array
      */
     public array $sections = [];
 
