@@ -592,7 +592,6 @@ class CountryDefaults
      * Check if a country has specific configuration.
      *
      * @param  string $countryId
-     * @return bool
      */
     public static function has(string $countryId): bool
     {

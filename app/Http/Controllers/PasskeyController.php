@@ -32,8 +32,6 @@ class PasskeyController extends BaseController
      *
      * Returns each credential's hashed ID, display name, creation timestamp,
      * and the Unix timestamp of its last successful authentication (if any).
-     *
-     * @return JsonResponse
      */
     public function index(): JsonResponse
     {
@@ -130,7 +128,6 @@ class PasskeyController extends BaseController
      * belongs to a different user.
      *
      * @param  PasskeyCredential  $passkey  The credential resolved via route-model binding.
-     * @return JsonResponse
      */
     public function destroy(PasskeyCredential $passkey): JsonResponse
     {

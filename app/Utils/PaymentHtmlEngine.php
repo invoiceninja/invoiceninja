@@ -316,8 +316,6 @@ class PaymentHtmlEngine
 
     /**
      * generateLabelsAndValues
-     *
-     * @return array
      */
     public function generateLabelsAndValues(): array
     {
@@ -338,7 +336,6 @@ class PaymentHtmlEngine
      *
      * @param  string $link
      * @param  string $text
-     * @return string
      */
     private function buildViewButton(string $link, string $text): string
     {

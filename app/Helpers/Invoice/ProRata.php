@@ -27,7 +27,6 @@ class ProRata
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon $from_date
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon $to_date
      * @param int $frequency
-     * @return float
      */
     public function refund(float $amount, $from_date, $to_date, int $frequency): float
     {
@@ -45,7 +44,6 @@ class ProRata
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon  $from_date
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon  $to_date
      * @param int $frequency
-     * @return float
      */
     public function charge(float $amount, $from_date, $to_date, int $frequency): float
     {
@@ -61,7 +59,6 @@ class ProRata
      *
      * @param ?Invoice $invoice
      * @param bool $is_credit
-     * @return array
      * @throws Exception
      */
     public function refundItems(?Invoice $invoice, $is_credit = false): array

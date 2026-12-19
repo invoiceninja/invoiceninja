@@ -23,7 +23,6 @@ class DesignFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      *
      */
     public function filter(string $filter = ''): Builder
@@ -41,8 +40,6 @@ class DesignFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     *
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -76,8 +73,6 @@ class DesignFilters extends QueryFilters
 
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {
@@ -103,8 +98,6 @@ class DesignFilters extends QueryFilters
 
     /**
      * Filter the designs by `is_custom` column.
-     *
-     * @return Builder
      */
     public function custom(string $custom): Builder
     {

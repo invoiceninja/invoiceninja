@@ -205,7 +205,6 @@ class AssistantGate
      * The consent version this user agreed to in this company, or null.
      *
      * @param  CompanyUser $company_user
-     * @return int|null
      */
     public static function consentedVersion(CompanyUser $company_user): ?int
     {
@@ -218,7 +217,6 @@ class AssistantGate
      * Whether this user has agreed to the current consent text.
      *
      * @param  CompanyUser $company_user
-     * @return bool
      */
     public static function hasConsent(CompanyUser $company_user): bool
     {
@@ -284,7 +282,6 @@ class AssistantGate
 
     /**
      * @param  array<string, mixed> $switches
-     * @return void
      */
     public static function saveSwitches(array $switches): void
     {

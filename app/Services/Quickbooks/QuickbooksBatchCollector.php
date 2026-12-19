@@ -79,7 +79,6 @@ class QuickbooksBatchCollector
      * @param int $companyId Company ID (implicitly defines the QB realm)
      * @param string $priority Priority level (immediate, normal, low)
      * @param bool $forceImmediate Force immediate dispatch (bypass batching)
-     * @return void
      */
     public static function collect(
         string $entityType,
@@ -139,7 +138,6 @@ class QuickbooksBatchCollector
      * @param string $db
      * @param int $companyId
      * @param string $priority Priority level
-     * @return void
      */
     public static function dispatchBatch(string $entityType, string $db, int $companyId, string $priority = self::PRIORITY_NORMAL): void
     {
@@ -172,7 +170,6 @@ class QuickbooksBatchCollector
      * @param int $companyId
      * @param string $priority Priority level
      * @param int $collectionWindow Window in seconds
-     * @return void
      */
     private static function scheduleDispatch(
         string $entityType,
@@ -212,8 +209,6 @@ class QuickbooksBatchCollector
 
     /**
      * Force dispatch all pending batches (for shutdown/testing)
-     *
-     * @return void
      */
     public static function flushAll(): void
     {
@@ -239,7 +234,6 @@ class QuickbooksBatchCollector
      * @param string $db Database name (for multi-tenant isolation)
      * @param int $companyId Company ID within that database
      * @param string $priority Priority level
-     * @return string
      */
     private static function getCacheKey(string $entityType, string $db, int $companyId, string $priority = self::PRIORITY_NORMAL): string
     {
@@ -256,7 +250,6 @@ class QuickbooksBatchCollector
      * @param string $db Database name (for multi-tenant isolation)
      * @param int $companyId Company ID within that database
      * @param string $priority Priority level
-     * @return string
      */
     private static function getScheduleKey(string $entityType, string $db, int $companyId, string $priority = self::PRIORITY_NORMAL): string
     {
@@ -271,7 +264,6 @@ class QuickbooksBatchCollector
      * @param string $db
      * @param int $companyId
      * @param string $priority Priority level
-     * @return int
      */
     public static function getBatchSize(string $entityType, string $db, int $companyId, string $priority = self::PRIORITY_NORMAL): int
     {

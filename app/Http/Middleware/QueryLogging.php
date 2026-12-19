@@ -30,8 +30,6 @@ class QueryLogging
      *
      * @param Request $request
      * @param Closure $next
-     *
-     * @return mixed
      */
     public function handle(Request $request, Closure $next): mixed
     {

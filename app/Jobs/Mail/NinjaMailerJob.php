@@ -368,7 +368,6 @@ class NinjaMailerJob implements ShouldQueue
      * Entity notification when an email fails to send
      *
      * @param  string $message
-     * @return void
      */
     private function entityEmailFailed($message): void
     {
@@ -590,8 +589,6 @@ class NinjaMailerJob implements ShouldQueue
 
     /**
      * Ensure we discard any data that is not required
-     *
-     * @return void
      */
     private function cleanUpMailers(): void
     {
@@ -836,8 +833,6 @@ class NinjaMailerJob implements ShouldQueue
      * On the hosted platform we scan all outbound email for
      * spam. This sequence processes the filters we use on all
      * emails.
-     *
-     * @return bool
      */
     private function preFlightChecksFail(): bool
     {
@@ -903,7 +898,6 @@ class NinjaMailerJob implements ShouldQueue
      *
      * @param  string $errors
      * @param  \App\Models\User | \App\Models\Client | null $recipient_object
-     * @return void
      */
     private function logMailError($errors, $recipient_object = null): void
     {

@@ -26,8 +26,6 @@ class SchedulerService
 
     /**
      * Called from the TaskScheduler Cron
-     *
-     * @return void
      */
     public function runTask(): void
     {

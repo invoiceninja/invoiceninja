@@ -43,7 +43,6 @@ class Hosted implements MethodInterface, LivewireMethodInterface
      * Show the authorization page for Razorpay.
      *
      * @param array $data
-     * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
     {
@@ -54,7 +53,6 @@ class Hosted implements MethodInterface, LivewireMethodInterface
      * Handle the authorization page for Razorpay.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
     {
@@ -65,7 +63,6 @@ class Hosted implements MethodInterface, LivewireMethodInterface
      * Payment view for the Razorpay.
      *
      * @param array $data
-     * @return \Illuminate\View\View
      */
     public function paymentView(array $data): View
     {
@@ -113,7 +110,6 @@ class Hosted implements MethodInterface, LivewireMethodInterface
      * Handle the successful payment for Razorpay.
      *
      * @param string $payment_id
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function processSuccessfulPayment(string $payment_id): RedirectResponse
     {
@@ -126,7 +122,6 @@ class Hosted implements MethodInterface, LivewireMethodInterface
      * Record a captured Razorpay payment once, whether the browser return or the webhook gets here first.
      *
      * @param string $payment_id
-     * @return Payment
      */
     public function recordPayment(string $payment_id): Payment
     {
@@ -159,7 +154,6 @@ class Hosted implements MethodInterface, LivewireMethodInterface
      *
      * @param \Exception $exception
      * @throws PaymentFailed
-     * @return void
      */
     public function processUnsuccessfulPayment(\Exception $exception): void
     {

@@ -161,7 +161,6 @@ class RoEInvoice extends AbstractService
 
     /**
      * Execute the job
-     * @return UBLInvoice
      */
     public function run(): UBLInvoice
     {

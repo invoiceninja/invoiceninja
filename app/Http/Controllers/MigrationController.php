@@ -139,7 +139,6 @@ class MigrationController extends BaseController
      *     )
      * @param DefaultCompanyRequest $request
      * @param Company $company
-     * @return JsonResponse
      */
     public function purgeCompanySaveSettings(
         DefaultCompanyRequest $request,

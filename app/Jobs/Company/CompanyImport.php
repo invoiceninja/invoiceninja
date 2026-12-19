@@ -2352,7 +2352,6 @@ class CompanyImport implements ShouldQueue
      *
      * @param string $class
      * @param array $obj_array
-     * @return array
      */
     private function rehashImportedPortalIdentifiers(string $class, array $obj_array): array
     {

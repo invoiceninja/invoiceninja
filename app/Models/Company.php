@@ -486,9 +486,6 @@ class Company extends BaseModel
         return $this->hasMany(Location::class)->withTrashed();
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough
-     */
     public function users(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
     {
         return $this->hasManyThrough(User::class, CompanyUser::class, 'company_id', 'id', 'id', 'user_id')->withTrashed();
@@ -519,9 +516,6 @@ class Company extends BaseModel
         return $this->hasMany(Client::class)->withTrashed();
     }
 
-    /**
-     * @return HasMany
-     */
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class)->withTrashed();
@@ -532,25 +526,16 @@ class Company extends BaseModel
         return $this->hasMany(Webhook::class);
     }
 
-    /**
-     * @return HasMany
-     */
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class)->withTrashed();
     }
 
-    /**
-     * @return HasMany
-     */
     public function vendor_contacts(): HasMany
     {
         return $this->hasMany(VendorContact::class)->withTrashed();
     }
 
-    /**
-     * @return HasMany
-     */
     public function vendors(): HasMany
     {
         return $this->hasMany(Vendor::class)->withTrashed();
@@ -803,8 +788,6 @@ class Company extends BaseModel
     
     /**
      * tokens
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function tokens(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
@@ -856,9 +839,6 @@ class Company extends BaseModel
         return $this->hasMany(PurchaseOrderInvitation::class);
     }
 
-    /**
-     * @return \App\Models\User|null
-     */
     public function owner(): ?User
     {
         return $this->company_users()->withTrashed()->where('is_owner', true)->first()?->user;
@@ -1035,8 +1015,6 @@ class Company extends BaseModel
      * peppolSendingEnabled
      *
      * Determines the sending status of the company
-     *
-     * @return bool
      */
     public function peppolSendingEnabled(): bool
     {
@@ -1052,8 +1030,6 @@ class Company extends BaseModel
      * verifactuEnabled
      *
      * Returns a flag if the current company is using verifactu as the e-invoice provider
-     *
-     * @return bool
      */
     public function verifactuEnabled(): bool
     {
@@ -1073,7 +1049,6 @@ class Company extends BaseModel
      * companies that don't use QuickBooks.
      *
      * @param string $entity Entity type: 'client', 'invoice', etc.
-     * @return bool
      */
     public function shouldPushToQuickbooks(string $entity): bool
     {

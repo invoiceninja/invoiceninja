@@ -136,8 +136,6 @@ class Task extends BaseModel
 
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -228,8 +226,6 @@ class Task extends BaseModel
 
     /**
      * Get all of the users that belong to the team.
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
     public function company(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

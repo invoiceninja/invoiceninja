@@ -45,7 +45,6 @@ class CreditCard implements MethodInterface, LivewireMethodInterface
      * Authorization page for credit card.
      *
      * @param array $data
-     * @return \Illuminate\View\View
      */
     public function authorizeView($data): View
     {
@@ -61,7 +60,6 @@ class CreditCard implements MethodInterface, LivewireMethodInterface
      * Handle authorization for credit card.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
     {

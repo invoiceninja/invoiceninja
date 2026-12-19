@@ -44,7 +44,6 @@ class PaymentLinkService
      * or recurring product
      *
      * @param  PaymentHash $payment_hash
-     * @return  \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse|null
      */
     public function completePurchase(PaymentHash $payment_hash): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse|null
     {
@@ -258,7 +257,6 @@ class PaymentLinkService
     * 'contact_id' => $this->contact->id,
     *
     * @param array $data
-    * @return \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse
     */
     public function handleNoPaymentRequired(array $data): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse
     {
@@ -373,7 +371,6 @@ class PaymentLinkService
      * Hit a 3rd party API if defined in the subscription
      *
      * @param  array $context
-     * @return array
      */
     public function triggerWebhook($context): array
     {

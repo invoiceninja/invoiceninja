@@ -234,7 +234,6 @@ class CheckoutComPaymentDriver extends BaseDriver
      * CreditCardFlow which restricts the Flow widget to the requested method.
      *
      * @param int|null $payment_method GatewayType constant
-     * @return CheckoutComPaymentDriver
      */
     public function setPaymentMethod($payment_method = null): self
     {

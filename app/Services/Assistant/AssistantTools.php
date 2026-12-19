@@ -485,7 +485,6 @@ class AssistantTools
      *
      * @param  bool $include_writes
      * @param  string|null $client_version
-     * @return string
      */
     public static function hash(bool $include_writes = true, ?string $client_version = null): string
     {

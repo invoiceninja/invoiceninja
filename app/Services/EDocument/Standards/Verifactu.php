@@ -50,8 +50,6 @@ class Verifactu extends AbstractService
 
     /**
      * Entry point for building document
-     *
-     * @return self
      */
     public function run(): self
     {
@@ -94,7 +92,6 @@ class Verifactu extends AbstractService
      * We need this for cancellation documents.
      *
      * @param  string $huella
-     * @return self
      */
     public function setHuella(string $huella): self
     {
@@ -128,7 +125,6 @@ class Verifactu extends AbstractService
      *
      * **only used for testing**
      * @param  string $previous_hash
-     * @return self
      */
     public function setPreviousHash(string $previous_hash): self
     {
@@ -162,7 +158,6 @@ class Verifactu extends AbstractService
      *
      * @param  mixed $document
      * @param  string $huella
-     * @return string
      */
     public function calculateHash($document, string $huella): string
     {

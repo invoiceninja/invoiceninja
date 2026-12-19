@@ -208,7 +208,6 @@ class SendReminders implements ShouldQueue
      *
      * @param  Invoice $invoice
      * @param  string $template
-     * @return void
      */
     private function sendReminder($invoice, $template): void
     {
@@ -241,7 +240,6 @@ class SendReminders implements ShouldQueue
      *
      * @param  Invoice $invoice
      * @param  string $template
-     * @return Invoice
      */
     private function calcLateFee($invoice, $template): Invoice
     {
@@ -280,8 +278,6 @@ class SendReminders implements ShouldQueue
      * @param Invoice $invoice
      * @param float $amount  The fee amount
      * @param float $percent The fee percentage amount
-     *
-     * @return Invoice
      */
     private function setLateFee($invoice, $amount, $percent): Invoice
     {

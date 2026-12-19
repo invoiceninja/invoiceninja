@@ -164,7 +164,6 @@ class PullPeppolDocs extends Command
      * @param array $received_documents
      * @param Company $company
      * @param string $hash
-     * @return void
      */
     private function handleSuccess(array $received_documents, Company $company, string $hash): void
     {
@@ -258,7 +257,6 @@ class PullPeppolDocs extends Command
      * is configured.
      *
      * @param  Company $company
-     * @return void
      */
     private function pullSentDocuments(Company $company): void
     {

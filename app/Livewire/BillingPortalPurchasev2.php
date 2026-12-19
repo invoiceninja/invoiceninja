@@ -477,8 +477,6 @@ class BillingPortalPurchasev2 extends Component
 
     /**
      * @param mixed $propertyName
-     *
-     * @return BillingPortalPurchasev2
      */
     public function updated($propertyName): self
     {
@@ -493,8 +491,6 @@ class BillingPortalPurchasev2 extends Component
 
     /**
      * Fetching payment methods from the client.
-     *
-     * @return self
      */
     protected function getPaymentMethods(): self
     {
@@ -597,8 +593,6 @@ class BillingPortalPurchasev2 extends Component
 
     /**
      * Method to handle events before payments.
-     *
-     * @return self
      */
     public function handleBeforePaymentEvents(): self
     {

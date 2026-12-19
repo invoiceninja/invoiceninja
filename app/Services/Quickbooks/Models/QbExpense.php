@@ -208,7 +208,6 @@ class QbExpense implements SyncInterface
      * Deletes the invoice from Ninja and sets the sync to null
      *
      * @param string $id
-     * @return void
      */
     public function delete($id): void
     {

@@ -505,7 +505,6 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
      *
      * @param string $tipoRectificativa The type of rectification ('I' for complete, 'S' for substitutive)
      * @param string $descripcionOperacion Description of the rectification operation
-     * @return self
      */
     public function makeRectificative(string $tipoRectificativa, string $descripcionOperacion = 'Rectificación de factura'): self
     {
@@ -520,7 +519,6 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
      * Helper method to create a complete rectification invoice
      *
      * @param string $descripcionOperacion Description of the rectification operation
-     * @return self
      */
     public function makeCompleteRectification(string $descripcionOperacion = 'Rectificación completa de factura'): self
     {
@@ -531,7 +529,6 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
      * Helper method to create a substitutive rectification invoice
      *
      * @param string $descripcionOperacion Description of the rectification operation
-     * @return self
      */
     public function makeSubstitutiveRectification(string $descripcionOperacion = 'Rectificación sustitutiva de factura'): self
     {
@@ -555,7 +552,6 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
      * @param string $tipoRectificativa The type of rectification ('I' for complete, 'S' for substitutive)
      * @param array $importeRectificacion The rectification amount
      * @param string $descripcionOperacion Description of the rectification operation
-     * @return self
      */
     public function makeRectificativeWithAmount(string $tipoRectificativa, array $importeRectificacion, string $descripcionOperacion = 'Rectificación de factura'): self
     {
@@ -571,7 +567,6 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
     /**
      * Validate that the invoice is properly configured for its type
      *
-     * @return bool
      * @throws \InvalidArgumentException
      */
     public function validate(): bool

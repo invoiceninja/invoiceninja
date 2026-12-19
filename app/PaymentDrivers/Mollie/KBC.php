@@ -41,7 +41,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
      * Show the authorization page for KBC.
      *
      * @param array $data
-     * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
     {
@@ -52,7 +51,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
      * Handle the authorization for KBC.
      *
      * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
     {
@@ -108,7 +106,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
      *
      * @param Exception $exception
      * @throws PaymentFailed
-     * @return void
      */
     public function processUnsuccessfulPayment(\Exception $exception): void
     {
@@ -167,7 +164,6 @@ class KBC implements MethodInterface, LivewireMethodInterface
      * Handle the successful payment for KBC.
      *
      * @param ResourcesPayment $payment
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function processSuccessfulPayment(\Mollie\Api\Resources\Payment $payment): RedirectResponse
     {

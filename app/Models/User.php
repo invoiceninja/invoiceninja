@@ -254,8 +254,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Returns all companies a user has access to.
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany
      */
     public function companies(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
@@ -344,8 +342,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Returns the currently set company id for the user.
-     *
-     * @return int
      */
     public function companyId(): int
     {
@@ -576,8 +572,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Returns a boolean of the administrator status of the user.
-     *
-     * @return bool
      */
     public function isAdmin(): bool
     {
@@ -606,8 +600,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Returns all user created contacts.
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function contacts(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
@@ -618,7 +610,6 @@ class User extends Authenticatable implements MustVerifyEmail
      * Returns a boolean value if the user owns the current Entity.
      *
      * @param  mixed $entity
-     * @return bool
      */
     public function owns($entity): bool
     {
@@ -629,7 +620,6 @@ class User extends Authenticatable implements MustVerifyEmail
      * Returns a boolean value if the user is assigned to the current Entity.
      *
      * @param  mixed $entity
-     * @return bool
      */
     public function assigned($entity): bool
     {
@@ -640,7 +630,6 @@ class User extends Authenticatable implements MustVerifyEmail
      * Returns true if permissions exist in the map.
      *
      * @param  string $permission
-     * @return bool
      */
     public function hasPermission($permission): bool
     {
@@ -778,7 +767,6 @@ class User extends Authenticatable implements MustVerifyEmail
      *
      * @param  array $matched_permission = []
      * @param  array $excluded_permissions = []
-     * @return bool
      */
     public function hasExcludedPermissions(array $matched_permission = [], array $excluded_permissions = []): bool
     {

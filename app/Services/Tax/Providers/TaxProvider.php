@@ -62,8 +62,6 @@ class TaxProvider
 
     /**
      * Flag if tax has been updated successfull.
-     *
-     * @return bool
      */
     public function updatedTaxStatus(): bool
     {
@@ -72,8 +70,6 @@ class TaxProvider
 
     /**
      * updateCompanyTaxData
-     *
-     * @return self
      */
     public function updateCompanyTaxData(): self
     {
@@ -114,8 +110,6 @@ class TaxProvider
 
     /**
      * updateClientTaxData
-     *
-     * @return self
      */
     public function updateClientTaxData(): self
     {
@@ -160,8 +154,6 @@ class TaxProvider
     }
     /**
      * taxShippingAddress
-     *
-     * @return bool
      */
     private function taxShippingAddress(): bool
     {
@@ -179,7 +171,6 @@ class TaxProvider
      *
      * @param  string $provider
      * @param  string $country_code
-     * @return self
      */
     private function configureProvider(?string $provider, string $country_code): self
     {
@@ -222,8 +213,6 @@ class TaxProvider
 
     /**
      * configureEuTax
-     *
-     * @return self
      */
     private function configureEuTax(): self
     {
@@ -248,8 +237,6 @@ class TaxProvider
 
     /**
      * configureZipTax
-     *
-     * @return self
      */
     private function configureZipTax(): self
     {

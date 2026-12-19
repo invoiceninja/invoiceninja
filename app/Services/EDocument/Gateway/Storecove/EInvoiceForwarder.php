@@ -53,8 +53,6 @@ class EInvoiceForwarder
 
     /**
      * Determines whether a valid forwarding email address is configured.
-     *
-     * @return bool
      */
     public function isConfigured(): bool
     {
@@ -73,7 +71,6 @@ class EInvoiceForwarder
      * @param  string $xml       Raw XML content
      * @param  string $filename  Attachment filename (e.g. INV-001.xml)
      * @param  string $direction 'sent' or 'received'
-     * @return void
      */
     public function forward(string $xml, string $filename, string $direction): void
     {

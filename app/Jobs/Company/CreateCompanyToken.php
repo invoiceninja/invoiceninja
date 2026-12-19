@@ -58,8 +58,6 @@ class CreateCompanyToken implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return CompanyToken|null
      */
     public function handle(): ?CompanyToken
     {
