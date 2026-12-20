@@ -1109,13 +1109,13 @@ class QuoteOptionsTest extends TestCase
     // {
     //     $quote = $this->selectOptions();
 
-    //     $this->expectException(ValidationException::class);
-    //     try {
-    //         app(QuoteRepository::class)->save(['discount' => 25], $quote);
-    //     } finally {
-    //         $this->assertEquals(0, $quote->fresh()->discount);
-    //     }
-    // }
+        $this->expectException(ValidationException::class);
+        try {
+            app(QuoteRepository::class)->save(['discount' => 25], $quote);
+        } finally {
+            $this->assertEquals(0, $quote->fresh()->discount);
+        }
+    }
 
     public function testConfirmedScopeAllowsInternalNotesWithoutUnlockingTheSelection(): void
     {

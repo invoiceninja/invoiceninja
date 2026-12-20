@@ -14,7 +14,6 @@ namespace App\Repositories;
 
 use App\Models\Quote;
 use App\Models\QuoteInvitation;
-use App\Jobs\Product\UpdateOrCreateProduct;
 use App\Services\Quote\QuoteOptions;
 use Illuminate\Support\Facades\DB;
 
