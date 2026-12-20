@@ -482,9 +482,9 @@ trait ChartCalculations
         }
 
         match ($data['calculation']) {
-            'sum' => $result = $calculated->sum() ?? 0,
-            'avg' => $result = $calculated->avg() ?? 0,
-            'count' => $result = $q->count() ?? 0,
+            'sum' => $result = $calculated->sum() ?? 0, //@phpstan-ignore-line
+            'avg' => $result = $calculated->avg() ?? 0, //@phpstan-ignore-line
+            'count' => $result = $q->count() ?? 0, //@phpstan-ignore-line
             default => $result = 0,
         };
 

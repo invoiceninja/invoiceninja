@@ -12,7 +12,9 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\Util\WebhookSingle;
 use App\Http\Middleware\PasswordProtection;
+use App\Models\Currency;
 use App\Models\Gateway;
 use App\Models\SystemLog;
 use App\Models\Task;
@@ -22,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -125,6 +128,7 @@ class OpenApiContractTest extends TestCase
         'default company' => ['post', '/api/v1/companies/{company}/default', ['company' => '{company}']],
         'search' => ['post', '/api/v1/search', [], ['search' => 'Contract']],
         'one time token' => ['post', '/api/v1/one_time_token', [], ['context' => 'contract']],
+        'temporary url' => ['post', '/api/v1/one_time_token/temporary_url', [], ['context' => 'portal', 'contact_key' => '{client.contacts.0.contact_key}']],
         'last error' => ['get', '/api/v1/last_error'],
         'chart totals' => ['post', '/api/v1/charts/totals', [], self::RANGE],
         'chart totals v2' => ['post', '/api/v1/charts/totals_v2', [], self::RANGE],
@@ -266,6 +270,9 @@ class OpenApiContractTest extends TestCase
             'company_gateways/{company_gateway}/import_customers', 'company_gateways/{company_gateway}/test', 'mailer/check', 'smtp/check',
             'companies/updateOriginTaxData/{company}',
         ],
+        'Stripe Terminal mobile API, covered by StripeTerminalTest' => [
+            'terminal/', 'company_gateways/{company_gateway}/terminal/', 'invoices/{invoice}/terminal/',
+        ],
         'webhook for an external service' => [
             'brevo_', 'mailgun_', 'postmark_inbound_webhook', 'ppcp/webhook', 'sns_webhook',
         ],
@@ -275,8 +282,14 @@ class OpenApiContractTest extends TestCase
         'MCP server: JSON-RPC over one endpoint, described by its own tool list' => [
             'mcp',
         ],
+        'in-app AI assistant: its messages, consent and write log' => [
+            'assistant/',
+        ],
         'client portal and shop API, authenticated separately' => [
             'shop/', 'contact/',
+        ],
+        'template gallery: draft contract, documented once it settles' => [
+            'gallery/',
         ],
         'not documented yet' => [
             'documents', 'system_logs', 'credit/{invitation_key}/download_e_credit', 'invoice/{invitation_key}/download_e_invoice',
@@ -433,6 +446,10 @@ class OpenApiContractTest extends TestCase
     #[DataProvider('otherOperations')]
     public function testOperationMatchesSpec(string $name): void
     {
+        if ($name === 'retry webhook') {
+            Bus::fake([WebhookSingle::class]);
+        }
+
         [$method, $path, $parameters, $body] = self::OTHER[$name] + [2 => [], 3 => []];
 
         $url = strtr($path, array_combine(
@@ -575,10 +592,14 @@ class OpenApiContractTest extends TestCase
         $this->assertSame($this->decodePrimaryKey($this->created('task_status')), $task->status_id);
     }
 
-    /** Seeded data leaves out values real installations have: a license key, and gateways without a site_url. */
+    /** Cover a license key, fractional exchange rates and gateways without a site_url. */
     public function testStaticsOfAConfiguredInstallationMatchSpec(): void
     {
         config(['ninja.license_key' => 'contract-test-license']);
+
+        $currencies = Currency::query()->orderBy('id')->get();
+        $currencies->first()->exchange_rate = 1.25;
+        app()->instance('currencies', $currencies);
 
         $gateways = Gateway::query()->orderBy('id')->get();
         $gateways->first()->site_url = null;

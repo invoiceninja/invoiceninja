@@ -52,7 +52,8 @@ class StoreProductRequest extends Request
         $rules['tax_rate2'] = 'bail|sometimes|numeric';
         $rules['tax_rate3'] = 'bail|sometimes|numeric';
         $rules['income_account_id'] = 'bail|sometimes|nullable|string|max:64';
-
+        $rules['is_optional'] = 'bail|sometimes|bool';
+        
         return $this->globalRules($rules);
     }
 

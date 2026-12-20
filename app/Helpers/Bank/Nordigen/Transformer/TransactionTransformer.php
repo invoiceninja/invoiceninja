@@ -107,22 +107,43 @@ class TransactionTransformer implements BankRevenueInterface
         $amount = (float) $transaction["transactionAmount"]["amount"];
         $base_type = $amount < 0 ? 'DEBIT' : 'CREDIT';
 
-        // description could be in various places
-        $description = '';
-        if (array_key_exists('remittanceInformationStructured', $transaction)) {
-            $description = $transaction["remittanceInformationStructured"];
-        } elseif (array_key_exists('remittanceInformationStructuredArray', $transaction)) {
-            $remittanceInformationStructuredArray = $transaction["remittanceInformationStructuredArray"];
-            if (array_key_exists('rawTransactionDescription', $remittanceInformationStructuredArray)) {
-                $description = $remittanceInformationStructuredArray["rawTransactionDescription"];
-            } else {
-                $description = implode('\n', $transaction["remittanceInformationStructuredArray"]);
+        // Collect complementary descriptions in the existing field order.
+        $descriptions = [];
+        $seen = [];
+
+        foreach ([
+            'remittanceInformationStructured',
+            'remittanceInformationStructuredArray',
+            'remittanceInformationUnstructured',
+            'remittanceInformationUnstructuredArray',
+        ] as $field) {
+            $value = $transaction[$field] ?? null;
+
+            // Preserve the existing exception and exclude sibling metadata.
+            if (is_array($value) && array_key_exists('rawTransactionDescription', $value)) {
+                $value = $value['rawTransactionDescription'];
             }
-        } elseif (array_key_exists('remittanceInformationUnstructured', $transaction)) {
-            $description = $transaction["remittanceInformationUnstructured"];
-        } elseif (array_key_exists('remittanceInformationUnstructuredArray', $transaction)) {
-            $description = implode('\n', $transaction["remittanceInformationUnstructuredArray"]);
-        } else {
+
+            $parts = array_filter(
+                is_array($value) ? $value : [$value],
+                static fn ($part) => is_string($part) && trim($part) !== ''
+            );
+
+            $text = implode("\n", $parts);
+            $key = trim($text);
+
+            // Deduplicate complete source blocks, preserving the first original value.
+            if ($key === '' || in_array($key, $seen, true)) {
+                continue;
+            }
+
+            $descriptions[] = $text;
+            $seen[] = $key;
+        }
+
+        $description = implode("\n", $descriptions);
+
+        if ($description === '') {
             nlog('Missing description for the following transaction: ' . json_encode($transaction));
         }
 

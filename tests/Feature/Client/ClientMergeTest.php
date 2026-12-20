@@ -25,6 +25,7 @@ use App\Services\EDocument\Standards\France\FranceScopeInvalidationRecorder;
 use App\Utils\Traits\AppSetup;
 use Faker\Factory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class ClientMergeTest extends TestCase
@@ -47,6 +48,8 @@ class ClientMergeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         $this->faker = Factory::create();
     }

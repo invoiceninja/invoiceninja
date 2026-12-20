@@ -6,7 +6,6 @@
         @js($allow_cancel)
         && $event.detail?.document === @js($document)
         && $event.detail?.invitation === @js($invitation)
-        && window.confirm(@js(ctrans('texts.quote_options_restart_confirmation')))
         && $wire.dispatch('docuninja-signing-cancelled', {
             document_id: $event.detail.document,
             document_invitation_id: $event.detail.invitation,

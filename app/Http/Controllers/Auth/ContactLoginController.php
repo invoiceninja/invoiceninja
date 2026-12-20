@@ -23,7 +23,6 @@ use App\Models\Company;
 use App\Utils\Ninja;
 use Auth;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -77,10 +76,21 @@ class ContactLoginController extends Controller
     {
         $company = false;
         $account = false;
-        $intended = $request->query('intended') ?: false;
+        $intended = $request->query('intended') ?: $request->session()->get('url.intended');
+        if (!is_string($intended)
+            || preg_match('/[\x00-\x20\\\\]/', $intended)
+            || !(str_starts_with($intended, $request->getSchemeAndHttpHost() . '/')
+                || (str_starts_with($intended, '/') && !str_starts_with($intended, '//')))) {
+            $intended = null;
+        }
+        $verified_invitations = array_filter(
+            $request->session()->get('portal_invitation_otp_verified', []),
+            static fn ($expires_at) => $expires_at > now()->timestamp
+        );
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        $request->session()->put('portal_invitation_otp_verified', $verified_invitations);
 
         if ($intended) {
             $request->session()->put('url.intended', $intended);
@@ -144,36 +154,22 @@ class ContactLoginController extends Controller
 
     protected function sendLoginResponse(Request $request)
     {
-
-        $intended = $request->session()->has('url.intended') ? $request->session()->get('url.intended') : false;
-
         $request->session()->regenerate();
 
         $this->clearLoginAttempts($request);
 
-        if ($response = $this->authenticated($request, $this->guard()->user())) {
-            return $response;
-        }
-
-        $this->setRedirectPath();
-
-        if ($intended) {
-            $this->redirectTo = $intended;
-        }
-
-        return $request->wantsJson()
-                    ? new JsonResponse([], 204)
-                    : redirect()->intended($this->redirectPath());
+        return $this->authenticated($request, $this->guard()->user());
     }
 
     public function authenticated(Request $request, ClientContact $client)
     {
         auth()->guard('contact')->loginUsingId($client->id, true);
+        $request->session()->put('contact_auth_db', config('database.default'));
 
         event(new ContactLoggedIn($client, $client->company, Ninja::eventVars()));
 
         if ($request->session()->has('url.intended')) {
-            return redirect($request->session()->get('url.intended'));
+            return redirect()->intended();
         }
 
         $this->setRedirectPath();

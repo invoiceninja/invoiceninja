@@ -23,17 +23,17 @@ jobs:
         operating-system: ['ubuntu-26.04']
         php-versions: ['8.3','8.4','8.5']
         phpunit-versions: ['latest']
-        ci_node_total: [ 8 ]
-        ci_node_index: [ 0, 1, 2, 3, 4, 5, 6, 7]
+        ci_node_total: [ 6 ]
+        ci_node_index: [ 0, 1, 2, 3, 4, 5]
         dependency-version: [prefer-stable]
 
     env:
       DB_CONNECTION: mysql
-      DB_DATABASE1: ninja
+      DB_DATABASE1: invoiceninja_testing
       DB_USERNAME1: root
       DB_PASSWORD1: ninja
       DB_HOST1: '127.0.0.1'
-      DB_DATABASE: ninja
+      DB_DATABASE: invoiceninja_testing
       DB_USERNAME: root
       DB_PASSWORD: ninja
       DB_HOST: '127.0.0.1'
@@ -58,7 +58,7 @@ jobs:
         env:
           MYSQL_USER: ninja
           MYSQL_PASSWORD: ninja
-          MYSQL_DATABASE: ninja
+          MYSQL_DATABASE: invoiceninja_testing
           MYSQL_ROOT_PASSWORD: ninja
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
@@ -155,7 +155,7 @@ jobs:
         PHP_CS_FIXER_IGNORE_ENV: true
         CI_NODE_TOTAL: ${{ matrix.ci_node_total }}
         CI_NODE_INDEX: ${{ matrix.ci_node_index }}
-        # Job env wins over phpunit.xml; match .env.testing so tests do not require Redis.
+        # Keep test caches local so CI does not require Redis.
         QUEUE_CONNECTION: sync
         CACHE_DRIVER: array
         SESSION_DRIVER: array

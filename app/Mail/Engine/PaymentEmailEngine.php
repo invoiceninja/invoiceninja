@@ -147,7 +147,7 @@ class PaymentEmailEngine extends BaseEmailEngine
 
                 $this->setAttachments([[
                     'file' => base64_encode($pdf),
-                    'name' => $invoice->numberFormatter() . '.pdf',
+                    'name' => $invoice->getDownloadFileName(),
                 ]]);
 
                 if ($invoice->sync?->dn_completed) {
@@ -158,7 +158,7 @@ class PaymentEmailEngine extends BaseEmailEngine
 
                         $this->setAttachments([[
                             'file' => base64_encode($signed_pdf),
-                            'name' => $invoice->numberFormatter() . '-signed.pdf',
+                            'name' => Str::beforeLast($invoice->getDownloadFileName(), '.pdf') . '-signed.pdf',
                         ]]);
                             
                         $signed_document_id = $document->id;

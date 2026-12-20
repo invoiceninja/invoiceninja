@@ -29,6 +29,7 @@ use App\Utils\Traits\AppSetup;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class UploadAuthorizationTest extends TestCase
@@ -47,6 +48,8 @@ class UploadAuthorizationTest extends TestCase
             VendorLocale::class,
             VerifyCsrfToken::class,
         ]);
+
+        Artisan::call('db:seed');
     }
 
     public function test_vendor_cannot_upload_document_to_another_vendors_purchase_order(): void

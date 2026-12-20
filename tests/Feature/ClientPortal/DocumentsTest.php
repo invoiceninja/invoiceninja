@@ -57,6 +57,12 @@ class DocumentsTest extends TestCase
     {
         parent::setUp();
 
+        config(['filesystems.disks.portal-fixture' => [
+            'driver' => 'local',
+            'root' => public_path(),
+            'url' => 'file://'.public_path(),
+        ]]);
+
         $this->faker = Factory::create();
 
         $this->account = Account::factory()->create();
@@ -192,6 +198,8 @@ class DocumentsTest extends TestCase
     public function testDownloadMultipleOwnClientDocuments(): void
     {
         $document = Document::factory()->create([
+            'disk' => 'portal-fixture',
+            'url' => 'favicon.png',
             'company_id' => $this->company->id,
             'user_id' => $this->user->id,
         ]);
@@ -204,6 +212,7 @@ class DocumentsTest extends TestCase
             ]);
 
         $this->assertNotEquals(401, $response->getStatusCode());
+        $response->assertDownload();
     }
 
     public function testDownloadMultipleBlocksOtherClientDocuments(): void
@@ -256,6 +265,8 @@ class DocumentsTest extends TestCase
         ]);
 
         $document = Document::factory()->create([
+            'disk' => 'portal-fixture',
+            'url' => 'favicon.png',
             'company_id' => $this->company->id,
             'user_id' => $this->user->id,
             'is_public' => true,
@@ -269,6 +280,7 @@ class DocumentsTest extends TestCase
             ]);
 
         $this->assertNotEquals(401, $response->getStatusCode());
+        $response->assertDownload();
     }
 
     public function testDownloadMultipleBlocksOtherClientEntityDocuments(): void
@@ -320,6 +332,8 @@ class DocumentsTest extends TestCase
     public function testDownloadMultipleAllowsPublicCompanyDocuments(): void
     {
         $document = Document::factory()->create([
+            'disk' => 'portal-fixture',
+            'url' => 'favicon.png',
             'company_id' => $this->company->id,
             'user_id' => $this->user->id,
             'is_public' => true,
@@ -333,6 +347,7 @@ class DocumentsTest extends TestCase
             ]);
 
         $this->assertNotEquals(401, $response->getStatusCode());
+        $response->assertDownload();
     }
 
     public function testDownloadMultipleBlocksPrivateCompanyDocuments(): void

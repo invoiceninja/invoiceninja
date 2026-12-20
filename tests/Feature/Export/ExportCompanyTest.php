@@ -49,35 +49,46 @@ class ExportCompanyTest extends TestCase
     }
 
     public function testCompanyExport(): void
-    {
-        Storage::fake(config('filesystems.default'));
+{
+    config(['filesystems.protected_download_disk' => 'protected-downloads']);
 
-        $this->project->hash = 'project-hash';
-        $this->project->meta = json_encode(['external_id' => 'project-meta'], JSON_THROW_ON_ERROR);
-        $this->project->save();
+    Storage::fake(config('filesystems.default'));
+    Storage::fake('protected-downloads');
 
-        $hash = 'company-export-test';
-        Cache::put($hash, 'https://example.test/download');
+    $this->project->hash = 'project-hash';
+    $this->project->meta = json_encode(['external_id' => 'project-meta'], JSON_THROW_ON_ERROR);
+    $this->project->save();
 
-        $res = (new CompanyExport($this->company, $this->company->users->first(), $hash))->handle();
+    $hash = 'company-export-test';
+    Cache::put($hash, 'https://example.test/download');
 
-        $this->assertTrue($res);
+    $res = (new CompanyExport($this->company, $this->company->users->first(), $hash))->handle();
 
-        $backup_path = Cache::get($hash);
-        $zip = new ZipArchive();
+    $this->assertTrue($res);
 
-        $this->assertTrue($zip->open(Storage::disk(config('filesystems.default'))->path($backup_path)));
+    $record = Cache::get($hash);
 
-        $backup = $zip->getFromName('backup.json');
-        $zip->close();
+    $this->assertIsArray($record);
+    $this->assertSame('protected-downloads', $record['disk']);
+    $this->assertStringStartsWith('backups/', $record['path']);
+    $this->assertStringEndsWith('.zip', $record['path']);
+    $this->assertSame(basename($record['path']), $record['download_name']);
+    $this->assertGreaterThan(now()->timestamp, $record['expires_at']);
 
-        $this->assertIsString($backup);
+    $zip = new ZipArchive();
 
-        $export = json_decode($backup, true, flags: JSON_THROW_ON_ERROR);
-        $project = collect($export['projects'])->firstWhere('id', $this->project->id);
+    $this->assertTrue($zip->open(Storage::disk($record['disk'])->path($record['path'])));
 
-        $this->assertNotNull($project);
-        $this->assertArrayNotHasKey('hash', $project);
-        $this->assertArrayNotHasKey('meta', $project);
-    }
+    $backup = $zip->getFromName('backup.json');
+    $zip->close();
+
+    $this->assertIsString($backup);
+
+    $export = json_decode($backup, true, flags: JSON_THROW_ON_ERROR);
+    $project = collect($export['projects'])->firstWhere('id', $this->project->id);
+
+    $this->assertNotNull($project);
+    $this->assertArrayNotHasKey('hash', $project);
+    $this->assertArrayNotHasKey('meta', $project);
+}
 }

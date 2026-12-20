@@ -3,6 +3,7 @@
 @section('meta_title', ctrans('texts.quote') . ' ' . $quote->number)
 
 @section('body')
+    @include('portal.ninja2020.quotes.includes.poll')
     <div x-data="portalDialog" class="flex flex-col gap-4">
         <template x-teleport="body">
             <dialog x-ref="dialog" class="portal-dialog portal-dialog-pdf" id="dialogPdf" aria-modal="true" aria-label="{{ ctrans('texts.view_quote') }}" data-error-message="{{ ctrans('texts.an_error_occurred_try_again') }}">

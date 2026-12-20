@@ -51,6 +51,7 @@ use League\CommonMark\CommonMarkConverter;
  * @property int|null $updated_at
  * @property ProductSync|null $sync
  * @property bool $is_deleted
+ * @property bool $is_optional
  * @property float $in_stock_quantity
  * @property bool $stock_notification
  * @property int $stock_notification_threshold
@@ -109,6 +110,7 @@ class Product extends BaseModel
         'product_image',
         'tax_id',
         'income_account_id',
+        'is_optional',
     ];
 
     protected $casts = [

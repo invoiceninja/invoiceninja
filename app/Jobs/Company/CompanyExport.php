@@ -19,6 +19,7 @@ use App\Jobs\Util\UnlinkFile;
 use App\Libraries\MultiDB;
 use App\Mail\DownloadBackup;
 use App\Models\Company;
+use App\Models\CompanyToken;
 use App\Models\CreditInvitation;
 use App\Models\EInvoicingToken;
 use App\Models\InvoiceInvitation;
@@ -29,6 +30,7 @@ use App\Models\User;
 use App\Models\VendorContact;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
+use Hyvor\JsonExporter\File;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +40,6 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Hyvor\JsonExporter\File;
 
 class CompanyExport implements ShouldQueue
 {
@@ -216,7 +217,8 @@ class CompanyExport implements ShouldQueue
 
 
 
-        $this->export_data['company_tokens'] = $this->company->tokens->map(function ($token) {
+        // Device tokens are never rotated, so leave them out.
+        $this->export_data['company_tokens'] = $this->company->tokens->where('is_device', false)->map(function ($token) {
             $token = $this->transformArrayOfKeys($token, ['company_id', 'account_id', 'user_id']);
 
             return $this->withoutRelations($token);
@@ -699,7 +701,23 @@ class CompanyExport implements ShouldQueue
 
     private function withoutRelations(Model $model): Model
     {
-        return $model->withoutRelations();
+        $model = $model->withoutRelations();
+
+        if ($model instanceof CompanyToken && $model->is_system) {
+            unset($model->token);
+        }
+
+        if ($model instanceof User){
+            unset(
+                $model->oauth_user_id,
+                $model->oauth_provider_id,
+                $model->oauth_user_token,
+                $model->oauth_user_refresh_token,
+                $model->oauth_user_token_expiry,
+            );
+        }
+
+        return $model;
     }
 
     private function transformArrayOfKeys($model, $keys)

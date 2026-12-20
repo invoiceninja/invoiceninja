@@ -12,6 +12,8 @@
 
 namespace App\DataProviders;
 
+use Modules\Admin\Services\Spam\SpamFilterCache;
+
 class SMSNumbers
 {
     private static array $temp_numbers = [
@@ -93927,7 +93929,15 @@ class SMSNumbers
 
     public static function hasNumber(string $number): bool
     {
-        return in_array($number, self::$temp_numbers);
+        $blocked_phone_numbers = cache()->get('blocked_phone_numbers');
+
+        if ($blocked_phone_numbers === null && class_exists(SpamFilterCache::class)) {
+            app(SpamFilterCache::class)->hydrateCacheFromFile(['blocked_phone_numbers']);
+            $blocked_phone_numbers = cache()->get('blocked_phone_numbers', []);
+        }
+
+        return in_array($number, self::$temp_numbers, true)
+            || (is_array($blocked_phone_numbers) && in_array($number, $blocked_phone_numbers, true));
     }
 
     public static function uniqueNumbers(): array

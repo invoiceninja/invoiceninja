@@ -74,7 +74,12 @@ class VendorFilters extends QueryFilters
         $dir = ($sort_col[1] == 'asc') ? 'asc' : 'desc';
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+                return $this->builder->orderByRaw("
+            (CASE
+                WHEN vendors.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(vendors.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(vendors.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         return $this->builder->orderBy($sort_col[0], $dir);

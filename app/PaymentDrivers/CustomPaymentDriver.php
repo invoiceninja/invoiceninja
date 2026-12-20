@@ -162,7 +162,7 @@ class CustomPaymentDriver extends BaseDriver
         }
 
 
-        return redirect()->route('client.invoices');
+        return redirect()->route('client.invoices.index');
     }
 
     /**

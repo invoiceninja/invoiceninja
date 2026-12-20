@@ -487,7 +487,7 @@ abstract class QueryFilters
 
     public function filter_deleted_clients($value = null)
     {
-        if ($value == 'true') {
+        if ($value == 'true'&& method_exists($this->builder->getModel(), 'client')) {
             return $this->builder->whereHas('client', function (Builder $query) {
                 $query->where('is_deleted', 0);
             });
@@ -510,6 +510,10 @@ abstract class QueryFilters
      */
     public function without_deleted_clients(): Builder
     {
+        if (!method_exists($this->builder->getModel(), 'client')) {
+            return $this->builder;
+        }
+
         return $this->builder->where(function ($query) {
             $query->whereHas('client', function ($sub_query) {
                 $sub_query->where('is_deleted', 0)->where('deleted_at', null);
@@ -755,6 +759,27 @@ abstract class QueryFilters
             $query->whereIn('tags.id', $ids);
         });
     }
+
+    /**
+     * Sort by related location name when sorting on location_id (invoice project_id pattern).
+     */
+    protected function sortByLocationId(string $dir): Builder
+    {
+        if (! in_array('location_id', $this->tableColumns(), true)) {
+            return $this->builder;
+        }
+
+        $table = $this->builder->getQuery()->from;
+
+        return $this->builder
+            ->orderByRaw("ISNULL({$table}.location_id), {$table}.location_id " . $dir)
+            ->orderBy(
+                \App\Models\Location::select('name')
+                    ->whereColumn('locations.id', "{$table}.location_id"),
+                $dir
+            );
+    }
+    
     /**
      * Filter by due date range.
      *

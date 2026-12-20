@@ -61,7 +61,12 @@ trait VerifiesUserEmail
         }
 
         $user->email_verified_at = now();
-        $user->confirmation_code = null;
+
+        /** Unset the confirmation code when appropriate */
+        if (isset($user->oauth_user_id) || ! $this->userHasNoPassword($user)) {
+            $user->confirmation_code = null;
+        }
+
         $user->save();
 
         if (isset($user->oauth_user_id)) {

@@ -268,6 +268,12 @@ class PdfBuilder
 
         $template_service = new TemplateService();
         $template_service->setCompany($this->service->company);
+
+        // The client's or vendor's, resolved by PdfConfiguration::init(); a config built by hand may not have one.
+        if (isset($this->service->config->locale)) {
+            $template_service->setLocale($this->service->config->locale);
+        }
+
         $data = $template_service->processData($this->service->options)->getData();
 
         //2026-02-11 - merge the html variables into the data array so they are available to the template in entity.key format.
@@ -1125,7 +1131,7 @@ class PdfBuilder
             if (isset($item->tax_rate1)) {
                 $line_tax_label = LineTaxLabelResolver::resolve(
                     $item,
-                    $this->service->company->country()->iso_3166_2,
+                    $this->service->company->country()->iso_3166_2 ?? 'US',
                     fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
                 );
 

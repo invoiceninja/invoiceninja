@@ -17,6 +17,7 @@ use App\Models\Company;
 use App\Models\Credit;
 use App\Models\CreditInvitation;
 use App\Models\Design;
+use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\InvoiceInvitation;
 use App\Models\Payment;
@@ -76,13 +77,16 @@ class TemplateService
 
     private ?Vendor $vendor = null;
 
-    private Invoice|Quote|Credit|PurchaseOrder|RecurringInvoice|Task|Project|Payment|Client $entity;
+    private Invoice|Quote|Credit|PurchaseOrder|RecurringInvoice|Task|Project|Payment|Client|Expense $entity;
 
     private Payment $payment;
 
     private CommonMarkConverter $commonmark;
 
     private ?object $settings = null;
+
+    /** The language money is formatted in (setLocale); null means the company's. */
+    private ?string $locale = null;
 
     public function __construct(public ?Design $template = null)
     {
@@ -111,7 +115,8 @@ class TemplateService
 
         $string_extension = new \Twig\Extension\StringLoaderExtension();
         $this->twig->addExtension($string_extension);
-        $this->twig->addExtension(new IntlExtension());
+        $intl = new IntlExtension();
+        $this->twig->addExtension($intl);
         $this->twig->addExtension(new \Twig\Extension\DebugExtension());
         $this->twig->addExtension(new MarkdownExtension());
 
@@ -138,6 +143,14 @@ class TemplateService
             return ctrans("texts.{$text_key}");
         }));
         $this->twig->addFunction($function);
+
+        // format_currency without a locale fell back to PHP's default locale, the server's
+        // (en_US_POSIX in the Docker image: "$ 31323.95", no grouping). Default it to the locale
+        // the caller set for this render (setLocale), else the company's.
+        $filter = new \Twig\TwigFilter('format_currency', function ($amount, string $currency, array $attrs = [], ?string $locale = null) use ($intl) {
+            return $intl->formatCurrency($amount, $currency, $attrs, $locale ?? $this->locale ?? $this->company?->locale() ?? 'en');
+        });
+        $this->twig->addFilter($filter);
 
         $filter = new \Twig\TwigFilter('sum', \Closure::fromCallable(function (?array $array, ?string $column) {
             if (!is_array($array)) {
@@ -221,6 +234,18 @@ class TemplateService
         }
 
         $this->global_vars = [];
+
+        return $this;
+    }
+
+    /**
+     * The language money is formatted in, set by the caller that starts the render, which knows
+     * what is being rendered (a client's statement, a vendor's purchase order, the company's
+     * expenses). Without it, the company's language.
+     */
+    public function setLocale(string $locale): self
+    {
+        $this->locale = $locale;
 
         return $this;
     }
@@ -555,6 +580,7 @@ class TemplateService
                     ? (new HtmlEngine($invitation))->setSettings($this->getSettings())->generateLabelsAndValues()
                     : [],
                 'purchase_orders' => $processed = (new VendorHtmlEngine($value->first()->invitations()->first()))->setSettings($this->getSettings())->generateLabelsAndValues() ?? [], // @phpstan-ignore-line
+                'expenses' => $processed = $this->companyVariables(),
                 'aging' => $processed = [],
                 default => $processed = [],
             };
@@ -563,6 +589,44 @@ class TemplateService
 
         })->toArray();
 
+    }
+
+    /**
+     * Expenses have no invitation and often no client, so an expense report gets the company's
+     * own values ($company.*, the logo, brand colours and fonts) from any of the company's
+     * invitations. Client and document values, and the labels, are left out, so another client's
+     * details or language never appear.
+     */
+    private function companyVariables(): array
+    {
+        if (! $this->company) {
+            return [];
+        }
+
+        $invitation = $this->company->invoice_invitations()->first()
+            ?? $this->company->quote_invitations()->first()
+            ?? $this->company->credit_invitations()->first();
+
+        if (! $invitation instanceof InvoiceInvitation && ! $invitation instanceof QuoteInvitation && ! $invitation instanceof CreditInvitation) {
+            return [];
+        }
+
+        // HtmlEngine switches the translator to that invitation's contact's language: put it back.
+        $locale = App::getLocale();
+
+        try {
+            $values = (new HtmlEngine($invitation))->setSettings($this->getSettings())->generateLabelsAndValues()['values'] ?? [];
+        } finally {
+            App::setLocale($locale);
+        }
+
+        $company_level = ['$primary_color', '$secondary_color', '$font_name', '$font_size', '$font_url', '$secondary_font_name', '$secondary_font_url'];
+
+        return [
+            // Labels would be in that contact's language, so templates use t() instead.
+            'labels' => [],
+            'values' => array_filter($values, fn ($key) => str_starts_with($key, '$company') || in_array($key, $company_level, true), ARRAY_FILTER_USE_KEY),
+        ];
     }
 
     /**
@@ -1189,10 +1253,13 @@ class TemplateService
     {
         return collect($expenses)->map(function ($expense) use ($nested) {
             /** @var \App\Models\Expense $expense */
+            $currency = $expense->currency ?? $expense->company->currency();
+
             return [
                 'category' => $expense->category ? $expense->category->name : '',
-                'amount' => Number::formatMoney($expense->amount, $expense->client ?? $expense->company),
+                'amount' => Number::formatMoney($expense->amount, $expense->company, $currency),
                 'amount_raw' => $expense->amount,
+                'currency' => $currency->code,
                 'date' => $expense->date ? $this->translateDate($expense->date, ($expense->client ?? $expense->company)->date_format(), ($expense->client ?? $expense->company)->locale()) : '',
                 'private_notes' => (string) $expense->private_notes ?: '',
                 'public_notes' => (string) $expense->public_notes ?: '',

@@ -152,9 +152,8 @@
                                     <td class="whitespace-nowrap px-6 py-4 font-medium">{{ payment.date }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 font-medium"></td>
                                     <td class="whitespace-nowrap px-6 py-4 font-medium">
-                                        {% if pivot.amount > 0 %}
-                                        {{ pivot.amount_raw|format_currency(payment.currency) }} - {{ payment.type.name
-                                        }}
+                                        {% if pivot.amount_raw > 0 %}
+                                        {{ pivot.amount_raw|format_currency(payment.currency) }} - {{ payment.method }}
                                         {% else %}
                                         ({{ pivot.refunded_raw|format_currency(payment.currency) }})
                                         {% endif %}

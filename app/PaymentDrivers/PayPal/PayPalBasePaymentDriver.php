@@ -286,7 +286,20 @@ class PayPalBasePaymentDriver extends BaseDriver
 
     protected function formatPayPalAmount(float|string $amount): string
     {
-        $precision = $this->client->currency()->precision;
+        $currency = $this->client->currency();
+        $precision = $currency->precision;
+
+        // Validate at stored six-decimal monetary precision before formatting.
+        if (in_array($currency->code, ['HUF', 'TWD', 'JPY'], true)) {
+            if (round((float) $amount, 6) != round((float) $amount)) {
+                throw new PaymentFailed(
+                    "PayPal requires whole-unit payments in {$currency->code}. Please use another payment method.",
+                    400
+                );
+            }
+
+            $precision = 0;
+        }
 
         return number_format((float) $amount, $precision, '.', '');
     }

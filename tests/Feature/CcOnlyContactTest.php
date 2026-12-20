@@ -10,9 +10,11 @@ use App\Models\Credit;
 use App\Models\CreditInvitation;
 use App\Models\Invoice;
 use App\Models\InvoiceInvitation;
+use App\Models\PurchaseOrder;
 use App\Models\Quote;
 use App\Models\QuoteInvitation;
 use App\Models\RecurringInvoiceInvitation;
+use App\Models\VendorContact;
 use App\Services\Invoice\CreateInvitations as InvoiceCreateInvitations;
 use App\Services\Quote\CreateInvitations as QuoteCreateInvitations;
 use App\Services\Credit\CreateInvitations as CreditCreateInvitations;
@@ -720,6 +722,65 @@ class CcOnlyContactTest extends TestCase
 
         $this->assertContains('cc-first-only@test.com', $cc1, 'First invitation should include cc_only contact');
         $this->assertNotContains('cc-first-only@test.com', $cc2, 'Second invitation should NOT include cc_only contact');
+    }
+
+    public function testPurchaseOrderUsesVendorCcContactsWhenClientIsAttached(): void
+    {
+        Queue::fake();
+
+        config(['ninja.environment' => 'hosted', 'ninja.production' => true]);
+        $this->account->plan = 'pro';
+        $this->account->plan_paid = now()->subMonths(3);
+        $this->account->plan_expires = now()->addMonth();
+        $this->account->created_at = now()->subMonths(3);
+        $this->account->save();
+        $this->company->load('account');
+
+        ClientContact::factory()->create([
+            'user_id' => $this->user->id,
+            'client_id' => $this->client->id,
+            'company_id' => $this->company->id,
+            'email' => 'client-cc@test.com',
+            'first_name' => 'Client',
+            'last_name' => 'Copy',
+            'cc_only' => true,
+            'is_locked' => false,
+            'is_primary' => false,
+        ]);
+
+        VendorContact::factory()->create([
+            'user_id' => $this->user->id,
+            'vendor_id' => $this->vendor->id,
+            'company_id' => $this->company->id,
+            'email' => 'vendor-cc@test.com',
+            'first_name' => 'Vendor',
+            'last_name' => 'Copy',
+            'cc_only' => true,
+            'send_email' => false,
+            'is_locked' => false,
+            'is_primary' => false,
+        ]);
+
+        $this->purchase_order->client_id = $this->client->id;
+        $this->purchase_order->save();
+
+        $invitation = $this->purchase_order->invitations()->orderBy('id')->first();
+
+        $mo = new EmailObject();
+        $mo->entity_id = $this->purchase_order->id;
+        $mo->entity_class = PurchaseOrder::class;
+        $mo->invitation_id = $invitation->id;
+        $mo->vendor_id = $this->vendor->id;
+        $mo->email_template_body = 'email_template_purchase_order';
+        $mo->email_template_subject = 'email_subject_purchase_order';
+
+        $email = new Email($mo, $this->company);
+        $email->handle();
+
+        $cc = array_map(fn ($a) => $a->address, $mo->cc);
+
+        $this->assertContains('vendor-cc@test.com', $cc);
+        $this->assertNotContains('client-cc@test.com', $cc);
     }
 
     // ─── Entity update: invitation removed for cc_only contact ──

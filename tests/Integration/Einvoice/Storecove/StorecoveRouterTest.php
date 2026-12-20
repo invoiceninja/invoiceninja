@@ -27,17 +27,21 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\FakesStorecoveDiscovery;
 use Tests\TestCase;
 
 class StorecoveRouterTest extends TestCase
 {
     use DatabaseTransactions;
+    use FakesStorecoveDiscovery;
 
     protected $faker;
 
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->fakeStorecoveDiscovery();
 
         $this->withoutMiddleware(
             ThrottleRequests::class

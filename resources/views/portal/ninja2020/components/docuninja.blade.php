@@ -6,5 +6,6 @@
 @endpush
 
 @section('body')
+    @includeWhen($entity_type === 'quote', 'portal.ninja2020.quotes.includes.poll')
     @livewire('sign', ['_key' => $_key, 'invitation_id' => $invitation_id, 'entity_type' => $entity_type, 'db' => $db, 'request_hash' => $request_hash, 'entity_number' => $entity_number])
 @endsection

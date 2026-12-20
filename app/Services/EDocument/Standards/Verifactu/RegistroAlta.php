@@ -368,12 +368,16 @@ class RegistroAlta
                 return '01';
             }
 
+            // ClaveRegimen is not the Impuesto code (L1: 02 IPSI, 03 IGIC).
+            // For IGIC (list L8B) 03 is the special regime for second-hand goods (REBU),
+            // and with Impuesto 02 (IPSI) the AEAT only accepts 01, 08, 11, 18, 19 or 20.
+            // Ordinary operations go under the general regime (01), as with IVA.
             if (stripos($tax_name, 'igic') !== false) {
-                return '03';
+                return '01';
             }
 
             if (stripos($tax_name, 'ipsi') !== false) {
-                return '02';
+                return '01';
             }
 
             if (stripos($tax_name, 'otros') !== false) {

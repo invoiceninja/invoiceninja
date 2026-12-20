@@ -31,6 +31,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use App\Http\Requests\ClientPortal\Quotes\ShowQuoteRequest;
 use App\Http\Requests\ClientPortal\Quotes\ShowQuotesRequest;
 use App\Http\Requests\ClientPortal\Quotes\ProcessQuotesInBulkRequest;
+use App\Utils\FileNamePattern;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 
 class QuoteController extends Controller
 {
@@ -51,10 +54,11 @@ class QuoteController extends Controller
      *
      * @param ShowQuoteRequest $request
      * @param Quote $quote
-     * @return Factory|View|BinaryFileResponse
+     * @return Factory|View|BinaryFileResponse|JsonResponse|RedirectResponse
      */
     public function show(ShowQuoteRequest $request, Quote $quote)
     {
+        if ($request->boolean('revision')) return response()->json(app(QuoteOptions::class)->revision($quote, for_polling: true));
         /* If the quote is expired, convert the status here */
 
         /** @var \App\Models\QuoteInvitation|null $invitation */
@@ -101,7 +105,7 @@ class QuoteController extends Controller
 
     public function options(ShowQuoteRequest $request, Quote $quote)
     {
-        if (! $quote->hasOptions() || ! in_array($quote->status_id, [Quote::STATUS_DRAFT, Quote::STATUS_SENT]) || $quote->invoice_id || $quote->is_deleted) {
+        if ($quote->hasOptionSelection() || ! $quote->hasOptions() || ! in_array($quote->status_id, [Quote::STATUS_DRAFT, Quote::STATUS_SENT]) || $quote->invoice_id || $quote->is_deleted) {
             return redirect()->route('client.quote.show', $quote->hashed_id);
         }
 
@@ -110,10 +114,6 @@ class QuoteController extends Controller
 
     public function restartOptions(ShowQuoteRequest $request, Quote $quote)
     {
-        if ($quote->company->docuninjaActive() && $quote->client->getSetting('require_quote_signature')) {
-            return redirect()->route('client.quote.show', $quote->hashed_id);
-        }
-
         $request->validate(['restart_confirmed' => ['required', 'accepted']]);
         app(QuoteOptions::class)->restart($quote);
 
@@ -164,7 +164,7 @@ class QuoteController extends Controller
                     409
                 );
             }
-            $option_quote = $quotes->first(fn ($quote) => $quote->hasOptions());
+            $option_quote = $quotes->first(fn ($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection());
             if ($option_quote) {
                 return redirect()->route('client.quote.options', $option_quote->hashed_id);
             }
@@ -251,6 +251,7 @@ class QuoteController extends Controller
         ], 60 * 60 * 24);
 
         return $this->render('components.docuninja', [
+            'quote' => $quote,
             'invitation_id' => $invitation->id,
             'entity_type' => 'quote',
             'entity_number' => $quote->number,
@@ -308,7 +309,7 @@ class QuoteController extends Controller
         $client_contact = auth()->user();
 
         $quote_invitations = QuoteInvitation::query()
-            ->with('quote')
+            ->with(['quote', ...FileNamePattern::relations(Quote::class, 'quote.')])
             ->whereIn('quote_id', $ids)
             ->where('client_contact_id', $client_contact->id)
             ->withTrashed()
@@ -325,7 +326,7 @@ class QuoteController extends Controller
             $file = (new \App\Jobs\Entity\CreateRawPdf($invitation))->handle();
             return response()->streamDownload(function () use ($file) {
                 echo $file;
-            }, $invitation->quote->numberFormatter() . ".pdf", ['Content-Type' => 'application/pdf']);
+            }, $invitation->quote->getDownloadFileName(), ['Content-Type' => 'application/pdf']);
         }
 
         return $this->buildZip($quote_invitations);
@@ -338,7 +339,7 @@ class QuoteController extends Controller
         try {
             foreach ($quote_invitations as $invitation) {
                 $file = (new \App\Jobs\Entity\CreateRawPdf($invitation))->handle();
-                $zipFile->addFromString($invitation->quote->numberFormatter() . '.pdf', $file);
+                $zipFile->addFromString($invitation->quote->getDownloadFileName(), $file);
             }
 
             $filename = date('Y-m-d-h-i-s') . '_' . str_replace(' ', '_', trans('texts.quotes')) . '.zip';
@@ -411,13 +412,13 @@ class QuoteController extends Controller
         }
 
         $quotes->each(fn ($quote) => app(QuoteOptions::class)->assertConfirmed($quote));
-        if (! $process && ($option_quote = $quotes->first(fn ($quote) => $quote->hasOptions()))) {
+        if (! $process && ($option_quote = $quotes->first(fn ($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection()))) {
             return redirect()->route('client.quote.options', $option_quote->hashed_id);
         }
 
         if ($process) {
             foreach ($quotes as $index => $quote) {
-                abort_if($quote->hasOptions(), 409, ctrans('texts.quote_options_changed'));
+                abort_if($quote->hasOptions() && ! $quote->hasOptionSelection(), 409, ctrans('texts.quote_options_changed'));
 
                 if ($quote->hasOptionSelection()) {
                     $quote = DB::transaction(function () use ($quote, $selection_key) {
@@ -430,6 +431,9 @@ class QuoteController extends Controller
                             409
                         );
                         app(QuoteOptions::class)->assertConfirmed($quote);
+                        if (($quote->backup->option_selection['version'] ?? 1) === 2) {
+                            $quote = app(QuoteOptions::class)->apply($quote);
+                        }
                         $quote->service()->approve(auth()->guard('contact')->user())->save();
 
                         return $quote;
@@ -469,6 +473,7 @@ class QuoteController extends Controller
         /** @var \App\Models\QuoteInvitation|null $invitation */
         $invitation = $quotes->first()->invitations()->first();
         if ($invitation) {
+            $invitation->setRelation('quote', app(QuoteOptions::class)->selectedQuote($quotes->first()));
             $variables = (new HtmlEngine($invitation))->generateLabelsAndValues();
         }
 

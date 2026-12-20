@@ -20,6 +20,7 @@ use App\Utils\Ninja;
 use App\Utils\Number;
 use App\Utils\Traits\MakesDates;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\DB;
 use League\Csv\Writer;
 
 class UserSalesReport extends BaseExport
@@ -84,15 +85,18 @@ class UserSalesReport extends BaseExport
 
         $users = $this->company->users;
 
-        $report = $users->map(function ($user) use ($query) {
+        // Each invoice is converted to the company currency at its own rate.
+        $exchange_rate = 'COALESCE(NULLIF(exchange_rate, 0), 1)';
+
+        $report = $users->map(function ($user) use ($query, $exchange_rate) {
 
             $new_query = $query->clone()->where('user_id', $user->id);
 
             return [
                 $user->present()->name(),
                 $new_query->count(),
-                Number::formatMoney($new_query->sum('amount'), $this->company),
-                Number::formatMoney($new_query->sum('total_taxes'), $this->company),
+                Number::formatMoney($new_query->sum(DB::raw("amount / {$exchange_rate}")), $this->company),
+                Number::formatMoney($new_query->sum(DB::raw("total_taxes / {$exchange_rate}")), $this->company),
             ];
 
         })->toArray();

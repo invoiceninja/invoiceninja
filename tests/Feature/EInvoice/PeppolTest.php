@@ -49,6 +49,7 @@ class PeppolTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \Illuminate\Support\Facades\Bus::fake([\App\Jobs\Client\CheckVat::class]);
 
         if (config('ninja.testvars.travis') !== false) {
             $this->markTestSkipped('Skip test for GH Actions');
@@ -1716,6 +1717,7 @@ class PeppolTest extends TestCase
         $client_settings = ClientSettings::defaults();
         $client_settings->currency_id = '3';
         $client_settings->enable_e_invoice = true;
+        $client_settings->e_invoice_type = 'PEPPOL';
 
         $client = Client::factory()->create([
             'company_id' => $company->id,

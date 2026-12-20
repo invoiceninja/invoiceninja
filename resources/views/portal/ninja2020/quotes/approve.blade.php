@@ -62,6 +62,8 @@
                     </div>
                 </div>
                 @foreach($quotes as $quote)
+                    @include('portal.ninja2020.quotes.includes.poll')
+                    @php($selected_quote = app(App\Services\Quote\QuoteOptions::class)->selectedQuote($quote))
                     <div class="bg-white shadow overflow-hidden sm:rounded-lg mb-4">
                         <div class="px-4 py-5 border-b border-gray-200 sm:px-6">
                             <h3 class="text-lg leading-6 font-medium text-gray-900">
@@ -77,16 +79,15 @@
                             @if($quote->hasOptionSelection())
                                 <div class="p-6">
                                     <p class="mb-4 text-sm text-gray-600">{{ ctrans('texts.quote_options_confirmed') }}</p>
-                                    @if($quote->hasPendingOptionSelection() && ! $quote->sync?->dn_completed
-                                        && ! ($quote->company->docuninjaActive() && $quote->client->getSetting('require_quote_signature')))
+                                    @if($quote->hasPendingOptionSelection() && ! $quote->sync?->dn_completed)
                                         <form action="{{ route('client.quote.options.restart', $quote->hashed_id) }}" method="post"
-                                              onsubmit="return confirm(@js(ctrans('texts.quote_options_restart_confirmation')))">
+                                              onsubmit="if (!confirm(@js(ctrans('texts.quote_options_restart_confirmation')))) return false; Alpine.store('quote_polling').pending_transitions++;">
                                             @csrf
                                             <input type="hidden" name="restart_confirmed" value="1">
                                             <button type="submit" class="button button-secondary mb-4">{{ ctrans('texts.quote_options_restart') }}</button>
                                         </form>
                                     @endif
-                                    @include('portal.ninja2020.quotes.includes.financials', ['line_items' => $quote->line_items, 'interactive' => false])
+                                    @include('portal.ninja2020.quotes.includes.financials', ['quote' => $selected_quote, 'line_items' => $selected_quote->line_items, 'interactive' => false])
                                 </div>
                             @endif
                             <dl>
@@ -111,7 +112,7 @@
                                         {{ ctrans('texts.amount') }}
                                     </dt>
                                     <dd class="mt-1 text-sm leading-5 text-gray-900 sm:mt-0 sm:col-span-2">
-                                        {{ App\Utils\Number::formatMoney($quote->amount, $quote->client) }}
+                                        {{ App\Utils\Number::formatMoney($selected_quote->amount, $quote->client) }}
                                     </dd>
                                 </div>
                             </dl>

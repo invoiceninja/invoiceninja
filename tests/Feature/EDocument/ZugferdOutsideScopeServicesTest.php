@@ -27,11 +27,13 @@ use App\Models\Product;
 use App\Models\Currency;
 use App\Models\ClientContact;
 use App\DataMapper\InvoiceItem;
+use App\DataMapper\Tax\TaxModel;
 use App\DataMapper\CompanySettings;
 use App\Exceptions\PeppolValidationException;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use PHPUnit\Framework\Attributes\DataProvider;
+use horstoeko\zugferd\ZugferdSettings;
 use App\Services\EDocument\Standards\ZugferdEDocument;
 use App\Services\EDocument\Standards\Validation\XsltDocumentValidator;
 
@@ -48,6 +50,113 @@ class ZugferdOutsideScopeServicesTest extends TestCase
     private const HEADER = '//ram:ApplicableHeaderTradeSettlement';
 
     private const LINE_TAX = '//ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax';
+
+    #[DataProvider('linePricingDocuments')]
+    public function testFractionalLinePricingReconcilesInPublicExport(
+        bool $is_credit,
+        int $quantity_sign,
+        string $profile,
+        bool $is_amount_discount,
+        float $tax_rate = 19,
+    ): void {
+        // quantity, cost, expected price, base quantity, line total, discount, allowance
+        $scenarios = [
+            [0.333333, 100, 100, null, 33.33, 0, 0],
+            [0.166667, 100, 100, null, 16.67, 0, 0],
+            [0.083333, 100, 100, null, 8.33, 0, 0],
+            [0.666667, 100, 100, null, 66.67, 0, 0],
+            [1.5, 100, 100, null, 150.00, 0, 0],
+            [3.326389, 100, 100, null, 332.64, 0, 0],
+            [1000, 0.123456, 123.46, 1000, 123.46, 0, 0],
+            [3.326389, 0.123456, 0.41, 3.326389, 0.41, 0, 0],
+        ];
+
+        if ($quantity_sign > 0) {
+            $scenarios[] = [0.333333, 100, 100, null, 30.00, $is_amount_discount ? 3.33 : 10, 3.33];
+            $scenarios[] = [0.333333, 100, 100, null, 0.00, $is_amount_discount ? 33.33 : 100, 33.33];
+        }
+
+        $line_items = [];
+
+        foreach ($scenarios as [$quantity, $cost, , , , $discount]) {
+            $item = $this->lineItem(tax_name: $tax_rate > 0 ? 'VAT' : '', tax_rate: $tax_rate);
+            $item->type_id = 2;
+            $item->quantity = $quantity * $quantity_sign;
+            $item->cost = $cost;
+            $item->discount = $discount;
+            $item->is_amount_discount = $is_amount_discount;
+            $line_items[] = $item;
+        }
+
+        $document = $this->makeDocument(
+            $line_items,
+            client_country: $tax_rate > 0 ? 'DE' : 'US',
+            is_credit: $is_credit,
+            document_attributes: ['is_amount_discount' => $is_amount_discount],
+            company_settings: ['e_invoice_type' => $profile]
+        );
+        $quantity_decimals = ZugferdSettings::getQuantityDecimals();
+
+        try {
+            ZugferdSettings::setQuantityDecimals(2);
+            $xml = $this->exportXml($document);
+        } finally {
+            ZugferdSettings::setQuantityDecimals($quantity_decimals);
+        }
+
+        $xpath = $this->xpath($xml);
+        $this->assertSame([$is_credit ? '381' : '380'], $this->values($xpath, '//rsm:ExchangedDocument/ram:TypeCode'));
+        $this->assertCount(count($scenarios), $xpath->query('//ram:IncludedSupplyChainTradeLineItem'));
+        $expected_total = number_format(array_sum(array_column($scenarios, 4)) * $quantity_sign, 2, '.', '');
+        $this->assertSame([$expected_total], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:BasisAmount'));
+        $this->assertSame([$expected_total], $this->values($xpath, self::HEADER . '/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:LineTotalAmount'));
+        $this->assertSame([$expected_total], $this->values($xpath, self::HEADER . '/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxBasisTotalAmount'));
+
+        foreach ($scenarios as $index => [$quantity, , $price_amount, $price_base_quantity, $line_total, , $allowance_amount]) {
+            $line = '(//ram:IncludedSupplyChainTradeLineItem)[' . ($index + 1) . ']';
+            $price = $line . '/ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice';
+            $quantity_path = $line . '/ram:SpecifiedLineTradeDelivery/ram:BilledQuantity';
+            $settlement = $line . '/ram:SpecifiedLineTradeSettlement';
+            $allowance_path = $settlement . '/ram:SpecifiedTradeAllowanceCharge/ram:ActualAmount';
+            $line_total_path = $settlement . '/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount';
+
+            $this->assertSame([number_format($quantity * $quantity_sign, 6, '.', '')], $this->values($xpath, $quantity_path));
+            $this->assertSame(['HUR'], $this->values($xpath, $quantity_path . '/@unitCode'));
+            $this->assertSame([number_format($price_amount, 2, '.', '')], $this->values($xpath, $price . '/ram:ChargeAmount'));
+            $this->assertSame($price_base_quantity === null ? [] : [number_format($price_base_quantity, 6, '.', '')], $this->values($xpath, $price . '/ram:BasisQuantity'));
+            $this->assertSame($price_base_quantity === null ? [] : ['HUR'], $this->values($xpath, $price . '/ram:BasisQuantity/@unitCode'));
+            $this->assertSame([number_format($line_total * $quantity_sign, 2, '.', '')], $this->values($xpath, $line_total_path));
+
+            $this->assertSame($allowance_amount > 0 ? [number_format($allowance_amount, 2, '.', '')] : [], $this->values($xpath, $allowance_path));
+            $this->assertGreaterThanOrEqual(0, (float) $xpath->evaluate('string(' . $price . '/ram:ChargeAmount)'));
+            $this->assertEqualsWithDelta(
+                (float) $xpath->evaluate('string(' . $line_total_path . ')'),
+                round(
+                    (float) $xpath->evaluate('string(' . $quantity_path . ')')
+                    * (float) $xpath->evaluate('string(' . $price . '/ram:ChargeAmount)')
+                    / ((float) $xpath->evaluate('string(' . $price . '/ram:BasisQuantity)') ?: 1)
+                    - (float) $xpath->evaluate('string(' . $allowance_path . ')'),
+                    2
+                ),
+                0.001
+            );
+        }
+
+        $this->requireSaxon();
+        $this->assertXmlValid($xml, $profile);
+    }
+
+    public static function linePricingDocuments(): iterable
+    {
+        foreach (['EN16931', 'XInvoice_3_0'] as $profile) {
+            yield "{$profile} fixed discount invoice" => [false, 1, $profile, true];
+            yield "{$profile} percentage discount invoice" => [false, 1, $profile, false];
+            yield "{$profile} negative invoice" => [false, -1, $profile, true];
+            yield "{$profile} credit note" => [true, 1, $profile, true];
+        }
+
+        yield 'EN16931 negative outside-scope invoice' => [false, -1, 'EN16931', true, 0];
+    }
 
     #[DataProvider('outsideScopeServices')]
     public function testNonEuBusinessServicesUseOutsideScopeCategory(
@@ -70,6 +179,26 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         $xml = $this->exportXml($document);
         $xpath = $this->xpath($xml);
 
+        $this->assertSame(
+            [],
+            $this->values($xpath, self::LINE_TAX . '/ram:RateApplicablePercent'),
+            'Outside-scope lines must omit the VAT rate.'
+        );
+        $this->assertSame(
+            ['0.00'],
+            $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:RateApplicablePercent'),
+            'Retain the zero header rate required by the bundled XRechnung rules.'
+        );
+        $this->assertSame(
+            [],
+            $this->values($xpath, '//ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]'),
+            'Outside-scope documents must omit structured VAT identifiers.'
+        );
+        $this->assertSame(
+            ['HRB 12345'],
+            $this->values($xpath, '//ram:SellerTradeParty/ram:ID'),
+            'The configured seller identifier must remain available when VAT identifiers are omitted.'
+        );
         $this->assertSame(array_fill(0, count($tax_ids), 'O'), $this->values($xpath, self::LINE_TAX . '/ram:CategoryCode'));
         $this->assertSame(['O'], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CategoryCode'));
         $this->assertSame(['VATEX-EU-O'], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:ExemptionReasonCode'));
@@ -89,6 +218,159 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         yield 'service credit' => [[2], '', 'US', true, false, 'EN16931'];
         yield 'inclusive digital credit' => [[3], 'VAT', 'US', true, true, 'EN16931'];
         yield 'XRechnung service' => [[2], '', 'US', false, false, 'XInvoice_3_0'];
+        yield 'XRechnung mixed services and digital products' => [[2, 3], 'VAT', 'US', false, false, 'XInvoice_3_0'];
+        yield 'XRechnung inclusive digital credit' => [[3], 'VAT', 'US', true, true, 'XInvoice_3_0'];
+    }
+
+    #[DataProvider('euCrossBorderZeroTaxDocuments')]
+    public function testEuCrossBorderZeroTaxLinesUseTransactionCategories(
+        int $tax_id,
+        string $tax_name,
+        bool $is_credit,
+        string $profile,
+        string $expected_category,
+        bool $uses_inclusive_taxes = false
+    ): void {
+        $this->requireSaxon();
+
+        $document = $this->makeDocument(
+            [$this->lineItem($tax_id, $tax_name)],
+            'FR',
+            is_credit: $is_credit,
+            uses_inclusive_taxes: $uses_inclusive_taxes,
+            company_settings: ['e_invoice_type' => $profile],
+            client_attributes: [
+                'has_valid_vat_number' => true,
+                'shipping_country_id' => 2,
+                'shipping_address1' => 'Buyer Street 1',
+                'shipping_city' => 'Buyer City',
+                'shipping_postal_code' => '10001',
+            ]
+        );
+        $document->client->setRelation('shipping_country', $document->client->country);
+        $original_amount = $document->amount;
+        $xml = $this->exportXml($document);
+        $xpath = $this->xpath($xml);
+
+        $this->assertSame([$expected_category], $this->values($xpath, self::LINE_TAX . '/ram:CategoryCode'));
+        $this->assertSame([$expected_category], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CategoryCode'));
+        $this->assertSame([0.0], array_map('floatval', $this->values($xpath, self::LINE_TAX . '/ram:RateApplicablePercent')));
+        $this->assertSame(
+            [$expected_category === 'K' ? 'VATEX-EU-IC' : 'VATEX-EU-AE'],
+            $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:ExemptionReasonCode')
+        );
+        $this->assertSame([100.0], array_map('floatval', $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:BasisAmount')));
+        $this->assertSame([0.0], array_map('floatval', $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CalculatedAmount')));
+        $this->assertSame((string) $tax_id, $document->line_items[0]->tax_id);
+        $this->assertSame($original_amount, $document->amount);
+        $this->assertXmlValid($xml, $profile);
+    }
+
+    public static function euCrossBorderZeroTaxDocuments(): iterable
+    {
+        foreach ([Product::PRODUCT_TYPE_PHYSICAL => 'K', Product::PRODUCT_TYPE_SERVICE => 'AE', Product::PRODUCT_TYPE_DIGITAL => 'AE'] as $tax_id => $category) {
+            foreach (['', 'VAT'] as $tax_name) {
+                foreach ([false, true] as $is_credit) {
+                    foreach (['EN16931', 'XInvoice_3_0'] as $profile) {
+                        yield "$tax_id $tax_name $is_credit $profile" => [$tax_id, $tax_name, $is_credit, $profile, $category];
+                    }
+                }
+            }
+        }
+
+        yield 'inclusive goods invoice' => [Product::PRODUCT_TYPE_PHYSICAL, 'VAT', false, 'EN16931', 'K', true];
+        yield 'inclusive service credit' => [Product::PRODUCT_TYPE_SERVICE, '', true, 'XInvoice_3_0', 'AE', true];
+    }
+
+    #[DataProvider('euCrossBorderMixedLineOrders')]
+    public function testMixedEuGoodsAndServicesKeepSeparateCategoriesAndDiscounts(bool $services_first, string $tax_name): void
+    {
+        $this->requireSaxon();
+
+        $items = [$this->lineItem(Product::PRODUCT_TYPE_PHYSICAL, $tax_name), $this->lineItem(Product::PRODUCT_TYPE_SERVICE, $tax_name)];
+        $document = $this->makeDocument(
+            $services_first ? array_reverse($items) : $items,
+            'FR',
+            document_attributes: ['discount' => 20, 'is_amount_discount' => true],
+            client_attributes: [
+                'has_valid_vat_number' => true,
+                'shipping_country_id' => 2,
+                'shipping_address1' => 'Buyer Street 1',
+                'shipping_city' => 'Buyer City',
+                'shipping_postal_code' => '10001',
+            ]
+        );
+        $document->client->setRelation('shipping_country', $document->client->country);
+        $xml = $this->exportXml($document);
+        $xpath = $this->xpath($xml);
+        $expected_categories = $services_first ? ['AE', 'K'] : ['K', 'AE'];
+
+        $this->assertSame($expected_categories, $this->values($xpath, self::LINE_TAX . '/ram:CategoryCode'));
+        $this->assertSame($expected_categories, $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CategoryCode'));
+        $this->assertSame([90.0, 90.0], array_map('floatval', $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:BasisAmount')));
+        $this->assertSame($expected_categories, $this->values($xpath, self::HEADER . '/ram:SpecifiedTradeAllowanceCharge/ram:CategoryTradeTax/ram:CategoryCode'));
+        $this->assertSame(180.0, (float) $document->amount);
+        $this->assertXmlValid($xml);
+    }
+
+    public static function euCrossBorderMixedLineOrders(): iterable
+    {
+        yield 'unnamed goods first' => [false, ''];
+        yield 'named goods first' => [false, 'VAT'];
+        yield 'unnamed services first' => [true, ''];
+        yield 'named services first' => [true, 'VAT'];
+    }
+
+    #[DataProvider('automaticallyCalculatedTaxContexts')]
+    public function testAutomaticallyCalculatedTaxFollowsInvoiceContext(
+        int $tax_id,
+        string $client_country,
+        bool $has_valid_vat,
+        string $expected_category,
+        float $expected_rate
+    ): void {
+        $this->requireSaxon();
+
+        $document = $this->makeDocument(
+            [$this->lineItem($tax_id, 'VAT', 19)],
+            $client_country,
+            document_attributes: ['status_id' => Invoice::STATUS_DRAFT],
+            client_attributes: [
+                'has_valid_vat_number' => $has_valid_vat,
+                'classification' => $has_valid_vat ? 'business' : 'individual',
+                'shipping_country_id' => 2,
+                'shipping_address1' => 'Buyer Street 1',
+                'shipping_city' => 'Buyer City',
+                'shipping_postal_code' => '10001',
+            ]
+        );
+        $document->client->setRelation('shipping_country', $document->client->country);
+        $document->company->account->shouldReceive('isFreeHostedClient')->andReturn(false);
+        $tax_data = new TaxModel();
+        $tax_data->seller_subregion = 'DE';
+        $tax_data->regions->EU->tax_all_subregions = true;
+        $document->company->tax_data = $tax_data;
+        $document->company->calculate_taxes = true;
+        $document = $document->calc()->getTempEntity();
+
+        $this->assertSame($expected_rate, (float) $document->line_items[0]->tax_rate1);
+        $this->assertSame((string) $tax_id, $document->line_items[0]->tax_id);
+
+        $xml = $this->exportXml($document);
+        $xpath = $this->xpath($xml);
+        $this->assertSame([$expected_category], $this->values($xpath, self::LINE_TAX . '/ram:CategoryCode'));
+        $this->assertSame([$expected_category], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CategoryCode'));
+        $this->assertSame(100 + $expected_rate, (float) $document->amount);
+        $this->assertXmlValid($xml);
+    }
+
+    public static function automaticallyCalculatedTaxContexts(): iterable
+    {
+        foreach ([Product::PRODUCT_TYPE_PHYSICAL => 'K', Product::PRODUCT_TYPE_SERVICE => 'AE', Product::PRODUCT_TYPE_DIGITAL => 'AE'] as $tax_id => $category) {
+            yield "$tax_id EU business" => [$tax_id, 'FR', true, $category, 0.0];
+            yield "$tax_id domestic business" => [$tax_id, 'DE', true, 'S', 19.0];
+            yield "$tax_id EU consumer" => [$tax_id, 'FR', false, 'S', 19.0];
+        }
     }
 
     #[DataProvider('lineMetadataDocuments')]
@@ -383,7 +665,8 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         string $client_country,
         string $classification,
         string $expected_category,
-        ?string $expected_reason
+        ?string $expected_reason,
+        array $client_attributes = []
     ): void {
         $this->requireSaxon();
 
@@ -391,7 +674,7 @@ class ZugferdOutsideScopeServicesTest extends TestCase
             [$this->lineItem($tax_id, $tax_name, $tax_rate)],
             $client_country,
             $seller_country,
-            client_attributes: ['classification' => $classification]
+            client_attributes: array_merge(['classification' => $classification], $client_attributes)
         );
         $xml = $this->exportXml($document);
         $xpath = $this->xpath($xml);
@@ -414,6 +697,55 @@ class ZugferdOutsideScopeServicesTest extends TestCase
         yield 'non-EU seller with domestic tax' => [2, 'Tax', 10, 'US', 'US', 'business', 'S', null];
         yield 'explicit reverse charge' => [9, '', 0, 'DE', 'US', 'business', 'AE', 'VATEX-EU-AE'];
         yield 'explicit zero rating' => [8, '', 0, 'DE', 'US', 'business', 'Z', null];
+        yield 'validated domestic service' => [2, 'VAT', 19, 'DE', 'DE', 'business', 'S', null, ['has_valid_vat_number' => true]];
+        yield 'validated domestic zero tax' => [2, '', 0, 'DE', 'DE', 'business', 'E', null, ['has_valid_vat_number' => true]];
+        yield 'validated EU service with charged VAT' => [2, 'VAT', 19, 'DE', 'FR', 'business', 'S', null, ['has_valid_vat_number' => true]];
+        yield 'validated physical export' => [1, '', 0, 'DE', 'US', 'business', 'G', 'VATEX-EU-G', ['has_valid_vat_number' => true]];
+        yield 'validated physical export outside EU VAT territory' => [1, '', 0, 'DE', 'CH', 'business', 'G', 'VATEX-EU-G', ['has_valid_vat_number' => true]];
+        yield 'unvalidated EU service' => [2, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => false]];
+        yield 'missing buyer VAT identifier' => [2, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => true, 'vat_number' => '']];
+        yield 'validated exempt customer' => [2, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => true, 'is_tax_exempt' => true]];
+        yield 'validated explicit exemption' => [5, '', 0, 'DE', 'FR', 'business', 'E', null, ['has_valid_vat_number' => true]];
+        yield 'validated explicit zero rating' => [8, '', 0, 'DE', 'FR', 'business', 'Z', null, ['has_valid_vat_number' => true]];
+        yield 'validated explicit reverse charge' => [9, '', 0, 'DE', 'FR', 'business', 'AE', 'VATEX-EU-AE', ['has_valid_vat_number' => true]];
+    }
+
+    #[DataProvider('nonEuVatTerritoryContexts')]
+    public function testNonEuVatTerritoriesDoNotInferIntraCommunityTreatment(
+        int $tax_id,
+        string $seller_country,
+        string $client_country,
+        string $tax_name
+    ): void {
+        $document = $this->makeDocument(
+            [$this->lineItem($tax_id, $tax_name)],
+            $client_country,
+            $seller_country,
+            client_attributes: ['has_valid_vat_number' => true]
+        );
+        $xpath = $this->xpath($this->exportXml($document));
+
+        // Preserve the existing territory mapping; only EU inference is excluded.
+        $expected_category = $tax_name === '' ? 'E' : 'S';
+        $this->assertSame([$expected_category], $this->values($xpath, self::LINE_TAX . '/ram:CategoryCode'));
+        $this->assertSame([$expected_category], $this->values($xpath, self::HEADER . '/ram:ApplicableTradeTax/ram:CategoryCode'));
+        $reason_codes = $this->values($xpath, '//ram:ExemptionReasonCode');
+        $this->assertNotContains('VATEX-EU-IC', $reason_codes);
+        $this->assertNotContains('VATEX-EU-AE', $reason_codes);
+        $this->assertSame((string) $tax_id, $document->line_items[0]->tax_id);
+    }
+
+    public static function nonEuVatTerritoryContexts(): iterable
+    {
+        foreach (['ES-CN', 'ES-CE', 'ES-ML'] as $territory) {
+            foreach ([['DE', $territory], [$territory, 'DE']] as [$seller_country, $client_country]) {
+                foreach ([Product::PRODUCT_TYPE_PHYSICAL, Product::PRODUCT_TYPE_SERVICE, Product::PRODUCT_TYPE_DIGITAL] as $tax_id) {
+                    foreach (['', 'VAT'] as $tax_name) {
+                        yield "$seller_country to $client_country $tax_id $tax_name" => [$tax_id, $seller_country, $client_country, $tax_name];
+                    }
+                }
+            }
+        }
     }
 
     private function lineItem(int $tax_id = Product::PRODUCT_TYPE_SERVICE, string $tax_name = '', float $tax_rate = 0): InvoiceItem

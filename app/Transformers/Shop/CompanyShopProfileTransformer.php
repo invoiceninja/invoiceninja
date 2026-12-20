@@ -57,10 +57,10 @@ class CompanyShopProfileTransformer extends EntityTransformer
 
         $trimmed_company_settings = [
             'custom_fields' => $company->custom_fields ?: $std,
-            'custom_value1' => $company->settings->custom_value1,
-            'custom_value2' => $company->settings->custom_value2,
-            'custom_value3' => $company->settings->custom_value3,
-            'custom_value4' => $company->settings->custom_value4,
+            'custom_value1' => $this->transformCustomValue($company->settings->custom_value1),
+            'custom_value2' => $this->transformCustomValue($company->settings->custom_value2),
+            'custom_value3' => $this->transformCustomValue($company->settings->custom_value3),
+            'custom_value4' => $this->transformCustomValue($company->settings->custom_value4),
             'name' => $company->settings->name,
             'company_logo' => $company->settings->company_logo,
             'website' => $company->settings->website,

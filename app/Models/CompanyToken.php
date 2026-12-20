@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $deleted_at
  * @property bool $is_deleted
  * @property bool $is_system
+ * @property bool $is_device
  * @property-read \App\Models\Account $account
  * @property-read \App\Models\Company $company
  * @property-read \App\Models\CompanyUser|null $company_user
@@ -62,6 +63,7 @@ class CompanyToken extends BaseModel
 
     protected $casts = [
         'is_system' => 'boolean',
+        'is_device' => 'boolean',
         'updated_at' => 'timestamp',
         'created_at' => 'timestamp',
         'deleted_at' => 'timestamp',

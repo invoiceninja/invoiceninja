@@ -101,7 +101,7 @@ class TemplateAction implements ShouldQueue
             Project::class => $resource->with('client'),
             Payment::class => $resource->with('invoices', 'client'),
             Client::class => $resource,
-            Expense::class => $resource->with('client', 'project', 'vendor', 'invoice'),
+            Expense::class => $resource->with('client', 'project', 'vendor', 'invoice', 'company', 'currency'),
             default => $resource,
         };
 
@@ -149,13 +149,7 @@ class TemplateAction implements ShouldQueue
 
         }
 
-        if ($first_entity instanceof Client) {
-            $currency_code = $first_entity->currency()->code;
-        } elseif ($first_entity->client) {
-            $currency_code = $first_entity->client->currency()->code;
-        } else {
-            $currency_code = $this->company->currency()->code;
-        }
+        [$locale, $currency_code] = $this->formatting($first_entity);
 
         if ($result->count() <= 1) {
             $data[$key] = collect($result);
@@ -166,6 +160,7 @@ class TemplateAction implements ShouldQueue
         $ts = $template_service
                     ->setCompany($this->company)
                     ->setEntity($first_entity)
+                    ->setLocale($locale)
                     ->addGlobal(['currency_code' => $currency_code])
                     ->build($data);
 
@@ -178,6 +173,25 @@ class TemplateAction implements ShouldQueue
             Storage::disk(config('filesystems.default'))->put($filename, $pdf);
             return $pdf;
         }
+    }
+
+    /**
+     * The language and currency money is formatted in, decided here where we know what is being
+     * rendered: an expense is the company's own record (the company's language; the expense's
+     * currency, else the company's), a purchase order is the vendor's, and anything billed to a
+     * client is the client's. Everything else is the company's.
+     *
+     * @return array{0: string, 1: string} locale, currency code
+     */
+    private function formatting(mixed $entity): array
+    {
+        return match (true) {
+            $entity instanceof Expense => [$this->company->locale(), $entity->currency->code ?? $this->company->currency()->code],
+            $entity instanceof Client => [$entity->locale(), $entity->currency()->code],
+            $entity instanceof PurchaseOrder => [$entity->vendor->locale(), $entity->vendor->currency()->code],
+            $entity?->client instanceof Client => [$entity->client->locale(), $entity->client->currency()->code],
+            default => [$this->company->locale(), $this->company->currency()->code],
+        };
     }
 
     private function sendEmail(mixed $pdf, Design $template)

@@ -26,6 +26,7 @@ use App\Services\Invoice\LocationData;
 use App\Services\Quote\UpdateReminder;
 use App\Jobs\EDocument\CreateEDocument;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class QuoteService
 {
@@ -134,6 +135,10 @@ class QuoteService
             $backup = $this->quote->backup;
             $backup->option_selection['state'] = QuoteBackup::STATE_ACCEPTED;
             $this->quote->backup = $backup;
+            if (($backup->option_selection['version'] ?? 1) === 2) {
+                $backup->option_selection['revision'] = app(QuoteOptions::class)->revision($this->quote);
+                $this->quote->backup = $backup;
+            }
         }
 
         return $this;
@@ -196,15 +201,32 @@ class QuoteService
 
     public function approveWithNoCoversion($contact = null): self
     {
-        $this->acceptOptionSelection()->setStatus(Quote::STATUS_APPROVED)->applyNumber()->save();
+        return DB::transaction(function () use ($contact) {
+            Quote::query()
+                ->withTrashed()
+                ->where('company_id', $this->quote->company_id)
+                ->lockForUpdate()
+                ->findOrFail($this->quote->id);
+            $this->quote->refresh();
 
-        if (! $contact) {
-            $contact = $this->quote->invitations->first()->contact;
-        }
+            if ($this->quote->hasOptionSelection()
+                && ($this->quote->backup->option_selection['state'] ?? QuoteBackup::STATE_PENDING_ACCEPTANCE)
+                    === QuoteBackup::STATE_PENDING_ACCEPTANCE) {
+                $backup = $this->quote->backup;
+                $backup->option_selection = null;
+                $this->quote->backup = $backup;
+            }
 
-        event(new QuoteWasApproved($contact, $this->quote, $this->quote->company, Ninja::eventVars()));
+            $this->setStatus(Quote::STATUS_APPROVED)->applyNumber()->save();
 
-        return $this;
+            if (! $contact) {
+                $contact = $this->quote->invitations->first()->contact;
+            }
+
+            event(new QuoteWasApproved($contact, $this->quote, $this->quote->company, Ninja::eventVars()));
+
+            return $this;
+        });
     }
 
     /**

@@ -751,6 +751,16 @@ class MultiDB
      */
     public static function setDB(string $database): void
     {
+        /*
+         * Single database installs: never switch away from the configured default connection.
+         * The connections in self::$dbs (db-ninja-01 ...) fall back to the same database, but a
+         * second connection cannot see uncommitted writes of the first one, so switching inside a
+         * transaction (e.g. DeletePaymentV2 -> PaymentTransactionEventEntry) breaks it.
+         */
+        if (! config('ninja.db.multi_db_enabled')) {
+            return;
+        }
+
         /* This will set the database connection for the request */
         config(['database.default' => $database]);
 

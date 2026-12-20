@@ -17,6 +17,7 @@
     @endif
 
     @if(in_array($quote->status_id, [\App\Models\Quote::STATUS_SENT, \App\Models\Quote::STATUS_DRAFT]))
+        @include('portal.ninja2020.quotes.includes.poll')
         <div class="mb-4">
             @include('portal.ninja2020.quotes.includes.actions', ['quote' => $quote])
         </div>

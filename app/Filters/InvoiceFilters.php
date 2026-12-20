@@ -345,8 +345,19 @@ class InvoiceFilters extends QueryFilters
 
         }
 
+        if ($sort_col[0] == 'location_id') {
+            return $this->sortByLocationId($dir);
+        }
+        
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(invoices.number,'[^0-9]+','')+0 " . $dir);
+            // return $this->builder->orderByRaw("REGEXP_REPLACE(invoices.number,'[^0-9]+','')+0 " . $dir);
+            return $this->builder->orderByRaw("
+                (CASE
+                    WHEN invoices.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                        THEN REGEXP_SUBSTR(invoices.number, '^[0-9]+')
+                    ELSE REGEXP_REPLACE(invoices.number, '[^0-9]+', '')
+                END)+0 " . $dir);
+
         }
 
         if ($sort_col[0] == 'status_id') {

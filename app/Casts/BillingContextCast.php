@@ -71,9 +71,9 @@ class BillingContextCast implements CastsAttributes
 
         if (
             ($is_trial || in_array($plan, ['pro', 'enterprise'], true))
-            && ($model->plan_expires ?? null)
-            && Carbon::parse($model->plan_expires)->lt(now()->subHours(23))
-        ) {
+            && (!($model->plan_expires ?? null)
+            || Carbon::parse($model->plan_expires)->lt(now()->subHours(23))
+        )) {
             return BillingState::Expired;
         }
 

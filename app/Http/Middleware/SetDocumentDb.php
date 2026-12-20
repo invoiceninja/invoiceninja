@@ -34,7 +34,7 @@ class SetDocumentDb
         ];
 
         if (config('ninja.db.multi_db_enabled')) {
-            if (! MultiDB::documentFindAndSetDb($request->segment(2))) {
+            if (! is_string($request->segment(2)) || ! MultiDB::documentFindAndSetDb($request->segment(2))) {
                 return response()->json($error, 400);
             }
         }

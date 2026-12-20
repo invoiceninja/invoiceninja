@@ -62,6 +62,10 @@ class SettingsData
 
     public float $default_task_rate = 0; // @TODO Where do we inject this?
 
+    public string $default_task_description = '';
+
+    public bool $enable_ai_assistant = false;
+
     public string $payment_terms = ''; //@implemented
 
     public bool $send_reminders = true; //@TODO
@@ -475,6 +479,16 @@ class SettingsData
     public bool $enable_e_invoice = false;
 
     public string $classification = '';
+
+    public string $invoice_filename_pattern = '';
+
+    public string $quote_filename_pattern = '';
+
+    public string $credit_filename_pattern = '';
+
+    public string $purchase_order_filename_pattern = '';
+
+    public bool $filename_slug = false;
 
     private mixed $object;
 

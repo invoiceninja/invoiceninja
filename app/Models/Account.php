@@ -54,6 +54,7 @@ use Laracasts\Presenter\PresentableTrait;
  * @property string|null $utm_campaign
  * @property string|null $utm_term
  * @property string|null $utm_content
+ * @property array|null $attribution
  * @property string $latest_version
  * @property int $report_errors
  * @property string|null $referral_code
@@ -143,6 +144,7 @@ class Account extends BaseModel
         'created_at' => 'timestamp',
         'deleted_at' => 'timestamp',
         'onboarding' => 'object',
+        'attribution' => 'array',
         'billing_context' => BillingContext::class,
         'set_react_as_default_ap' => 'bool',
         'promo_expires' => 'date',
@@ -179,6 +181,7 @@ class Account extends BaseModel
     public const FEATURE_DOCUMENTS = 'documents';
     public const FEATURE_USER_PERMISSIONS = 'permissions';
     public const FEATURE_SUBSCRIPTIONS = 'subscriptions';
+    public const FEATURE_AI_ASSISTANT = 'ai_assistant';
 
     public const RESULT_FAILURE = 'failure';
     public const RESULT_SUCCESS = 'success';
@@ -245,7 +248,7 @@ class Account extends BaseModel
 
     public function getPlan()
     {
-        if (Carbon::parse($this->plan_expires)->lt(now())) {
+        if (!$this->plan_expires || Carbon::parse($this->plan_expires)->lt(now())) {
             return '';
         }
 
@@ -306,6 +309,10 @@ class Account extends BaseModel
             case self::FEATURE_USER_PERMISSIONS:
                 return $self_host || !empty($plan_details) && $plan_details['plan'] == self::PLAN_ENTERPRISE && !$plan_details['trial'];
 
+                // Pro and Enterprise, trials included
+            case self::FEATURE_AI_ASSISTANT:
+                return $self_host || !empty($plan_details);
+
             default:
                 return false;
         }
@@ -324,12 +331,12 @@ class Account extends BaseModel
 
     public function isPaidHostedClient(): bool
     {
-        if (!Ninja::isNinja()) {
+        if (!Ninja::isNinja() || !$this->plan_expires) {
             return false;
         }
 
         // 09-03-2023 - winds forward expiry checks to ensure we don't cut off users prior to billing cycle being commenced
-        if ($this->plan_expires && Carbon::parse($this->plan_expires)->lt(now()->subHours(23))) {
+        if (Carbon::parse($this->plan_expires)->lt(now()->subHours(23))) {
             return false;
         }
 
@@ -342,7 +349,7 @@ class Account extends BaseModel
             return false;
         }
 
-        if ($this->plan_expires && Carbon::parse($this->plan_expires)->lt(now()->subHours(12))) {
+        if (!$this->plan_expires || Carbon::parse($this->plan_expires)->lt(now()->subHours(12))) {
             return true;
         }
 
@@ -446,7 +453,7 @@ class Account extends BaseModel
 
         if ($plan) {
             if ($this->plan_expires == null) {
-                $plan_active = true;
+                $plan_active = false;
             } else {
                 $plan_expires = Carbon::parse($this->plan_expires);
                 if ($plan_expires->greaterThan(now())) {

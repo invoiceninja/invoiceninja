@@ -22,6 +22,7 @@ use App\Models\VendorContact;
 use App\Utils\Traits\AppSetup;
 use Faker\Factory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -35,6 +36,8 @@ class PurchaseOrdersTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         $this->faker = Factory::create();
     }

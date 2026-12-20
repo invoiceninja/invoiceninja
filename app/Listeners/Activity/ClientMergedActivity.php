@@ -14,6 +14,7 @@ namespace App\Listeners\Activity;
 
 use App\Libraries\MultiDB;
 use App\Models\Activity;
+use App\Models\Backup;
 use App\Repositories\ActivityRepository;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use stdClass;
@@ -57,5 +58,20 @@ class ClientMergedActivity implements ShouldQueue
         $fields->notes = $event->mergeable_client;
 
         $this->activity_repo->save($fields, $client, $event->event_vars);
+
+        if($old_client_hash = $event->event_vars['client_hash'] ?? false)
+        {
+            $from = "{$event->company->company_key}/{$old_client_hash}";
+            $to = "{$event->company->company_key}/{$client->client_hash}";
+
+            Backup::query()
+                ->whereHas('activity', function ($q) use ($event) {
+                    $q->where('company_id', $event->company->id);
+                })->where('filename', 'like', $from . '%')
+                    ->each(function (Backup $backup) use ($from, $to) {
+                $backup->relocateStoragePath($from, $to);
+            });
+    
+        }
     }
 }

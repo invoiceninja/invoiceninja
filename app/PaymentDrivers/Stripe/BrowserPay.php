@@ -123,6 +123,20 @@ class BrowserPay implements MethodInterface, LivewireMethodInterface
             ->withData('gateway_response', $gateway_response)
             ->withData('payment_intent', PaymentIntent::retrieve($gateway_response->id, $this->stripe->stripe_connect_auth));
 
+            $payment_intent = $this->stripe->payment_hash->data->payment_intent;
+
+            if ($gateway_response->status === 'succeeded'
+                && ($payment_intent->status !== 'succeeded'
+                    || ($payment_intent->metadata->payment_hash ?? null)
+                        !== $this->stripe->payment_hash->hash
+                    || ! \App\Utils\BcMath::equal(
+                        $gateway_response->amount,
+                        $payment_intent->amount
+                    ))) {
+                throw new PaymentFailed('Payment could not be verified.', 400);
+            }
+
+
         if ($gateway_response->status === 'succeeded') {
             return $this->processSuccessfulPayment();
         }
@@ -148,7 +162,11 @@ class BrowserPay implements MethodInterface, LivewireMethodInterface
             'payment_method' => $gateway_response->payment_method,
             'payment_type' => PaymentType::parseCardType(strtolower($payment_method->card->brand)),
             'amount' => $this->stripe->convertFromStripeAmount($gateway_response->amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent->latest_charge ?? $payment_intent->charges->data[0]->id,
+            'transaction_reference' => array_values(array_filter([
+                data_get($payment_intent, 'latest_charge'),
+                data_get($payment_intent, 'charges.data.0.id'),
+                $payment_intent->id,
+            ])),
             'gateway_type_id' => GatewayType::APPLE_PAY,
         ];
 

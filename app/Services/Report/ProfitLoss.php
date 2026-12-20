@@ -235,13 +235,19 @@ class ProfitLoss
             SELECT
             sum(invoices.amount) as amount,
             sum(invoices.total_taxes) as total_taxes,
-            (sum(invoices.total_taxes) / IFNULL(invoices.exchange_rate, 1)) AS net_converted_taxes,
+            sum(invoices.total_taxes / COALESCE(NULLIF(invoices.exchange_rate, 0), 1)) AS net_converted_taxes,
             sum(invoices.amount - invoices.total_taxes) as net_amount,
-            IFNULL(CAST(JSON_UNQUOTE(JSON_EXTRACT( clients.settings, '$.currency_id' )) AS SIGNED), :company_currency) AS currency_id,
-            (sum(invoices.amount - invoices.total_taxes) / IFNULL(invoices.exchange_rate, 1)) AS net_converted_amount
+            COALESCE(
+                NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(clients.settings, '$.currency_id')) AS SIGNED), 0),
+                NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(group_settings.settings, '$.currency_id')) AS SIGNED), 0),
+                :company_currency
+            ) AS currency_id,
+            sum((invoices.amount - invoices.total_taxes) / COALESCE(NULLIF(invoices.exchange_rate, 0), 1)) AS net_converted_amount
             FROM clients
             JOIN invoices
             on invoices.client_id = clients.id
+            LEFT JOIN group_settings
+            on group_settings.id = clients.group_settings_id AND group_settings.deleted_at IS NULL
             WHERE invoices.status_id IN (2,3,4)
             AND invoices.company_id = :company_id
             AND invoices.amount > 0
@@ -456,7 +462,7 @@ class ProfitLoss
         $csv->insertOne([ctrans('texts.expenses')]);
         $csv->insertOne(['--------------------']);
         foreach ($this->expenses as $expense) {
-            $csv->insertOne([$expense->currency, ($expense->total - $expense->foreign_tax_amount), $expense->foreign_tax_amount]);
+            $csv->insertOne([$expense->currency, $expense->foreign_net_amount, $expense->foreign_tax_amount]);
         }
 
         return  $csv->toString();
@@ -518,6 +524,7 @@ class ProfitLoss
             $map->currency_id = $expense->currency_id ?: $expense->company->settings->currency_id;
             $map->currency = $expense->currency ? $expense->currency->code : $company_currency_code;
             $map->foreign_tax_amount = $expense_tax_total;
+            $map->foreign_net_amount = $expense->uses_inclusive_taxes ? ($expense->amount - $expense_tax_total) : (float) $expense->amount;
             $this->expenses[] = $map;
         }
 
@@ -577,7 +584,7 @@ class ProfitLoss
 
     private function getConvertedTotal($amount, $exchange_rate = 1)
     {
-        return round(($amount * $exchange_rate), 2);
+        return round($amount * ((float) $exchange_rate ?: 1), 2);
     }
 
     // private function expenseCalcWithTax()
@@ -642,12 +649,21 @@ class ProfitLoss
                 break;
 
             case 'last7':
+            case 'last_7_days':
+            case 'last7_days':
                 $this->start_date = now()->subDays(7);
                 $this->end_date = now();
                 break;
 
             case 'last30':
+            case 'last_30_days':
+            case 'last30_days':
                 $this->start_date = now()->subDays(30);
+                $this->end_date = now();
+                break;
+
+            case 'last365_days':
+                $this->start_date = now()->subDays(365);
                 $this->end_date = now();
                 break;
 

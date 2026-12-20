@@ -15,6 +15,7 @@ namespace Tests\Feature\EDocument\France;
 use App\DataMapper\CompanySettings;
 use App\DataMapper\Tax\TaxModel;
 use App\Factory\InvoiceItemFactory;
+use App\Jobs\Client\CheckVat;
 use App\Jobs\EDocument\RecordFranceEReportingDocumentLifecycle;
 use App\Jobs\EDocument\RecordFranceEReportingScopeInvalidation;
 use App\Jobs\EDocument\EInvoicePullDocs;
@@ -42,6 +43,7 @@ use App\Services\EDocument\Standards\France\ReportingProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Queue;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -54,6 +56,8 @@ class RecordFranceEReportingTransactionTest extends TestCase
     {
         parent::setUp();
 
+        // Client creation must not send factory VAT numbers to VIES.
+        Queue::fake([CheckVat::class]);
         $this->makeTestData();
         $this->enableFranceReporting();
     }

@@ -23,6 +23,8 @@ use App\Models\BankIntegration;
 use App\Models\BankTransaction;
 use App\Models\BankTransactionRule;
 use App\Services\Bank\ProcessBankRules;
+use App\Helpers\Bank\Nordigen\Transformer\TransactionTransformer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
@@ -389,6 +391,59 @@ class ProcessBankRulesTest extends TestCase
         $bt = $bt->fresh();
 
         $this->assertEquals(BankTransaction::STATUS_UNMATCHED, $bt->status_id);
+    }
+
+    #[DataProvider('nordigenRemittanceMatchingCases')]
+    public function testNordigenRemittanceMatching(array $sources, string $operator, bool $expected_match): void
+    {
+        $this->createRule([
+            ['search_key' => 'description', 'operator' => $operator, 'value' => '$invoice.number'],
+        ]);
+
+        $invoice = $this->createInvoice([
+            'number' => 'INV-10482',
+            'amount' => 100,
+            'balance' => 100,
+        ]);
+
+        $transformer = new TransactionTransformer($this->company);
+        $transaction = $transformer->transformTransaction(array_merge([
+            'transactionId' => 'nordigen-remittance-1',
+            'bookingDate' => '2026-12-02',
+            'transactionAmount' => ['currency' => 'EUR', 'amount' => '100'],
+        ], $sources));
+        $bt = $this->createBankTransaction($transaction);
+
+        (new ProcessBankRules($bt))->run();
+        $bt = $bt->fresh();
+
+        $this->assertEquals(
+            $expected_match ? BankTransaction::STATUS_MATCHED : BankTransaction::STATUS_UNMATCHED,
+            $bt->status_id
+        );
+        $this->assertEquals($expected_match ? $invoice->hashed_id : null, $bt->invoice_ids);
+    }
+
+    public static function nordigenRemittanceMatchingCases(): array
+    {
+        return [
+            'contains finds an appended invoice reference' => [[
+                'remittanceInformationStructured' => 'Payment received',
+                'remittanceInformationUnstructuredArray' => ['INV-10482'],
+            ], 'contains', true],
+            'starts with preserves the original first field' => [[
+                'remittanceInformationStructured' => 'INV-10482',
+                'remittanceInformationUnstructured' => 'Payment received',
+            ], 'starts_with', true],
+            'exact match survives duplicate source blocks' => [[
+                'remittanceInformationStructured' => 'INV-10482',
+                'remittanceInformationUnstructuredArray' => ['INV-10482'],
+            ], 'is', true],
+            'exact match fails when complementary text is appended' => [[
+                'remittanceInformationStructured' => 'INV-10482',
+                'remittanceInformationUnstructured' => 'Payment received',
+            ], 'is', false],
+        ];
     }
 
     public function testInvoiceNumberWithNewlineInDescription()

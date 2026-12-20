@@ -29,6 +29,7 @@ class ZugferdInvoicePeriodTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Client\CheckVat::class]);
 
         $this->makeTestData();
         $this->invoice->date = '2026-11-11';

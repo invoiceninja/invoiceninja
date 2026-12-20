@@ -53,7 +53,7 @@ class ForgotPasswordController extends Controller
     public function sendResetLinkEmail(Request $request)
     {
         $request->validate([
-            'email' => ['required', 'email:dns'],
+            'email' => ['required', 'string','email:dns'],
         ]);
 
         MultiDB::userFindAndSetDb($request->input('email'));

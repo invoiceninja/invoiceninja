@@ -171,6 +171,7 @@ class Kernel extends HttpKernel
     ];
 
     protected $middlewarePriority = [
+        \App\Http\Middleware\ThrottlePortalOtp::class,
         EncryptCookies::class,
         StartSession::class,
         SessionDomains::class,

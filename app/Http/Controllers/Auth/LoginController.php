@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\Response;
 use Laravel\Socialite\Facades\Socialite;
 use App\Http\Requests\Login\LoginRequest;
 use App\Http\Requests\Login\PrecheckLoginRequest;
+use App\Http\Requests\Account\CreateAccountRequest;
 use App\Services\Auth\Passkeys\PasskeyService;
 use App\Services\Company\CompanyTokenRotator;
 use App\Libraries\OAuth\Providers\Google;
@@ -375,9 +376,9 @@ class LoginController extends BaseController
             return response()->json(['message' => 'User found, but not attached to any companies, please see your administrator'], 400);
         }
 
-        $cu->each(function ($company_user) use ($request) {
-            if ($company_user->tokens()->where('company_id', $company_user->company_id)->where('is_system', true)->doesntExist()) {
-                (new CreateCompanyToken($company_user->company, $company_user->user, $request->server('HTTP_USER_AGENT')))->handle();
+        $cu->each(function ($company_user) use ($request, $company_token) {
+            if ($company_user->tokens()->where('company_id', $company_user->company_id)->where('is_system', true)->where('is_device', $company_token->is_device)->doesntExist()) {
+                (new CreateCompanyToken($company_user->company, $company_user->user, (string) $request->server('HTTP_USER_AGENT'), $company_token->is_device))->handle();
             }
         });
 
@@ -535,7 +536,16 @@ class LoginController extends BaseController
             'email' => $user->email,
             'oauth_user_id' => $user->id,
             'oauth_provider_id' => $provider,
+            'user_agent' => request()->server('HTTP_USER_AGENT'),
+            'platform' => CreateAccountRequest::resolvePlatform(),
+            'attribution' => CreateAccountRequest::signupAttribution(request()->input('attribution'), $provider),
         ];
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         MultiDB::setDefaultDatabase();
 
@@ -589,17 +599,19 @@ class LoginController extends BaseController
         $truth->setUser($user);
         $truth->setCompany($set_company);
 
-        //21-03-2024
-        $cu->each(function ($cu) {
+        $is_device = Ninja::isDevice();
 
-            if (CompanyToken::query()->where('company_id', $cu->company_id)->where('user_id', $cu->user_id)->where('is_system', true)->doesntExist()) { //@phpstan-ignore-line
-                (new CreateCompanyToken($cu->company, $cu->user, request()->server('HTTP_USER_AGENT')))->handle(); //@phpstan-ignore-line
+        //21-03-2024
+        $cu->each(function ($cu) use ($is_device) {
+
+            if (CompanyToken::query()->where('company_id', $cu->company_id)->where('user_id', $cu->user_id)->where('is_system', true)->where('is_device', $is_device)->doesntExist()) { //@phpstan-ignore-line
+                (new CreateCompanyToken($cu->company, $cu->user, (string) request()->server('HTTP_USER_AGENT'), $is_device))->handle(); //@phpstan-ignore-line
             }
         });
 
         app(CompanyTokenRotator::class)->rotateDueTokensForUser($user);
 
-        $truth->setCompanyToken(CompanyToken::where('user_id', $user->id)->where('company_id', $set_company->id)->where('is_system', true)->first());
+        $truth->setCompanyToken(CompanyToken::where('user_id', $user->id)->where('company_id', $set_company->id)->where('is_system', true)->where('is_device', $is_device)->first());
 
         return CompanyUser::query()->where('user_id', $user->id);
     }
@@ -809,6 +821,16 @@ class LoginController extends BaseController
     private function createNewAccount($new_account)
     {
         MultiDB::setDefaultDatabase();
+
+        $new_account['user_agent'] = request()->server('HTTP_USER_AGENT');
+        $new_account['platform'] = CreateAccountRequest::resolvePlatform();
+        $new_account['attribution'] = CreateAccountRequest::signupAttribution(request()->input('attribution'), $new_account['oauth_provider_id']);
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         $account = (new CreateAccount($new_account, request()->getClientIp()))->handle();
         if (!$account instanceof Account) {

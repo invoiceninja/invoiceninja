@@ -24,19 +24,27 @@ class QuoteRepository extends BaseRepository
 {
     public function save($data, Quote $quote): ?Quote
     {
-        if ($quote->exists && ($quote->hasOptions() || $quote->hasOptionSelection())) {
-            return DB::transaction(function () use ($data, $quote) {
-                $quote = Quote::withTrashed()->where('company_id', $quote->company_id)->lockForUpdate()->findOrFail($quote->id);
-                $service = app(QuoteOptions::class);
-                $service->assertEditable($quote, $data);
-                $quote = $this->alternativeSave($data, $quote);
-                $service->assertConfirmed($quote->fresh());
-
-                return $quote;
-            });
+        if (! $quote->id) {
+            return $this->alternativeSave($data, $quote);
         }
 
-        return $this->alternativeSave($data, $quote);
+        $dispatch_products = DB::transactionLevel() === 0;
+
+        $quote = Quote::query()
+                        ->withTrashed()
+                        ->where('company_id', $quote->company_id)
+                        ->where('id', $quote->id)
+                        ->firstOrFail();
+
+        $service = app(QuoteOptions::class);
+        $service->assertEditable($quote, $data);
+        $quote = $this->alternativeSave($data, $quote);
+
+        if ($quote?->hasOptionSelection() && ! hash_equals($quote->backup->option_selection['revision'], $service->revision($quote))) {
+            $quote = $service->invalidateSelection($quote);
+        }
+
+        return $quote;
     }
 
     public function getInvitationByKey($key): ?QuoteInvitation

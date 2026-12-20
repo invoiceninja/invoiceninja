@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ClientPortal\EmailPreferencesController;
+use App\Http\Controllers\ClientPortal\InvitationOtpController;
+use App\Http\Middleware\ThrottlePortalOtp;
 use App\Http\Controllers\Auth\ContactForgotPasswordController;
 use App\Http\Controllers\Auth\ContactLoginController;
 use App\Http\Controllers\Auth\ContactRegisterController;
@@ -36,14 +38,19 @@ Route::post('set_password', [App\Http\Controllers\ClientPortal\InvitationControl
 Route::get('client/key_login/{contact_key}', [App\Http\Controllers\ClientPortal\ContactHashLoginController::class, 'login'])->name('client.contact_login')->middleware(['domain_db','contact_key_login']);
 Route::get('client/magic_link/{magic_link}', [App\Http\Controllers\ClientPortal\ContactHashLoginController::class, 'magicLink'])->name('client.contact_magic_link')->middleware(['domain_db','contact_key_login']);
 
+Route::prefix('portal/invitation_otp/{challenge}')->where(['challenge' => '[A-Za-z0-9_-]+'])->name('portal.invitation_otp.')->group(function () {
+    Route::get('', [InvitationOtpController::class, 'show'])->middleware(ThrottlePortalOtp::class . ':portal-otp-show')->name('show');
+    Route::post('send', [InvitationOtpController::class, 'send'])->middleware(ThrottlePortalOtp::class . ':portal-otp-send')->name('send');
+    Route::post('verify', [InvitationOtpController::class, 'verify'])->middleware(ThrottlePortalOtp::class . ':portal-otp-verify')->name('verify');
+});
+
 Route::get('documents/{document_hash}', [App\Http\Controllers\ClientPortal\DocumentController::class, 'publicDownload'])->name('documents.public_download')->middleware(['token_auth']);
 Route::get('documents/{hash}/hashed', [App\Http\Controllers\ClientPortal\DocumentController::class, 'hashDownload'])->name('documents.hashed_download');
 Route::get('error', [App\Http\Controllers\ClientPortal\ContactHashLoginController::class, 'errorPage'])->name('client.error');
-Route::get('client/payment/{contact_key}/{payment_id}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'paymentRouter'])->middleware(['domain_db','contact_key_login']);
+Route::get('client/payment/{contact_key}/{payment_id}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'paymentRouter'])->name('client.payment_receipt')->middleware(['domain_db', 'signed:relative']);
 Route::get('client/ninja/trial/confirmed', [App\Http\Controllers\ClientPortal\NinjaPlanController::class, 'trialConfirmed'])
     ->name('client.trial.confirmed')
     ->middleware(['auth:contact', 'locale', 'domain_db', 'check_client_existence']);
-Route::get('client/ninja/{contact_key}/{company_key}', [App\Http\Controllers\ClientPortal\NinjaPlanController::class, 'index'])->name('client.ninja_contact_login')->middleware(['domain_db']);
 //Route::post('client/ninja/trial_confirmation', [App\Http\Controllers\ClientPortal\NinjaPlanController::class, 'trial_confirmation'])->name('client.trial.response')->middleware(['domain_db']);
 
 Route::group(['middleware' => ['auth:contact', 'locale', 'domain_db','check_client_existence'], 'prefix' => 'client', 'as' => 'client.'], function () {
@@ -137,10 +144,14 @@ Route::get('client/subscriptions/{subscription}/purchase/v3', [App\Http\Controll
 
 Route::group(['middleware' => ['invite_db', 'throttle:30,1'], 'prefix' => 'client', 'as' => 'client.'], function () {
     /*Invitation catches*/
-    Route::get('recurring_invoice/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'recurringRouter']);
-    Route::get('invoice/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'invoiceRouter']);
-    Route::get('quote/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'quoteRouter']);
-    Route::get('credit/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'creditRouter']);
+    Route::get('recurring_invoice/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'recurringRouter'])
+        ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry');
+    Route::get('invoice/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'invoiceRouter'])
+        ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry');
+    Route::get('quote/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'quoteRouter'])
+        ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry');
+    Route::get('credit/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'creditRouter'])
+        ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry');
     Route::get('recurring_invoice/{invitation_key}/download_pdf', [RecurringInvoiceController::class, 'downloadPdf'])->name('recurring_invoice.download_invitation_key')->middleware('token_auth');
     Route::get('invoice/{invitation_key}/download_pdf', [InvoiceController::class, 'downloadPdf'])->name('invoice.download_invitation_key')->middleware('token_auth');
     Route::get('invoice/{invitation_key}/download_e_invoice', [InvoiceController::class, 'downloadEInvoice'])->name('invoice.download_e_invoice')->middleware('token_auth');
@@ -149,13 +160,16 @@ Route::group(['middleware' => ['invite_db', 'throttle:30,1'], 'prefix' => 'clien
     Route::get('credit/{invitation_key}/download_pdf', [CreditController::class, 'downloadPdf'])->name('credit.download_invitation_key')->middleware('token_auth');
     Route::get('credit/{invitation_key}/download_e_credit', [CreditController::class, 'downloadECredit'])->name('credit.download_e_credit')->middleware('token_auth');
     Route::get('{entity}/{invitation_key}/download', [App\Http\Controllers\ClientPortal\InvitationController::class, 'routerForDownload'])->middleware('token_auth');
-    Route::get('pay/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'payInvoice'])->name('pay.invoice');
+    Route::get('pay/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'payInvoice'])
+        ->middleware(ThrottlePortalOtp::class . ':portal-otp-entry')->name('pay.invoice');
 
     Route::get('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'index'])->name('email_preferences');
-    Route::put('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'update']);
+    Route::put('email_preferences/{entity}/{invitation_key}', [EmailPreferencesController::class, 'update'])->name('email_preferences.update');
 
     Route::get('unsubscribe/{entity}/{invitation_key}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'unsubscribe'])->name('unsubscribe');
 });
+
+Route::get('client/invitation_login/{hash}', [App\Http\Controllers\ClientPortal\InvitationController::class, 'signedUrlResover'])->name('client.invitation_login')->middleware('signed:relative');
 
 Route::get('.env', function () {
 })->middleware('throttle:honeypot');

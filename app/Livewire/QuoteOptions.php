@@ -58,7 +58,7 @@ class QuoteOptions extends Component
         abort_unless(
             in_array($quote->status_id, [Quote::STATUS_DRAFT, Quote::STATUS_SENT])
             && ! $quote->is_deleted && ! $quote->invoice_id && ! $quote->hasLapsedValidUntil()
-            && $quote->hasOptions(),
+            && $quote->hasOptions() && ! $quote->hasOptionSelection(),
             409
         );
 
@@ -73,7 +73,7 @@ class QuoteOptions extends Component
 
     public function continueApproval(): void
     {
-        $quote = app(QuoteOptionsService::class)->apply(
+        $quote = app(QuoteOptionsService::class)->confirmSelection(
             $this->quote,
             $this->selected_options,
             $this->quote_revision,

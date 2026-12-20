@@ -46,7 +46,7 @@ class BrevoWebhookTest extends TestCase
         $invitation->email_status = null;
         $invitation->save();
 
-        ProcessBrevoWebhook::dispatchSync([
+        $this->processWebhook([
             'event' => 'delivered',
             'email' => 'john@gmail.com',
             'message-id' => '<202610051640.test-delivered@smtp-relay.mailin.fr>',
@@ -65,7 +65,7 @@ class BrevoWebhookTest extends TestCase
         $invitation->opened_date = null;
         $invitation->save();
 
-        ProcessBrevoWebhook::dispatchSync([
+        $this->processWebhook([
             'event' => 'opened',
             'email' => 'john@gmail.com',
             'message-id' => '<202610051640.test-opened@smtp-relay.mailin.fr>',
@@ -84,7 +84,7 @@ class BrevoWebhookTest extends TestCase
         $invitation->email_status = null;
         $invitation->save();
 
-        ProcessBrevoWebhook::dispatchSync([
+        $this->processWebhook([
             'event' => 'hard_bounce',
             'email' => 'john@gmail.com',
             'message-id' => '<202610051640.test-bounced@smtp-relay.mailin.fr>',
@@ -96,5 +96,17 @@ class BrevoWebhookTest extends TestCase
         ]);
 
         $this->assertEquals('bounced', $invitation->fresh()->email_status);
+    }
+
+    private function processWebhook(array $payload): void
+    {
+        // Exercise the real handler without requesting message history from Brevo.
+        $job = new class($payload) extends ProcessBrevoWebhook {
+            public function getRawMessage(string $message_id): ?object
+            {
+                return null;
+            }
+        };
+        $job->handle();
     }
 }

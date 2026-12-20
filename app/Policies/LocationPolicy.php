@@ -27,6 +27,23 @@ class LocationPolicy extends EntityPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->hasPermission('create_vendor') || $user->hasPermission('create_client') || $user->hasPermission('create_all');
+        return $user->hasIntersectPermissionsOrAdmin([
+            'create_client',
+            'create_vendor',
+            'edit_client',
+            'edit_vendor',
+        ]);
+        // return $user->isAdmin() || $user->hasPermission('create_vendor') || $user->hasPermission('create_client') || $user->hasPermission('create_all');
+    }
+
+    public function edit(User $user, $entity): bool
+    {
+        if ($entity->company_id != $user->companyId()) {
+            return false;
+        }
+
+        return parent::edit($user, $entity)
+            || ($entity->client_id && !$entity->vendor_id && $user->hasPermission('edit_client'))
+            || ($entity->vendor_id && !$entity->client_id && $user->hasPermission('edit_vendor'));
     }
 }

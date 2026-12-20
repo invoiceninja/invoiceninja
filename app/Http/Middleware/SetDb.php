@@ -33,16 +33,16 @@ class SetDb
             'errors' => new stdClass(),
         ];
 
-        if ($request->header('X-API-TOKEN') && config('ninja.db.multi_db_enabled')) {
-            if (! MultiDB::findAndSetDb($request->header('X-API-TOKEN'))) {
-                return response()->json($error, 403);
-            }
-        } elseif (! config('ninja.db.multi_db_enabled')) {
+        if (! config('ninja.db.multi_db_enabled')) {
             return $next($request);
-        } else {
-            return response()->json($error, 403);
         }
 
+        $token = $request->header('X-API-TOKEN');
+
+        if (! is_string($token) || ! MultiDB::findAndSetDb($token)) {
+            return response()->json($error, 403);
+        }
+           
         return $next($request);
     }
 }

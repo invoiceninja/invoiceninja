@@ -26,6 +26,7 @@ use App\DataMapper\ClientSettings;
 use App\DataMapper\CompanySettings;
 use App\Repositories\InvoiceRepository;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class ZugferdTest extends TestCase
@@ -77,6 +78,7 @@ class ZugferdTest extends TestCase
     {
         parent::setUp();
 
+        Http::preventStrayRequests();
 
         if (config('ninja.testvars.travis')) {
             $this->markTestSkipped("do not run in CI");
@@ -94,6 +96,17 @@ class ZugferdTest extends TestCase
 
     private function setupTestData(array $params = []): array
     {
+        // VAT validity belongs to the scenario, not a live provider's availability.
+        $valid_vat = $params['has_valid_vat'] ?? false;
+        Http::fake([
+            'vat.businesspress.io/api/vat/validation/validate' => Http::response([
+                'success' => true,
+                'data' => ['valid' => $valid_vat],
+            ]),
+            'ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number' => Http::response([
+                'valid' => $valid_vat,
+            ]),
+        ]);
 
         $settings = CompanySettings::defaults();
         $settings->vat_number = $params['company_vat'] ?? 'DE123456789';

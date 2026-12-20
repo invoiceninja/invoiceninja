@@ -257,7 +257,7 @@ class ReminderJob implements ShouldQueue
             });
         }
 
-        $invoice->service()->setReminder()->save();
+        $over_due_invoice->service()->setReminder()->save();
 
     }
 

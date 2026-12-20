@@ -451,7 +451,12 @@ class Client extends BaseModel implements HasLocalePreference
     {
         return $this->hasMany(Payment::class)->withTrashed();
     }
-
+    
+    /**
+     * recurring_invoices
+     *
+     * @return HasMany
+     */
     public function recurring_invoices(): HasMany
     {
         return $this->hasMany(RecurringInvoice::class)->withTrashed();

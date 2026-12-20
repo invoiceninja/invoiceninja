@@ -38,6 +38,8 @@ use App\Services\Quickbooks\SdkWrapper;
 use App\Services\Quickbooks\Transformers\InvoiceTransformer;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Mockery;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\MockAccountData;
@@ -450,6 +452,8 @@ class InvoiceTransformerMappingCharacterizationTest extends TestCase
         }
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[DataProvider('invoiceSaveOperations')]
     public function testSynchronousProductFailureDoesNotInterruptNinjaInvoiceSave(bool $new_invoice): void
     {

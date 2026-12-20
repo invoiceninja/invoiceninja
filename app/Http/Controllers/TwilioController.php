@@ -12,6 +12,7 @@
 
 namespace App\Http\Controllers;
 
+use App\DataProviders\SMSNumbers;
 use App\Http\Requests\Twilio\Confirm2faRequest;
 use App\Http\Requests\Twilio\ConfirmSmsRequest;
 use App\Http\Requests\Twilio\Generate2faRequest;
@@ -94,7 +95,7 @@ class TwilioController extends BaseController
             }
         }
 
-        return true;
+        return ! SMSNumbers::hasNumber($phone);
     }
 
     /**
@@ -131,6 +132,10 @@ class TwilioController extends BaseController
         $user = auth()->user();
 
         $account = $user->company()->account;
+
+        if (!$account->account_sms_verification_number || !$this->checkPhoneValidity($account->account_sms_verification_number)) {
+            return response()->json(['message' => 'This phone number is not supported'], 400);
+        }
 
         $sid = config('ninja.twilio_account_sid');
         $token = config('ninja.twilio_auth_token');

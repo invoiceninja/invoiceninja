@@ -12,6 +12,7 @@
 
 namespace App\PaymentDrivers\Stripe\Jobs;
 
+use App\PaymentDrivers\Stripe\CardPresent;
 use App\Jobs\Util\SystemLogger;
 use App\Libraries\MultiDB;
 use App\Models\Client;
@@ -71,6 +72,11 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
     /* Stub processing payment intents with a pending payment */
     public function handle()
     {
+        /* In-person (Stripe Terminal): recorded on payment_intent.succeeded, and nothing is logged */
+        if (CardPresent::isCardPresent($this->stripe_request['object'] ?? [])) {
+            return;
+        }
+
         nlog($this->stripe_request);
         // The first payment will always be a PI payment - subsequent are PY
 
@@ -80,10 +86,7 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
 
         foreach ($this->stripe_request as $transaction) {
 
-            $payment = Payment::query()
-                ->where('company_id', $company->id)
-                ->where('transaction_reference', $transaction['id'])
-                ->first();
+            $payment = self::findPaymentByStripeReference($company->id, $transaction);
 
             if ($payment) {
                 nlog("found payment");
@@ -141,10 +144,10 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
 
         $company = Company::query()->where('company_key', $this->company_key)->first();
 
-        $payment = Payment::query()
-                         ->where('company_id', $company->id)
-                         ->where('transaction_reference', $charge['id'])
-                         ->first();
+        $payment = self::findPaymentByStripeReference($company->id, [
+            'id' => $charge['id'] ?? null,
+            'payment_intent' => $pi->id,
+        ]);
 
         //return early
         if ($payment && $payment->status_id == Payment::STATUS_PENDING) {
@@ -227,7 +230,12 @@ class PaymentIntentProcessingWebhook implements ShouldQueue
             'payment_method' => $pi->payment_method,
             'payment_type' => self::ASYNC_PAYMENT_TYPES[$stripe_payment_type],
             'amount' => $payment_hash->amount_with_fee(),
-            'transaction_reference' => $pi->id,
+            'transaction_reference' => array_values(array_filter([
+                $pi->id,
+                $meta['transaction_reference'],
+                data_get($pi, 'latest_charge'),
+                data_get($pi, 'charges.data.0.id'),
+            ])),
             'gateway_type_id' => $payment_method_type,
         ];
 

@@ -52,7 +52,8 @@ class UpdateProductRequest extends Request
         $rules['stock_notification_threshold'] = 'sometimes|numeric';
         $rules['stock_notification'] = 'sometimes|bool';
         $rules['income_account_id'] = 'bail|sometimes|nullable|string|max:64';
-
+        $rules['is_optional'] = 'bail|sometimes|bool';
+        
         return $this->globalRules($rules);
     }
 

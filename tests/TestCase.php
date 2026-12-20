@@ -4,7 +4,7 @@ namespace Tests;
 
 define('LARAVEL_START', microtime(true));
 
-use Mockery;
+use Illuminate\Database\Eloquent\Model;
 use App\Utils\Traits\AppSetup;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -15,7 +15,8 @@ abstract class TestCase extends BaseTestCase
 
     protected function setUp(): void
     {
-        
+        // Eloquent shares the mass assignment guard across tests in a worker.
+        Model::reguard();
         parent::setUp();
     }
 

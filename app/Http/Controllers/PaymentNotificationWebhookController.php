@@ -26,10 +26,10 @@ class PaymentNotificationWebhookController extends Controller
         nlog($request->all());
         
         /** @var \App\Models\CompanyGateway $company_gateway */
-        $company_gateway = CompanyGateway::find($this->decodePrimaryKey($company_gateway_id));
+        $company_gateway = CompanyGateway::findOrFail($this->decodePrimaryKey($company_gateway_id));
 
         /** @var \App\Models\Client $client */
-        $client = Client::find($this->decodePrimaryKey($client_hash));
+        $client = Client::findOrFail($this->decodePrimaryKey($client_hash));
 
         return $company_gateway
                 ->driver($client)

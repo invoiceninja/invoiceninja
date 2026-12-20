@@ -21,6 +21,11 @@ class IndisposableEmailValidationTest extends TestCase
 {
     public function testCreateAccountRequestUsesIndisposableMxRule(): void
     {
+        if(!class_exists(\InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent::class)){
+            $this->markTestSkipped('TurnstileUserAgent class does not exist');
+            return;
+        }
+
         $rules = (new CreateAccountRequest())->rules()['email'];
 
         $this->assertContains('indisposable:mx', $rules);
@@ -79,6 +84,13 @@ class IndisposableEmailValidationTest extends TestCase
 
     public function testCreateAccountEmailRulesRejectDisposableAddress(): void
     {
+
+            if(!class_exists(\InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent::class)){
+            $this->markTestSkipped('TurnstileUserAgent class does not exist');
+            return;
+        }
+
+        
         $request = new CreateAccountRequest();
 
         $validator = Validator::make(

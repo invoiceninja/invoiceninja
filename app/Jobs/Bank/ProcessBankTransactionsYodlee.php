@@ -23,7 +23,7 @@ use App\Notifications\Ninja\GenericNinjaAdminNotification;
 use App\Services\Bank\BankMatchingService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
@@ -44,7 +44,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
     public Company $company;
 
-    public $maxExceptions = 1;
+    public $maxExceptions = 6;
 
     public $tries = 6;
 
@@ -280,7 +280,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
     public function middleware()
     {
-        return [(new WithoutOverlapping($this->bank_integration_account_id))->releaseAfter(60)];
+        return [(new WithoutOverlapping($this->bank_integration_account_id.$this->bank_integration->bank_account_id))->releaseAfter(60)];
     }
 
     public function backoff()

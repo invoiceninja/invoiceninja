@@ -81,6 +81,8 @@ class BraintreePaymentDriver extends BaseDriver
 
     public function setPaymentMethod($payment_method_id)
     {
+        abort_unless(isset(self::$methods[$payment_method_id]), 404);
+
         $class = self::$methods[$payment_method_id];
 
         $this->payment_method = new $class($this);
@@ -163,6 +165,9 @@ class BraintreePaymentDriver extends BaseDriver
         ];
 
         SystemLogger::dispatch(['server_response' => $result, 'data' => $data], SystemLog::CATEGORY_GATEWAY_RESPONSE, SystemLog::EVENT_GATEWAY_FAILURE, SystemLog::TYPE_BRAINTREE, $this->client, $this->client->company);
+    
+        throw new \App\Exceptions\PaymentFailed('Could not create customer', 400);
+
     }
 
     private function searchByEmail()

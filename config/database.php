@@ -48,6 +48,9 @@ return [
             'prefix_indexes' => true,
             'strict'         => env('DB_STRICT', false),
             'engine'         => 'InnoDB',
+            'options'        => extension_loaded('pdo_mysql') ? array_filter([
+                (PHP_VERSION_ID >= 80400 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
         ],
 
         'sqlite' => [
@@ -181,15 +184,19 @@ return [
 
         'sentinel-default' => array_merge(
             array_map(
-                function ($a, $b) {
-                    return ['host' => $a, 'port' => $b];
+                function ($host, $port) {
+                    return [
+                        'host' => $host,
+                        'port' => $port,
+                        'password' => env('REDIS_PASSWORD', null),
+                    ];
                 },
                 explode(',', env('REDIS_HOST', 'localhost')),
                 explode(',', env('REDIS_PORT', 26379))
             ),
             ['options' => [
                 'replication' => 'sentinel',
-                'service' =>  env('REDIS_SENTINEL_SERVICE', 'mymaster'),
+                'service' =>  env('REDIS_SERVICE', 'mymaster'),
                 'sentinel_timeout' => 3.0,
                 // 'load_balancing' => false,
                 'parameters' => [
@@ -202,15 +209,19 @@ return [
 
         'sentinel-cache' => array_merge(
             array_map(
-                function ($a, $b) {
-                    return ['host' => $a, 'port' => $b];
+                function ($host, $port) {
+                    return [
+                        'host' => $host,
+                        'port' => $port,
+                        'password' => env('REDIS_PASSWORD', null),
+                    ];
                 },
                 explode(',', env('REDIS_HOST', 'localhost')),
                 explode(',', env('REDIS_PORT', 26379))
             ),
             ['options' => [
                 'replication' => 'sentinel',
-                'service' =>  env('REDIS_SENTINEL_SERVICE', 'mymaster'),
+                'service' =>  env('REDIS_SERVICE', 'mymaster'),
                 'sentinel_timeout' => 3.0,
                 'parameters' => [
                     'username' => env('REDIS_USERNAME'),

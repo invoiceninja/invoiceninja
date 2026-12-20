@@ -19,11 +19,14 @@ use App\Models\Company;
 use App\Models\Country;
 use App\Models\Invoice;
 use Tests\MockAccountData;
+use App\Jobs\Client\CheckVat;
 use App\Models\ClientContact;
 use App\DataMapper\InvoiceItem;
 use App\DataMapper\Tax\TaxModel;
 use App\DataMapper\ClientSettings;
 use App\DataMapper\CompanySettings;
+use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\FakesStorecoveDiscovery;
 use App\Services\EDocument\Standards\Peppol;
 use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
@@ -48,6 +51,7 @@ class StorecoveTest extends TestCase
 {
     use MockAccountData;
     use DatabaseTransactions;
+    use FakesStorecoveDiscovery;
 
     private int $routing_id = 0;
 
@@ -421,6 +425,9 @@ class StorecoveTest extends TestCase
 
     public function testToSeReceiverFullPayloadUsesOrgnrAndSvefaktura()
     {
+        $this->fakeStorecoveDiscovery();
+        Queue::fake([CheckVat::class]);
+
         $this->routing_id = 290868;
 
         $scenario = [
@@ -2465,6 +2472,9 @@ class StorecoveTest extends TestCase
      */
     public function testBeClientWithInvalidIdNumberFallsBackToVatNumber(): void
     {
+        $this->fakeStorecoveDiscovery();
+        Queue::fake([CheckVat::class]);
+
         $this->routing_id = 290868;
 
         $scenario = [
