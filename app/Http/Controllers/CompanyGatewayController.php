@@ -219,9 +219,7 @@ class CompanyGatewayController extends BaseController
         /*Always ensure at least one fees and limits object is set per gateway*/
         $gateway_types = $company_gateway->driver(new Client())->getAvailableMethods();
 
-        $fees_and_limits = is_object($company_gateway->fees_and_limits)
-            ? $company_gateway->fees_and_limits
-            : (object) ($company_gateway->fees_and_limits ?? []);
+        $fees_and_limits = $company_gateway->fees_and_limits;
 
         foreach ($gateway_types as $key => $gateway_type) {
             if (!property_exists($fees_and_limits, $key)) {
@@ -469,11 +467,11 @@ class CompanyGatewayController extends BaseController
             }
 
             $company_gateway->fees_and_limits = $fees_and_limits;
-            
+
         }
 
         $company_gateway->save();
-        
+
         switch ($company_gateway->gateway_key) {
 
             case $this->checkout_key:
