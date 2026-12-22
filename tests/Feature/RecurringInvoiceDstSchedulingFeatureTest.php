@@ -100,6 +100,48 @@ class RecurringInvoiceDstSchedulingFeatureTest extends TestCase
         }
     }
 
+    public function test_api_update_without_next_send_date_keeps_the_schedule_east_of_utc(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-07 00:00:00', 'UTC'));
+
+        try {
+            $this->configureCompanySchedule('Pacific/Auckland', 6);
+            $this->configureClientSchedule($this->client, 'Pacific/Auckland', 6);
+
+            $createResponse = $this->withApiHeaders()->postJson('/api/v1/recurring_invoices', [
+                'client_id' => $this->client->hashed_id,
+                'frequency_id' => RecurringInvoice::FREQUENCY_MONTHLY,
+                'next_send_date' => '2027-01-15',
+            ]);
+
+            $createResponse->assertOk();
+
+            $recurringInvoice = RecurringInvoice::query()->findOrFail(
+                $this->decodePrimaryKey($createResponse->json('data.id'))
+            );
+
+            // 06:00 in Auckland (UTC+13 in January) is 17:00 UTC the day before.
+            $this->assertStoredSchedule($recurringInvoice, '2027-01-15', '2027-01-14 17:00:00');
+
+            foreach ([520, 540] as $cost) {
+                $updateResponse = $this->withApiHeaders()->putJson(
+                    '/api/v1/recurring_invoices/'.$recurringInvoice->hashed_id,
+                    ['line_items' => [['quantity' => 1, 'cost' => $cost, 'product_key' => 'retainer']]]
+                );
+
+                $updateResponse->assertOk();
+
+                $this->assertSame(
+                    '2027-01-15',
+                    Carbon::parse($updateResponse->json('data.next_send_date'))->toDateString()
+                );
+                $this->assertStoredSchedule($recurringInvoice->refresh(), '2027-01-15', '2027-01-14 17:00:00');
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_company_sync_send_time_recalculates_inherited_and_client_overridden_schedules(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-08-07 00:00:00', 'UTC'));

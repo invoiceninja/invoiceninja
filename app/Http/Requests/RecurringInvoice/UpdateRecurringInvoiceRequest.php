@@ -94,7 +94,11 @@ class UpdateRecurringInvoiceRequest extends Request
         }
 
         if (!isset($input['next_send_date']) || $input['next_send_date'] == '') {
-            $input['next_send_date'] = $this->recurring_invoice->next_send_date ?? now()->format('Y-m-d');
+            // Fall back to the client-side date: next_send_date is the UTC send time,
+            // which can fall on the previous day and would move the schedule back.
+            $input['next_send_date'] = $this->recurring_invoice->next_send_date_client
+                ?? $this->recurring_invoice->next_send_date
+                ?? now()->format('Y-m-d');
         }
 
         if (array_key_exists('next_send_date', $input) && is_string($input['next_send_date'])) {
