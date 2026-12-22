@@ -107,8 +107,6 @@ class LoginController extends BaseController
             return $this->handleFailedLogin($request);
         }
 
-        $this->logLoginAttempt($request->email, 'success');
-
         /** @var \App\Models\User $user */
         $user = $this->guard()->user();
 
@@ -225,6 +223,8 @@ class LoginController extends BaseController
         $google2fa = new Google2FA();
 
         if (!$google2fa->verifyKey(decrypt($user->google_2fa_secret), $request->input('one_time_password'))) {
+       
+            $this->incrementLoginAttempts($request);
             return $this->loginErrorResponse(ctrans('texts.invalid_one_time_password'), 422);
         }
 
@@ -264,6 +264,10 @@ class LoginController extends BaseController
         if (Ninja::isHosted() && !$cu->first()->is_owner && !$user->account->isEnterprisePaidClient()) { //@phpstan-ignore-line
             return response()->json(['message' => 'Pro / Free accounts only the owner can log in. Please upgrade.'], 401);
         }
+
+        $this->clearLoginAttempts($request);
+
+        $this->logLoginAttempt($request->email, 'success');
 
         event(new UserLoggedIn($user, $user->account->default_company, Ninja::eventVars($user->id)));
 
