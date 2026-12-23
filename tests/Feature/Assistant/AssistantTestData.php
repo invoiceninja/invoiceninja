@@ -42,6 +42,9 @@ trait AssistantTestData
             'assistant.api_key' => 'test-key',
             'assistant.account_keys' => [],
             'assistant.offer_writes' => true,
+            // Use the hosted or self-hosted defaults unless a test sets its own limits.
+            'assistant.global_hourly_cents' => null,
+            'assistant.global_daily_cents' => null,
         ]);
         AssistantGate::saveSwitches(['beta' => false]);
 
