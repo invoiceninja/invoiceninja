@@ -492,17 +492,20 @@ class TokenController extends BaseController
 
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
-        $tokens = CompanyToken::withTrashed()->company()->find($ids);
 
-        $tokens->each(function ($token, $key) use ($action, $user) {
-            if ($user->can('edit', $token)) {
-                $this->token_repo->{$action}($token);
-            }
+        $tokens = CompanyToken::withTrashed()->company()->whereIn('id', $ids)->get();
+
+        $not_edit_authorized = $tokens->filter(function ($token) use ($user) {
+            return $user->cannot('edit', $token);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $tokens->each(function ($token) use ($action) {
+                $this->token_repo->{$action}($token);
+            });
+        }
 
         return $this->listResponse(CompanyToken::withTrashed()->company()->whereIn('id', $ids));
     }

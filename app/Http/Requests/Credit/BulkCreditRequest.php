@@ -40,7 +40,7 @@ class BulkCreditRequest extends FormRequest
         $user = auth()->user();
 
         return [
-            'ids' => ['required','bail','array',Rule::exists('credits', 'id')->where('company_id', $user->company()->id)],
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('credits', 'id')->where('company_id', $user->company()->id)],
             'action' => 'required|bail|in:archive,restore,delete,email,bulk_download,bulk_print,mark_paid,clone_to_credit,history,mark_sent,download,send_email,template',
             'template' => 'sometimes|string',
             'template_id' => 'sometimes|string',

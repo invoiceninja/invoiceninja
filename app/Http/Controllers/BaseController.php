@@ -32,6 +32,8 @@ use App\Models\PaymentTerm;
 use Illuminate\Support\Str;
 use League\Fractal\Manager;
 use App\Models\GroupSetting;
+use App\Models\Location;
+use App\Models\CompanyToken;
 use Illuminate\Http\Response;
 use App\Models\CompanyGateway;
 use App\Utils\Traits\AppSetup;
@@ -679,7 +681,7 @@ class BaseController extends Controller
         if ($user && $this->entity_type !== Company::class && ! $user->hasPermission('view_' . Str::snake(class_basename($this->entity_type)))) {
             if (in_array($this->entity_type, [User::class])) {
                 $query->where('id', $user->id);
-            } elseif (in_array($this->entity_type, [Activity::class, BankTransactionRule::class,CompanyGateway::class, TaxRate::class, BankIntegration::class, Scheduler::class, BankTransaction::class, Webhook::class, ExpenseCategory::class])) { //table without assigned_user_id
+            } elseif (in_array($this->entity_type, [Activity::class, BankTransactionRule::class, CompanyGateway::class, CompanyToken::class, Location::class, TaxRate::class, BankIntegration::class, Scheduler::class, BankTransaction::class, Webhook::class, ExpenseCategory::class])) { //table without assigned_user_id
                 if ($this->entity_type == BankIntegration::class && !$user->isSuperUser() && $user->hasIntersectPermissions(['create_bank_transaction','edit_bank_transaction','view_bank_transaction'])) {
                     $query->exclude(["balance"]);
                 } //allows us to selective display bank integrations back to the user if they can view / create bank transactions but without the bank balance being present in the response

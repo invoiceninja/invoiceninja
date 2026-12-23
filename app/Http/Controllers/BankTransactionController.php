@@ -102,24 +102,30 @@ class BankTransactionController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $ids = request()->input('ids');
+        $bank_transactions = BankTransaction::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $bank_transactions = BankTransaction::withTrashed()->whereIn('id', $this->transformKeys($ids))->company()->get();
+        $not_edit_authorized = $bank_transactions->filter(function ($bank_transaction) use ($user) {
+            return $user->cannot('edit', $bank_transaction);
+        });
 
-        if ($action == 'convert_matched' && $user->can('edit', $bank_transactions->first())) { //catch this action
+        if ($action == 'convert_matched' && $not_edit_authorized->isEmpty()) {
             $this->bank_transaction_repo->convert_matched($bank_transactions);
-        } else {
-            $bank_transactions->each(function ($bank_transaction, $key) use ($action, $user) {
-                if ($user->can('edit', $bank_transaction)) {
-                    $this->bank_transaction_repo->{$action}($bank_transaction);
-                }
+
+            return $this->listResponse(BankTransaction::withTrashed()->company()->whereIn('id', $ids));
+        } elseif ($action == 'convert_matched') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($not_edit_authorized->isEmpty()) {
+            $bank_transactions->each(function ($bank_transaction) use ($action) {
+                $this->bank_transaction_repo->{$action}($bank_transaction);
             });
         }
 
-        return $this->listResponse(BankTransaction::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+        return $this->listResponse(BankTransaction::withTrashed()->whereIn('id', $ids)->company());
     }
 
     public function match(MatchBankTransactionRequest $request)

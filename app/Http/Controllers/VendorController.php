@@ -498,19 +498,22 @@ class VendorController extends BaseController
      */
     public function bulk(BulkVendorRequest $request)
     {
-        $action = $request->input('action');
-
-        $ids = $request->input('ids');
-        $vendors = Vendor::withTrashed()->company()->find($ids);
-
         /** @var \App\Models\User $user */
         $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $vendors->each(function ($vendor, $key) use ($action, $user) {
-            if ($user->can('edit', $vendor)) {
-                $this->vendor_repo->{$action}($vendor);
-            }
+        $vendors = Vendor::withTrashed()->company()->whereIn('id', $ids)->get();
+
+        $not_edit_authorized = $vendors->filter(function ($vendor) use ($user) {
+            return $user->cannot('edit', $vendor);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $vendors->each(function ($vendor) use ($action) {
+                $this->vendor_repo->{$action}($vendor);
+            });
+        }
 
         return $this->listResponse(Vendor::withTrashed()->company()->whereIn('id', $ids));
     }

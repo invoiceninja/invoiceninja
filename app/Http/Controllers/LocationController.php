@@ -461,20 +461,22 @@ class LocationController extends BaseController
      */
     public function bulk(BulkLocationRequest $request)
     {
-        /** @var \App\Models\User $user **/
+        /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $locations = Location::withTrashed()->company()->find($ids);
+        $locations = Location::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $locations->each(function ($location, $key) use ($action, $user) {
-            if ($user->can('edit', $location)) {
-                $this->base_repo->{$action}($location);
-            }
+        $not_edit_authorized = $locations->filter(function ($location) use ($user) {
+            return $user->cannot('edit', $location);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $locations->each(function ($location) use ($action) {
+                $this->base_repo->{$action}($location);
+            });
+        }
 
         return $this->listResponse(Location::withTrashed()->company()->whereIn('id', $ids));
     }

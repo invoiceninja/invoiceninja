@@ -461,20 +461,22 @@ class ExpenseCategoryController extends BaseController
      */
     public function bulk(BulkExpenseCategoryRequest $request)
     {
-        /** @var \App\Models\User $user **/
+        /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $expense_categories = ExpenseCategory::withTrashed()->company()->find($ids);
+        $expense_categories = ExpenseCategory::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $expense_categories->each(function ($expense_category, $key) use ($action, $user) {
-            if ($user->can('edit', $expense_category)) {
-                $this->base_repo->{$action}($expense_category);
-            }
+        $not_edit_authorized = $expense_categories->filter(function ($expense_category) use ($user) {
+            return $user->cannot('edit', $expense_category);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $expense_categories->each(function ($expense_category) use ($action) {
+                $this->base_repo->{$action}($expense_category);
+            });
+        }
 
         return $this->listResponse(ExpenseCategory::withTrashed()->company()->whereIn('id', $ids));
     }

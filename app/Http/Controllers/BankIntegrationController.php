@@ -171,20 +171,24 @@ class BankIntegrationController extends BaseController
      */
     public function bulk(BulkBankIntegrationRequest $request)
     {
-        $action = request()->input('action');
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $ids = request()->input('ids');
+        $bank_integrations = BankIntegration::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        BankIntegration::withTrashed()->whereIn('id', $this->transformKeys($ids))
-            ->company()
-            ->cursor()
-            ->each(function ($bank_integration, $key) use ($action) {
+        $not_edit_authorized = $bank_integrations->filter(function ($bank_integration) use ($user) {
+            return $user->cannot('edit', $bank_integration);
+        });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $bank_integrations->each(function ($bank_integration) use ($action) {
                 $this->bank_integration_repo->{$action}($bank_integration);
             });
+        }
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
-
-        return $this->listResponse(BankIntegration::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+        return $this->listResponse(BankIntegration::withTrashed()->whereIn('id', $ids)->company());
     }
 
 

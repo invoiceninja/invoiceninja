@@ -28,7 +28,7 @@ class BulkUserRequest extends Request
     public function authorize(): bool
     {
         /** Guards against a user deleting themselves */
-        if ($this->action == 'delete' && in_array(auth()->user()->id, $this->input('ids', []))) {
+        if ($this->action == 'delete' && in_array(auth()->user()->id, (array) $this->input('ids'))) {
             return false;
         }
 
@@ -39,12 +39,12 @@ class BulkUserRequest extends Request
     {
         $rules = [
             'action' => ['required', 'bail', 'in:archive,restore,delete'],
-            'ids' => ['required', 'array'],
+            'ids' => ['required', 'bail', 'array', 'min:1'],
             'ids.*' => ['required', 'integer', Rule::exists('users', 'id')->where('account_id', auth()->user()->company()->account_id)],
         ];
 
         if (Ninja::isHosted() && $this->action && $this->action == 'restore') {
-            $rules['ids'] = new CanRestoreUserRule();
+            $rules['ids'][] = new CanRestoreUserRule();
         }
 
         return $rules;
@@ -54,7 +54,9 @@ class BulkUserRequest extends Request
     {
         $input = $this->all();
 
-        $input['ids'] = $this->transformKeys($input['ids']);
+        if (is_array($input['ids'] ?? null)) {
+            $input['ids'] = $this->transformKeys($input['ids']);
+        }
 
         $this->replace($input);
     }

@@ -316,7 +316,7 @@ class BankTransactionTest extends TestCase
     public function testBankTransactionBulkActions()
     {
         $data = [
-            'ids' => [$this->bank_integration->hashed_id],
+            'ids' => [$this->bank_transaction->hashed_id],
             'action' => 'archive'
         ];
 
@@ -327,7 +327,7 @@ class BankTransactionTest extends TestCase
           ->assertStatus(200);
 
         $data = [
-            'ids' => [$this->bank_integration->hashed_id],
+            'ids' => [$this->bank_transaction->hashed_id],
             'action' => 'restore'
         ];
 
@@ -338,7 +338,7 @@ class BankTransactionTest extends TestCase
           ->assertStatus(200);
 
         $data = [
-            'ids' => [$this->bank_integration->hashed_id],
+            'ids' => [$this->bank_transaction->hashed_id],
             'action' => 'delete'
         ];
 

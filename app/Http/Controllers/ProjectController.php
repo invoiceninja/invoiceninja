@@ -502,22 +502,16 @@ class ProjectController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $projects = Project::withTrashed()->whereIn('id', $this->transformKeys($ids))->company()->get();
+        $projects = Project::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        if ($action == 'invoice' && $user->can('edit', $projects->first())) {
-            $invoice = $this->project_repo->invoice($projects);
-            $this->entity_transformer = InvoiceTransformer::class;
-            $this->entity_type = Invoice::class;
-            return $this->itemResponse($invoice);
-        }
+        $not_view_authorized = $projects->filter(function ($project) use ($user) {
+            return $user->cannot('view', $project);
+        });
 
-        if ($action == 'template' && $user->can('view', $projects->first())) {
-
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
@@ -532,15 +526,30 @@ class ProjectController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $projects->each(function ($project) use ($action, $user) {
-            if ($user->can('edit', $project)) {
-                $this->project_repo->{$action}($project);
-            }
+        $not_edit_authorized = $projects->filter(function ($project) use ($user) {
+            return $user->cannot('edit', $project);
         });
 
-        return $this->listResponse(Project::withTrashed()->company()->whereIn('id', $this->transformKeys($ids)));
+        if ($action == 'invoice' && $not_edit_authorized->isEmpty()) {
+            $invoice = $this->project_repo->invoice($projects);
+            $this->entity_transformer = InvoiceTransformer::class;
+            $this->entity_type = Invoice::class;
+            return $this->itemResponse($invoice);
+        } elseif ($action == 'invoice') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($not_edit_authorized->isEmpty()) {
+            $projects->each(function ($project) use ($action) {
+                $this->project_repo->{$action}($project);
+            });
+        }
+
+        return $this->listResponse(Project::withTrashed()->company()->whereIn('id', $ids));
     }
 
     /**

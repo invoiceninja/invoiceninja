@@ -522,7 +522,6 @@ class QuoteController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
         $ids = $request->input('ids');
 
@@ -538,62 +537,25 @@ class QuoteController extends BaseController
             return response(['message' => ctrans('texts.disable_emails_error')], 400);
         }
 
-        $quotes = Quote::query()->with('invitations')->withTrashed()->whereIn('id', $this->transformKeys($ids))->company()->get();
+        $quotes = Quote::withTrashed()->with('invitations')->company()->whereIn('id', $ids)->get();
 
         if ($quotes->isEmpty()) {
             return response()->json(['message' => ctrans('texts.quote_not_found')]);
         }
 
-        if ($action == 'convert_to_purchase_order') {
-            $quote = $quotes->first();
+        $not_view_authorized = $quotes->filter(function ($quote) use ($user) {
+            return $user->cannot('view', $quote);
+        });
 
-            if (! $quote || $user->cannot('edit', $quote)) { //@phpstan-ignore-line
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-            return $this->performAction($quote, $action);
-        }
-
-        /*
-         * Download Quote/s
-         */
-        if ($action == 'bulk_download' && $quotes->count() >= 1) {
-            $authorized = $quotes->filter(function ($quote) use ($user) {
-                return $user->can('view', $quote);
-            });
-
-            if ($authorized->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-            ZipEntity::dispatch($authorized->pluck('id'), $authorized->first()->company, auth()->user(), Quote::class);
+        if ($action == 'bulk_download' && $not_view_authorized->isEmpty()) {
+            ZipEntity::dispatch($quotes->pluck('id'), $quotes->first()->company, auth()->user(), Quote::class);
 
             return response()->json(['message' => ctrans('texts.sent_message')], 200);
+        } elseif ($action == 'bulk_download') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        if ($action == 'convert' || $action == 'convert_to_invoice') {
-            $this->entity_type = Quote::class;
-            $this->entity_transformer = QuoteTransformer::class;
-
-            $quotes->each(function ($quote, $key) use ($user) {
-                if ($user->can('edit', $quote) && $quote->service()->isConvertable()) {
-                    $quote->service()->convert()->save();
-                }
-            });
-
-            return $this->listResponse(Quote::query()->withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
-        }
-
-        if ($action == 'bulk_print') {
-            $quotes = $quotes->filter(function ($quote) use ($user) {
-                return $user->can('view', $quote);
-            });
-
-            if ($quotes->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-
+        if ($action == 'bulk_print' && $not_view_authorized->isEmpty()) {
             $start = microtime(true);
 
             $merged_pdf = app(BatchPdfService::class)->render(
@@ -609,30 +571,15 @@ class QuoteController extends BaseController
                 'Cache-Control:' => 'no-cache',
                 'Server-Timing' => (string) (microtime(true) - $start),
             ]);
-
-
+        } elseif ($action == 'bulk_print') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-
-        if ($action == 'convert_to_project') {
-            $quotes->each(function ($quote, $key) use ($user) {
-                if ($user->can('edit', $quote)) {
-
-                    $quote->service()->convertToProject();
-
-                }
-            });
-
-            return $this->listResponse(Quote::query()->withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
-        }
-
-
-        if ($action == 'template' && $user->can('view', $quotes->first())) {
-
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
-                $ids,
+                $quotes->pluck('hashed_id')->toArray(),
                 $request->template_id,
                 Quote::class,
                 $user->id,
@@ -643,23 +590,56 @@ class QuoteController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-
-
-
-        /*
-         * Send the other actions to the switch
-         */
-        $quotes->each(function ($quote, $key) use ($action, $user) {
-            if ($user->can('edit', $quote)) {
-                $this->performAction($quote, $action, true);
-            }
+        $not_edit_authorized = $quotes->filter(function ($quote) use ($user) {
+            return $user->cannot('edit', $quote);
         });
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
+        if ($action == 'convert_to_purchase_order' && $not_edit_authorized->isEmpty()) {
+            return $this->performAction($quotes->first(), $action);
+        } elseif ($action == 'convert_to_purchase_order') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
+        }
 
-        return $this->listResponse(Quote::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+        if (in_array($action, ['convert', 'convert_to_invoice'], true) && $not_edit_authorized->isEmpty()) {
+            $this->entity_type = Quote::class;
+            $this->entity_transformer = QuoteTransformer::class;
+
+            $quotes->each(function ($quote) {
+                if ($quote->service()->isConvertable()) {
+                    $quote->service()->convert()->save();
+                }
+            });
+
+            return $this->listResponse(Quote::query()->withTrashed()->whereIn('id', $ids)->company());
+        } elseif (in_array($action, ['convert', 'convert_to_invoice'], true)) {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($action == 'convert_to_project' && $not_edit_authorized->isEmpty()) {
+            $quotes->each(function ($quote) {
+                $quote->service()->convertToProject();
+            });
+
+            return $this->listResponse(Quote::withTrashed()->company()->whereIn('id', $ids));
+        } elseif ($action == 'convert_to_project') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($action == 'download' && $not_edit_authorized->isNotEmpty()) {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($not_edit_authorized->isEmpty()) {
+            $quotes->each(function ($quote) use ($action) {
+                $this->performAction($quote, $action, true);
+            });
+        }
+
+        return $this->listResponse(Quote::withTrashed()->whereIn('id', $ids)->company());
     }
 
     /**
