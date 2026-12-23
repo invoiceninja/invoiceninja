@@ -40,6 +40,7 @@ trait AssistantTestData
             'ninja.environment' => 'hosted',
             'mcp.enabled' => true,
             'assistant.api_key' => 'test-key',
+            'assistant.account_keys' => [],
             'assistant.offer_writes' => true,
         ]);
         AssistantGate::saveSwitches(['beta' => false]);
