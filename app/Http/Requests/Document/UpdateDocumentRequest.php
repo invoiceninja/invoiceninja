@@ -35,11 +35,10 @@ class UpdateDocumentRequest extends Request
     public function rules()
     {
         return [
-            'name' => 'sometimes',
+            'name' => 'sometimes|required|string|max:255',
             'is_public' => 'sometimes|boolean',
         ];
     }
-
 
     public function prepareForValidation()
     {
@@ -49,7 +48,25 @@ class UpdateDocumentRequest extends Request
             $input['is_public'] = $this->toBoolean($input['is_public']);
         }
 
+        if (isset($input['name']) && is_string($input['name'])) {
+            $input['name'] = $this->normalizeDocumentName($input['name']);
+        }
+
         $this->replace($input);
     }
 
+    private function normalizeDocumentName(string $name): string
+    {
+        $extension = pathinfo((string) $this->route('document')->name, PATHINFO_EXTENSION);
+        $filename = pathinfo(str_replace('\\', '/', $name), PATHINFO_FILENAME);
+
+        if ($extension === '') {
+            // Keep extensionless documents extensionless even for multi-dot names.
+            return trim(explode('.', $filename, 2)[0]);
+        }
+
+        $filename = trim($filename, ". \t\n\r\0\x0B");
+
+        return $filename === '' ? '' : $filename . '.' . $extension;
+    }
 }
