@@ -12,8 +12,11 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AppLinksController;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
@@ -21,7 +24,7 @@ use Tests\TestCase;
  * silently in production: Android and Apple simply decline to verify, and the
  * links go on opening in a browser as though the feature had never shipped.
  *
- * @see \App\Http\Controllers\AppLinksController
+ * @see AppLinksController
  */
 class AppLinksTest extends TestCase
 {
@@ -196,7 +199,15 @@ class AppLinksTest extends TestCase
 
     public function testBridgeRejectsAPathTheRouteConstraintForbids()
     {
-        $this->get('app/../../etc/passwd')->assertStatus(404);
+        $this->get('app/invoices/Opnel5aKBz.pdf')->assertNotFound();
+    }
+
+    public function testBridgeRouteRejectsParentDirectorySegments(): void
+    {
+        // With cached routes Symfony rejects ".." before checking the bridge constraint.
+        $bridge = Route::getRoutes()->getByAction(AppLinksController::class.'@bridge');
+
+        $this->assertFalse($bridge->matches(Request::create('/app/../../etc/passwd')));
     }
 
     public function testDesktopIsSentStraightOnRatherThanOfferedTheApp()

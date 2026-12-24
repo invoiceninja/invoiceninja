@@ -249,13 +249,12 @@ class ClientContact extends Authenticatable implements HasLocalePreference
         return $this->encodePrimaryKey($this->id);
     }
 
-    public function uniqueEmailRule(): ConditionalRules
+    public function uniqueEmailRule(string $field = 'contact_email'): ConditionalRules
     {
         // Existing contacts may already share an address. Only check proposed changes.
         return Rule::when(
-            fn ($input) => !is_string($input->contact_email) || Str::lower($input->contact_email) !== Str::lower($this->email ?? ''),
+            fn ($input) => !is_string($input->{$field}) || Str::lower($input->{$field}) !== Str::lower($this->email ?? ''),
             [
-                
                 Rule::unique('client_contacts', 'email')
                     ->where(fn ($query) => $query->whereIn(
                         'company_id',

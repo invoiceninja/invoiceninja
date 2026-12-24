@@ -10,6 +10,7 @@ use App\Livewire\Flow2\InvoicePay;
 use App\Livewire\Flow2\RequiredFields;
 use App\Livewire\Profile\Settings\General;
 use App\Livewire\RequiredClientInfo;
+use App\Models\Account;
 use App\Models\Client;
 use App\Models\ClientContact;
 use App\Models\Company;
@@ -87,19 +88,20 @@ class CheckoutContactEmailTest extends TestCase
         $this->assertSame('Betty', $this->contact->fresh()->first_name);
     }
 
-    // CHANGES HERE
-    public function testCreditCheckoutChecksChangedEmailAcrossTheAccount(): void
+    private function createContactsForEmailChanges(): void
     {
         $this->createOtherContact('taken@example.org');
-
         $this->createOtherContact('other@merchant.invalid', Company::factory()->create([
             'account_id' => $this->company->account_id,
         ]));
-
         $this->createOtherContact('external@merchant.invalid', Company::factory()->create([
-            'account_id' => \App\Models\Account::factory()->create()->id,
+            'account_id' => Account::factory(),
         ]));
+    }
 
+    public function testCreditCheckoutChecksChangedEmailAcrossTheAccount(): void
+    {
+        $this->createContactsForEmailChanges();
         $form = $this->creditForm();
 
         foreach (['taken@example.org', 'other@merchant.invalid'] as $email) {
@@ -434,8 +436,7 @@ class CheckoutContactEmailTest extends TestCase
     public function testContactUpdateRequestValidatesOnlyChangedEmailForUniqueness(): void
     {
         $this->createOtherContact($this->contact->email);
-        $this->createOtherContact('taken@example.org');
-        $this->createOtherContact('other@merchant.invalid', Company::factory()->create(['account_id' => $this->company->account_id]));
+        $this->createContactsForEmailChanges();
         $url = route('client.profile.update', $this->contact->hashed_id);
         $data = ['first_name' => 'Betty', 'last_name' => 'Able'];
 
@@ -447,21 +448,31 @@ class CheckoutContactEmailTest extends TestCase
         $this->put($url, $data + ['email' => 'other@merchant.invalid'])->assertSessionHasErrors('email');
         $this->assertSame('alice@merchant.invalid', $this->contact->fresh()->email);
 
-        $this->put($url, $data + ['email' => 'new@merchant.invalid'])->assertSessionHasNoErrors();
-        $this->assertSame('new@merchant.invalid', $this->contact->fresh()->email);
+        $this->put($url, $data + ['email' => 'external@merchant.invalid'])->assertSessionHasNoErrors();
+        $this->assertSame('external@merchant.invalid', $this->contact->fresh()->email);
     }
 
-    public function testProfileIgnoresOwnAddressOnCaseChangeButRejectsAnotherContact(): void
+    public function testProfileAllowsSharedEmailCaseChangesAndChecksNewAddressesAcrossTheAccount(): void
     {
-        $this->createOtherContact('taken@example.org');
-        Livewire::test(General::class)
-            ->set('email', 'taken@example.org')
-            ->call('submit')
-            ->assertHasErrors(['email' => 'unique'])
-            ->set('email', 'Alice@merchant.invalid')
+        $this->createOtherContact($this->contact->email);
+        $this->createContactsForEmailChanges();
+        $form = Livewire::test(General::class);
+
+        foreach (['taken@example.org', 'other@merchant.invalid'] as $email) {
+            $form->set('email', $email)
+                ->call('submit')
+                ->assertHasErrors(['email' => 'unique']);
+            $this->assertSame('alice@merchant.invalid', $this->contact->fresh()->email);
+        }
+
+        $form->set('email', 'Alice@merchant.invalid')
             ->call('submit')
             ->assertHasNoErrors();
-
         $this->assertSame('Alice@merchant.invalid', $this->contact->fresh()->email);
+
+        $form->set('email', 'external@merchant.invalid')
+            ->call('submit')
+            ->assertHasNoErrors();
+        $this->assertSame('external@merchant.invalid', $this->contact->fresh()->email);
     }
 }
