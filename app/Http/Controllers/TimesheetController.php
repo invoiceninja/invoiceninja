@@ -15,11 +15,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Timesheet\ImportTimesheetRequest;
 use App\Models\Client;
 use App\Services\Timesheet\TimesheetImporter;
+use App\Utils\Traits\MakesHash;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
 class TimesheetController extends BaseController
 {
+    use MakesHash;
+
     /**
      * Create one task per day from an uploaded timesheet JSON, for one client
      * at one rate. With dry_run (the default) nothing is created.
