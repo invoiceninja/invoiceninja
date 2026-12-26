@@ -6327,6 +6327,7 @@ Odată ce sumele au ajuns la dumneavoastră, reveniți la pagina cu metode de pl
     'save_for_later' => 'Save for Later',
     'deletion_violation_regulatory' => 'This document cannot be deleted because it is subject to regulatory reporting requirements.',
     'currency_syrian_pound' => 'Syrian Pound',
+    'currency_iranian_rial' => 'Rial iranian',
     'account_plan_expired' => 'Account Plan Expired',
     'add_files' => 'Add files',
     'add_reminder_schedule' => 'Add Reminder Schedule',

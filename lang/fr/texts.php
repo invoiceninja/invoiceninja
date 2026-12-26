@@ -6326,6 +6326,7 @@ Lorsque les montant apparaîtront sur votre relevé, veuillez revenir sur cette 
     'save_for_later' => 'Enregistrer pour plus tard',
     'deletion_violation_regulatory' => 'Ce document ne peut être supprimé car il est soumis à des obligations de déclaration réglementaires.',
     'currency_syrian_pound' => 'Livre syrienne',
+    'currency_iranian_rial' => 'Rial iranien',
     'account_plan_expired' => 'Forfait expiré',
     'add_files' => 'Ajouter des fichiers',
     'add_reminder_schedule' => 'Ajouter un rappel au calendrier',

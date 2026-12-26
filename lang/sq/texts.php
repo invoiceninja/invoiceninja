@@ -6306,6 +6306,7 @@ Pasi të keni pranuar shumat, kthehuni në faqen e metodave të pagesës dhe kli
     'save_for_later' => 'Save for Later',
     'deletion_violation_regulatory' => 'This document cannot be deleted because it is subject to regulatory reporting requirements.',
     'currency_syrian_pound' => 'Syrian Pound',
+    'currency_iranian_rial' => 'Riali iranian',
     'account_plan_expired' => 'Account Plan Expired',
     'add_files' => 'Add files',
     'add_reminder_schedule' => 'Add Reminder Schedule',
