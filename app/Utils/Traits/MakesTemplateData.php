@@ -68,6 +68,7 @@ trait MakesTemplateData
         $data['$due_date'] = ['value' => '2010-02-02', 'label' => ctrans('texts.due_date')];
         $data['$invoice.due_date'] = &$data['$due_date'];
         $data['$invoice.number'] = ['value' => '#INV-20293', 'label' => ctrans('texts.invoice_number')];
+        $data['$invoice.tags'] = ['value' => 'Invoice Tag', 'label' => ctrans('texts.tags')];
         $data['$invoice.invoice_number'] = &$data['$invoice.number'];
         $data['$invoice_number'] = &$data['$invoice.number'];
         $data['$po_number'] = ['value' => '#PO-12322', 'label' => ctrans('texts.po_number')];
@@ -110,6 +111,7 @@ trait MakesTemplateData
         $data['$entity.public_notes'] = &$data['$invoice.public_notes'];
         $data['$quote_date'] = ['value' => '2010-02-03', 'label' => ctrans('texts.quote_date')];
         $data['$quote_number'] = ['value' => '#QUOTE-19338', 'label' => ctrans('texts.quote_number')];
+        $data['$quote.tags'] = ['value' => 'Quote Tag', 'label' => ctrans('texts.tags')];
         $data['$quote.quote_number'] = &$data['$quote_number'];
         $data['$quote_no'] = &$data['$quote_number'];
         $data['$quote.quote_no'] = &$data['$quote_number'];
@@ -121,6 +123,7 @@ trait MakesTemplateData
         $data['$invoice_references_subject'] = ['value' => 'Invoice #2222', 'label' => ctrans('texts.invoices')];
 
         $data['$credit_number'] = &$data['$number'];
+        $data['$credit.tags'] = ['value' => 'Credit Tag', 'label' => ctrans('texts.tags')];
         $data['$credit_no'] = &$data['$number'];
         $data['$credit.credit_no'] = &$data['$number'];
         $data['$invoice_no'] = &$data['$number'];
@@ -140,6 +143,7 @@ trait MakesTemplateData
         $data['$client_name'] = ['value' => 'Joe Denkins', 'label' => ctrans('texts.client_name')];
         $data['$client.balance'] = ['value' => '$100', 'label' => ctrans('texts.account_balance')];
         $data['$client.name'] = &$data['$client_name'];
+        $data['$client.tags'] = ['value' => 'Client Tag', 'label' => ctrans('texts.tags')];
         $data['$client.address1'] = &$data['$address1'];
         $data['$client.address2'] = &$data['$address2'];
         $data['$client_address'] = ['value' => '5 Kalamazoo Way\n Jimbuckeroo\n USA 90210', 'label' => ctrans('texts.address')];
@@ -211,6 +215,8 @@ trait MakesTemplateData
         $data['$vendor_name'] = ['value' => 'Joey Diaz Denkins', 'label' => ctrans('texts.vendor_name')];
         ;
         $data['$vendor.name'] = &$data['$vendor_name'];
+        $data['$purchase_order.tags'] = ['value' => 'Purchase Order Tag', 'label' => ctrans('texts.tags')];
+        $data['$vendor.tags'] = ['value' => 'Vendor Tag', 'label' => ctrans('texts.tags')];
         $data['$vendor'] = &$data['$vendor_name'];
 
         $data['$vendor.address1'] = &$data['$address1'];

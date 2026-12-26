@@ -16,6 +16,7 @@ use Exception;
 use App\Utils\Ninja;
 use App\Models\Account;
 use App\Models\Country;
+use App\DataMapper\InvoiceItem;
 use App\Utils\Traits\AppSetup;
 use App\Models\QuoteInvitation;
 use App\Models\CreditInvitation;
@@ -171,6 +172,7 @@ class VendorHtmlEngine
         $data['$date'] = ['value' => $this->translateDate($this->entity->date, $this->company->date_format(), $this->vendor->locale()) ?: '&nbsp;', 'label' => ctrans('texts.date')];
 
         $data['$purchase_order.number'] = &$data['$number'];
+        $data['$purchase_order.tags'] = ['value' => InvoiceItem::formatTagsForDisplay($this->entity->tags), 'label' => ctrans('texts.tags')];
         $data['$purchase_order.date'] = &$data['$date'];
         $data['$purchase_order.due_date'] = &$data['$due_date'];
         $data['$entity_issued_to'] = ['value' => '', 'label' => ctrans("texts.purchase_order_issued_to")];
@@ -278,6 +280,7 @@ class VendorHtmlEngine
 
         $data['$vendor_name'] = ['value' => $this->vendor->present()->name() ?: '&nbsp;', 'label' => ctrans('texts.vendor_name')];
         $data['$vendor.name'] = &$data['$vendor_name'];
+        $data['$vendor.tags'] = ['value' => InvoiceItem::formatTagsForDisplay($this->vendor->tags), 'label' => ctrans('texts.tags')];
         $data['$vendor'] = &$data['$vendor_name'];
 
         $data['$vendor.address1'] = &$data['$address1'];
@@ -330,6 +333,7 @@ class VendorHtmlEngine
         $data['$contact.custom3'] = ['value' => isset($this->contact) ? $this->contact->custom_value3 : '&nbsp;', 'label' => $this->helpers->makeCustomField($this->company->custom_fields, 'contact3')];
         $data['$contact.custom4'] = ['value' => isset($this->contact) ? $this->contact->custom_value4 : '&nbsp;', 'label' => $this->helpers->makeCustomField($this->company->custom_fields, 'contact4')];
 
+        $data['$company.tags'] = ['value' => '', 'label' => ctrans('texts.tags')];
         $data['$company.city_state_postal'] = ['value' => $this->company->present()->cityStateZip($this->settings->city, $this->settings->state, $this->settings->postal_code, false) ?: '&nbsp;', 'label' => ctrans('texts.city_state_postal')];
         $data['$company.postal_city_state'] = ['value' => $this->company->present()->cityStateZip($this->settings->city, $this->settings->state, $this->settings->postal_code, true) ?: '&nbsp;', 'label' => ctrans('texts.postal_city_state')];
         $data['$company.postal_city'] = ['value' => $this->company->present()->cityStateZip($this->settings->city, null, $this->settings->postal_code, true) ?: '&nbsp;', 'label' => ctrans('texts.postal_city')];
@@ -462,6 +466,8 @@ class VendorHtmlEngine
         $data['$bill_to'] = ['value' => '', 'label' => ctrans('texts.bill_to')];
 
         $data['$verifactu_qr_code'] = ['value' => '', 'label' => ''];
+
+        $data['$client.tags'] = ['value' => InvoiceItem::formatTagsForDisplay($this->entity->client?->tags), 'label' => ctrans('texts.tags')];
 
         if ($this->entity->client()->exists()) {
 
