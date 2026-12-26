@@ -74,7 +74,7 @@ class CustomFieldService
     public function buildRules(array $fields): array
     {
         return collect($fields)
-            ->mapWithKeys(fn ($field) => [$field['key'] => $this->rulesForField($field)])
+            ->mapWithKeys(fn($field) => [$field['key'] => $this->rulesForField($field)])
             ->all();
     }
 

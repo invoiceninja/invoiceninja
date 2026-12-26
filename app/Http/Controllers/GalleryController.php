@@ -43,7 +43,7 @@ class GalleryController extends BaseController
             return $e->response();
         }
 
-        $added = array_filter($results, fn (array $result) => $result['status'] === 'added');
+        $added = array_filter($results, fn(array $result) => $result['status'] === 'added');
         $first = $results[0] ?? ['code' => 'not_found', 'message' => 'No template in the gallery has that ID.'];
 
         if ($added === []) {

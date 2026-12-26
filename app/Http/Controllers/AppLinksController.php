@@ -108,13 +108,13 @@ class AppLinksController extends Controller
         $scheme = $native['scheme'] ?? 'invoiceninja';
         $host = $native['host'] ?? 'app';
 
-        $target = $host.'/'.$path.'?'.http_build_query($query);
+        $target = $host . '/' . $path . '?' . http_build_query($query);
         $webUrl = $this->webUrl($path, $request->query());
         $flutterWebUrl = $this->hostedFlutterWebUrl($path, $request->query());
-        $intent = 'intent://'.$target
-            .'#Intent;scheme='.$scheme
-            .';package='.config('ninja.app_links.android_package')
-            .';S.browser_fallback_url=';
+        $intent = 'intent://' . $target
+            . '#Intent;scheme=' . $scheme
+            . ';package=' . config('ninja.app_links.android_package')
+            . ';S.browser_fallback_url=';
 
         // Android gets intent:// rather than the scheme: Chrome answers an
         // unregistered scheme with ERR_UNKNOWN_URL_SCHEME, an error page that
@@ -122,18 +122,18 @@ class AppLinksController extends Controller
         // carries its own browser_fallback_url.
         return response()
             ->view('app_links.bridge', [
-                'appUrl' => $scheme.'://'.$target,
-                'intentUrl' => $intent.rawurlencode($webUrl).';end',
+                'appUrl' => $scheme . '://' . $target,
+                'intentUrl' => $intent . rawurlencode($webUrl) . ';end',
                 'webUrl' => $webUrl,
                 'flutterWebUrl' => $flutterWebUrl,
-                'flutterIntentUrl' => $flutterWebUrl ? $intent.rawurlencode($flutterWebUrl).';end' : null,
+                'flutterIntentUrl' => $flutterWebUrl ? $intent . rawurlencode($flutterWebUrl) . ';end' : null,
             ])
             ->header('X-Robots-Tag', 'noindex');
     }
 
     private function webUrl(string $path, array $query): string
     {
-        $suffix = empty($query) ? '' : '?'.http_build_query($query);
+        $suffix = empty($query) ? '' : '?' . http_build_query($query);
 
         // Self-host serves its web client, either one, at its own root (see
         // BaseController::flutterRoute), so REACT_URL is not read here: installs
@@ -144,12 +144,12 @@ class AppLinksController extends Controller
             $base = rtrim((string) config('ninja.app_url') ?: url('/'), '/');
             $route = $this->usesFlutterWebClient() ? $path : AppLinkPath::forWebClient($path);
 
-            return $base.'/#/'.$route.$suffix;
+            return $base . '/#/' . $route . $suffix;
         }
 
         $base = rtrim((string) config('ninja.react_url') ?: url('/'), '/');
 
-        return $base.'/#/'.AppLinkPath::forWebClient($path).$suffix;
+        return $base . '/#/' . AppLinkPath::forWebClient($path) . $suffix;
     }
 
     /**
@@ -165,9 +165,9 @@ class AppLinksController extends Controller
             return null;
         }
 
-        $suffix = empty($query) ? '' : '?'.http_build_query($query);
+        $suffix = empty($query) ? '' : '?' . http_build_query($query);
 
-        return $base.'/#/'.$path.$suffix;
+        return $base . '/#/' . $path . $suffix;
     }
 
     /**
@@ -194,7 +194,7 @@ class AppLinksController extends Controller
     private function configList(string $key): array
     {
         return collect(explode(',', (string) config($key)))
-            ->map(fn ($value) => trim($value))
+            ->map(fn($value) => trim($value))
             ->filter()
             ->values()
             ->all();

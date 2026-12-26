@@ -95,10 +95,10 @@ final readonly class B2BIPaymentData implements Arrayable, JsonSerializable
             'paymentDate' => $this->paymentDate,
             'paymentMeansCode' => $this->paymentMeansCode,
             'taxSubtotals' => array_values(array_map(
-                static fn (TaxSubtotalData $taxSubtotal): array => $taxSubtotal->toB2BIPaymentArray(),
+                static fn(TaxSubtotalData $taxSubtotal): array => $taxSubtotal->toB2BIPaymentArray(),
                 $this->taxSubtotals,
             )),
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     /**
@@ -115,7 +115,7 @@ final readonly class B2BIPaymentData implements Arrayable, JsonSerializable
     private static function taxSubtotalsFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $taxSubtotal): TaxSubtotalData => TaxSubtotalData::fromArray(
+            static fn(mixed $taxSubtotal): TaxSubtotalData => TaxSubtotalData::fromArray(
                 ReportDataValidator::assertArray($taxSubtotal, 'b2biPayments.taxSubtotals.*'),
             ),
             ReportDataValidator::assertList($data, 'b2biPayments.taxSubtotals'),

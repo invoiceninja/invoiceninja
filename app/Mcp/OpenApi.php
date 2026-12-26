@@ -26,7 +26,7 @@ final class OpenApi
 
     public function operation(array $spec): array
     {
-        $canonical = fn ($path) => preg_replace('/\{[^}]+\}/', '{}', ltrim($path, '/'));
+        $canonical = fn($path) => preg_replace('/\{[^}]+\}/', '{}', ltrim($path, '/'));
         foreach ($this->source['paths'] ?? [] as $path => $methods) {
             if ($canonical($path) === $canonical($spec['uri'])) {
                 $operation = $methods[strtolower($spec['method'])] ?? [];
@@ -65,9 +65,9 @@ final class OpenApi
             'type' => 'object',
             'properties' => [
                 'operation' => ['type' => 'string', 'enum' => array_keys($operations)],
-                'parameters' => ['type' => 'object', 'properties' => (object)$parameters, 'description' => 'Path parameter names are listed per operation. Use hashed entity IDs.'],
-                'query' => ['type' => 'object', 'properties' => (object)array_map(fn ($schema) => (object)$schema, $query), 'description' => 'REST filters and pagination. Compact OpenAPI hints; original validation applies.'],
-                'data' => ['type' => 'object', 'properties' => (object)array_map(fn ($schema) => (object)$schema, $data), 'description' => 'REST JSON body. Fields vary by operation; original FormRequest validation applies.'],
+                'parameters' => ['type' => 'object', 'properties' => (object) $parameters, 'description' => 'Path parameter names are listed per operation. Use hashed entity IDs.'],
+                'query' => ['type' => 'object', 'properties' => (object) array_map(fn($schema) => (object) $schema, $query), 'description' => 'REST filters and pagination. Compact OpenAPI hints; original validation applies.'],
+                'data' => ['type' => 'object', 'properties' => (object) array_map(fn($schema) => (object) $schema, $data), 'description' => 'REST JSON body. Fields vary by operation; original FormRequest validation applies.'],
             ],
             'required' => ['operation'],
         ];
@@ -87,7 +87,7 @@ final class OpenApi
             $result['type'] = ($schema['nullable'] ?? false) ? [$schema['type'], 'null'] : $schema['type'];
         }
         if (($schema['type'] ?? null) === 'array') {
-            $result['items'] = $depth < 1 ? (object)$this->compact($schema['items'] ?? [], $depth + 1) : (object)[];
+            $result['items'] = $depth < 1 ? (object) $this->compact($schema['items'] ?? [], $depth + 1) : (object) [];
         }
         // Nested entity definitions remain in OpenAPI instead of duplicating them in discovery.
         return $result;

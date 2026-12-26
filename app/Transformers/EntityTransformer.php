@@ -72,7 +72,7 @@ class EntityTransformer extends TransformerAbstract
 
         $tags = $entity->relationLoaded('tags') ? $entity->tags : $entity->tags()->get();
 
-        return $tags->map(fn ($tag) => [
+        return $tags->map(fn($tag) => [
             'id' => (string) $this->encodePrimaryKey($tag->id),
             'name' => (string) $tag->name,
             'color' => $tag->color,
@@ -83,7 +83,7 @@ class EntityTransformer extends TransformerAbstract
     {
         if ($this->user) {
             $data = $data
-                ->filter(fn ($entity) => $this->user->can('view', $entity))
+                ->filter(fn($entity) => $this->user->can('view', $entity))
                 ->values();
         }
 

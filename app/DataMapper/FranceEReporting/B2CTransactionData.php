@@ -112,10 +112,10 @@ final readonly class B2CTransactionData implements Arrayable, JsonSerializable
             'transactionsCount' => $this->transactionsCount,
             'vatPaymentOption' => $this->vatPaymentOption,
             'taxSubtotals' => array_values(array_map(
-                static fn (TaxSubtotalData $taxSubtotal): array => $taxSubtotal->toB2CTransactionArray(),
+                static fn(TaxSubtotalData $taxSubtotal): array => $taxSubtotal->toB2CTransactionArray(),
                 $this->taxSubtotals,
             )),
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     /**
@@ -132,7 +132,7 @@ final readonly class B2CTransactionData implements Arrayable, JsonSerializable
     private static function taxSubtotalsFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $taxSubtotal): TaxSubtotalData => TaxSubtotalData::fromArray(
+            static fn(mixed $taxSubtotal): TaxSubtotalData => TaxSubtotalData::fromArray(
                 ReportDataValidator::assertArray($taxSubtotal, 'b2cTransactions.taxSubtotals.*'),
             ),
             ReportDataValidator::assertList($data, 'b2cTransactions.taxSubtotals'),

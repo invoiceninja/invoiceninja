@@ -147,14 +147,14 @@ class UpdateCompanyRequest extends Request
             // FRREPORTING:: - force false.
             $input['settings']['france_reporting_enabled'] = false;
 
-        //     if (array_key_exists('france_reporting_enabled', $input['settings'])) {
-        //         $input['settings']['france_reporting_enabled'] = FranceReportingEnabled::normalize(
-        //             $input['settings']['france_reporting_enabled'],
-        //         );
-        //     } elseif (Ninja::isHosted()
-        //         && (bool) $this->company->getSetting('france_reporting_enabled')) {
-        //         $input['settings']['france_reporting_enabled'] = true;
-        //     }
+            //     if (array_key_exists('france_reporting_enabled', $input['settings'])) {
+            //         $input['settings']['france_reporting_enabled'] = FranceReportingEnabled::normalize(
+            //             $input['settings']['france_reporting_enabled'],
+            //         );
+            //     } elseif (Ninja::isHosted()
+            //         && (bool) $this->company->getSetting('france_reporting_enabled')) {
+            //         $input['settings']['france_reporting_enabled'] = true;
+            //     }
         }
 
         /**

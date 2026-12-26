@@ -75,11 +75,14 @@ class CheckSmtpRequest extends Request
 
     public function withValidator(\Illuminate\Validation\Validator $validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
+
         $validator->after(function ($validator) {
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             $host = $this->normalizeHost((string) $this->input('smtp_host'));
 
             if ($host === '') {

@@ -208,7 +208,7 @@ class CheckACHStatus implements ShouldQueue
                            $transaction_status = $transaction->getTransactionStatus();
 
                            if (in_array($transaction_status, $this->authnet_success_statuses)) {
-                               
+
                                $p->service()->completePendingPayment();
                                return;
                            } elseif (in_array($transaction_status, $this->authnet_failure_statuses)) {

@@ -24,13 +24,11 @@ class ApplyNumber extends AbstractService
 
     private bool $completed = true;
 
-    public function __construct(private Client $client, private Credit $credit)
-    {
-    }
+    public function __construct(private Client $client, private Credit $credit) {}
 
     public function run()
     {
-        if (trim((string)$this->credit->number) !== '') {
+        if (trim((string) $this->credit->number) !== '') {
             return $this->credit;
         }
 

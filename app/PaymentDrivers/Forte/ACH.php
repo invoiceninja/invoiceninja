@@ -348,7 +348,9 @@ class ACH implements LivewireMethodInterface
      */
     public function paymentData(array $data): array
     {
-        $this->forte->payment_hash->data = array_merge((array) $this->forte->payment_hash->data, $data);
+        $this->forte->payment_hash->data = array_merge((array) $this->forte->payment_hash->data, [
+            'total' => $data['total'],
+        ]);
         $this->forte->payment_hash->save();
 
         $data['gateway'] = $this->forte;

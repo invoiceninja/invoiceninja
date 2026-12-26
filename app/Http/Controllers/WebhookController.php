@@ -482,20 +482,22 @@ class WebhookController extends BaseController
      */
     public function bulk(BulkWebhookRequest $request)
     {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $webhooks = Webhook::withTrashed()->company()->find($ids);
+        $webhooks = Webhook::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $webhooks->each(function ($webhook, $key) use ($action) {
-            /** @var \App\Models\User $user */
-            $user = auth()->user();
-
-            if ($user->can('edit', $webhook)) {
-                $this->base_repo->{$action}($webhook);
-            }
+        $not_edit_authorized = $webhooks->filter(function ($webhook) use ($user) {
+            return $user->cannot('edit', $webhook);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $webhooks->each(function ($webhook) use ($action) {
+                $this->base_repo->{$action}($webhook);
+            });
+        }
 
         return $this->listResponse(Webhook::withTrashed()->company()->whereIn('id', $ids));
     }

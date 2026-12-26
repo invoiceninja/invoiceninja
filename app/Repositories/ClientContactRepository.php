@@ -62,7 +62,7 @@ class ClientContactRepository extends BaseRepository
             return $contact;
         });
 
-        if (! $contacts->contains(fn ($c) => filter_var($c['send_email'] ?? false, FILTER_VALIDATE_BOOLEAN))) {
+        if (! $contacts->contains(fn($c) => filter_var($c['send_email'] ?? false, FILTER_VALIDATE_BOOLEAN))) {
             $contacts = $contacts->map(function ($contact) {
                 if ($contact['is_primary']) {
                     $contact['send_email'] = true;
@@ -70,7 +70,7 @@ class ClientContactRepository extends BaseRepository
                 return $contact;
             });
         }
-        
+
         //loop and update/create contacts
         $contacts->each(function ($contact) use ($client) {
             $update_contact = null;

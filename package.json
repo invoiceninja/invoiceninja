@@ -16,7 +16,7 @@
     "test:e2e:kill": "pkill -f 'ms-playwright/chromium|@playwright/test/cli.js (test-server|run-server)' || true"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^26.6.11",

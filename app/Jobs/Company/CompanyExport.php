@@ -198,10 +198,9 @@ class CompanyExport implements ShouldQueue
         $this->export_data['company_gateways'] = $this->company->company_gateways()->withTrashed()->cursor()->map(function ($company_gateway) {
             $company_gateway = $this->transformArrayOfKeys($company_gateway, ['company_id', 'user_id']);
 
-            try{
+            try {
                 $company_gateway->config = decrypt($company_gateway->config);
-            }
-            catch(\Illuminate\Contracts\Encryption\DecryptException $e){
+            } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
                 nlog("Failed to decrypt company gateway config: " . $e->getMessage());
                 $company_gateway->config = '';
             }
@@ -707,7 +706,7 @@ class CompanyExport implements ShouldQueue
             unset($model->token);
         }
 
-        if ($model instanceof User){
+        if ($model instanceof User) {
             unset(
                 $model->oauth_user_id,
                 $model->oauth_provider_id,
@@ -776,7 +775,7 @@ class CompanyExport implements ShouldQueue
 
             foreach ($backups as $backup) {
 
-            /** @var \App\Models\Backup $backup */
+                /** @var \App\Models\Backup $backup */
                 try {
                     $content = $backup->getFile();
 
@@ -843,11 +842,11 @@ class CompanyExport implements ShouldQueue
         $ttl = 43200; // 12 hours
 
         Cache::put($this->hash, [
-            'disk' => $disk, 
-            'path' => $storage_path, 
-            'download_name' => str_replace(".json", ".zip", $this->file_name), 
-            'expires_at' => time() + $ttl
-            ], $ttl);
+            'disk' => $disk,
+            'path' => $storage_path,
+            'download_name' => str_replace(".json", ".zip", $this->file_name),
+            'expires_at' => time() + $ttl,
+        ], $ttl);
 
         App::forgetInstance('translator');
         $t = app('translator');

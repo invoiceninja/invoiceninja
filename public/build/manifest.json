@@ -39,7 +39,7 @@
     "src": "node_modules/dialog-polyfill/dist/dialog-polyfill.esm.js"
   },
   "resources/js/app.js": {
-    "file": "assets/app-bf12f027.js",
+    "file": "assets/app-4de3a253.js",
     "imports": [
       "_dialog-05be6357.js",
       "_index-40039ad8.js",
@@ -50,7 +50,7 @@
     "src": "resources/js/app.js"
   },
   "resources/js/clients/invoices/payment.js": {
-    "file": "assets/payment-83acb434.js",
+    "file": "assets/payment-1978dbb0.js",
     "imports": [
       "_dialog-05be6357.js",
       "_signature-dda9dd4a.js"

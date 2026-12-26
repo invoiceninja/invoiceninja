@@ -31,10 +31,9 @@ class VatNumberCheck
             return $this;
         } else {
 
-            if(Ninja::isHosted()) {
+            if (Ninja::isHosted()) {
                 return $this->checkVatNumberWithApi();
-            }
-            else{
+            } else {
                 return $this->checkvat_number();
             }
         }
@@ -83,7 +82,7 @@ class VatNumberCheck
         $success = is_array($response_data) ? ($response_data['success'] ?? null) : null;
 
         if (!$response->successful() || $success !== true || !is_bool($valid)) {
-            throw new \RuntimeException('VAT proxy returned no verdict: HTTP '.$response->status());
+            throw new \RuntimeException('VAT proxy returned no verdict: HTTP ' . $response->status());
         }
 
         if ($valid) {
@@ -112,7 +111,7 @@ class VatNumberCheck
         // (a member state is down, the service is busy, or it is rate limiting the caller) there
         // is no "valid" at all, and that must not be read as a "no".
         if (!is_bool($response->json('valid'))) {
-            throw new \RuntimeException('VIES returned no verdict: '.($response->json('errorWrappers.0.error') ?? 'HTTP '.$response->status()));
+            throw new \RuntimeException('VIES returned no verdict: ' . ($response->json('errorWrappers.0.error') ?? 'HTTP ' . $response->status()));
         }
 
         if ($response->json('valid')) {

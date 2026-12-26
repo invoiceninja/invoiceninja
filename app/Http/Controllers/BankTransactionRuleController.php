@@ -473,19 +473,23 @@ class BankTransactionRuleController extends BaseController
      */
     public function bulk(BulkBankTransactionRuleRequest $request)
     {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $bank_transaction_rules = BankTransactionRule::withTrashed()
-                                                     ->whereIn('id', $this->transformKeys($ids))
-                                                     ->company()
-                                                     ->cursor()
-                                                     ->each(function ($bank_transaction_rule, $key) use ($action) {
-                                                         $this->bank_transaction_repo->{$action}($bank_transaction_rule);
-                                                     });
+        $bank_transaction_rules = BankTransactionRule::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
-        return $this->listResponse(BankTransactionRule::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+        $not_edit_authorized = $bank_transaction_rules->filter(function ($bank_transaction_rule) use ($user) {
+            return $user->cannot('edit', $bank_transaction_rule);
+        });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $bank_transaction_rules->each(function ($bank_transaction_rule) use ($action) {
+                $this->bank_transaction_repo->{$action}($bank_transaction_rule);
+            });
+        }
+
+        return $this->listResponse(BankTransactionRule::withTrashed()->whereIn('id', $ids)->company());
     }
 }

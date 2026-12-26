@@ -96,7 +96,7 @@ class QuoteTransformer extends EntityTransformer
     {
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $quote->client)) {
+        if ($this->user?->cannot('view', $quote->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 

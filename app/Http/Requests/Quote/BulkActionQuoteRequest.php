@@ -15,6 +15,7 @@ namespace App\Http\Requests\Quote;
 use App\Http\Requests\Request;
 use App\Http\ValidationRules\Quote\ConvertableQuoteRule;
 use App\Models\Quote;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class BulkActionQuoteRequest extends Request
@@ -35,7 +36,7 @@ class BulkActionQuoteRequest extends Request
 
         $rules = [
             'action' => 'required|in:template,convert,convert_to_invoice,convert_to_project,email,bulk_download,bulk_print,clone_to_quote,convert_to_purchase_order,approve,download,restore,archive,delete,send_email,mark_sent,cancel',
-            'ids' => 'required|array',
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('quotes', 'id')->where('company_id', auth()->user()->company()->id)],
             'template' => 'sometimes|string',
             'template_id' => 'sometimes|string',
             'send_email' => 'sometimes|bool',
@@ -43,11 +44,11 @@ class BulkActionQuoteRequest extends Request
         ];
 
         if (in_array(($input['action'] ?? ''), ['convert', 'convert_to_invoice'])) {
-            $rules['action'] = ['required', 'in:convert,convert_to_invoice', new ConvertableQuoteRule()];
+            $rules['action'] = ['required', 'in:convert,convert_to_invoice', new ConvertableQuoteRule((array) ($input['ids'] ?? []))];
         }
 
         if (($input['action'] ?? '') === 'convert_to_purchase_order') {
-            $rules['ids'] = ['required', 'array', 'size:1'];
+            $rules['ids'][] = 'size:1';
         }
 
         return $rules;
@@ -56,15 +57,18 @@ class BulkActionQuoteRequest extends Request
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-        
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             $quotes = Quote::withTrashed()
                         ->with('client')
-                        ->whereIn('id', $this->transformKeys($this->input('ids')))
+                        ->whereIn('id', $this->input('ids'))
                         ->company()
                         ->get();
-                
+
             if (in_array($this->input('action'), ['mark_sent', 'send_email', 'email'])) {
-                if ($quotes->contains(fn (Quote $quote) => $quote->hasLapsedValidUntil())) {
+                if ($quotes->contains(fn(Quote $quote) => $quote->hasLapsedValidUntil())) {
                     $validator->errors()->add(
                         'ids',
                         ctrans('texts.expired_quote_validation_error'),
@@ -77,5 +81,12 @@ class BulkActionQuoteRequest extends Request
             }
 
         });
+    }
+
+    public function prepareForValidation(): void
+    {
+        if (is_array($this->input('ids'))) {
+            $this->merge(['ids' => $this->transformKeys($this->input('ids'))]);
+        }
     }
 }

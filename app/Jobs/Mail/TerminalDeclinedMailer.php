@@ -45,9 +45,7 @@ class TerminalDeclinedMailer implements ShouldQueue
     use SerializesModels;
     use UserNotifies;
 
-    public function __construct(public Invoice $invoice, public Company $company, public int $user_id, public string $amount)
-    {
-    }
+    public function __construct(public Invoice $invoice, public Company $company, public int $user_id, public string $amount) {}
 
     public function handle(): void
     {
@@ -86,7 +84,7 @@ class TerminalDeclinedMailer implements ShouldQueue
         /* In the company, with a user that is neither archived nor deleted: CompanyUser::user() reaches trashed users too */
         $company_users = $this->company->company_users()
             ->withoutTrashed()
-            ->whereHas('user', fn ($query) => $query->withoutTrashed())
+            ->whereHas('user', fn($query) => $query->withoutTrashed())
             ->with('user')
             ->get();
 
@@ -98,8 +96,8 @@ class TerminalDeclinedMailer implements ShouldQueue
         }
 
         $opted_in = $company_users
-            ->filter(fn (CompanyUser $company_user) => in_array('mail', $this->findUserEntityNotificationType($this->invoice, $company_user, $this->fallbackPermissions($company_user))))
-            ->map(fn (CompanyUser $company_user) => $company_user->user);
+            ->filter(fn(CompanyUser $company_user) => in_array('mail', $this->findUserEntityNotificationType($this->invoice, $company_user, $this->fallbackPermissions($company_user))))
+            ->map(fn(CompanyUser $company_user) => $company_user->user);
 
         if ($opted_in->isNotEmpty()) {
             return $opted_in->unique('id')->values();

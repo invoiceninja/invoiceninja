@@ -225,7 +225,7 @@ class FR extends BaseCountry
             $this->inferCadreDeFacturation($sourceDocument),
         );
     }
-    
+
     /**
      * getNetworkOverrides
      *

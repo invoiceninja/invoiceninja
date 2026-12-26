@@ -66,7 +66,7 @@ final class InclusiveTax
         // combinations that mathematically total -100 do not miss the guard due
         // to floating-point residue.
         $combined_rate = round(array_sum(array_map(
-            static fn ($rate): float => round((float) $rate, 6),
+            static fn($rate): float => round((float) $rate, 6),
             $rates
         )), 6);
         $denominator = 100.0 + $combined_rate;
@@ -77,7 +77,7 @@ final class InclusiveTax
             return [
                 'net' => round($amount, $precision),
                 'tax' => 0.0,
-                'components' => array_map(static fn ($rate): float => 0.0, $rates),
+                'components' => array_map(static fn($rate): float => 0.0, $rates),
             ];
         }
 

@@ -69,7 +69,7 @@ class MailgunController extends BaseController
 
         $input = $request->all();
 
-        if(!isset($request['signature']['timestamp'])){
+        if (!isset($request['signature']['timestamp'])) {
             return response()->json(['message' => 'Success'], 200);
         }
 

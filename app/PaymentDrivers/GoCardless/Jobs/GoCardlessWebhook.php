@@ -228,7 +228,7 @@ class GoCardlessWebhook implements ShouldQueue
         $release_delay = $release_delays[
             min(max($this->attempts() - 1, 0), count($release_delays) - 1)
         ];
-    
+
         return [
             (new WithoutOverlapping(
                 "gocardless-webhook-{$this->company_key}-{$this->company_gateway_id}"

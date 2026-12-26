@@ -45,7 +45,7 @@ class AssistantGate
         } catch (\Throwable $e) {
             // Every login and refresh asks: switches that can not be read
             // (a deploy ahead of its migration) must not fail them.
-            Log::warning('assistant availability unknown: '.get_class($e));
+            Log::warning('assistant availability unknown: ' . get_class($e));
 
             return self::hidden('error', $company_user);
         }
@@ -269,7 +269,7 @@ class AssistantGate
      */
     private static function requestSwitches(): array
     {
-        return once(fn () => self::switches());
+        return once(fn() => self::switches());
     }
 
     /**

@@ -15,6 +15,7 @@ namespace App\PaymentDrivers\Eway;
 use App\Exceptions\PaymentFailed;
 use App\Jobs\Util\SystemLogger;
 use App\Models\GatewayType;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Models\SystemLog;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
@@ -121,7 +122,7 @@ class CreditCard implements LivewireMethodInterface
     public function paymentResponse($request)
     {
         $state = [
-            'server_response' => $request->all(),
+            'server_response' => $request->except(PaymentHash::EXCLUDED_KEYS),
         ];
 
         $this->eway_driver->payment_hash->data = array_merge((array) $this->eway_driver->payment_hash->data, $state);

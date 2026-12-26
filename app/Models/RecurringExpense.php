@@ -229,7 +229,7 @@ class RecurringExpense extends BaseModel
     {
         return $this->belongsTo(Company::class);
     }
-    
+
     /**
      * vendor
      *
@@ -239,7 +239,7 @@ class RecurringExpense extends BaseModel
     {
         return $this->belongsTo(Vendor::class);
     }
-    
+
     /**
      * client
      *

@@ -33,7 +33,7 @@ class SubscriptionFactory
             'post_purchase_headers' => [],
             'return_url' => '',
         ];
-        
+
         return $billing_subscription;
     }
 }

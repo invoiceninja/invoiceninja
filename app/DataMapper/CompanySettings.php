@@ -561,7 +561,7 @@ class CompanySettings extends BaseSettings
     public string $credit_filename_pattern = '';
     public string $purchase_order_filename_pattern = '';
     public bool $filename_slug = false; //lowercase file names with dashes, eg acme-ltd-invoice-0042.pdf
-    
+
     public bool $show_is_optional_in_quotes = false;
 
     public static $casts = [

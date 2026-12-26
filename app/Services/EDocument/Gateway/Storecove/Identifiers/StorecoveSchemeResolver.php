@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\EDocument\Gateway\Storecove\Identifiers;
 
 use App\Services\EDocument\Gateway\Storecove\Routing\StorecoveRoutingRules;
@@ -17,8 +19,7 @@ class StorecoveSchemeResolver
     public function __construct(
         private ?array $iso6523Map = null,
         private ?StorecoveRoutingRules $routingRules = null,
-    ) {
-    }
+    ) {}
 
     public function iso6523(string $scheme): string
     {

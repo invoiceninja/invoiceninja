@@ -149,7 +149,10 @@ class PeppolLineBuilder
         $_item->Description = $item->notes ?? '';
 
         $_item->ClassifiedTaxCategory[] = $this->buildTaxCategory(
-            $taxCalculator, $item, (float) $item->tax_rate1, (string) $item->tax_name1,
+            $taxCalculator,
+            $item,
+            (float) $item->tax_rate1,
+            (string) $item->tax_name1,
         );
 
         if ($item->tax_rate2 > 0) {
@@ -259,7 +262,7 @@ class PeppolLineBuilder
 
             $allowanceCharge->AllowanceChargeReason = 'Discount';
 
-// $allowanceCharge->AllowanceChargeReason = ctrans('texts.discount');
+            // $allowanceCharge->AllowanceChargeReason = ctrans('texts.discount');
 
             $line->Price = $basePrice;
             $line->AllowanceCharge[] = $allowanceCharge;

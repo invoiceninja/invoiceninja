@@ -143,12 +143,20 @@ class PaymentTest extends TestCase
         $request = PaymentResponseRequest::create('/', 'POST', [
             'gateway_response' => $saved ? null : '{"nonce":"new-nonce"}', 'token' => $saved ? 'saved-token' : null,
             'source' => $token->hashed_id, 'store_card' => $store, 'payment_hash' => 'hash', 'client-data' => 'device-data',
+            'ph' => ['hash' => 'hash'], 'client' => ['id' => 2], 'company_gateway' => ['id' => 3],
         ]);
         $handler = match ($method) {
             'card' => new CreditCard($driver), 'paypal' => new PayPal($driver), default => new ACH($driver)
         };
         $response = $handler->paymentResponse($request);
         $this->assertTrue($response->isRedirect());
+        if ($method !== 'ach') {
+            $data = (array) $driver->payment_hash->data;
+            $this->assertSame('device-data', $data['client-data']);
+            foreach (['ph', 'client', 'company_gateway'] as $key) {
+                $this->assertArrayNotHasKey($key, $data);
+            }
+        }
     }
 
     #[DataProvider('authorizationCases')]

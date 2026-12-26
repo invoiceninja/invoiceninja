@@ -471,27 +471,31 @@ class SubscriptionController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $subscriptions = Subscription::withTrashed()->company()->find($request->ids);
+        $subscriptions = Subscription::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        if (in_array($request->action, ['assign_invoice'])) {
-
-            $subscriptions->each(function ($subscription, $key) use ($request, $user) {
-                if ($user->can('edit', $subscription)) {
-                    $this->subscription_repo->{$request->action}($subscription, $request);
-                }
-            });
-
-            return $this->listResponse(Subscription::withTrashed()->company()->whereIn('id', $request->ids));
-
-        }
-
-        $subscriptions->each(function ($subscription, $key) use ($request, $user) {
-            if ($user->can('edit', $subscription)) {
-                $this->subscription_repo->{$request->action}($subscription);
-            }
+        $not_edit_authorized = $subscriptions->filter(function ($subscription) use ($user) {
+            return $user->cannot('edit', $subscription);
         });
 
-        return $this->listResponse(Subscription::withTrashed()->company()->whereIn('id', $request->ids));
+        if ($action == 'assign_invoice' && $not_edit_authorized->isEmpty()) {
+            $subscriptions->each(function ($subscription) use ($action, $request) {
+                $this->subscription_repo->{$action}($subscription, $request);
+            });
+
+            return $this->listResponse(Subscription::withTrashed()->company()->whereIn('id', $ids));
+        } elseif ($action == 'assign_invoice') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($not_edit_authorized->isEmpty()) {
+            $subscriptions->each(function ($subscription) use ($action) {
+                $this->subscription_repo->{$action}($subscription);
+            });
+        }
+
+        return $this->listResponse(Subscription::withTrashed()->company()->whereIn('id', $ids));
     }
 }

@@ -32,6 +32,8 @@ use App\Models\PaymentTerm;
 use Illuminate\Support\Str;
 use League\Fractal\Manager;
 use App\Models\GroupSetting;
+use App\Models\Location;
+use App\Models\CompanyToken;
 use Illuminate\Http\Response;
 use App\Models\CompanyGateway;
 use App\Utils\Traits\AppSetup;
@@ -635,7 +637,7 @@ class BaseController extends Controller
         $active_company_id = auth()->user()->companyId();
         $transformer = new $this->entity_transformer($this->serializer, auth()->user(), $active_company_id);
 
-        $company_includes['company.users.company_users'] = fn ($query) => $query
+        $company_includes['company.users.company_users'] = fn($query) => $query
             ->where('company_id', $active_company_id)
             ->without(['user', 'account']);
 
@@ -679,7 +681,7 @@ class BaseController extends Controller
         if ($user && $this->entity_type !== Company::class && ! $user->hasPermission('view_' . Str::snake(class_basename($this->entity_type)))) {
             if (in_array($this->entity_type, [User::class])) {
                 $query->where('id', $user->id);
-            } elseif (in_array($this->entity_type, [Activity::class, BankTransactionRule::class,CompanyGateway::class, TaxRate::class, BankIntegration::class, Scheduler::class, BankTransaction::class, Webhook::class, ExpenseCategory::class])) { //table without assigned_user_id
+            } elseif (in_array($this->entity_type, [Activity::class, BankTransactionRule::class, CompanyGateway::class, CompanyToken::class, Location::class, TaxRate::class, BankIntegration::class, Scheduler::class, BankTransaction::class, Webhook::class, ExpenseCategory::class])) { //table without assigned_user_id
                 if ($this->entity_type == BankIntegration::class && !$user->isSuperUser() && $user->hasIntersectPermissions(['create_bank_transaction','edit_bank_transaction','view_bank_transaction'])) {
                     $query->exclude(["balance"]);
                 } //allows us to selective display bank integrations back to the user if they can view / create bank transactions but without the bank balance being present in the response
@@ -717,7 +719,7 @@ class BaseController extends Controller
 
         $resource = new Collection($query, $transformer, $this->entity_type);
         $resource->setPaginator(new IlluminatePaginatorAdapter($paginator->appends(request()->query())));
-        
+
         return $this->response($this->manager->createData($resource)->toArray());
     }
 
@@ -812,7 +814,7 @@ class BaseController extends Controller
             $prefix[] = $segment;
 
             if (isset(self::TAGGABLE_INCLUDE_SEGMENTS[$segment])) {
-                $paths[] = implode('.', $this->eagerLoadIncludeSegments($prefix)).'.tags';
+                $paths[] = implode('.', $this->eagerLoadIncludeSegments($prefix)) . '.tags';
             }
         }
 
@@ -956,7 +958,7 @@ class BaseController extends Controller
         ];
 
         $includes = array_unique(array_map(
-            static fn (string $include): string => Str::before($include, '.'),
+            static fn(string $include): string => Str::before($include, '.'),
             array_merge(
                 $transformer->getDefaultIncludes(),
                 $this->manager->getRequestedIncludes()
@@ -969,10 +971,10 @@ class BaseController extends Controller
             $with[$include] = function ($query) use ($include, $permissions, $user) {
                 if (! $user->hasPermission($permissions[$include])) {
                     $query->where(function ($query) use ($include, $user) {
-                        $query->where($include.'.user_id', $user->id);
+                        $query->where($include . '.user_id', $user->id);
 
                         if (! in_array($include, ['bank_integrations', 'bank_transactions'], true)) {
-                            $query->orWhere($include.'.assigned_user_id', $user->id);
+                            $query->orWhere($include . '.assigned_user_id', $user->id);
                         }
                     });
                 }
@@ -1188,7 +1190,7 @@ class BaseController extends Controller
                     'SIGNUP' => $data['signup'] === 'true' ? 'true' : '',
                     'RC' => $data['rc'],
                     'WHITE_LABEL' => $data['white_label'] ? '1' : '',
-                    'BASE_HREF' => $canvas_path.'/flutter/',
+                    'BASE_HREF' => $canvas_path . '/flutter/',
                     'MICROSOFT_CLIENT_ID' => (string) config('services.microsoft.client_id'),
                     'TITLE' => $data['white_label'] ? '' : 'Invoice Ninja',
                 ]);

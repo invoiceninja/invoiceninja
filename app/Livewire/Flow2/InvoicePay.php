@@ -31,21 +31,6 @@ class InvoicePay extends Component
     use MakesHash;
     use WithSecureContext;
 
-    public $client_address_array = [
-        'address1',
-        'address2',
-        'city',
-        'state',
-        'postal_code',
-        'country_id',
-        'shipping_address1',
-        'shipping_address2',
-        'shipping_city',
-        'shipping_state',
-        'shipping_postal_code',
-        'shipping_country_id',
-    ];
-
     #[Locked]
     public string $payment_attempt_key = '';
 
@@ -72,14 +57,17 @@ class InvoicePay extends Component
     public $required_fields = false;
 
     public $docu_ninja_active = false;
-    
+
     public $docu_ninja_ready = false;
 
     public ?int $signing_invitation_id = null;
 
     public ?string $signing_key = null;
-    
+
     public array $unsigned_invitation_queue = [];
+
+    #[Locked]
+    public ?string $shipping_context_key = null;
 
     #[On('terms-accepted')]
     public function termsAccepted()
@@ -176,9 +164,9 @@ class InvoicePay extends Component
 
         $invoices = $this->markPayableInvoicesSent($invite->contact->client_id);
         // $payable_invoices = $this->buildPayableInvoicesPayload($invoices);
-        $payable_invoices = ($this->getContext($invite->key)['payable_invoices'] ?? []) ? : $this->buildPayableInvoicesPayload($invoices);
+        $payable_invoices = ($this->getContext($invite->key)['payable_invoices'] ?? []) ?: $this->buildPayableInvoicesPayload($invoices);
 
-        
+
         $this->bulkSetContext($invite->key, [
             'company_gateway_id' => $company_gateway_id,
             'gateway_type_id' => $gateway_type_id,
@@ -187,10 +175,12 @@ class InvoicePay extends Component
             'payable_invoices' => $payable_invoices,
             'pre_payment' => false,
             'is_recurring' => false,
+            'review_shipping' => false,
             'payment_processed' => null,
         ]);
 
         $this->payment_method_accepted = true;
+        $this->shipping_context_key = null;
 
         $company_gateway = CompanyGateway::query()->find($company_gateway_id);
 
@@ -199,6 +189,29 @@ class InvoicePay extends Component
         }
 
         $this->checkRequiredFields($company_gateway, $gateway_type_id);
+
+        if ($company_gateway->isPayPal() && $company_gateway->require_shipping_address) {
+            $this->shipping_context_key = 'paypal-shipping:' . $this->getId();
+
+            $this->bulkSetContext(
+                $this->shipping_context_key,
+                $this->getContext($invite->key)
+            );
+        }
+    }
+
+    public function reviewShipping(): void
+    {
+        if ($this->component() !== ProcessPayment::class) {
+            return;
+        }
+
+        $invite = \App\Models\InvoiceInvitation::withTrashed()->findOrFail($this->invitation_id);
+        $this->bulkSetContext($this->shipping_context_key ?? $invite->key, [
+            'review_shipping' => true,
+            'signature' => false,
+        ]);
+        $this->required_fields = true;
     }
 
     #[On('required-fields')]
@@ -270,10 +283,10 @@ class InvoicePay extends Component
     {
         // return "purchase-" . md5(microtime());
         $component = $this->component();
-        
+
         return 'purchase-' . md5(implode('|', [
             $slot,
-            $component ,
+            $component,
             $this->signing_invitation_id ?? $this->invitation_id,
             $this->signing_key ?? '',
             $component === ProcessPayment::class ? $this->payment_attempt_key : '',
@@ -303,7 +316,7 @@ class InvoicePay extends Component
         ]);
 
         $invoices = $this->loadPayableInvoices($invite->contact->client_id);
-                        
+
         //required fields
         $this->terms_accepted = !$settings->show_accept_invoice_terms;
         $this->signature_accepted = !$settings->require_invoice_signature;
@@ -312,7 +325,7 @@ class InvoicePay extends Component
 
         /** for multi invoice payments, build a queue of unsigned invitations so the client signs each in turn */
         if ($this->docu_ninja_active && $settings->require_invoice_signature) {
-            $unsigned = $invoices->filter(fn ($i) => $i->sync?->dn_completed !== true);
+            $unsigned = $invoices->filter(fn($i) => $i->sync?->dn_completed !== true);
 
             $queue = $unsigned->map(function ($invoice) use ($invite) {
                 return \App\Models\InvoiceInvitation::where('invoice_id', $invoice->id)
@@ -324,10 +337,10 @@ class InvoicePay extends Component
                 $this->signature_accepted = true;
             } else {
                 $this->signature_accepted = false;
-                $this->unsigned_invitation_queue = $queue->skip(1)->pluck('id')->map(fn ($id) => (int) $id)->toArray();
+                $this->unsigned_invitation_queue = $queue->skip(1)->pluck('id')->map(fn($id) => (int) $id)->toArray();
                 $this->advanceSigning($queue->first());
             }
-        } elseif ($invoices->every(fn ($i) => $i->sync?->dn_completed === true)) {
+        } elseif ($invoices->every(fn($i) => $i->sync?->dn_completed === true)) {
             $this->signature_accepted = true;
         }
 
@@ -354,7 +367,7 @@ class InvoicePay extends Component
             ->where('client_id', $client_id)
             ->where('is_deleted', 0)
             ->get()
-            ->filter(fn (Invoice $invoice) => $invoice->isPayable())
+            ->filter(fn(Invoice $invoice) => $invoice->isPayable())
             ->values();
     }
 
@@ -419,7 +432,7 @@ class InvoicePay extends Component
         //@phpstan-ignore-next-line
         $invite = \App\Models\InvoiceInvitation::with('contact.client', 'company')->withTrashed()->find($this->invitation_id);
 
-        return render('flow2.invoice-pay', ['_key' => $invite->key]);
+        return render('flow2.invoice-pay', ['_key' => $this->shipping_context_key ?? $invite->key]);
     }
 
     public function exception($e, $stopPropagation)

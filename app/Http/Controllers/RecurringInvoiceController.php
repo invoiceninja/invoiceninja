@@ -414,29 +414,35 @@ class RecurringInvoiceController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
         if ((stripos($request->action, 'send_now') !== false) && $user->hasExactPermission('disable_emails')) {
             return response(['message' => ctrans('texts.disable_emails_error')], 400);
         }
 
-        $percentage_increase = request()->has('percentage_increase') ? request()->input('percentage_increase') : 0;
+        $recurring_invoices = RecurringInvoice::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        if (in_array($request->action, ['increase_prices', 'update_prices'])) {
+        $not_edit_authorized = $recurring_invoices->filter(function ($recurring_invoice) use ($user) {
+            return $user->cannot('edit', $recurring_invoice);
+        });
 
-            if ($user->isAdmin()) {
-                UpdateRecurring::dispatch($request->ids, $user->company(), $user, $request->action, $percentage_increase);
+        if (in_array($action, ['increase_prices', 'update_prices']) && $not_edit_authorized->isEmpty()) {
+            if (!$user->isAdmin()) {
+                return response()->json(['message' => ctrans('texts.access_denied')], 403);
             }
 
+            UpdateRecurring::dispatch($ids, $user->company(), $user, $action, $request->input('percentage_increase', 0));
+
             return response()->json(['message' => 'Update in progress.'], 200);
+        } elseif (in_array($action, ['increase_prices', 'update_prices'])) {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $recurring_invoices = RecurringInvoice::withTrashed()->company()->find($request->ids);
-
-        if ($request->action == 'bulk_update' && $user->can('edit', $recurring_invoices->first())) {
-
+        if ($action == 'bulk_update' && $not_edit_authorized->isEmpty()) {
             $recurring_invoices = RecurringInvoice::withTrashed()
                     ->company()
-                    ->whereIn('id', $request->ids);
+                    ->whereIn('id', $ids);
 
             $this->recurring_invoice_repo->bulkUpdate($recurring_invoices, $request->column, $request->new_value);
 
@@ -468,28 +474,28 @@ class RecurringInvoiceController extends BaseController
                 }
             }
 
-            return $this->listResponse(RecurringInvoice::query()->withTrashed()->company()->whereIn('id', $request->ids));
-
+            return $this->listResponse(RecurringInvoice::query()->withTrashed()->company()->whereIn('id', $ids));
+        } elseif ($action == 'bulk_update') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        if ($request->action == 'set_payment_link' && $request->has('subscription_id')) {
-
-            $recurring_invoices->each(function ($invoice) use ($user, $request) {
-                if ($user->can('edit', $invoice)) {
-                    $invoice->service()->setPaymentLink($request->subscription_id)->save();
-                }
+        if ($action == 'set_payment_link' && $request->has('subscription_id') && $not_edit_authorized->isEmpty()) {
+            $recurring_invoices->each(function ($invoice) use ($request) {
+                $invoice->service()->setPaymentLink($request->subscription_id)->save();
             });
 
-            return $this->listResponse(RecurringInvoice::query()->withTrashed()->whereIn('id', $request->ids)->company());
+            return $this->listResponse(RecurringInvoice::query()->withTrashed()->whereIn('id', $ids)->company());
+        } elseif ($action == 'set_payment_link' && $not_edit_authorized->isNotEmpty()) {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $recurring_invoices->each(function ($recurring_invoice, $key) use ($request, $user) {
-            if ($user->can('edit', $recurring_invoice)) {
-                $this->performAction($recurring_invoice, $request->action, true);
-            }
-        });
+        if ($not_edit_authorized->isEmpty()) {
+            $recurring_invoices->each(function ($recurring_invoice) use ($action) {
+                $this->performAction($recurring_invoice, $action, true);
+            });
+        }
 
-        return $this->listResponse(RecurringInvoice::query()->withTrashed()->whereIn('id', $request->ids)->company());
+        return $this->listResponse(RecurringInvoice::query()->withTrashed()->whereIn('id', $ids)->company());
 
     }
 

@@ -13,6 +13,7 @@
 namespace App\Console\Commands;
 
 use App;
+use App\DataMapper\ClientSettings;
 use App\Factory\ClientContactFactory;
 use App\Factory\VendorContactFactory;
 use App\Jobs\Company\CreateCompanyToken;
@@ -963,7 +964,7 @@ class CheckData extends Command
             });
 
             Client::query()->withTrashed()->whereNull("settings->currency_id")->orWhereJsonContains('settings', ['currency_id' => ''])->cursor()->each(function ($client) {
-                $settings = $client->settings;
+                $settings = $client->settings ?? ClientSettings::defaults();
                 $settings->currency_id = (string) $client->company->settings->currency_id;
                 $client->settings = $settings;
                 $client->saveQuietly();
@@ -1081,10 +1082,10 @@ class CheckData extends Command
 
             $this->logMessage("# {$invoice->id} " . ' - ' . $invoice->number . " - Marked as paid, but balance = {$invoice->balance}");
 
-            if($this->option('balance_taxes')){
+            if ($this->option('balance_taxes')) {
 
-                if($invoice->company->calculate_taxes && round($invoice->amount - $invoice->paid_to_date,2) == $invoice->balance){
-                
+                if ($invoice->company->calculate_taxes && round($invoice->amount - $invoice->paid_to_date, 2) == $invoice->balance) {
+
                     $invoice->amount = $invoice->paid_to_date;
                     $invoice->balance = 0;
                     $invoice->saveQuietly();
@@ -1093,8 +1094,7 @@ class CheckData extends Command
 
                 }
 
-            }
-            elseif ($this->option('balance_status')) {
+            } elseif ($this->option('balance_status')) {
                 $val = $invoice->balance;
 
                 $invoice->balance = 0;
@@ -1277,16 +1277,16 @@ class CheckData extends Command
     {
 
         ClientGatewayToken::query()
-                            ->whereHas('gateway', function ($q){
-                            $q->whereNull('deleted_at');
+                            ->whereHas('gateway', function ($q) {
+                                $q->whereNull('deleted_at');
                             })
                             ->where('gateway_type_id', 2)
                             ->where('token', 'like', 'ba_%')
                             ->cursor()
-                            ->each(function ($cgt){
+                            ->each(function ($cgt) {
 
                                 // If there is no state, set it to inactive
-                                if(!isset($cgt->meta->state)){
+                                if (!isset($cgt->meta->state)) {
 
                                     $meta = $cgt->meta;
                                     $meta->state = 'inactive';
@@ -1297,14 +1297,14 @@ class CheckData extends Command
                                 }
 
                                 // If the state is inactive, return
-                                if($cgt->meta->state == 'inactive'){
+                                if ($cgt->meta->state == 'inactive') {
                                     return;
                                 }
 
-                                try{
+                                try {
                                     $stripe = $cgt->gateway->driver()->init();
 
-                                }catch(\Throwable $e){
+                                } catch (\Throwable $e) {
 
                                     $this->logMessage($e->getMessage());
                                     return;
@@ -1317,7 +1317,7 @@ class CheckData extends Command
                                 ]);
 
 
-                                try{
+                                try {
                                     $response = $stripe->stripe->rawRequest(
                                         'get',
                                         "/v1/mandates?{$query}",
@@ -1325,9 +1325,9 @@ class CheckData extends Command
                                         [
                                             'stripe_version' => '2025-12-15.preview',
                                         ]
-                                );
+                                    );
 
-                                }catch(\Throwable $e){
+                                } catch (\Throwable $e) {
 
                                     $this->logMessage("Error getting Mandates - " . $e->getMessage());
                                     return;
@@ -1338,13 +1338,14 @@ class CheckData extends Command
                                 $this->logMessage("Mandates count - " . count($mandates));
 
                                 $hasReusableMandate = collect($mandates)
-                                    ->contains(fn ($m) =>
-                                        $m['status'] === 'active'
+                                    ->contains(
+                                        fn($m)
+                                        => $m['status'] === 'active'
                                         && $m['type'] === 'multi_use'
                                     );
 
 
-                                if(!$hasReusableMandate){
+                                if (!$hasReusableMandate) {
 
                                     $this->logMessage("Setting inactive - " . $cgt->id);
 
@@ -1355,7 +1356,7 @@ class CheckData extends Command
 
                                 }
 
-        });
+                            });
 
 
 

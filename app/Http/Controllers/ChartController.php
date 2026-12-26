@@ -135,7 +135,7 @@ class ChartController extends BaseController
         $all_time = $request->input('date_range') === 'all_time';
         $cacheKey = "analytics_summary:{$user->company()->id}:{$user->id}:{$start}:{$end}:" . (int) $all_time;
 
-        $data = Cache::remember($cacheKey, (int)0, function () use ($user, $admin_equivalent_permissions, $start, $end, $all_time) {
+        $data = Cache::remember($cacheKey, (int) 0, function () use ($user, $admin_equivalent_permissions, $start, $end, $all_time) {
             $cs = new ChartService($user->company(), $user, $admin_equivalent_permissions);
             return $cs->analytics_summary($start, $end, $all_time);
         });
@@ -154,7 +154,7 @@ class ChartController extends BaseController
         $all_time = $request->input('date_range') === 'all_time';
         $cacheKey = "analytics_totals:{$user->company()->id}:{$user->id}:{$start}:{$end}:" . (int) $all_time;
 
-        $data = Cache::remember($cacheKey, (int)0, function () use ($user, $admin_equivalent_permissions, $start, $end, $all_time) {
+        $data = Cache::remember($cacheKey, (int) 0, function () use ($user, $admin_equivalent_permissions, $start, $end, $all_time) {
             $cs = new ChartService($user->company(), $user, $admin_equivalent_permissions);
             return $cs->analytics_totals($start, $end, $all_time);
         });
@@ -174,7 +174,7 @@ class ChartController extends BaseController
         $all_time = $request->input('date_range') === 'all_time';
         $cacheKey = "cashflow_forecast:{$user->company()->id}:{$user->id}:{$start}:{$end}:{$bucket}:" . (int) $all_time;
 
-        $data = Cache::remember($cacheKey, (int)0, function () use ($user, $admin_equivalent_permissions, $start, $end, $bucket, $all_time) {
+        $data = Cache::remember($cacheKey, (int) 0, function () use ($user, $admin_equivalent_permissions, $start, $end, $bucket, $all_time) {
             $cs = new ChartService($user->company(), $user, $admin_equivalent_permissions);
             return $cs->cashflow_forecast($start, $end, $bucket, $all_time);
         });
@@ -190,7 +190,7 @@ class ChartController extends BaseController
 
         $cacheKey = "client_payment_analytics:{$user->company()->id}:{$user->id}";
 
-        $data = Cache::remember($cacheKey, (int)0, function () use ($user, $admin_equivalent_permissions) {
+        $data = Cache::remember($cacheKey, (int) 0, function () use ($user, $admin_equivalent_permissions) {
             $cs = new ChartService($user->company(), $user, $admin_equivalent_permissions);
             return $cs->client_payment_analytics();
         });

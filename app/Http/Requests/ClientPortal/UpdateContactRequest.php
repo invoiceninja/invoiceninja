@@ -13,7 +13,6 @@
 namespace App\Http\Requests\ClientPortal;
 
 use App\Http\Requests\Request;
-use Illuminate\Validation\Rule;
 
 class UpdateContactRequest extends Request
 {
@@ -29,13 +28,15 @@ class UpdateContactRequest extends Request
 
     public function rules()
     {
+        $contact = $this->user('contact');
+
         return [
             'first_name' => 'required',
             'last_name' => 'required',
             'email' => [
                 'required',
-                'email:rfc,dns',
-                Rule::unique('client_contacts', 'email')->ignore($this->user('contact')),
+                'email:rfc',
+                $contact->uniqueEmailRule('email'),
             ],
             'password' => 'sometimes|nullable|min:6|confirmed',
         ];

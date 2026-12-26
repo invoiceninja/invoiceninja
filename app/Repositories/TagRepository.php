@@ -12,6 +12,4 @@
 
 namespace App\Repositories;
 
-class TagRepository extends BaseRepository
-{
-}
+class TagRepository extends BaseRepository {}

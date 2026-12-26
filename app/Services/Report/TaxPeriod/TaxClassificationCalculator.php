@@ -317,10 +317,12 @@ final class TaxClassificationCalculator
 
             if ($largest !== null) {
                 $buckets[$key]['children'][$largest]['taxable_amount'] = round(
-                    $buckets[$key]['children'][$largest]['taxable_amount'] + $delta_taxable, 2,
+                    $buckets[$key]['children'][$largest]['taxable_amount'] + $delta_taxable,
+                    2,
                 );
                 $buckets[$key]['children'][$largest]['tax_amount'] = round(
-                    $buckets[$key]['children'][$largest]['tax_amount'] + $delta_tax, 2,
+                    $buckets[$key]['children'][$largest]['tax_amount'] + $delta_tax,
+                    2,
                 );
             }
         }

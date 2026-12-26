@@ -52,10 +52,10 @@ class AppLinkPath
         }
 
         $roots = self::routeMap();
-        uksort($roots, fn ($a, $b) => strlen($b) <=> strlen($a));
+        uksort($roots, fn($a, $b) => strlen($b) <=> strlen($a));
 
         foreach ($roots as $appRoot => $webRoot) {
-            if ($path !== $appRoot && ! str_starts_with($path, $appRoot.'/')) {
+            if ($path !== $appRoot && ! str_starts_with($path, $appRoot . '/')) {
                 continue;
             }
 
@@ -66,15 +66,15 @@ class AppLinkPath
             }
 
             if (str_ends_with($rest, '/edit') || $rest === 'edit') {
-                return $webRoot.'/'.$rest;
+                return $webRoot . '/' . $rest;
             }
 
             if (in_array($webRoot, self::WEB_VIEW_ROOTS, true)) {
-                return $webRoot.'/'.$rest;
+                return $webRoot . '/' . $rest;
             }
 
             // Everywhere else a bare `:id` is React's shell with an empty body.
-            return $webRoot.'/'.$rest.'/edit';
+            return $webRoot . '/' . $rest . '/edit';
         }
 
         return $path;

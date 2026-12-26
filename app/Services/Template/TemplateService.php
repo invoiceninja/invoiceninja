@@ -545,7 +545,7 @@ class TemplateService
         if ($html === '') {
             $html = '<p></p>';
         }
-        
+
         @$this->document->loadHTML($this->convertHtmlToEntities($html));
         // @$this->document->loadHTML(mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8'));
 
@@ -625,7 +625,7 @@ class TemplateService
         return [
             // Labels would be in that contact's language, so templates use t() instead.
             'labels' => [],
-            'values' => array_filter($values, fn ($key) => str_starts_with($key, '$company') || in_array($key, $company_level, true), ARRAY_FILTER_USE_KEY),
+            'values' => array_filter($values, fn($key) => str_starts_with($key, '$company') || in_array($key, $company_level, true), ARRAY_FILTER_USE_KEY),
         ];
     }
 
@@ -1474,7 +1474,7 @@ class TemplateService
 
     }
 
-    
+
     /**
      * processScalars
      *
@@ -1501,8 +1501,8 @@ class TemplateService
             'phone' => $settings->phone ?: '',
             'email' => $settings->email ?: '',
             'vat_number' => $settings->vat_number ?: '',
-            'id_number' => $settings->id_number ?: ''  ,
-            'website' => $settings->website ?: ''  ,
+            'id_number' => $settings->id_number ?: '',
+            'website' => $settings->website ?: '',
             'payment_terms' => $settings->payment_terms ?: '',
             'valid_until' => $settings->valid_until ?: '',
             'custom1' => $this->company->custom_value1 ?: '',

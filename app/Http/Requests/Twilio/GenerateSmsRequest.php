@@ -36,25 +36,36 @@ class GenerateSmsRequest extends Request
 
     public function withValidator(\Illuminate\Validation\Validator $validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
+
         $user = auth()->user();
 
         $key = "phone_verification_code_{$user->id}_{$user->account_id}";
         $count = \Illuminate\Support\Facades\Cache::get($key);
 
-        if ($count && $count > 1) {
+       
 
-            \Illuminate\Support\Facades\Cache::put($key, $count + 1, 300);
-            $validator->after(function ($validator) {
+            $validator->after(function ($validator) use ($key, $count) {
+                
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+
+                if ($count && $count > 1) {
+
+                \Illuminate\Support\Facades\Cache::put($key, $count + 1, 300);
+
                 $validator->errors()->add('phone', 'You requested a verification code recently. Please retry again in a few minutes.');
+
+                } else {
+
+                    \Illuminate\Support\Facades\Cache::put($key, 1, 300);
+
+                }
+        
             });
 
-        } else {
-            \Illuminate\Support\Facades\Cache::put($key, 1, 300);
-        }
 
     }
 }

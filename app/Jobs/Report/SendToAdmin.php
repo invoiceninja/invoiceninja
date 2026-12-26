@@ -115,14 +115,14 @@ class SendToAdmin implements ShouldQueue
         }
 
         try {
-            
+
             $dateformat = str_replace("/", "-", $this->company->date_format());
-            $datetime = now()->setTimezone($this->company->timezone()->name)->format($dateformat.'-H:i:s');
-            $archive_name = str_replace(".csv", "", $this->file_name).'_'.$datetime.'.zip';
+            $datetime = now()->setTimezone($this->company->timezone()->name)->format($dateformat . '-H:i:s');
+            $archive_name = str_replace(".csv", "", $this->file_name) . '_' . $datetime . '.zip';
 
             app(ProtectedZipDownloadStore::class)->store($files, $archive_name, $this->company, $user);
         } catch (\Throwable $th) {
-            nlog('EXCEPTION:: SendToAdmin:: could not store protected download for '.$th->getMessage());
+            nlog('EXCEPTION:: SendToAdmin:: could not store protected download for ' . $th->getMessage());
         }
 
     }

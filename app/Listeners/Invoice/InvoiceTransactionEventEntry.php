@@ -87,8 +87,7 @@ class InvoiceTransactionEventEntry
             } elseif ($invoice->is_deleted) {
 
             }
-            /** If the invoice hasn't changed its state... return early!! */ 
-            elseif (BcMath::comp($invoice->amount, $event->invoice_amount) == 0 || $event->period->format('Y-m-d') == $period) {
+            /** If the invoice hasn't changed its state... return early!! */ elseif (BcMath::comp($invoice->amount, $event->invoice_amount) == 0 || $event->period->format('Y-m-d') == $period) {
                 // nlog("event period => {$period} => " . $event->period->format('Y-m-d'));
                 // nlog("invoice amount => {$invoice->amount} => " . $event->invoice_amount);
                 // nlog("apparently no change in amount or period");
@@ -106,10 +105,10 @@ class InvoiceTransactionEventEntry
         $timezone = $invoice->company->timezone()?->name ?: config('app.timezone');
         $this->payments = $invoice->paymentables()
             ->withTrashed()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->get()
-            ->filter(fn ($paymentable): bool => (bool) $paymentable->payment)
-            ->map(fn ($paymentable): array => [
+            ->filter(fn($paymentable): bool => (bool) $paymentable->payment)
+            ->map(fn($paymentable): array => [
                 'paymentable_id' => (int) $paymentable->id,
                 'number' => (string) $paymentable->payment->number,
                 'amount' => (float) $paymentable->amount,
@@ -227,7 +226,7 @@ class InvoiceTransactionEventEntry
         ]);
 
     }
-    
+
     /**
      * getReversedMetaData
      *

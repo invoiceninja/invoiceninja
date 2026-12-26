@@ -79,8 +79,8 @@ class Ninja
     public static function flutterWebFile(string $name): ?string
     {
         foreach (view()->getFinder()->getPaths() as $path) {
-            if (is_file($path.'/'.$name)) {
-                return $path.'/'.$name;
+            if (is_file($path . '/' . $name)) {
+                return $path . '/' . $name;
             }
         }
 
@@ -97,7 +97,7 @@ class Ninja
     {
         $html = (string) file_get_contents((string) self::flutterWebFile('flutter/index.html'));
 
-        return (string) preg_replace_callback('/__IN_([A-Z_]+)__/', fn ($match) => e($values[$match[1]] ?? ''), $html);
+        return (string) preg_replace_callback('/__IN_([A-Z_]+)__/', fn($match) => e($values[$match[1]] ?? ''), $html);
     }
 
     public static function isNinja()
@@ -164,7 +164,7 @@ class Ninja
             return false;
         }
 
-        $url = config('ninja.license_url').'/signup/register';
+        $url = config('ninja.license_url') . '/signup/register';
 
         try {
             Http::asForm()->post($url, [

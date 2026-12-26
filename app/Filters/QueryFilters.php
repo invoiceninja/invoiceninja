@@ -140,10 +140,10 @@ abstract class QueryFilters
 
         return $this->builder->withTrashed();
     }
-    
+
     /**
      * ensureDefaultOrder
-     * 
+     *
      * Ensures at least a single order by is applied to the query.
      * @return Builder
      */
@@ -487,7 +487,7 @@ abstract class QueryFilters
 
     public function filter_deleted_clients($value = null)
     {
-        if ($value == 'true'&& method_exists($this->builder->getModel(), 'client')) {
+        if ($value == 'true' && method_exists($this->builder->getModel(), 'client')) {
             return $this->builder->whereHas('client', function (Builder $query) {
                 $query->where('is_deleted', 0);
             });
@@ -779,7 +779,7 @@ abstract class QueryFilters
                 $dir
             );
     }
-    
+
     /**
      * Filter by due date range.
      *

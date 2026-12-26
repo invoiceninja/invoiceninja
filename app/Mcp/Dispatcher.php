@@ -29,7 +29,7 @@ class Dispatcher
             return Response::error($exception->getMessage());
         }
         if (array_diff(array_keys($parameters), $spec['parameters']) || array_diff($spec['parameters'], array_keys($parameters))) {
-            return Response::error('Path parameters must be exactly: '.implode(', ', $spec['parameters']));
+            return Response::error('Path parameters must be exactly: ' . implode(', ', $spec['parameters']));
         }
         foreach ($parameters as $value) {
             if (!is_string($value) || $value === '' || preg_match('~[/\\\\?#%\x00-\x20]~', $value)) {
@@ -37,17 +37,17 @@ class Dispatcher
             }
         }
         $outer = request();
-        $uri = preg_replace_callback('/\{([^}?]+)\??\}/', fn ($match) => rawurlencode($parameters[$match[1]]), $spec['uri']);
-        $url = $outer->getSchemeAndHttpHost().'/'.$uri;
+        $uri = preg_replace_callback('/\{([^}?]+)\??\}/', fn($match) => rawurlencode($parameters[$match[1]]), $spec['uri']);
+        $url = $outer->getSchemeAndHttpHost() . '/' . $uri;
         if ($query) {
-            $url .= '?'.http_build_query($query);
+            $url .= '?' . http_build_query($query);
         }
         $inner = HttpRequest::create($url, $spec['method'], [], [], [], [
             'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json',
             'HTTP_X_API_TOKEN' => $outer->header('X-API-TOKEN'),
             'HTTP_X_API_SECRET' => $outer->header('X-API-SECRET'),
             'REMOTE_ADDR' => $outer->ip(),
-        ], json_encode((object)$data, JSON_THROW_ON_ERROR));
+        ], json_encode((object) $data, JSON_THROW_ON_ERROR));
         $route = app('router')->getRoutes()->match($inner);
         if ($route->uri() !== $spec['uri']
             || $route->getActionName() !== $spec['controller']

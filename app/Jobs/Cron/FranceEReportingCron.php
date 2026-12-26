@@ -169,8 +169,7 @@ class FranceEReportingCron implements ShouldQueue
         Company $company,
         string $db,
         FranceReportMaterializer $materializer,
-    ): void
-    {
+    ): void {
         $reconciledThrough = CarbonImmutable::now('UTC');
         $watermark = $this->sourceReconciliationWatermark($company);
         $reportingContextHash = $materializer->reportingContextHash($company);
@@ -337,8 +336,7 @@ class FranceEReportingCron implements ShouldQueue
         Company $company,
         string $db,
         FrancePaymentNotificationProcessor $notificationProcessor,
-    ): void
-    {
+    ): void {
         TransactionEvent::query()
             ->select(['id', 'event_id', 'payment_status', 'payment_request'])
             ->where('company_id', $company->id)

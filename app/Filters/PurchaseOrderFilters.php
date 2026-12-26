@@ -55,7 +55,7 @@ class PurchaseOrderFilters extends QueryFilters
             if (in_array('cancelled', $status_parameters)) {
                 $po_status[] = PurchaseOrder::STATUS_CANCELLED;
             }
-            
+
             if (in_array('sent', $status_parameters)) {
                 $po_status[] = PurchaseOrder::STATUS_SENT;
             }
@@ -136,7 +136,7 @@ class PurchaseOrderFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-                return $this->builder->orderByRaw("
+            return $this->builder->orderByRaw("
             (CASE
                 WHEN purchase_orders.number REGEXP '^[0-9]+[[:space:]]+[(]'
                     THEN REGEXP_SUBSTR(purchase_orders.number, '^[0-9]+')

@@ -27,8 +27,7 @@ class InvoiceLookup
     public function __construct(
         private Company $company,
         private InvoiceRepository $invoice_repository,
-    ) {
-    }
+    ) {}
 
     public function findByQbId(string $id, ?string $client_id = null): ?Invoice
     {

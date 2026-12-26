@@ -465,18 +465,20 @@ class PaymentTermController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $payment_terms = PaymentTerm::withTrashed()->company()->find($ids);
+        $payment_terms = PaymentTerm::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $payment_terms->each(function ($payment_term, $key) use ($action, $user) {
-            if ($user->can('edit', $payment_term)) {
-                $this->payment_term_repo->{$action}($payment_term);
-            }
+        $not_edit_authorized = $payment_terms->filter(function ($payment_term) use ($user) {
+            return $user->cannot('edit', $payment_term);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $payment_terms->each(function ($payment_term) use ($action) {
+                $this->payment_term_repo->{$action}($payment_term);
+            });
+        }
 
         return $this->listResponse(PaymentTerm::withTrashed()->company()->whereIn('id', $ids));
     }

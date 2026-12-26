@@ -504,7 +504,7 @@ class NinjaPlanController extends Controller
 
         $account = Account::query()->where('key', $client->custom_value2)->firstOrFail();
 
-        if(class_exists(\Modules\Admin\Services\Evaluator::class)){
+        if (class_exists(\Modules\Admin\Services\Evaluator::class)) {
             app(\Modules\Admin\Services\Evaluator::class)->record($account, [
                 'trial_started' => time(),
             ]);

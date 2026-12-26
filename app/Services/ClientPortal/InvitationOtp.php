@@ -86,7 +86,7 @@ class InvitationOtp
 
         $invitation = $invitation_class::withTrashed()
             ->where('key', $payload['key'])
-            ->whereHas('company', fn ($query) => $query->where('company_key', $payload['company_key']))
+            ->whereHas('company', fn($query) => $query->where('company_key', $payload['company_key']))
             ->firstOrFail();
 
         $entity = $invitation->{$payload['entity']};
@@ -199,7 +199,7 @@ class InvitationOtp
         abort_if(strlen($challenge) > 4096, 404);
         try {
             $payload = json_decode(Crypt::decryptString(strtr($challenge, '-_', '+/')), true, 512, JSON_THROW_ON_ERROR);
-        } catch (DecryptException | \JsonException $exception) {
+        } catch (DecryptException|\JsonException $exception) {
             abort(404);
         }
         abort_unless($payload && $payload['expires_at'] > now()->timestamp, 403, ctrans('texts.portal_otp_expired'));

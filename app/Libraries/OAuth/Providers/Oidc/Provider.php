@@ -208,7 +208,7 @@ class Provider extends AbstractProvider implements ProviderInterface
         // Prefer verified claims from the id_token when the userinfo
         // response is missing the subject, and refuse the login when the
         // two disagree.
-        $userinfo['sub'] = $userinfo['sub'] ?? $claims['sub'] ?? null;
+        $userinfo['sub'] ??= $claims['sub'] ?? null;
 
         if (!$userinfo['sub'] || $userinfo['sub'] !== ($claims['sub'] ?? null)) {
             throw new \RuntimeException('OIDC userinfo subject does not match id_token subject.');
@@ -382,7 +382,7 @@ class Provider extends AbstractProvider implements ProviderInterface
 
         $candidates = array_values(array_filter(
             $jwks,
-            fn ($jwk) => is_array($jwk) && ($jwk['kty'] ?? null) === $expectedKty //@phpstan-ignore-line
+            fn($jwk) => is_array($jwk) && ($jwk['kty'] ?? null) === $expectedKty //@phpstan-ignore-line
         ));
 
         if (count($candidates) === 0) {

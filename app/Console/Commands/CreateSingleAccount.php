@@ -410,7 +410,7 @@ class CreateSingleAccount extends Command
         (new HostedPlanCatalogStub())->seed(
             $company,
             $user,
-            fn (string $message) => $this->info($message),
+            fn(string $message) => $this->info($message),
         );
     }
 

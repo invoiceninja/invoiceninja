@@ -27,7 +27,7 @@ final class SalesBreakdownCalculator
             ? $invoice->line_items
             : (array) $invoice->line_items;
         $sub_total = array_sum(array_map(
-            fn (object $item): float => (float) ($item->line_total ?? 0),
+            fn(object $item): float => (float) ($item->line_total ?? 0),
             $line_items,
         ));
         $totals = [
@@ -59,7 +59,7 @@ final class SalesBreakdownCalculator
             $treatments = $components === []
                 ? [self::untaxedTreatment($item)]
                 : array_unique(array_map(
-                    fn (array $component): string => self::taxedTreatment($item, (float) $component['tax_rate']),
+                    fn(array $component): string => self::taxedTreatment($item, (float) $component['tax_rate']),
                     $components,
                 ));
             $treatment = in_array('taxable', $treatments, true) ? 'taxable' : reset($treatments);
@@ -80,7 +80,7 @@ final class SalesBreakdownCalculator
             $residual_key = (float) $invoice->total_taxes > 0
                 ? 'taxable_sales'
                 : collect(['exempt_sales', 'non_taxable_sales', 'zero_rated_sales'])
-                    ->sortByDesc(fn (string $key): float => $totals[$key])
+                    ->sortByDesc(fn(string $key): float => $totals[$key])
                     ->first();
             $totals[$residual_key] += $residual;
             $totals['gross_sales'] = $target_gross;
@@ -99,7 +99,7 @@ final class SalesBreakdownCalculator
     public static function calculate(Invoice $invoice, float $multiplier = 1.0): array
     {
         return array_map(
-            fn (array $row): array => self::withPeriodAmounts($row, $multiplier),
+            fn(array $row): array => self::withPeriodAmounts($row, $multiplier),
             self::currentRows($invoice),
         );
     }
@@ -143,7 +143,7 @@ final class SalesBreakdownCalculator
             : (array) $invoice->line_items;
 
         $sub_total = array_sum(array_map(
-            fn (object $item): float => (float) ($item->line_total ?? 0),
+            fn(object $item): float => (float) ($item->line_total ?? 0),
             $line_items,
         ));
 
@@ -183,7 +183,7 @@ final class SalesBreakdownCalculator
                 continue;
             }
 
-            $tax_total = array_sum(array_map(fn (array $component): float => (float) $component['tax_amount'], $components));
+            $tax_total = array_sum(array_map(fn(array $component): float => (float) $component['tax_amount'], $components));
             $sales_amount = $uses_inclusive ? round($line_amount - $tax_total, 2) : round($line_amount, 2);
 
             foreach ($components as $component) {
@@ -308,7 +308,7 @@ final class SalesBreakdownCalculator
      */
     private static function normalizeRows(array $rows): array
     {
-        return array_map(fn (array|object $row): array => is_array($row) ? $row : (array) $row, $rows);
+        return array_map(fn(array|object $row): array => is_array($row) ? $row : (array) $row, $rows);
     }
 
     /**

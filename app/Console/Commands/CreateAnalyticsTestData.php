@@ -692,7 +692,7 @@ class CreateAnalyticsTestData extends Command
 
                 $doneTaskIds = $project->tasks()
                     ->where('is_deleted', false)
-                    ->whereHas('status', fn ($query) => $query->where('status_order', '>=', 4))
+                    ->whereHas('status', fn($query) => $query->where('status_order', '>=', 4))
                     ->pluck('id');
 
                 if ($doneTaskIds->isNotEmpty()) {
@@ -710,7 +710,7 @@ class CreateAnalyticsTestData extends Command
                     ->whereNull('payment_date')
                     ->orderBy('id')
                     ->pluck('id')
-                    ->filter(fn ($id, $index) => $index % 2 === 0)
+                    ->filter(fn($id, $index) => $index % 2 === 0)
                     ->values();
 
                 if ($invoiceableExpenseIds->isNotEmpty()) {
@@ -817,7 +817,7 @@ class CreateAnalyticsTestData extends Command
                 $task->rate = $taskRate + (($taskIndex % 3) * 10);
                 $task->status_id = $statuses[$statusOrder] ?? null;
                 $task->time_log = json_encode($timeLog);
-                $task->duration = collect($timeLog)->sum(fn ($entry) => $entry[1] - $entry[0]);
+                $task->duration = collect($timeLog)->sum(fn($entry) => $entry[1] - $entry[0]);
                 $task->calculated_start_date = Carbon::createFromTimestamp($timeLog[0][0])->format('Y-m-d');
                 $task->is_running = false;
                 $task->is_deleted = false;

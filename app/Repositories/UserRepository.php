@@ -111,7 +111,7 @@ class UserRepository extends BaseRepository
             $data['company_user']['account_id'] = $user->account_id;
 
             /*No company user exists - attach the user*/
-            if (! $cu) {    
+            if (! $cu) {
                 $data['company_user']['notifications'] = isset($data['company_user']['notifications']['email']) ? $data['company_user']['notifications'] : CompanySettings::notificationDefaults();
                 $data['company_user']['is_owner'] = false;
                 $user->companies()->attach($company->id, $data['company_user']);
@@ -293,7 +293,7 @@ class UserRepository extends BaseRepository
                 ->companies()
                 ->pluck('id')
                 ->all();
-                
+
             /* Remove all of the system tokens for the user */
             $user->tokens()->where('is_system', true)->forceDelete();
 
@@ -316,9 +316,9 @@ class UserRepository extends BaseRepository
             ];
 
             foreach ($all_relations as $relation) {
-                 $user->{$relation}()
-                    ->whereIn('company_id', $purged_user_company_ids)
-                    ->update(['user_id' => $new_owner_user->id]);
+                $user->{$relation}()
+                   ->whereIn('company_id', $purged_user_company_ids)
+                   ->update(['user_id' => $new_owner_user->id]);
             }
 
             // Models with both user_id and assigned_user_id

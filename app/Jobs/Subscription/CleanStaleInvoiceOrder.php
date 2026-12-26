@@ -54,8 +54,7 @@ class CleanStaleInvoiceOrder implements ShouldQueue
 
             try {
                 $this->run($repo);
-            }
-            catch(\Throwable $e) {
+            } catch (\Throwable $e) {
                 nlog("Error cleaning stale invoices: " . $e->getMessage());
                 app('sentry')->captureException($e);
             }

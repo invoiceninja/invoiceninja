@@ -156,7 +156,7 @@ class SelfBilledInvoice
         }
 
         if (is_array($value)) {
-            $value = array_map(fn ($value) => $this->normalizeDocument($value), $value);
+            $value = array_map(fn($value) => $this->normalizeDocument($value), $value);
 
             if (!array_is_list($value)) {
                 ksort($value);
@@ -184,8 +184,8 @@ class SelfBilledInvoice
         $country_code = strtoupper(trim((string) data_get($party, 'PostalAddress.Country.IdentificationCode.value')));
 
         /** @var ?\App\Models\Country $country */
-        $country = app('countries')->first(fn (\App\Models\Country $country) =>
-            $country->iso_3166_2 === $country_code || $country->iso_3166_3 === $country_code);
+        $country = app('countries')->first(fn(\App\Models\Country $country)
+            => $country->iso_3166_2 === $country_code || $country->iso_3166_3 === $country_code);
 
         if (!$currency || $country_code === '' || !$country) {
             throw new UnexpectedValueException('Self-billed invoice has an unsupported currency or buyer country.');

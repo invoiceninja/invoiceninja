@@ -220,7 +220,7 @@ class QuickbooksService
         throw new \Exception('Quickbooks token expired and could not be refreshed');
 
     }
-    
+
     /**
      * markRequiresReconnect
      *
@@ -743,7 +743,7 @@ class QuickbooksService
         $default_taxable_code = null;
         $default_exempt_code = null;
         $tax_rate_to_tax_code = []; // TaxRate ID → TaxCode ID (sales only)
-        $tax_rates_by_id = collect($tax_rates)->keyBy(fn (array $tax_rate): string => (string) ($tax_rate['id'] ?? ''))->all();
+        $tax_rates_by_id = collect($tax_rates)->keyBy(fn(array $tax_rate): string => (string) ($tax_rate['id'] ?? ''))->all();
         $existing_tax_rate_map = $this->company->quickbooks->settings->tax_rate_map ?? [];
         $existing_composite_tax_code_map = $this->company->quickbooks->settings->composite_tax_code_map ?? [];
         $composite_tax_code_map = [];
@@ -843,7 +843,7 @@ class QuickbooksService
             }
 
             $existing_id = (string) ($existing_rate_entry['id'] ?? '');
-            $already_present = collect($tax_rates)->contains(fn (array $rate_entry): bool => (string) ($rate_entry['id'] ?? '') === $existing_id);
+            $already_present = collect($tax_rates)->contains(fn(array $rate_entry): bool => (string) ($rate_entry['id'] ?? '') === $existing_id);
 
             if (!$already_present) {
                 $tax_rates[] = $existing_rate_entry;
@@ -855,7 +855,7 @@ class QuickbooksService
                 continue;
             }
 
-            $ninja_candidates = array_values(array_filter($candidates, fn (mixed $candidate): bool => is_array($candidate) && ($candidate['source'] ?? null) === 'ninja'));
+            $ninja_candidates = array_values(array_filter($candidates, fn(mixed $candidate): bool => is_array($candidate) && ($candidate['source'] ?? null) === 'ninja'));
 
             if (empty($ninja_candidates)) {
                 continue;

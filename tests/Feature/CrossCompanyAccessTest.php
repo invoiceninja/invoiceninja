@@ -537,8 +537,7 @@ class CrossCompanyAccessTest extends TestCase
             'X-API-TOKEN' => $this->other_token,
         ])->postJson('/api/v1/task_statuses/bulk', $data);
 
-        $arr = $response->json();
-        $this->assertCount(0, $arr['data']);
+        $response->assertUnprocessable()->assertJsonValidationErrors('ids');
         $this->test_account->delete();
 
     }
@@ -645,8 +644,7 @@ class CrossCompanyAccessTest extends TestCase
             'X-API-TOKEN' => $this->other_token,
         ])->postJson('/api/v1/tasks/bulk', $data);
 
-        $arr = $response->json();
-        $this->assertCount(0, $arr['data']);
+        $response->assertUnprocessable()->assertJsonValidationErrors('ids');
         $this->test_account->delete();
 
     }
@@ -663,8 +661,7 @@ class CrossCompanyAccessTest extends TestCase
             'X-API-TOKEN' => $this->other_token,
         ])->postJson('/api/v1/projects/bulk', $data);
 
-        $arr = $response->json();
-        $this->assertCount(0, $arr['data']);
+        $response->assertUnprocessable()->assertJsonValidationErrors('ids');
         $this->test_account->delete();
 
     }
@@ -739,8 +736,7 @@ class CrossCompanyAccessTest extends TestCase
             'X-API-TOKEN' => $this->other_token,
         ])->postJson('/api/v1/payments/bulk', $data);
 
-        $arr = $response->json();
-        $this->assertCount(0, $arr['data']);
+        $response->assertUnprocessable()->assertJsonValidationErrors('ids');
         $this->test_account->delete();
 
     }
@@ -849,8 +845,7 @@ class CrossCompanyAccessTest extends TestCase
             'X-API-TOKEN' => $this->other_token,
         ])->postJson('/api/v1/recurring_quotes/bulk', $data);
 
-        $arr = $response->json();
-        $this->assertCount(0, $arr['data']);
+        $response->assertUnprocessable()->assertJsonValidationErrors('ids');
         $this->test_account->delete();
 
     }

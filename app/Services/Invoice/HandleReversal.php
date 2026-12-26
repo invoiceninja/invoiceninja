@@ -48,10 +48,10 @@ class HandleReversal extends AbstractService
         /*Adjust payment applied and the paymentables to the correct amount */
         $paymentables = Paymentable::query()->wherePaymentableType('invoices')
                                     ->wherePaymentableId($this->invoice->id)
-                                    ->with(['payment' => fn ($query) => $query->withTrashed()])
+                                    ->with(['payment' => fn($query) => $query->withTrashed()])
                                     ->get();
         $effective_date = now($this->invoice->company->timezone()?->name ?: config('app.timezone'))->toDateString();
-        $mutation_key = 'invoice_reversed:'.Str::uuid();
+        $mutation_key = 'invoice_reversed:' . Str::uuid();
         $tax_event_snapshots = [];
 
         $paymentables->each(function (Paymentable $paymentable) use ($total_paid, $effective_date, $mutation_key, &$tax_event_snapshots): void {

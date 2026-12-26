@@ -13,6 +13,7 @@
 namespace App\PaymentDrivers\CheckoutCom;
 
 use App\Models\GatewayType;
+use App\Models\PaymentHash;
 use Checkout\Common\Address;
 use Illuminate\Http\Request;
 use App\Utils\Traits\MakesHash;
@@ -252,7 +253,7 @@ class CreditCardFlow implements MethodInterface, LivewireMethodInterface
             'client_id' => $this->checkout->client->id,
         ];
 
-        $state = array_merge($state, $request->all());
+        $state = array_merge($state, $request->except(PaymentHash::EXCLUDED_KEYS));
 
         if ($request->has('store_card')) {
             $state['store_card'] = filter_var($request->input('store_card'), FILTER_VALIDATE_BOOLEAN);

@@ -139,7 +139,7 @@ class SubscriptionRepository extends BaseRepository
 
         $recurring = array_merge(
             $bundle['recurring_products'],
-            array_filter($bundle['optional_recurring_products'] ?? [], fn ($item) => $item['quantity'] >= 1)
+            array_filter($bundle['optional_recurring_products'] ?? [], fn($item) => $item['quantity'] >= 1)
         );
 
         foreach ($recurring as $value) {

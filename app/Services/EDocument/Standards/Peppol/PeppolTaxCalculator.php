@@ -193,7 +193,7 @@ class PeppolTaxCalculator
         $categories = $this->peppol->getGlobalTaxCategories() ?? [];
         $key = self::categoryKey($category);
         $categories[$key] = $category;
-        if (count($categories) > 1 && array_filter($categories, fn ($c) => $c->ID->value === 'O')) {
+        if (count($categories) > 1 && array_filter($categories, fn($c) => $c->ID->value === 'O')) {
             throw new PeppolValidationException('Outside-scope VAT cannot be combined with other VAT categories.', 'line_items.tax_id');
         }
         $this->peppol->setGlobalTaxCategories($categories);
@@ -242,7 +242,8 @@ class PeppolTaxCalculator
             $category = $categories[$key];
             $base = (string) \App\Utils\BcMath::round((string) $base, 2);
             $amount = (string) \App\Utils\BcMath::round(
-                bcmul($base, bcdiv((string) ($category->Percent ?? 0), '100', 8), 6), 2,
+                bcmul($base, bcdiv((string) ($category->Percent ?? 0), '100', 8), 6),
+                2,
             );
             $subtotal = new TaxSubtotal();
             $subtotal->TaxableAmount = new TaxableAmount();

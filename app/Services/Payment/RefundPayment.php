@@ -147,7 +147,7 @@ class RefundPayment
             } else {
                 $this->payment->refunded += $net_refund;
             }
-            
+
         } else {
             $this->payment->refunded += $net_refund;
         }
@@ -238,7 +238,7 @@ class RefundPayment
                     ?? $this->refund_data['date']
                     ?? now($this->payment->company->timezone()?->name ?: config('app.timezone'))->toDateString());
                 $paymentables = Paymentable::query()
-                    ->with(['payment' => fn ($query) => $query->withTrashed()])
+                    ->with(['payment' => fn($query) => $query->withTrashed()])
                     ->where('payment_id', $this->payment->id)
                     ->where('paymentable_type', 'invoices')
                     ->where('paymentable_id', $invoice->id)

@@ -145,11 +145,14 @@ class SendEmailRequest extends Request
 
     public function withValidator(\Illuminate\Validation\Validator $validator): void
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
 
         $validator->after(function (\Illuminate\Validation\Validator $validator) {
+
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             /** @var \App\Models\User $user */
             $user = auth()->user();
 

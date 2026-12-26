@@ -143,7 +143,7 @@ class AssistantReply
         }
 
         // Thinking alone, which a reply can end with, is no answer.
-        return $answers ? '['.implode(',', $kept).']' : null;
+        return $answers ? '[' . implode(',', $kept) . ']' : null;
     }
 
     /**
@@ -164,16 +164,16 @@ class AssistantReply
 
         switch ($delta->type ?? null) {
             case 'text_delta':
-                $block->text = ($block->text ?? '').($delta->text ?? '');
+                $block->text = ($block->text ?? '') . ($delta->text ?? '');
                 $this->show($index, (string) ($delta->text ?? ''));
                 break;
 
             case 'thinking_delta':
-                $block->thinking = ($block->thinking ?? '').($delta->thinking ?? '');
+                $block->thinking = ($block->thinking ?? '') . ($delta->thinking ?? '');
                 break;
 
             case 'signature_delta':
-                $block->signature = ($block->signature ?? '').($delta->signature ?? '');
+                $block->signature = ($block->signature ?? '') . ($delta->signature ?? '');
                 break;
 
             case 'input_json_delta':
@@ -224,7 +224,7 @@ class AssistantReply
                 }
 
                 unset($block->input);
-                $json = substr(json_encode($block, self::FLAGS), 0, -1).',"input":'.$input.'}';
+                $json = substr(json_encode($block, self::FLAGS), 0, -1) . ',"input":' . $input . '}';
             } else {
                 $json = json_encode($block, self::FLAGS);
             }

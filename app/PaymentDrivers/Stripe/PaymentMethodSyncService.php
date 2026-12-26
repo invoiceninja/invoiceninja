@@ -24,8 +24,7 @@ class PaymentMethodSyncService
 {
     public function __construct(
         private ClientGatewayTokenRepository $clientGatewayTokenRepository
-    ) {
-    }
+    ) {}
 
     public function removePaymentMethod(
         Collection $companyGateways,
@@ -126,17 +125,17 @@ class PaymentMethodSyncService
 
         $affectedDefaults = $tokens
             ->where('is_default', true)
-            ->map(fn (ClientGatewayToken $token): string => "{$token->client_id}:{$token->company_gateway_id}")
+            ->map(fn(ClientGatewayToken $token): string => "{$token->client_id}:{$token->company_gateway_id}")
             ->unique();
 
         $defaultClientIds = $tokens
             ->where('is_default', true)
             ->pluck('client_id')
-            ->map(fn ($clientId): int => (int) $clientId)
+            ->map(fn($clientId): int => (int) $clientId)
             ->unique();
 
         $descriptions = $tokens
-            ->mapWithKeys(fn (ClientGatewayToken $token): array => [$token->id => $this->describeToken($token)]);
+            ->mapWithKeys(fn(ClientGatewayToken $token): array => [$token->id => $this->describeToken($token)]);
 
         foreach ($tokens as $token) {
             $this->clientGatewayTokenRepository->delete($token);

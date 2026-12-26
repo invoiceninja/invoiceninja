@@ -32,9 +32,7 @@ class GalleryImporter
     /** A design's HTML. */
     private const SECTIONS = ['includes', 'header', 'body', 'footer'];
 
-    public function __construct(private GalleryClient $gallery)
-    {
-    }
+    public function __construct(private GalleryClient $gallery) {}
 
     /**
      * Imports an item or a set. Designs and templates become designs; email and client portal

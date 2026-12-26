@@ -167,7 +167,7 @@ class Vendor extends BaseModel
 
     public function toSearchableArray(): array
     {
-        
+
         $locale = $this->locale();
         App::setLocale($locale);
 

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -51,7 +52,7 @@ final class ReportingCalendar
             start: $start,
             end: $end,
             dueDate: self::tenDayDueDate($start, $end),
-            label: $start->toDateString().' → '.$end->toDateString(),
+            label: $start->toDateString() . ' → ' . $end->toDateString(),
         );
     }
 
@@ -110,7 +111,7 @@ final class ReportingCalendar
             start: $start,
             end: $end,
             dueDate: $end->addMonthNoOverflow()->startOfMonth()->setDay(10)->endOfDay(),
-            label: $start->format('M Y').' → '.$end->format('M Y'),
+            label: $start->format('M Y') . ' → ' . $end->format('M Y'),
         );
     }
 }

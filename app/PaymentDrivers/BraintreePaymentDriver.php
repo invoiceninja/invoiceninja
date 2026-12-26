@@ -165,7 +165,7 @@ class BraintreePaymentDriver extends BaseDriver
         ];
 
         SystemLogger::dispatch(['server_response' => $result, 'data' => $data], SystemLog::CATEGORY_GATEWAY_RESPONSE, SystemLog::EVENT_GATEWAY_FAILURE, SystemLog::TYPE_BRAINTREE, $this->client, $this->client->company);
-    
+
         throw new \App\Exceptions\PaymentFailed('Could not create customer', 400);
 
     }
@@ -490,13 +490,13 @@ class BraintreePaymentDriver extends BaseDriver
 
         nlog('braintree webhook');
 
-        if($webhookNotification){ //@phpstan-ignore-line
+        if ($webhookNotification) { //@phpstan-ignore-line
             nlog($webhookNotification);
         }
 
         $message = $webhookNotification->kind; // "subscription_went_past_due"
 
-        if($message){
+        if ($message) {
             nlog($message);
         }
 

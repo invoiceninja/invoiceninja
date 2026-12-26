@@ -133,13 +133,17 @@ class InvoiceFilters extends QueryFilters
                           ->orWhereHas('project', function ($q) use ($filter) {
                               $q->where('name', 'like', '%' . $filter . '%');
                           })
-                          ->orWhereRaw("
-                            JSON_UNQUOTE(JSON_EXTRACT(
-                                JSON_ARRAY(
-                                    JSON_UNQUOTE(JSON_EXTRACT(line_items, '$[*].notes')), 
-                                    JSON_UNQUOTE(JSON_EXTRACT(line_items, '$[*].product_key'))
-                                ), '$[*]')
-                            ) LIKE ?", ['%' . $filter . '%']);
+                          ->orWhereRaw(
+                                "JSON_SEARCH(line_items, 'one', ?, NULL, '$[*].notes', '$[*].product_key') IS NOT NULL",
+                                ['%' . $filter . '%']
+                            );
+                        //   ->orWhereRaw("
+                        //     JSON_UNQUOTE(JSON_EXTRACT(
+                        //         JSON_ARRAY(
+                        //             JSON_UNQUOTE(JSON_EXTRACT(line_items, '$[*].notes')), 
+                        //             JSON_UNQUOTE(JSON_EXTRACT(line_items, '$[*].product_key'))
+                        //         ), '$[*]')
+                        //     ) LIKE ?", ['%' . $filter . '%']);
             //   ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(line_items, '$[*].notes')) LIKE ?", ['%'.$filter.'%']);
         });
     }
@@ -193,7 +197,7 @@ class InvoiceFilters extends QueryFilters
     }
 
     /**
-     * 
+     *
      * @return Builder
      * @throws InvalidArgumentException
      */
@@ -226,10 +230,9 @@ class InvoiceFilters extends QueryFilters
         if (strlen($client_id) == 0) {
             return $this->builder;
         }
-        
+
         /** if true, return all payable invoices */
-        if($client_id == strtolower('true'))
-        {
+        if ($client_id == strtolower('true')) {
             return $this->builder
                         ->whereIn('status_id', [Invoice::STATUS_DRAFT, Invoice::STATUS_SENT, Invoice::STATUS_PARTIAL])
                         ->where('is_deleted', 0)
@@ -280,7 +283,7 @@ class InvoiceFilters extends QueryFilters
     public function sort(string $sort = ''): Builder
     {
         $sort_col = explode('|', $sort);
-        
+
         if (!is_array($sort_col)
         || count($sort_col) != 2
         || (!in_array($sort_col[0], \Illuminate\Support\Facades\Schema::getColumnListing($this->builder->getModel()->getTable()))
@@ -348,7 +351,7 @@ class InvoiceFilters extends QueryFilters
         if ($sort_col[0] == 'location_id') {
             return $this->sortByLocationId($dir);
         }
-        
+
         if ($sort_col[0] == 'number') {
             // return $this->builder->orderByRaw("REGEXP_REPLACE(invoices.number,'[^0-9]+','')+0 " . $dir);
             return $this->builder->orderByRaw("
@@ -431,11 +434,11 @@ class InvoiceFilters extends QueryFilters
 
         $requested_includes = array_values(array_filter(
             array_map('trim', explode(',', $includes)),
-            static fn (string $include): bool => $include !== ''
+            static fn(string $include): bool => $include !== ''
         ));
 
         $include_roots = array_map(
-            static fn (string $include): string => explode('.', trim($include), 2)[0],
+            static fn(string $include): string => explode('.', trim($include), 2)[0],
             $requested_includes
         );
 

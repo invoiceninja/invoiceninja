@@ -5,6 +5,7 @@ namespace Tests\Unit\StripeConnect;
 use App\Factory\CompanyGatewayFactory;
 use App\Libraries\MultiDB;
 use App\Models\CompanyGateway;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Modules\Admin\Jobs\Stripe\AccountUpdate;
 use Tests\MockAccountData;
@@ -71,6 +72,25 @@ class AccountUpdateLookupTest extends TestCase
 
         $this->assertSame('acct_fallback', $gateway->gateway_account_id);
         $this->assertSame('Yes', $gateway->settings->general->{'Payouts Enabled'});
+    }
+
+    public function testConfigLookupSkipsGatewaysEncryptedWithAnotherKey(): void
+    {
+        $gateway = $this->makeStripeGateway(null, 'acct_readable');
+        $unreadable = $this->makeStripeGateway(null);
+        $otherEncrypter = new Encrypter(random_bytes(32), 'AES-256-CBC');
+        $unreadable->config = $otherEncrypter->encrypt(json_encode(['account_id' => 'acct_other']));
+        $unreadable->save();
+
+        (new AccountUpdate($this->accountUpdatedEvent('acct_readable')))->handle();
+
+        $gateway->refresh();
+        $unreadable->refresh();
+
+        $this->assertSame('acct_readable', $gateway->gateway_account_id);
+        $this->assertSame('Yes', $gateway->settings->general->{'Payouts Enabled'});
+        $this->assertNull($unreadable->gateway_account_id);
+        $this->assertNull($unreadable->settings);
     }
 
     public function testIndexedMatchPreventsConfigFallbackLookup(): void

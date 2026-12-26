@@ -36,7 +36,7 @@
 
   @include('portal.ninja2020.gateways.includes.payment_details')
   
-  <div class="alert alert-failure mb-4" hidden id="errors"></div>
+  @include('portal.ninja2020.gateways.paypal.payment-error', ['smooth' => false])
 
    <div id="paypal-button-container" class="paypal-button-container"></div>
 
@@ -106,7 +106,7 @@
 <script>
 
     const clientId = "{{ $client_id }}";
-    const orderId = "{!! $order_id !!}";
+    let orderId = "{!! $order_id !!}";
 
     const cardField = paypal.CardFields({
         client: clientId,
@@ -151,6 +151,7 @@
            
                 if (!response.ok) {
                     return response.json().then(errorData => {
+                        document.getElementById('edit-shipping').hidden = !errorData.edit_shipping;
                         throw new Error(errorData.message);
                     });
                 }
@@ -417,7 +418,7 @@
 
                 document.querySelector('#pay-now-token > span').classList.add('hidden');
 
-            document.getElementById("gateway_response").value = JSON.stringify( {token: token.value, orderID: "{!! $order_id !!}"} );
+            document.getElementById("gateway_response").value = JSON.stringify({ token: token.value, orderID: orderId });
             document.getElementById("server_response").submit();
 
           });

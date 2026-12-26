@@ -486,9 +486,7 @@ class PurchaseOrderController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
         if (Ninja::isHosted() && (stripos($action, 'email') !== false) && !$user->company()->account->account_sms_verified) {
@@ -503,48 +501,30 @@ class PurchaseOrderController extends BaseController
             return response(['message' => ctrans('texts.disable_emails_error')], 400);
         }
 
-        $purchase_orders = PurchaseOrder::withTrashed()->whereIn('id', $this->transformKeys($ids))->company()->get();
+        $purchase_orders = PurchaseOrder::withTrashed()->company()->whereIn('id', $ids)->get();
 
         if ($purchase_orders->count() == 0) {
             return response()->json(['message' => 'No Purchase Orders Found']);
         }
 
-        /*
-         * Bulk Download Purchase Order/s
-         */
-        if ($action == 'bulk_download') {
+        $not_view_authorized = $purchase_orders->filter(function ($purchase_order) use ($user) {
+            return $user->cannot('view', $purchase_order);
+        });
 
-            $authorized_purchase_orders = $purchase_orders->filter(function (PurchaseOrder $purchase_order) use ($user): bool {
-                return $user->can('view', $purchase_order);
-            });
-
-            if ($authorized_purchase_orders->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
+        if ($action == 'bulk_download' && $not_view_authorized->isEmpty()) {
             ZipEntity::dispatch(
-                $authorized_purchase_orders->pluck('id'),
-                $authorized_purchase_orders->first()->company,
+                $purchase_orders->pluck('id'),
+                $purchase_orders->first()->company,
                 $user,
                 PurchaseOrder::class,
             );
 
             return response()->json(['message' => ctrans('texts.sent_message')], 200);
+        } elseif ($action == 'bulk_download') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        /*
-         * Bulk Print Purchase Order/s
-         */
-        if ($action == 'bulk_print') {
-
-            $purchase_orders = $purchase_orders->filter(function (PurchaseOrder $purchase_order) use ($user): bool {
-                return $user->can('view', $purchase_order);
-            });
-
-            if ($purchase_orders->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
+        if ($action == 'bulk_print' && $not_view_authorized->isEmpty()) {
             $start = microtime(true);
 
             $merged_pdf = app(BatchPdfService::class)->render(
@@ -560,12 +540,11 @@ class PurchaseOrderController extends BaseController
                 'Cache-Control:' => 'no-cache',
                 'Server-Timing' => (string) (microtime(true) - $start),
             ]);
-
-
+        } elseif ($action == 'bulk_print') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        if ($action == 'template' && $user->can('view', $purchase_orders->first())) {
-
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
@@ -580,20 +559,25 @@ class PurchaseOrderController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        /*
-         * Send the other actions to the switch
-         */
-        $purchase_orders->each(function ($purchase_order, $key) use ($action, $user) {
-            if ($user->can('edit', $purchase_order)) {
-                $this->performAction($purchase_order, $action, true);
-            }
+        $not_edit_authorized = $purchase_orders->filter(function ($purchase_order) use ($user) {
+            return $user->cannot('edit', $purchase_order);
         });
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
+        if ($action == 'download' && $not_edit_authorized->isNotEmpty()) {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
 
-        return $this->listResponse(PurchaseOrder::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+        if ($not_edit_authorized->isEmpty()) {
+            $purchase_orders->each(function ($purchase_order) use ($action) {
+                $this->performAction($purchase_order, $action, true);
+            });
+        }
+
+        return $this->listResponse(PurchaseOrder::withTrashed()->whereIn('id', $ids)->company());
     }
 
     /**

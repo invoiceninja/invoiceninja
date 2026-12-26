@@ -164,7 +164,7 @@ class QbPayment implements SyncInterface
     {
         $unsynced = $payment->invoices()
             ->get()
-            ->filter(fn ($invoice) => empty($invoice->sync->qb_id ?? null));
+            ->filter(fn($invoice) => empty($invoice->sync->qb_id ?? null));
 
         if ($unsynced->isEmpty()) {
             return;

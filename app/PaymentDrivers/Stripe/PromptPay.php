@@ -17,6 +17,7 @@ use App\Http\Requests\ClientPortal\Payments\PaymentResponseRequest;
 use App\Jobs\Util\SystemLogger;
 use App\Models\GatewayType;
 use App\Models\Payment;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Models\SystemLog;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
@@ -113,12 +114,12 @@ class PromptPay implements LivewireMethodInterface
             'payment_hash' => $request->payment_hash,
         ];
 
-        $state = array_merge($state, $request->all());
+        $state = array_merge($state, $request->except(PaymentHash::EXCLUDED_KEYS));
 
         $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $state);
         $this->stripe->payment_hash->save();
 
-        $references = array_values(array_filter([$payment_intent->id, $payment_intent->latest_charge ?? null], fn ($v) => is_string($v) && $v !== ''));
+        $references = array_values(array_filter([$payment_intent->id, $payment_intent->latest_charge ?? null], fn($v) => is_string($v) && $v !== ''));
 
         /* The webhook may have already settled this payment in parallel. */
         if (count($references) > 0) {

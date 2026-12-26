@@ -44,7 +44,7 @@ class BatchPdfService
             $batch = $this->findBatch($batch_id);
             $batch_key = (string) $batch->name;
             $cache_keys = array_map(
-                fn (int $entity_id): string => $this->cacheKey($batch_key, $entity_id),
+                fn(int $entity_id): string => $this->cacheKey($batch_key, $entity_id),
                 $entity_ids,
             );
 
@@ -68,7 +68,7 @@ class BatchPdfService
             }, $cache_keys);
 
             return (string) (new PdfMerge($pdfs))->run();
-               
+
         } catch (Throwable $exception) {
             throw new BatchPdfException('Unable to generate the batch PDF.', previous: $exception);
         } finally {

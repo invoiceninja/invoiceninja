@@ -33,6 +33,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PaymentHash extends Model
 {
+    public const EXCLUDED_KEYS = ['ph', 'client', 'company_gateway'];
+
     protected $guarded = ['id'];
 
     protected $casts = [

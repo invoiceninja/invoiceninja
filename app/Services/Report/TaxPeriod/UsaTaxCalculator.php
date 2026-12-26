@@ -96,7 +96,7 @@ class UsaTaxCalculator implements RegionalTaxCalculator
             $this->postalCode($invoice, $tax_detail),
             $this->taxLabel($tax_detail),
             $tax_detail->classification ?: ctrans('texts.unknown'),
-        ], fn (string $part): bool => $part !== ''));
+        ], fn(string $part): bool => $part !== ''));
     }
 
     public function jurisdictionSource(Invoice $invoice, TaxDetail $tax_detail): string

@@ -30,7 +30,7 @@ class DownloadAvailable implements ShouldBroadcast
 
     public static function buildMessage(string $contentLabel): string
     {
-        return ctrans('texts.download_ready', ['message' => $contentLabel]).' '.ctrans('texts.download_timeframe');
+        return ctrans('texts.download_ready', ['message' => $contentLabel]) . ' ' . ctrans('texts.download_timeframe');
     }
 
     public static function notify(User $user, string $url, string $contentLabel): void

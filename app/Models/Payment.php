@@ -326,7 +326,7 @@ class Payment extends BaseModel
         if (! $this->date) {
             return '';
         }
-     
+
         $date_format = DateFormat::find($this->client->getSetting('date_format_id'));
 
         return $this->translateDate($this->date, $date_format->format, $this->client->locale());

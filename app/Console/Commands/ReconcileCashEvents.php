@@ -166,7 +166,7 @@ class ReconcileCashEvents extends Command
         $this->line('');
         $this->table(
             ['Metric', 'Count'],
-            collect($totals)->map(fn ($value, $key) => [$key, $value])->values()->all(),
+            collect($totals)->map(fn($value, $key) => [$key, $value])->values()->all(),
         );
 
         return $exit_code;
@@ -175,7 +175,7 @@ class ReconcileCashEvents extends Command
     /**
      * @return list<int>|null|false null = no payment filter; false = invalid input
      */
-    private function resolveStrictPaymentIdFilter(): array|null|false
+    private function resolveStrictPaymentIdFilter(): array|false|null
     {
         $values = $this->option('payment');
 
@@ -184,8 +184,8 @@ class ReconcileCashEvents extends Command
         }
 
         $tokens = collect($values)
-            ->flatMap(fn ($value) => explode(',', (string) $value))
-            ->map(fn ($value) => trim((string) $value))
+            ->flatMap(fn($value) => explode(',', (string) $value))
+            ->map(fn($value) => trim((string) $value))
             ->all();
 
         if ($tokens === []) {
@@ -220,7 +220,7 @@ class ReconcileCashEvents extends Command
         }
 
         if ($invalid !== []) {
-            $this->emitError('Invalid --payment value(s): '.implode(', ', $invalid));
+            $this->emitError('Invalid --payment value(s): ' . implode(', ', $invalid));
 
             return false;
         }
@@ -282,7 +282,7 @@ class ReconcileCashEvents extends Command
         }
 
         if ($summary['problem_count'] === 0 && $repairs !== []) {
-            $this->line("  Company {$company_id}: repaired ".count($repairs).", scanned {$summary['scanned']}");
+            $this->line("  Company {$company_id}: repaired " . count($repairs) . ", scanned {$summary['scanned']}");
 
             foreach ($repairs as $repair) {
                 $this->line(sprintf(

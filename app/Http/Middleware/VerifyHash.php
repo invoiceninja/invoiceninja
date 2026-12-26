@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Http\Middleware;
 
 use App\Models\PaymentHash;
@@ -40,8 +42,7 @@ class VerifyHash
                     && (int) $guard->user()->company_id === (int) $invoice->company_id,
                     403
                 );
-            }
-            else {
+            } else {
                 // Old hashes cannot establish a new portal login.
                 abort_if(
                     !$ph->created_at || $ph->created_at->lte(now()->subMinutes(30)),

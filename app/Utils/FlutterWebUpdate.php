@@ -52,9 +52,7 @@ class FlutterWebUpdate
     /** The live page save() found naming a whole build, kept in memory too in case the copy couldn't be written. */
     private ?string $savedPage = null;
 
-    public function __construct(private string $base, private string $staging)
-    {
-    }
+    public function __construct(private string $base, private string $staging) {}
 
     /**
      * Extracts the release over the install. Throws only what the extraction throws, after
@@ -62,8 +60,8 @@ class FlutterWebUpdate
      */
     public function apply(\PharData $release): void
     {
-        $this->guarded(fn () => $this->recover());
-        $this->guarded(fn () => $this->stage($release));
+        $this->guarded(fn() => $this->recover());
+        $this->guarded(fn() => $this->stage($release));
 
         if (! $this->carried) {
             $release->extractTo($this->base, null, true);
@@ -71,23 +69,23 @@ class FlutterWebUpdate
             return;
         }
 
-        $this->guarded(fn () => $this->save());
+        $this->guarded(fn() => $this->save());
 
         try {
             $release->extractTo($this->base, null, true);
         } catch (\Throwable $e) {
-            $this->guarded(fn () => $this->rollBack());
+            $this->guarded(fn() => $this->rollBack());
 
             throw $e;
         }
 
-        $this->guarded(fn () => $this->finish());
+        $this->guarded(fn() => $this->finish());
     }
 
     /** Puts back the page an interrupted update saved, if the live one doesn't name a whole build. */
     public function recover(): void
     {
-        $saved = $this->path(self::BOOT_PAGE).'.previous';
+        $saved = $this->path(self::BOOT_PAGE) . '.previous';
 
         if (! is_file($saved)) {
             return;
@@ -123,9 +121,9 @@ class FlutterWebUpdate
 
         try {
             // A trailing slash extracts the folder's entries, with or without folder entries in the archive.
-            $release->extractTo($this->staging, [self::BUILDS.'/', dirname(self::BOOT_PAGE).'/'], true);
+            $release->extractTo($this->staging, [self::BUILDS . '/', dirname(self::BOOT_PAGE) . '/'], true);
 
-            if ($this->buildOf((string) @file_get_contents($this->staging.'/'.self::BOOT_PAGE), $this->staging) === null) {
+            if ($this->buildOf((string) @file_get_contents($this->staging . '/' . self::BOOT_PAGE), $this->staging) === null) {
                 throw new \RuntimeException('its boot page names no build folder holding flutter_bootstrap.js');
             }
 
@@ -145,7 +143,7 @@ class FlutterWebUpdate
         $page = $this->page();
         $this->savedPage = $this->buildOf($page) !== null ? $page : null;
 
-        if ($this->savedPage !== null && ! $this->atomicWrite($this->path(self::BOOT_PAGE).'.previous', $page)) {
+        if ($this->savedPage !== null && ! $this->atomicWrite($this->path(self::BOOT_PAGE) . '.previous', $page)) {
             $this->warn('could not save the boot page to disk; it is kept in memory for this update');
         }
     }
@@ -160,7 +158,7 @@ class FlutterWebUpdate
 
         if ($this->valid && $live !== null) {
             $previous = $this->savedPage === null ? null : Ninja::flutterWebBuildId($this->savedPage);
-            @unlink($this->path(self::BOOT_PAGE).'.previous');
+            @unlink($this->path(self::BOOT_PAGE) . '.previous');
             $this->prune(array_filter([$live, $previous]));
 
             return true;
@@ -192,7 +190,7 @@ class FlutterWebUpdate
             File::deleteDirectory($this->path(self::BUILDS));
         }
 
-        @unlink($this->path(self::BOOT_PAGE).'.previous');
+        @unlink($this->path(self::BOOT_PAGE) . '.previous');
     }
 
     /** The page's build folder, if the page names one that holds flutter_bootstrap.js under $root. */
@@ -201,7 +199,7 @@ class FlutterWebUpdate
         $id = Ninja::flutterWebBuildId($page);
         $root ??= $this->base;
 
-        return $id !== null && is_file("{$root}/".self::BUILDS."/{$id}/flutter_bootstrap.js") ? $id : null;
+        return $id !== null && is_file("{$root}/" . self::BUILDS . "/{$id}/flutter_bootstrap.js") ? $id : null;
     }
 
     private function page(): string
@@ -235,7 +233,7 @@ class FlutterWebUpdate
      */
     private function atomicWrite(string $path, string $contents): bool
     {
-        $temporary = $path.'.tmp';
+        $temporary = $path . '.tmp';
 
         try {
             if (@file_put_contents($temporary, $contents) !== false && @rename($temporary, $path)) {
@@ -268,7 +266,7 @@ class FlutterWebUpdate
     private function prune(array $keep): void
     {
         $this->deleteAllBut($this->path(self::BUILDS), $keep);
-        $this->deleteAllBut(dirname($this->path(self::BOOT_PAGE)), [basename(self::BOOT_PAGE), basename(self::BOOT_PAGE).'.previous']);
+        $this->deleteAllBut(dirname($this->path(self::BOOT_PAGE)), [basename(self::BOOT_PAGE), basename(self::BOOT_PAGE) . '.previous']);
     }
 
     /** @param array<string> $keep Names in $folder to leave; dotfiles included in the rest. */
@@ -287,14 +285,14 @@ class FlutterWebUpdate
 
     private function path(string $relative): string
     {
-        return $this->base.'/'.$relative;
+        return $this->base . '/' . $relative;
     }
 
     /** Logged whatever the logging setting (nlog is silent by default). Never throws. */
     private function warn(string $message): void
     {
         try {
-            Log::warning('Self-update, Flutter web app: '.$message);
+            Log::warning('Self-update, Flutter web app: ' . $message);
         } catch (\Throwable) {
         }
     }

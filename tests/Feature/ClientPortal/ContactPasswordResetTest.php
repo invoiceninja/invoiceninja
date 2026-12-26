@@ -125,10 +125,37 @@ class ContactPasswordResetTest extends TestCase
      */
     public function testPasswordResetRequestRedirectsOnSuccess(): void
     {
-        $response = $this->requestPasswordReset($this->contact->email);
+        $this->withoutVite();
+        $request_url = route('client.password.request');
 
-        $response->assertRedirect();
-        $response->assertSessionHasNoErrors();
+        $form = $this->get($request_url)->assertOk()->assertSee('name="email"', false);
+        $this->assertSame(1, substr_count($form->getContent(), e(ctrans('texts.reset_password_text'))));
+
+        $this->requestPasswordReset($this->contact->email)
+            ->assertRedirect($request_url)
+            ->assertSessionHasNoErrors();
+
+        $this->get($request_url)
+            ->assertOk()
+            ->assertSeeText(trans('passwords.sent'))
+            ->assertSeeText(ctrans('texts.back_to_login'))
+            ->assertSee('href="' . route('client.login') . '"', false)
+            ->assertDontSeeText(ctrans('texts.reset_password_text'))
+            ->assertDontSee('name="email"', false)
+            ->assertDontSeeText(ctrans('texts.next_step'));
+    }
+
+    public function testPasswordResetFormRemainsVisibleAfterValidationError(): void
+    {
+        $this->withoutVite();
+        $this->fromRoute('client.password.request');
+        $this->requestPasswordReset('invalid-email')->assertSessionHasErrors('email');
+
+        $this->get(route('client.password.request'))
+            ->assertOk()
+            ->assertSeeText(ctrans('texts.reset_password_text'))
+            ->assertSee('value="invalid-email"', false)
+            ->assertSeeText(ctrans('texts.next_step'));
     }
 
     /**

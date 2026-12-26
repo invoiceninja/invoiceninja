@@ -24,6 +24,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 
 class CheckoutWebhook implements ShouldQueue
 {
@@ -53,7 +54,7 @@ class CheckoutWebhook implements ShouldQueue
             nlog("Checkout Webhook type not set");
         }
 
-        if(!$this->company_gateway) {
+        if (!$this->company_gateway) {
             nlog("Checkout Webhook: company gateway not found");
             nlog($this->company_gateway_id);
             nlog($this->company_key);
@@ -102,7 +103,7 @@ class CheckoutWebhook implements ShouldQueue
 
             if (!$payment_hash) {
                 nlog("Checkout Webhook: payment hash not found for udf2={$metadata['udf2']}");
-                nlog("Current database = ". config('database.default'));
+                nlog("Current database = " . config('database.default'));
                 nlog($metadata);
                 return;
             }
@@ -111,7 +112,7 @@ class CheckoutWebhook implements ShouldQueue
 
             $driver = $this->company_gateway->driver($payment_hash->fee_invoice->client)->init()->setPaymentMethod($meta['gateway_type_id']);
 
-            $payment_hash->data = array_merge((array) $payment_hash->data, $this->webhook_array); // @phpstan-ignore-line
+            $payment_hash->data = array_merge((array) $payment_hash->data, Arr::except($this->webhook_array, PaymentHash::EXCLUDED_KEYS)); // @phpstan-ignore-line
             $payment_hash->save();
             $driver->setPaymentHash($payment_hash);
 

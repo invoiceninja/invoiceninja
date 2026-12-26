@@ -35,9 +35,7 @@ use Illuminate\Support\Facades\Log;
  */
 class AssistantMeter
 {
-    public function __construct(private CompanyUser $company_user)
-    {
-    }
+    public function __construct(private CompanyUser $company_user) {}
 
     /**
      * Why this user may not send a message now, or null.
@@ -116,7 +114,7 @@ class AssistantMeter
         DB::table('assistant_usages')->upsert(
             [$ids + $figures + ['date' => $now->toDateString(), 'created_at' => $now, 'updated_at' => $now]],
             ['account_id', 'date', 'user_id', 'company_id'],
-            collect($figures)->map(fn (int $figure, string $column) => DB::raw("{$column} + {$figure}"))->all() + ['updated_at' => $now],
+            collect($figures)->map(fn(int $figure, string $column) => DB::raw("{$column} + {$figure}"))->all() + ['updated_at' => $now],
         );
     }
 
@@ -130,7 +128,7 @@ class AssistantMeter
             Cache::add(self::hourKey(), 0, 3700);
             Cache::increment(self::hourKey(), $cost);
         } catch (\Throwable $e) {
-            nlog('assistant spend not counted: '.get_class($e));
+            nlog('assistant spend not counted: ' . get_class($e));
         }
     }
 
@@ -353,7 +351,7 @@ class AssistantMeter
         $account = $this->company_user->account;
         // Any other plan is capped as the cheapest.
         $prices = config("assistant.plan_prices.{$account->plan}") ?? config('assistant.plan_prices.pro');
-        $price = collect($prices)->first(fn ($price, $users) => $users >= $account->num_users) ?? end($prices);
+        $price = collect($prices)->first(fn($price, $users) => $users >= $account->num_users) ?? end($prices);
         $months = $account->plan_term === Account::PLAN_TERM_YEARLY ? 10 / 12 : 1;
 
         return (int) round($price * $months * (float) config('assistant.monthly_share') * 1000000);
@@ -406,7 +404,7 @@ class AssistantMeter
             default => [null, null],
         };
 
-        if ($period !== null && Cache::add("assistant:paused:{$period}:".$until->format('YmdH'), true, $until)) {
+        if ($period !== null && Cache::add("assistant:paused:{$period}:" . $until->format('YmdH'), true, $until)) {
             Log::warning("Assistant paused: the global {$period} spend limit is reached", ['until' => $until->toIso8601String()]);
         }
 
@@ -436,7 +434,7 @@ class AssistantMeter
      */
     private static function dailySpend(): int
     {
-        return (int) Cache::remember('assistant:spend:d:'.now()->format('Ymd'), 60, function () {
+        return (int) Cache::remember('assistant:spend:d:' . now()->format('Ymd'), 60, function () {
             $sum = 0;
 
             // Every shard's: the limit is for all of hosted.
@@ -451,6 +449,6 @@ class AssistantMeter
 
     private static function hourKey(): string
     {
-        return 'assistant:spend:h:'.now()->format('YmdH');
+        return 'assistant:spend:h:' . now()->format('YmdH');
     }
 }

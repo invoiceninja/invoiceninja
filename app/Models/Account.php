@@ -215,7 +215,7 @@ class Account extends BaseModel
     {
         return $this->hasMany(Company::class);
     }
-    
+
     /**
      * bank_integrations
      *

@@ -220,8 +220,17 @@ class PayFastWebhookTest extends TestCase
         $payment_hash = $this->makePaymentHash($hash);
 
         $fields = $this->itnFields($hash, '2000001');
+        $fields['ph'] = ['hash' => $hash];
+        $fields['client'] = ['id' => $this->client->id];
+        $fields['company_gateway'] = ['id' => $this->company_gateway->id];
 
         (new PaymentCompletedWebhook($fields, $this->company->company_key, $this->company_gateway->id))->handle();
+
+        $server_response = $payment_hash->fresh()->data->server_response;
+        $this->assertSame('2000001', $server_response->pf_payment_id);
+        foreach (['ph', 'client', 'company_gateway'] as $key) {
+            $this->assertObjectNotHasProperty($key, $server_response);
+        }
 
         $payment = Payment::where('transaction_reference', '2000001')->first();
         $this->assertNotNull($payment);

@@ -140,7 +140,7 @@ class SwissQrGenerator
         }
 
         // if (strlen($this->company->present()->besr_id()) > 1) {
-        if($this->isQrIban($this->company->present()->qr_iban())) {
+        if ($this->isQrIban($this->company->present()->qr_iban())) {
             $referenceNumber = QrBill\Reference\QrPaymentReferenceGenerator::generate(
                 null, // BESR-ID
                 // $this->company->present()->besr_id() ?: '',  // You receive this number from your bank (BESR-ID). Unless your bank is PostFinance, in that case use NULL.
@@ -198,13 +198,13 @@ class SwissQrGenerator
     private function isQrIban(string $iban): bool
     {
         $iban = strtoupper(preg_replace('/\s+/', '', $iban));
-    
+
         if (!in_array(substr($iban, 0, 2), ['CH', 'LI'], true)) {
             return false;
         }
-    
+
         $iid = (int) substr($iban, 4, 5);
-    
+
         return $iid >= 30000 && $iid <= 31999;
     }
 

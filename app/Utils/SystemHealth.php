@@ -194,8 +194,8 @@ class SystemHealth
         $directory = base_path('database/migrations');
 
         $pending = collect(new \FilesystemIterator($directory))
-            ->filter(fn ($file) => $file->getExtension() === 'php')
-            ->map(fn ($file) => $file->getBasename('.php'))
+            ->filter(fn($file) => $file->getExtension() === 'php')
+            ->map(fn($file) => $file->getBasename('.php'))
             ->diff($ran);
 
         return $pending->isNotEmpty();
@@ -388,8 +388,8 @@ class SystemHealth
         foreach ($log_lines as $line) {
             if (preg_match('/^\[[^\]]+\]\s+\S+\.(?:ERROR|CRITICAL|ALERT|EMERGENCY):/', $line) === 1) {
                 $last_error = $line;
+            }
         }
-    }
 
         return $last_error;
     }

@@ -18,10 +18,7 @@ use Illuminate\Support\Facades\App;
 
 class DownloadBackup extends Mailable
 {
-
-    public function __construct(public string $file_path, public Company $company)
-    {
-    }
+    public function __construct(public string $file_path, public Company $company) {}
 
     /**
      * Build the message.

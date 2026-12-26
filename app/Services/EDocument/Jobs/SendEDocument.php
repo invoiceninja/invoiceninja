@@ -132,7 +132,7 @@ class SendEDocument implements ShouldQueue
         }
 
         // nlog($result['document']);
-        
+
         // ── Step 4: Assemble payload ──
         $payload = [
             'legal_entity_id' => $model->company->legal_entity_id,
@@ -183,7 +183,7 @@ class SendEDocument implements ShouldQueue
                         $model->company
                     )
                 )->handle();
-                
+
                 $this->writeActivity($model, Activity::EINVOICE_DELIVERY_FAILURE, data_get($r->json(), 'errors.0.details', 'Unhandled error, check logs'));
             }
 

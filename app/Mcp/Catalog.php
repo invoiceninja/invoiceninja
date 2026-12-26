@@ -38,8 +38,8 @@ class Catalog
                 continue;
             }
             $method = $methods[0];
-            $reviewed = ReviewedOperations::ROUTES[$method.' '.$uri] ?? null;
-            if ($reviewed === null || $route->getActionName() !== 'App\\Http\\Controllers\\'.$reviewed[2]) {
+            $reviewed = ReviewedOperations::ROUTES[$method . ' ' . $uri] ?? null;
+            if ($reviewed === null || $route->getActionName() !== 'App\\Http\\Controllers\\' . $reviewed[2]) {
                 continue;
             }
             [$domain, $name, , $readOnly] = $reviewed;
@@ -63,10 +63,10 @@ class Catalog
         if (!config('mcp.enabled') || !auth()->user()) {
             return false;
         }
-        $key = auth()->user()->companyId().':'.auth()->id();
-        $disabled = config('mcp.disabled_tools.'.$key, []);
+        $key = auth()->user()->companyId() . ':' . auth()->id();
+        $disabled = config('mcp.disabled_tools.' . $key, []);
         return !in_array($tool, $disabled, true)
-            && ($operation === null || !in_array($tool.'.'.$operation, $disabled, true));
+            && ($operation === null || !in_array($tool . '.' . $operation, $disabled, true));
     }
 
     public function available(string $tool): array
@@ -74,7 +74,7 @@ class Catalog
         if (!$this->enabled($tool)) {
             return [];
         }
-        return array_filter($this->operations()[$tool] ?? [], fn ($spec, $name) => $this->enabled($tool, $name), ARRAY_FILTER_USE_BOTH);
+        return array_filter($this->operations()[$tool] ?? [], fn($spec, $name) => $this->enabled($tool, $name), ARRAY_FILTER_USE_BOTH);
     }
 
     public function inventory(): array
@@ -82,7 +82,7 @@ class Catalog
         $mapped = [];
         foreach ($this->operations() as $tool => $operations) {
             foreach ($operations as $operation => $spec) {
-                $mapped[$spec['method'].' '.$spec['uri']] = $tool.'.'.$operation;
+                $mapped[$spec['method'] . ' ' . $spec['uri']] = $tool . '.' . $operation;
             }
         }
         $inventory = [];
@@ -91,8 +91,8 @@ class Catalog
                 continue;
             }
             foreach (array_diff($route->methods(), ['HEAD']) as $method) {
-                $key = $method.' '.$route->uri();
-                $alias = $method === 'PATCH' ? 'PUT '.$route->uri() : $key;
+                $key = $method . ' ' . $route->uri();
+                $alias = $method === 'PATCH' ? 'PUT ' . $route->uri() : $key;
                 $tool = $mapped[$alias] ?? null;
                 $inventory[] = [
                     'api' => $key, 'controller' => $route->getActionName(), 'tool' => $tool,

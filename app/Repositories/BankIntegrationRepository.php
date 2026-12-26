@@ -59,7 +59,7 @@ class BankIntegrationRepository extends BaseRepository
                                                 ->where('is_deleted', 0)
                                                 ->exists();
 
-            if(!$still_referenced) {
+            if (!$still_referenced) {
                 try {
                     $yodlee->deleteAccount($bank_integration->bank_account_id);
                 } catch (\Throwable $e) {

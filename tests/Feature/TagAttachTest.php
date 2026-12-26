@@ -12,6 +12,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Client;
 use App\Models\Company;
 use App\Models\Credit;
 use App\Models\Expense;
@@ -25,7 +26,9 @@ use App\Models\RecurringInvoice;
 use App\Models\Tag;
 use App\Models\Task;
 use App\Models\Vendor;
+use App\Utils\HtmlEngine;
 use App\Utils\Traits\MakesHash;
+use App\Utils\VendorHtmlEngine;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Session;
@@ -45,6 +48,44 @@ class TagAttachTest extends TestCase
         $this->makeTestData();
         Session::start();
         Model::reguard();
+    }
+
+    public function testDocumentDesignTagVariables(): void
+    {
+        $this->client->syncTags([$this->makeTag(Client::class, 'Retail')->id]);
+
+        foreach (['invoice', 'recurring_invoice', 'quote', 'credit'] as $type) {
+            $document = $this->{$type};
+            $document->syncTags([
+                $this->makeTag($document::class, 'Priority')->id,
+                $this->makeTag($document::class, 'Review')->id,
+            ]);
+
+            $engine = new HtmlEngine($document->invitations()->firstOrFail());
+            $data = $engine->generateLabelsAndValues();
+            $key = $type === 'recurring_invoice' ? '$invoice.tags' : '$' . $type . '.tags';
+
+            $this->assertSame('Priority · Review', $data['values'][$key]);
+            $this->assertSame('Retail', $data['values']['$client.tags']);
+            $this->assertSame(ctrans('texts.tags'), $data['labels'][$key . '_label']);
+            $this->assertSame(ctrans('texts.tags'), $data['labels']['$client.tags_label']);
+            $this->assertSame('', $data['values']['$vendor.tags']);
+        }
+    }
+
+    public function testPurchaseOrderDesignTagVariables(): void
+    {
+        $this->vendor->syncTags([$this->makeTag(Vendor::class, 'Wholesale')->id]);
+        $this->purchase_order->syncTags([$this->makeTag(PurchaseOrder::class, 'Approved')->id]);
+
+        $engine = new VendorHtmlEngine($this->purchase_order->invitations()->firstOrFail());
+        $data = $engine->generateLabelsAndValues();
+
+        $this->assertSame('Approved', $data['values']['$purchase_order.tags']);
+        $this->assertSame('Wholesale', $data['values']['$vendor.tags']);
+        $this->assertSame(ctrans('texts.tags'), $data['labels']['$purchase_order.tags_label']);
+        $this->assertSame(ctrans('texts.tags'), $data['labels']['$vendor.tags_label']);
+        $this->assertSame('', $data['values']['$client.tags']);
     }
 
     private function headers(): array

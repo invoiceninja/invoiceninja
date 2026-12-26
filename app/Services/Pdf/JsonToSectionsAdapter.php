@@ -1116,7 +1116,7 @@ class JsonToSectionsAdapter
                 $lineTaxLabel = LineTaxLabelResolver::resolve(
                     $item,
                     $this->service->company->country()->iso_3166_2 ?? 'US',
-                    fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
+                    fn(float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
                 );
 
                 if ($lineTaxLabel !== null) {
@@ -1561,7 +1561,7 @@ class JsonToSectionsAdapter
             $styles[] = 'font-style: ' . $props['titleFontStyle'];
         }
 
-        $styles[] = 'color: '      . ($props['titleColor'] ?? $props['color'] ?? '#374151');
+        $styles[] = 'color: ' . ($props['titleColor'] ?? $props['color'] ?? '#374151');
         $styles[] = 'text-align: ' . ($props['titleAlign'] ?? $props['align'] ?? 'left');
         $styles[] = 'margin-bottom: 8px';
 
@@ -1592,10 +1592,10 @@ class JsonToSectionsAdapter
                 'left' => $columnSides['left'],
             ]));
         } else {
-            $styles[] = 'border-top: '    . $this->buildBorderStroke($h, $h['sides']['top']);
-            $styles[] = 'border-right: '  . $this->buildBorderStroke($h, $h['sides']['right']);
+            $styles[] = 'border-top: ' . $this->buildBorderStroke($h, $h['sides']['top']);
+            $styles[] = 'border-right: ' . $this->buildBorderStroke($h, $h['sides']['right']);
             $styles[] = 'border-bottom: ' . $this->buildBorderStroke($h, $h['sides']['bottom']);
-            $styles[] = 'border-left: '   . $this->buildBorderStroke($h, $h['sides']['left']);
+            $styles[] = 'border-left: ' . $this->buildBorderStroke($h, $h['sides']['left']);
             $styles[] = 'box-shadow: none';
         }
 
@@ -1670,10 +1670,10 @@ class JsonToSectionsAdapter
                 ? ($b['sides']['top'] && !$headerBottom)
                 : $b['sides']['top'];
 
-            $styles[] = 'border-top: '    . $this->buildBorderStroke($b, $topEnabled);
-            $styles[] = 'border-right: '  . $this->buildBorderStroke($b, $b['sides']['right']);
+            $styles[] = 'border-top: ' . $this->buildBorderStroke($b, $topEnabled);
+            $styles[] = 'border-right: ' . $this->buildBorderStroke($b, $b['sides']['right']);
             $styles[] = 'border-bottom: ' . $this->buildBorderStroke($b, $b['sides']['bottom']);
-            $styles[] = 'border-left: '   . $this->buildBorderStroke($b, $b['sides']['left']);
+            $styles[] = 'border-left: ' . $this->buildBorderStroke($b, $b['sides']['left']);
             $styles[] = 'box-shadow: none';
         }
 

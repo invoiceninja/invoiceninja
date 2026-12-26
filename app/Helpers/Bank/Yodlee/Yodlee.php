@@ -113,7 +113,7 @@ class Yodlee
         $this->accessTokenIsAdmin = $is_admin;
 
         sleep(5);
-        
+
         return $this->accessToken;
     }
 

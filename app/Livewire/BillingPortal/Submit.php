@@ -13,26 +13,12 @@
 namespace App\Livewire\BillingPortal;
 
 use Livewire\Component;
-use Livewire\Attributes\Lazy;
-use App\Services\ClientPortal\InstantPayment;
 
 class Submit extends Component
 {
-    public array $context;
-
-    public function mount()
+    public function mount(): void
     {
-
-        $this->dispatch(
-            'purchase.submit',
-            invoice_hashed_id: $this->context['form']['invoice_hashed_id'],
-            payable_amount: $this->context['form']['payable_amount'],
-            company_gateway_id: $this->context['form']['company_gateway_id'],
-            payment_method_id: $this->context['form']['payment_method_id'],
-            contact_first_name: $this->context['contact']['first_name'],
-            contact_last_name: $this->context['contact']['last_name'],
-            contact_email: $this->context['contact']['email'],
-        );
+        $this->dispatch('purchase.submit');
     }
 
     public function render()

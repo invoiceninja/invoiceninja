@@ -8,10 +8,10 @@ import {
 } from '../api-helpers';
 import {
     createAndLogInClient,
-    completeInvoiceDetailRffModalIfPresent,
     dismissCookieConsent,
     waitForAlpine,
     waitForLivewire,
+    type PortalClientOptions,
 } from '../client-portal-helpers';
 import { type ApiFixture } from '../fixtures';
 import { decodePrimaryKey } from '../hash-helpers';
@@ -92,6 +92,7 @@ const gatewayCheckoutReadySelectors = [
     '#new-bank',
     '#authorize--credit-card-container',
     '#payment-form',
+    '#flow-container',
     '#paypal-payment',
     '#paypal-ppcp-payment',
     '#paypal-button-container',
@@ -658,7 +659,10 @@ export async function prepareSmoothPaymentContext(
 }
 
 export interface IncompleteClientPaymentContextOptions {
+    contact?: PortalClientOptions['contact'];
     requireBillingAddress?: boolean;
+    requirePostalCode?: boolean;
+    requireShippingAddress?: boolean;
     alwaysShowRequiredFields?: boolean;
     paymentFlow?: PortalPaymentFlow;
 }
@@ -679,6 +683,8 @@ export async function prepareIncompleteClientPaymentContext(
     );
     const requirementSettings: CompanyGatewayRequirementSettings = {
         require_billing_address: options.requireBillingAddress ?? true,
+        require_postal_code: options.requirePostalCode ?? originalGateway.require_postal_code,
+        require_shipping_address: options.requireShippingAddress ?? originalGateway.require_shipping_address,
         always_show_required_fields:
             options.alwaysShowRequiredFields ?? false,
     };
@@ -698,6 +704,7 @@ export async function prepareIncompleteClientPaymentContext(
             first_name: 'Playwright',
             last_name: 'Portal',
             email: `portal-rff-${Date.now()}@example.test`,
+            ...options.contact,
         },
     });
 
@@ -821,12 +828,6 @@ export async function selectGatewayFromDropdown(
     gatewayTypeId: number
 ): Promise<void> {
     const dropdown = page.locator('[dusk="pay-now-dropdown"]');
-    const methodsDropdown = page.locator('[dusk="payment-methods-dropdown"]');
-
-    if (!(await methodsDropdown.isVisible().catch(() => false))) {
-        await dropdown.click();
-        await expect(methodsDropdown).toBeVisible({ timeout: 15_000 });
-    }
 
     // Portal dropdowns use the raw company_gateway id; the API returns a hashed
     // id. Prefer `data-gateway-key`, then decoded raw id, then hashed id. Never
@@ -848,6 +849,13 @@ export async function selectGatewayFromDropdown(
             : (await byRawId.count()) > 0
               ? byRawId.first()
               : byHashedId.first();
+
+    // `dusk="payment-methods-dropdown"` is the always-visible wrapper. The
+    // methods stay hidden until Pay Now toggles the Alpine menu open.
+    if (!(await gatewayOption.isVisible().catch(() => false))) {
+        await expect(dropdown).toBeVisible({ timeout: 15_000 });
+        await dropdown.click();
+    }
 
     await expect(gatewayOption).toBeVisible({ timeout: 15_000 });
 
@@ -890,6 +898,7 @@ export async function fillRequiredPaymentInformationIfPresent(
         .or(page.locator('#new-bank'))
         .or(page.locator('#authorize--credit-card-container'))
         .or(page.locator('#payment-form'))
+        .or(page.locator('#flow-container'))
         .or(page.locator('#paypal-payment'))
         .or(page.locator('#paypal-button-container'))
         .or(page.locator('#paypal-ppcp-payment'));
@@ -1063,6 +1072,7 @@ export async function submitRequiredClientInfoIfPresent(
         .or(page.locator('#braintree-credit-card-payment, #braintree-paypal-payment, #braintree-ach-authorize, #braintree-ach-payment'))
         .or(page.locator('#card-element'))
         .or(page.locator('#payment-form'))
+        .or(page.locator('#flow-container'))
         .or(page.locator('#forte--credit-card-container'))
         .first()
         .waitFor({ state: 'visible', timeout: 30_000 })
@@ -1128,7 +1138,6 @@ export async function selectFirstAvailableGateway(page: Page): Promise<void> {
 
     await expect(option).toBeVisible();
     await option.click();
-    await completeInvoiceDetailRffModalIfPresent(page);
 }
 
 export async function clickBulkPayNow(page: Page): Promise<void> {

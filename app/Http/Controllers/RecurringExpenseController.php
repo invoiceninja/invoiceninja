@@ -490,17 +490,20 @@ class RecurringExpenseController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
-        $recurring_expenses = RecurringExpense::withTrashed()->company()->find($ids);
 
-        $recurring_expenses->each(function ($recurring_expense, $key) use ($action, $user) {
-            if ($user->can('edit', $recurring_expense)) {
-                $this->performAction($recurring_expense, $action, true);
-            }
+        $recurring_expenses = RecurringExpense::withTrashed()->company()->whereIn('id', $ids)->get();
+
+        $not_edit_authorized = $recurring_expenses->filter(function ($recurring_expense) use ($user) {
+            return $user->cannot('edit', $recurring_expense);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $recurring_expenses->each(function ($recurring_expense) use ($action) {
+                $this->performAction($recurring_expense, $action, true);
+            });
+        }
 
         return $this->listResponse(RecurringExpense::withTrashed()->company()->whereIn('id', $ids));
     }

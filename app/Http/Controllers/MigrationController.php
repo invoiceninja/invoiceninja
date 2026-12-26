@@ -145,7 +145,7 @@ class MigrationController extends BaseController
         DefaultCompanyRequest $request,
         Company $company,
     ): JsonResponse {
-        
+
         $company->clients()->forceDelete();
         $company->products()->forceDelete();
         $company->projects()->forceDelete();

@@ -151,7 +151,7 @@ class Task extends BaseModel
 
     public function toSearchableArray(): array
     {
-        
+
         $locale = $this->company->locale();
 
         App::setLocale($locale);

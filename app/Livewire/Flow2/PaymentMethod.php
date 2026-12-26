@@ -71,13 +71,13 @@ class PaymentMethod extends Component
         $attempt_key = implode(':', [
             $company_gateway_id,
             $gateway_type_id,
-            $amount
+            $amount,
         ]);
 
         if ($this->isLoading && $this->selected_attempt_key === $attempt_key) {
             return;
         }
-    
+
         $this->selected_attempt_key = $attempt_key;
 
         $this->isLoading = true;

@@ -368,12 +368,12 @@ class EmailDefaults
                         'file' => base64_encode($signed_pdf),
                         'name' => \Illuminate\Support\Str::beforeLast($entity->getDownloadFileName(), '.pdf') . '-signed.pdf',
                     ];
-                
+
                     $signed_document_id = $document->id;
 
                 }
 
-                
+
             }
         }
 
@@ -416,11 +416,11 @@ class EmailDefaults
                 ->where('is_public', true)
                 ->when(
                     $signed_document_id,
-                    fn ($query, $document_id) => $query->where('id', '!=', $document_id)
+                    fn($query, $document_id) => $query->where('id', '!=', $document_id)
                 )
                 ->pluck('id')
                 ->toArray();
-        
+
             $this->email->email_object->documents = array_merge(
                 $this->email->email_object->documents,
                 $document_ids

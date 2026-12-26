@@ -255,7 +255,12 @@ class ClientController extends BaseController
                          ->whereIn('id', $request->ids)
                          ->get();
 
-        if ($action == 'template' && $user->can('view', $clients->first())) {
+        /** check for any records that the user does not have view permission for */
+        $not_view_authorized = $clients->filter(function ($client) use ($user) {
+            return $user->cannot('view', $client);
+        });
+
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
 
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
@@ -272,16 +277,26 @@ class ClientController extends BaseController
 
             return response()->json(['message' => $hash_or_response], 200);
         }
+        elseif($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
 
-        if ($action == 'assign_group' && $user->can('edit', $clients->first())) {
+        $not_edit_authorized = $clients->filter(function ($client) use ($user) {
+            return $user->cannot('edit', $client);
+        });
+
+        if ($action == 'assign_group' && $not_edit_authorized->isEmpty()) {
 
             $this->client_repo->assignGroup($clients, $request->group_settings_id);
 
             return $this->listResponse(Client::query()->withTrashed()->company()->whereIn('id', $request->ids));
 
         }
+        elseif($action == 'assign_group') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
 
-        if ($action == 'bulk_update' && $user->can('edit', $clients->first())) {
+        if ($action == 'bulk_update' && $not_edit_authorized->isEmpty()) {
 
             $clients = Client::withTrashed()
                     ->company()
@@ -292,12 +307,17 @@ class ClientController extends BaseController
             return $this->listResponse(Client::query()->withTrashed()->company()->whereIn('id', $request->ids));
 
         }
+        elseif($action == 'bulk_update') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
 
-        $clients->each(function ($client) use ($action, $user) {
-            if ($user->can('edit', $client)) {
+        if($not_edit_authorized->isEmpty()) {
+
+            $clients->each(function ($client) use ($action) {
                 $this->client_repo->{$action}($client);
-            }
-        });
+            });
+
+        }
 
         return $this->listResponse(Client::query()->withTrashed()->company()->whereIn('id', $request->ids));
     }
@@ -421,8 +441,9 @@ class ClientController extends BaseController
                 ->orderBy('id', 'desc')
                 ->first();
 
-            if (!$log) 
+            if (!$log) {
                 return response()->json(['message' => 'Bounce ID not found'], 400);
+            }
 
             $resolved_bounce_id = false;
 
@@ -528,7 +549,7 @@ class ClientController extends BaseController
 
     public function checkVat(ShowClientRequest $request, Client $client)
     {
-        Cache::put('vat_status_'.$client->client_hash, 'pending', 3600);
+        Cache::put('vat_status_' . $client->client_hash, 'pending', 3600);
 
         CheckVat::dispatch($client, $client->company);
 
@@ -537,10 +558,10 @@ class ClientController extends BaseController
 
     public function vatStatus(ShowClientRequest $request, Client $client)
     {
-        $status = Cache::get('vat_status_'.$client->client_hash);
+        $status = Cache::get('vat_status_' . $client->client_hash);
 
-        if($status != 'pending'){
-            Cache::forget('vat_status_'.$client->client_hash);
+        if ($status != 'pending') {
+            Cache::forget('vat_status_' . $client->client_hash);
         }
 
         return response()->json(['message' => $status], 200);

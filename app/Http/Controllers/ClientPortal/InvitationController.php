@@ -92,7 +92,7 @@ class InvitationController extends Controller
                                     ->with('contact.client')
                                     ->firstOrFail();
 
-                                    // Ensure the contact/client record is in a good state
+        // Ensure the contact/client record is in a good state
         if ($invitation->trashed() || $invitation->{$entity}->is_deleted || $invitation->{$entity}->client->is_deleted || $invitation->company->is_disabled) {
             return $this->render('generic.not_available', ['passed_account' => $invitation->company->account, 'passed_company' => $invitation->company]);
         }
@@ -121,7 +121,7 @@ class InvitationController extends Controller
         if (!(bool) $invitation->contact->client->getSetting('enable_client_portal_password')) {
             $verified_invitations = array_filter(
                 request()->session()->get('portal_invitation_otp_verified', []),
-                static fn ($expires_at) => $expires_at > now()->timestamp
+                static fn($expires_at) => $expires_at > now()->timestamp
             );
             request()->session()->invalidate();
             request()->session()->regenerate(true);
@@ -317,7 +317,7 @@ class InvitationController extends Controller
         $intended_url = $request->session()->pull('url.intended');
         $verified_invitations = array_filter(
             $request->session()->get('portal_invitation_otp_verified', []),
-            static fn ($expires_at) => $expires_at > now()->timestamp
+            static fn($expires_at) => $expires_at > now()->timestamp
         );
         $request->session()->invalidate();
         request()->session()->regenerate(true);
@@ -363,7 +363,7 @@ class InvitationController extends Controller
 
         return app(PaymentController::class)->showPayment($payment);
     }
-    
+
     /**
      * payInvoice
      *
@@ -407,7 +407,7 @@ class InvitationController extends Controller
         if (!(bool) $invitation->contact->client->getSetting('enable_client_portal_password')) {
             $verified_invitations = array_filter(
                 $request->session()->get('portal_invitation_otp_verified', []),
-                static fn ($expires_at) => $expires_at > now()->timestamp
+                static fn($expires_at) => $expires_at > now()->timestamp
             );
             request()->session()->invalidate();
             request()->session()->regenerate(true);
@@ -455,11 +455,6 @@ class InvitationController extends Controller
                     ['invoice_id' => $invitation->invoice->hashed_id, 'amount' => $amount],
                 ],
                 'signature' => false,
-                'contact_first_name' => $invitation->contact->first_name ?? '',
-                'contact_last_name' => $invitation->contact->last_name ?? '',
-                'contact_email' => $invitation->contact->email ?? '',
-                'client_city' => $invitation->client->city ?? '',
-                'client_postal_code' => $invitation->client->postal_code ?? '',
             ];
 
             $request->replace($data);
@@ -502,7 +497,7 @@ class InvitationController extends Controller
 
         return $this->render('generic.unsubscribe', $data);
     }
-    
+
     /**
      * signedUrlResover
      *
@@ -513,13 +508,13 @@ class InvitationController extends Controller
     {
         $data = Cache::get($hash);
 
-        if(!$data){
+        if (!$data) {
             return abort(404);
         }
 
         MultiDB::findAndSetDbByCompanyKey($data['company_key']);
 
-        if($data['contact_key'] ?? false){
+        if ($data['contact_key'] ?? false) {
             $contact = ClientContact::withTrashed()->where('contact_key', $data['contact_key'])->firstOrFail();
 
             request()->session()->invalidate();
@@ -532,7 +527,7 @@ class InvitationController extends Controller
         $entity_type = $data['entity'] ?? null;
         $invitation_key = $data['key'] ?? null;
 
-        $entity = match($entity_type) {
+        $entity = match ($entity_type) {
             'invoice' => InvoiceInvitation::class,
             'quote' => QuoteInvitation::class,
             'credit' => CreditInvitation::class,

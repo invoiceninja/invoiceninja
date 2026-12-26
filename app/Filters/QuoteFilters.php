@@ -154,7 +154,7 @@ class QuoteFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-                return $this->builder->orderByRaw("
+            return $this->builder->orderByRaw("
             (CASE
                 WHEN quotes.number REGEXP '^[0-9]+[[:space:]]+[(]'
                     THEN REGEXP_SUBSTR(quotes.number, '^[0-9]+')
@@ -196,7 +196,7 @@ class QuoteFilters extends QueryFilters
         if ($sort_col[0] == 'location_id') {
             return $this->sortByLocationId($dir);
         }
-        
+
         /** Relationship sorting - contacts */
         if (str_starts_with($sort_col[0], 'contact.')) {
 

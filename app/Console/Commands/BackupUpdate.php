@@ -126,8 +126,8 @@ class BackupUpdate extends Command
                   $company_logo_path = $client->settings->company_logo;
 
                   $response = Http::withOptions([
-                        'allow_redirects' => false,
-                    ])->timeout(5)
+                      'allow_redirects' => false,
+                  ])->timeout(5)
                     ->get($company_logo_path);
                   if ($response->successful()) {
                       $logo = $response->body();
@@ -149,7 +149,7 @@ class BackupUpdate extends Command
                       $settings = $client->settings;
                       $settings->company_logo = $url;
                       $client->settings = $settings;
-                      
+
                       $client->saveQuietly();
                   }
               });

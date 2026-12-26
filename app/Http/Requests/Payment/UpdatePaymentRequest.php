@@ -13,6 +13,8 @@
 namespace App\Http\Requests\Payment;
 
 use App\Http\Requests\Request;
+use App\Http\ValidationRules\Credit\CreditsSumRule;
+use App\Http\ValidationRules\Credit\ValidCreditsRules;
 use App\Http\ValidationRules\PaymentAppliedValidAmount;
 use App\Models\Payment;
 use App\Utils\Traits\ChecksEntityStatus;
@@ -53,8 +55,9 @@ class UpdatePaymentRequest extends Request
             'invoices' => ['sometimes', 'bail', 'nullable', 'array', new PaymentAppliedValidAmount($this->all())],
             'invoices.*.invoice_id' => ['sometimes','distinct',Rule::exists('invoices', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->payment->client_id)],
             'invoices.*.amount' => ['sometimes','numeric','min:0'],
-            'credits.*.credit_id' => ['sometimes','bail','distinct',Rule::exists('credits', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->payment->client_id)],
-            'credits.*.amount' => ['required', 'bail'],
+            'credits' => ['sometimes', 'bail', 'nullable', 'array'],
+            'credits.*.credit_id' => ['sometimes','bail','distinct', new ValidCreditsRules($this->all()), Rule::exists('credits', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->payment->client_id)->where('is_deleted', 0)],
+            'credits.*.amount' => ['required', 'bail', 'numeric', 'gt:0', new CreditsSumRule($this->all())],
         ];
 
         $rules['file'] = 'bail|sometimes|array';
@@ -83,6 +86,11 @@ class UpdatePaymentRequest extends Request
             unset($input['documents']);
         }
 
+        // ValidCreditsRules expects client_id; updates may omit it.
+        if (!array_key_exists('client_id', $input)) {
+            $input['client_id'] = $this->payment->client_id;
+        }
+        
         if (isset($input['invoices']) && is_array($input['invoices']) !== false) {
             foreach ($input['invoices'] as $key => $value) {
                 if (isset($input['invoices'][$key]['invoice_id'])) {

@@ -55,37 +55,37 @@ class OneTimeUrlRequest extends Request
     public function withValidator(Validator $validator)
     {
         $validator->after(function ($validator) {
-            
-            if($this->input('contact_key')) {
+
+            if ($this->input('contact_key')) {
                 $contact = $this->resolveContact();
 
                 $route_context = $contact instanceof VendorContact ? 'vendor' : 'client';
 
                 $this->merge(['route_context' => $route_context]);
 
-                if(!$contact || auth()->user()->cannot('view', $this->input('route_context') === 'client' ? $contact->client : $contact->vendor)) {
+                if (!$contact || auth()->user()->cannot('view', $this->input('route_context') === 'client' ? $contact->client : $contact->vendor)) {
                     $validator->errors()->add('contact_key', 'You are not authorized to view this contact');
                 }
             }
 
-            if($this->input('entity')) {
+            if ($this->input('entity')) {
                 $entity = $this->resolveEntity();
 
-                if(!$entity) {
+                if (!$entity) {
                     $validator->errors()->add('entity', 'Invalid Entity');
                 }
 
                 $this->merge(['route_context' => $entity instanceof PurchaseOrder ? 'vendor' : 'client']);
 
-                if(auth()->user()->cannot('view', $entity)) {
+                if (auth()->user()->cannot('view', $entity)) {
                     $validator->errors()->add('entity', 'You are not authorized to view this entity');
                 }
             }
-            
-            if($this->input('context') == 'ninja_plan' && !auth()->user()->isAdmin()){
+
+            if ($this->input('context') == 'ninja_plan' && !auth()->user()->isAdmin()) {
                 $validator->errors()->add('context', 'You are not authorized to view this context');
             }
-            
+
         });
     }
 
@@ -94,13 +94,13 @@ class OneTimeUrlRequest extends Request
         $input = $this->all();
 
         $input['company_key'] = auth()->user()->company()->company_key;
-        
+
         $this->replace($input);
     }
 
     private function resolveEntity()
     {
-        $entity = match($this->input('entity')) {
+        $entity = match ($this->input('entity')) {
             'invoice' => InvoiceInvitation::class,
             'quote' => QuoteInvitation::class,
             'credit' => CreditInvitation::class,

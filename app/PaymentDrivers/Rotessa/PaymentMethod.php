@@ -171,7 +171,7 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
 
         if (is_array($decoded) && isset($decoded['errors']) && is_array($decoded['errors'])) {
             $errors = collect($decoded['errors'])
-                ->map(fn ($error) => is_array($error) ? ($error['error_message'] ?? json_encode($error)) : $error)
+                ->map(fn($error) => is_array($error) ? ($error['error_message'] ?? json_encode($error)) : $error)
                 ->filter()
                 ->values()
                 ->all();

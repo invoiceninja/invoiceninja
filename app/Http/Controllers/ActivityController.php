@@ -104,8 +104,8 @@ class ActivityController extends BaseController
         }
 
         $user_ids = collect(explode(',', $user_id))
-                        ->map(fn ($id) => $this->decodePrimaryKey(trim($id), true))
-                        ->filter(fn ($id) => is_int($id))
+                        ->map(fn($id) => $this->decodePrimaryKey(trim($id), true))
+                        ->filter(fn($id) => is_int($id))
                         ->values()
                         ->all();
 

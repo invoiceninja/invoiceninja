@@ -66,18 +66,15 @@ class General extends Component
 
     public function submit()
     {
-
         $profile = $this->profile();
-
-        if ($profile->email != $this->email) {
-            $this->rules['email'][] = 'unique:client_contacts,email';
-        }
+        $rules = $this->rules;
+        $rules['email'][] = $profile->uniqueEmailRule('email');
 
         if (! empty($this->password)) {
-            $this->rules['password'] = ['sometimes', 'nullable', 'required', 'min:6', 'confirmed'];
+            $rules['password'] = ['sometimes', 'nullable', 'required', 'min:6', 'confirmed'];
         }
 
-        $data = $this->validate($this->rules);
+        $data = $this->validate($rules);
 
         if (! empty($this->password)) {
             $profile->password = Hash::make($this->password);

@@ -37,10 +37,10 @@ class CloneQuoteToInvoiceFactory
             unset($quote_array['terms']);
         }
 
-        if(array_key_exists('sync', $quote_array)) {
+        if (array_key_exists('sync', $quote_array)) {
             unset($quote_array['sync']);
         }
-        if(array_key_exists('backup', $quote_array)) {
+        if (array_key_exists('backup', $quote_array)) {
             unset($quote_array['backup']);
         }
 

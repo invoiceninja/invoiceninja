@@ -85,8 +85,8 @@ class EntityEmailHistoryRequest extends Request
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-        
-        $entity = match($this->input('entity')) {
+
+        $entity = match ($this->input('entity')) {
             'invoice' => Invoice::class,
             'quote' => Quote::class,
             'credit' => Credit::class,
@@ -95,7 +95,7 @@ class EntityEmailHistoryRequest extends Request
             default => null,
         };
 
-        if($entity){
+        if ($entity) {
 
             return $entity::withTrashed()->where('company_id', $user->company()->id)->where('id', $this->input('entity_id'))->first();
         }

@@ -11,11 +11,11 @@ class FrancePaymentApplicationDateResolver extends PaymentApplicationDateResolve
     public function latestCompletedInvoiceApplication(int $invoice_id): ?Paymentable
     {
         $paymentable = Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->where('paymentable_id', $invoice_id)
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('is_deleted', false)
                 ->where('status_id', Payment::STATUS_COMPLETED))

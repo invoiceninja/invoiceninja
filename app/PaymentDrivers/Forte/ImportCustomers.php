@@ -25,9 +25,7 @@ use App\Repositories\ClientRepository;
 
 class ImportCustomers
 {
-    public function __construct(public FortePaymentDriver $forte)
-    {
-    }
+    public function __construct(public FortePaymentDriver $forte) {}
 
     /**
      * Pulls every customer (with inlined paymethods) from the configured Forte

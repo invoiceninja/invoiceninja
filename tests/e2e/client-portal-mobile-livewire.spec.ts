@@ -62,7 +62,8 @@ async function expectNoOverflow(page: Page) {
     expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 }
 
-test('Livewire terms mount a usable signature step, which advances after touch signing', async ({ api, page }) => {
+test('Livewire terms mount a usable signature step, which advances after touch signing', async ({ api, page, nativeSignaturePad }) => {
+    void nativeSignaturePad;
     let client = await createAndLogInClient(api, page, {
         settings: { ...paymentTestSettings, payment_flow: 'smooth', show_accept_invoice_terms: true, require_invoice_signature: true },
     });
@@ -106,13 +107,14 @@ test('Livewire terms mount a usable signature step, which advances after touch s
     await expectNoOverflow(page);
 });
 
-test('quote dialogs remain tappable with consent visible, and cancellation allows retry', async ({ api, page, companyGuard }) => {
+test('quote dialogs remain tappable with consent visible, and cancellation allows retry', async ({ api, page, companyGuard, nativeSignaturePad }) => {
     const trackingRequests: string[] = [];
     await page.route('https://analytics.example.test/**', route => {
         trackingRequests.push(route.request().url());
         return route.fulfill({ contentType: 'text/javascript', body: '' });
     });
     await companyGuard.update({ matomo_url: 'https://analytics.example.test/', matomo_id: '1' });
+    nativeSignaturePad.disable();
     const client = await createAndLogInClient(api, page, {
         settings: { require_quote_signature: true, show_accept_quote_terms: true, accept_client_input_quote_approval: true },
     });
@@ -186,7 +188,7 @@ test('Livewire required-field errors remain accessible and valid input reveals t
         await expectReachable(error);
         await assertRequiredClientInfoBlocksCheckout(page);
         const values: Record<string, string> = {
-            contact_first_name: 'Mobile', contact_last_name: 'Client', contact_email: 'mobile@example.test',
+            contact_first_name: 'Mobile', contact_last_name: 'Client', contact_email: `${uniqueName('mobile')}@example.test`,
             client_phone: '5555555555', client_address_line_1: '5 Wallaby Way', client_city: 'Perth',
             client_state: 'WA', client_postal_code: '90210', client_shipping_address_line_1: '5 Wallaby Way',
             client_shipping_city: 'Perth', client_shipping_state: 'WA', client_shipping_postal_code: '90210',
@@ -209,7 +211,8 @@ test('Livewire required-field errors remain accessible and valid input reveals t
 });
 
 for (const width of [390, 1280]) {
-    test(`invoice summary retains responsive behavior after a Livewire payment step at ${width}px`, async ({ api, page }) => {
+    test(`invoice summary retains responsive behavior after a Livewire payment step at ${width}px`, async ({ api, page, nativeSignaturePad }) => {
+        void nativeSignaturePad;
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript(() => {
             const scrollIntoView = Element.prototype.scrollIntoView;

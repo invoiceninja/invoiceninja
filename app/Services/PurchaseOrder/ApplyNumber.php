@@ -24,13 +24,11 @@ class ApplyNumber extends AbstractService
 
     private bool $completed = true;
 
-    public function __construct(private Vendor $vendor, private PurchaseOrder $purchase_order)
-    {
-    }
+    public function __construct(private Vendor $vendor, private PurchaseOrder $purchase_order) {}
 
     public function run()
     {
-        if (trim((string)$this->purchase_order->number) !== '') {
+        if (trim((string) $this->purchase_order->number) !== '') {
             return $this->purchase_order;
         }
 

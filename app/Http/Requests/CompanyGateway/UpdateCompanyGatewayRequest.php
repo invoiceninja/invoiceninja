@@ -58,7 +58,7 @@ class UpdateCompanyGatewayRequest extends Request
             $input['config'] = json_encode($default_gateway_fields);
         }
 
-        if(array_key_exists('config', $input) && is_string($input['config'])) {
+        if (array_key_exists('config', $input) && is_string($input['config'])) {
             $input['config'] = encrypt($input['config']);
         }
 

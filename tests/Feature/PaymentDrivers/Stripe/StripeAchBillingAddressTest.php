@@ -214,6 +214,28 @@ class StripeAchBillingAddressTest extends TestCase
             );
     }
 
+    public function testAddressOnlyCheckoutPreservesContactDetails(): void
+    {
+        $this->client->update(['city' => '']);
+        $this->contact->update(['first_name' => 'Jane', 'email' => 'jane@example.org']);
+
+        Livewire::test(RequiredClientInfo::class, [
+            'db' => $this->company->db,
+            'fields' => [['name' => 'client_city', 'label' => 'City', 'validation' => 'required']],
+            'contact_id' => $this->contact->id,
+            'company_gateway_id' => $this->company_gateway->id,
+        ])
+            ->call('handleSubmit', ['client_city' => ''])
+            ->assertNotDispatched('passed-required-fields-check')
+            ->set('contact_first_name', 'Unsaved')
+            ->call('handleSubmit', ['client_city' => 'Perth', 'contact_email' => 'unused@example.org'])
+            ->assertDispatched('passed-required-fields-check');
+
+        $this->assertSame('Perth', $this->client->fresh()->city);
+        $this->assertSame('Jane', $this->contact->refresh()->first_name);
+        $this->assertSame('jane@example.org', $this->contact->email);
+    }
+
     public function testTheDryRunLeavesTokensUntouched(): void
     {
         $token = $this->achToken();

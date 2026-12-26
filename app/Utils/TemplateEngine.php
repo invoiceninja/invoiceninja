@@ -50,8 +50,7 @@ class TemplateEngine
 
     public $template;
 
-    /** @var \App\Models\Invoice | \App\Models\Quote | \App\Models\Credit | \App\Models\PurchaseOrder | \App\Models\RecurringInvoice | \App\Models\Payment $entity_obj **/
-    private \App\Models\Invoice|\App\Models\Quote|\App\Models\Credit|\App\Models\PurchaseOrder|\App\Models\RecurringInvoice|\App\Models\Payment $entity_obj;
+    private ?\App\Models\BaseModel $entity_obj = null;
 
     /** @var \App\Models\Company | \App\Models\Client | null $settings_entity **/
     private $settings_entity;
@@ -110,7 +109,15 @@ class TemplateEngine
         } elseif ($invoice = Invoice::query()->whereHas('invitations')->withTrashed()->company()->first()) {
             /** @var \App\Models\Invoice $invoice */
             $this->entity_obj = $invoice;
-        } else {
+        } 
+        
+        
+        if($this->entity_obj && $this->entity_obj->exists){
+            if(auth()->user()->cannot('view', $this->entity_obj)) {
+                throw new \Illuminate\Auth\Access\AuthorizationException();  
+            }
+        }
+        else {
             $this->mockEntity();
         }
 

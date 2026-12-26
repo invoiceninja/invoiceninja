@@ -41,7 +41,7 @@ class MarkInvoiceDeleted extends AbstractService
 
     public function run()
     {
-        $this->tax_mutation_key = 'invoice_deleted:'.Str::uuid();
+        $this->tax_mutation_key = 'invoice_deleted:' . Str::uuid();
         $this->refreshInvoiceForDeletion();
 
         if ($this->invoice->company->track_inventory) {
@@ -72,7 +72,7 @@ class MarkInvoiceDeleted extends AbstractService
         $effective_date = now($this->invoice->company->timezone()?->name ?: config('app.timezone'))->toDateString();
 
         Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->where('paymentable_id', $this->invoice->id)
             ->whereNull('deleted_at')

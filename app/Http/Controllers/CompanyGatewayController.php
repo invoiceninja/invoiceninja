@@ -453,7 +453,7 @@ class CompanyGatewayController extends BaseController
         $company_gateway->fill($request->all());
 
         /*Always ensure at least one fees and limits object is set per gateway*/
-        if($driver =$company_gateway->driver(new Client())){
+        if ($driver = $company_gateway->driver(new Client())) {
             $gateway_types = $driver->getAvailableMethods();
 
             $fees_and_limits = $company_gateway->fees_and_limits;
@@ -465,11 +465,11 @@ class CompanyGatewayController extends BaseController
             }
 
             $company_gateway->fees_and_limits = $fees_and_limits;
-            
+
         }
 
         $company_gateway->save();
-        
+
         switch ($company_gateway->gateway_key) {
 
             case $this->checkout_key:
@@ -623,17 +623,24 @@ class CompanyGatewayController extends BaseController
      */
     public function bulk(BulkCompanyGatewayRequest $request)
     {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
         $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $company_gateways = CompanyGateway::withTrashed()
-                                          ->whereIn('id', $request->ids)
-                                          ->company()
-                                          ->cursor()
-                                          ->each(function ($company_gateway, $key) use ($action) {
-                                              $this->company_repo->{$action}($company_gateway);
-                                          });
+        $company_gateways = CompanyGateway::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        return $this->listResponse(CompanyGateway::withTrashed()->company()->whereIn('id', $request->ids));
+        $not_edit_authorized = $company_gateways->filter(function ($company_gateway) use ($user) {
+            return $user->cannot('edit', $company_gateway);
+        });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $company_gateways->each(function ($company_gateway) use ($action) {
+                $this->company_repo->{$action}($company_gateway);
+            });
+        }
+
+        return $this->listResponse(CompanyGateway::withTrashed()->company()->whereIn('id', $ids));
     }
 
     public function clone(CloneCompanyGatewayRequest $request, CompanyGateway $company_gateway)

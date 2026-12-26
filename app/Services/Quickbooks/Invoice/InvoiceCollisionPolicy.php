@@ -21,8 +21,7 @@ class InvoiceCollisionPolicy
     public function __construct(
         private QuickbooksService $service,
         private InvoiceLookup $lookup,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<string, mixed>  $ninja_invoice_data
@@ -150,7 +149,7 @@ class InvoiceCollisionPolicy
             $number_differs
                 => "The linked QuickBooks invoice number is #{$qb_number}, while Invoice Ninja uses #{$ninja_number}.",
             default
-                => "The linked QuickBooks invoice total is {$qb_total}, while Invoice Ninja uses {$ninja_total}.",
+            => "The linked QuickBooks invoice total is {$qb_total}, while Invoice Ninja uses {$ninja_total}.",
         };
 
         return mb_substr($message, 0, 255);

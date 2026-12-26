@@ -33,9 +33,7 @@ class PaymentNotification implements ShouldQueue
      * @param Payment $payment
      * @param Company $company
      */
-    public function __construct(public Payment $payment, private Company $company)
-    {
-    }
+    public function __construct(public Payment $payment, private Company $company) {}
 
     /**
      * Execute the job.

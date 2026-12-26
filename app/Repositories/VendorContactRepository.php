@@ -52,7 +52,7 @@ class VendorContactRepository extends BaseRepository
         });
 
         /* Ensure send_email always exists in at least one contact */
-        if (! $contacts->contains(fn ($c) => filter_var($c['send_email'] ?? false, FILTER_VALIDATE_BOOLEAN))) {
+        if (! $contacts->contains(fn($c) => filter_var($c['send_email'] ?? false, FILTER_VALIDATE_BOOLEAN))) {
             $contacts = $contacts->map(function ($contact) {
                 if ($contact['is_primary']) {
                     $contact['send_email'] = true;

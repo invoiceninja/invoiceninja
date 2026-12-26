@@ -26,20 +26,40 @@ export class CheckoutPaymentGateway extends BasePaymentGateway {
         }
 
         await expect(publicKey).toHaveAttribute('content', /.+/);
-        // Checkout Frames does not always expose a classic #pay-now control.
-        await expect(page.locator('#payment-form')).toBeVisible();
+
+        const flow = page.locator('#flow-container');
+        const frames = page.locator('#payment-form');
+
+        await expect(flow.or(frames)).toBeVisible({ timeout: 30_000 });
+
+        if (await flow.isVisible().catch(() => false)) {
+            await expect(page.getByRole('region', { name: 'Card' })).toBeVisible({
+                timeout: 30_000,
+            });
+
+            return;
+        }
+
+        await expect(frames).toBeVisible();
     }
 
     /**
-     * Frames renders one iframe holding card number, expiry and CVV, and only enables
-     * #pay-button once it reports the card as valid.
+     * Flow mounts a card form of separate iframes. Frames keeps one iframe inside
+     * #payment-form and only enables #pay-button once it reports the card as valid.
      *
+     * @see resources/js/clients/payments/checkout-credit-card-flow.js
      * @see resources/js/clients/payments/checkout-credit-card.js
      */
     async completePayment(page: Page): Promise<void> {
         /** The consent banner overlays the pay button and swallows the click. */
         await dismissCookieConsent(page);
         await submitRequiredClientInfoIfPresent(page);
+
+        if (await page.locator('#flow-container').isVisible().catch(() => false)) {
+            await this.completeFlowPayment(page);
+
+            return;
+        }
 
         const frame = page.frameLocator('#payment-form iframe').first();
 
@@ -60,5 +80,54 @@ export class CheckoutPaymentGateway extends BasePaymentGateway {
 
         await expect(payButton).toBeEnabled({ timeout: 30_000 });
         await payButton.click();
+    }
+
+    /**
+     * Checkout Flow renders cardholder, number, expiry and security code as four
+     * iframes inside the Card region, then a Pay button.
+     */
+    private async completeFlowPayment(page: Page): Promise<void> {
+        const card = page.getByRole('region', { name: 'Card' });
+
+        await expect(card).toBeVisible({ timeout: 30_000 });
+
+        const values = ['Playwright Test', '4242424242424242', '1229', '100'];
+
+        for (const [index, value] of values.entries()) {
+            const input = card
+                .frameLocator('iframe')
+                .nth(index)
+                .locator('input')
+                .first();
+
+            await expect(input).toBeVisible({ timeout: 30_000 });
+            await input.fill(value);
+        }
+
+        const pay_button = card.getByRole('button', { name: /^Pay\b/ });
+
+        await expect(pay_button).toBeEnabled({ timeout: 30_000 });
+        await pay_button.click();
+        await this.completeThreeDsIfPresent(page);
+    }
+
+    /** Sandbox Flow challenges with the Checkout.com simulator password. */
+    private async completeThreeDsIfPresent(page: Page): Promise<void> {
+        const dialog = page.getByRole('dialog', { name: /3D Secure/i });
+        const appeared = await dialog
+            .waitFor({ state: 'visible', timeout: 20_000 })
+            .then(() => true)
+            .catch(() => false);
+
+        if (!appeared) {
+            return;
+        }
+
+        const challenge = dialog.frameLocator('iframe').frameLocator('iframe');
+        const password = challenge.getByRole('textbox');
+
+        await expect(password).toBeVisible({ timeout: 30_000 });
+        await password.fill('Checkout1!');
+        await challenge.getByRole('button', { name: 'Continue' }).click();
     }
 }

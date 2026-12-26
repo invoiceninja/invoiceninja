@@ -589,15 +589,14 @@ class Hosted implements MethodInterface, LivewireMethodInterface
             return false;
         }
 
-        if($newStatus === Payment::STATUS_FAILED) {
+        if ($newStatus === Payment::STATUS_FAILED) {
             $payment->service()->deletePayment();   // restores invoice balance / paymentables
             $payment->status_id = Payment::STATUS_FAILED;
             $payment->save();
+        } else {
+            $payment = $payment->service()->completePendingPayment();
         }
-        else {
-            $payment = $payment->service()->completePendingPayment();   
-        }
-        
+
         SystemLogger::dispatch(
             [
                 'message' => "CHIP payment transitioned: {$chipStatus}",

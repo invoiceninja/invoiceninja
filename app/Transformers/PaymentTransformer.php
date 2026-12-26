@@ -61,7 +61,7 @@ class PaymentTransformer extends EntityTransformer
             'invitations.company',
             'invitations.contact',
         ]);
-        
+
         $transformer = new InvoiceTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoices, $transformer, Invoice::class);
@@ -78,7 +78,7 @@ class PaymentTransformer extends EntityTransformer
     {
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $payment->client)) {
+        if ($this->user?->cannot('view', $payment->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 

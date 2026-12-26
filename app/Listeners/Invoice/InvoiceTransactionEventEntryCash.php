@@ -40,7 +40,7 @@ class InvoiceTransactionEventEntryCash
         $timezone = $invoice->company->timezone()?->name ?: config('app.timezone');
 
         $this->eligiblePaymentables($invoice, $start_date, $end_date, $timezone)
-            ->each(fn (Paymentable $paymentable): ?TransactionEvent => $this->runForPaymentable($invoice, $paymentable));
+            ->each(fn(Paymentable $paymentable): ?TransactionEvent => $this->runForPaymentable($invoice, $paymentable));
     }
 
     /**
@@ -53,8 +53,8 @@ class InvoiceTransactionEventEntryCash
         }
 
         $paymentables
-            ->filter(fn (Paymentable $paymentable): bool => (bool) $paymentable->payment)
-            ->each(fn (Paymentable $paymentable): ?TransactionEvent => $this->runForPaymentable($invoice, $paymentable));
+            ->filter(fn(Paymentable $paymentable): bool => (bool) $paymentable->payment)
+            ->each(fn(Paymentable $paymentable): ?TransactionEvent => $this->runForPaymentable($invoice, $paymentable));
     }
 
     public function runForPaymentable(
@@ -120,7 +120,7 @@ class InvoiceTransactionEventEntryCash
         }
 
         Paymentable::withTrashed()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('payment_id', $payment_id)
             ->where('paymentable_type', 'invoices')
             ->where('paymentable_id', $invoice_id)
@@ -154,7 +154,7 @@ class InvoiceTransactionEventEntryCash
                         $old_date,
                         -1,
                         'payment_application_date',
-                        sha1($correction_base.'|remove'),
+                        sha1($correction_base . '|remove'),
                         [
                             ...$correction_context,
                             'direction' => 'remove',
@@ -165,7 +165,7 @@ class InvoiceTransactionEventEntryCash
                         $new_date,
                         1,
                         'payment_application_date',
-                        sha1($correction_base.'|apply'),
+                        sha1($correction_base . '|apply'),
                         [
                             ...$correction_context,
                             'direction' => 'apply',
@@ -200,7 +200,7 @@ class InvoiceTransactionEventEntryCash
                 ->get();
             $current_application_date = (string) data_get($source->payment_request, 'effective_date', '');
             $latest_date_change = $candidates
-                ->filter(fn (TransactionEvent $event): bool => (int) data_get($event->payment_request, 'source_event_id') === (int) $source->id
+                ->filter(fn(TransactionEvent $event): bool => (int) data_get($event->payment_request, 'source_event_id') === (int) $source->id
                     && data_get($event->payment_request, 'tax_correction_kind') === 'payment_application_date'
                     && data_get($event->payment_request, 'direction') === 'apply')
                 ->sortByDesc('id')
@@ -217,7 +217,7 @@ class InvoiceTransactionEventEntryCash
             }
 
             $existing = $candidates->first(
-                fn (TransactionEvent $event): bool => data_get($event->payment_request, 'correction_key') === $correction_key,
+                fn(TransactionEvent $event): bool => data_get($event->payment_request, 'correction_key') === $correction_key,
             );
 
             if ($existing && $this->shouldReusePaymentApplicationDateCorrection(
@@ -320,13 +320,13 @@ class InvoiceTransactionEventEntryCash
             ->candidateBounds($start_date, $end_date, $timezone);
 
         return Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->where('paymentable_id', $invoice->id)
             ->whereNull('deleted_at')
             ->where('created_at', '>=', $query_start)
             ->where('created_at', '<', $query_end)
-            ->whereHas('payment', fn ($query) => $query->withTrashed()->where('is_deleted', false))
+            ->whereHas('payment', fn($query) => $query->withTrashed()->where('is_deleted', false))
             ->orderBy('created_at')
             ->orderBy('id')
             ->get()
@@ -344,7 +344,7 @@ class InvoiceTransactionEventEntryCash
             ->where('invoice_id', $invoice_id)
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
             ->get()
-            ->first(fn (TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') === self::SCHEMA_VERSION
+            ->first(fn(TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') === self::SCHEMA_VERSION
                 && (int) data_get($event->payment_request, 'source_paymentable_id') === $paymentable_id
                 && ! data_get($event->payment_request, 'tax_correction_kind'));
     }
@@ -356,7 +356,7 @@ class InvoiceTransactionEventEntryCash
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
             ->whereDate('period', $period)
             ->get()
-            ->contains(fn (TransactionEvent $event): bool => ! data_get($event->payment_request, 'schema_version'));
+            ->contains(fn(TransactionEvent $event): bool => ! data_get($event->payment_request, 'schema_version'));
     }
 
     /**
@@ -402,7 +402,7 @@ class InvoiceTransactionEventEntryCash
             'payment_request' => [
                 'schema_version' => self::SCHEMA_VERSION,
                 'source_paymentable_id' => (int) $paymentable->id,
-                'source_key' => 'payment_application:'.$paymentable->id,
+                'source_key' => 'payment_application:' . $paymentable->id,
                 'effective_date' => $effective_date,
             ],
             'period' => $period,
@@ -456,7 +456,7 @@ class InvoiceTransactionEventEntryCash
             ->where('invoice_id', $invoice->id)
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
             ->get()
-            ->filter(fn (TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') === self::SCHEMA_VERSION
+            ->filter(fn(TransactionEvent $event): bool => (int) data_get($event->payment_request, 'schema_version') === self::SCHEMA_VERSION
                 && ! data_get($event->payment_request, 'tax_correction_kind'));
         $cumulative_amount = (float) $existing_sources->sum('payment_applied') + (float) $paymentable->amount;
 
@@ -467,10 +467,10 @@ class InvoiceTransactionEventEntryCash
         $full = $this->metadata($invoice, 1.0, $payment_history)->toArray();
         $tax_report = $full['tax_report'];
         $tax_report['tax_summary']['taxable_amount'] -= $existing_sources->sum(
-            fn (TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->taxable_amount ?? 0),
+            fn(TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->taxable_amount ?? 0),
         );
         $tax_report['tax_summary']['tax_amount'] -= $existing_sources->sum(
-            fn (TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->tax_amount ?? 0),
+            fn(TransactionEvent $event): float => (float) ($event->metadata->tax_report->tax_summary->tax_amount ?? 0),
         );
 
         foreach (['tax_details', 'tax_details_by_classification'] as $key) {
@@ -478,7 +478,7 @@ class InvoiceTransactionEventEntryCash
             foreach ($rows as $index => &$row) {
                 foreach (['taxable_amount', 'tax_amount'] as $amount_key) {
                     $row[$amount_key] = (float) ($row[$amount_key] ?? 0) - $existing_sources->sum(
-                        fn (TransactionEvent $event): float => (float) data_get(
+                        fn(TransactionEvent $event): float => (float) data_get(
                             $event->metadata->toArray(),
                             "tax_report.{$key}.{$index}.{$amount_key}",
                             0,
@@ -494,7 +494,7 @@ class InvoiceTransactionEventEntryCash
         foreach ($sales_breakdown as $index => &$row) {
             foreach (['gross_sales', 'taxable_sales', 'exempt_sales', 'non_taxable_sales', 'zero_rated_sales', 'tax_amount'] as $amount_key) {
                 $row[$amount_key] = (float) ($row[$amount_key] ?? 0) - $existing_sources->sum(
-                    fn (TransactionEvent $event): float => (float) data_get(
+                    fn(TransactionEvent $event): float => (float) data_get(
                         $event->metadata->toArray(),
                         "tax_report.sales_breakdown.{$index}.{$amount_key}",
                         0,
@@ -507,7 +507,7 @@ class InvoiceTransactionEventEntryCash
 
         foreach ($tax_report['sales_totals'] ?? [] as $key => $amount) {
             $tax_report['sales_totals'][$key] = (float) $amount - $existing_sources->sum(
-                fn (TransactionEvent $event): float => (float) data_get(
+                fn(TransactionEvent $event): float => (float) data_get(
                     $event->metadata->toArray(),
                     "tax_report.sales_totals.{$key}",
                     0,
