@@ -25,7 +25,9 @@ use App\Repositories\ActivityRepository;
 use App\Services\EDocument\Standards\France\FrancePaymentApplicationRecorder;
 use App\Listeners\Payment\PaymentTransactionEventEntry;
 use App\Listeners\Invoice\InvoiceTransactionEventEntryCash;
+use App\Utils\BcMath;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class RefundPayment
 {
@@ -49,14 +51,19 @@ class RefundPayment
         $this->mutation_key = (string) ($this->refund_data['tax_mutation_key'] ?? Str::uuid());
         $this->refund_data['tax_mutation_key'] = $this->mutation_key;
 
-        $this->payment = $this
-                            ->calculateTotalRefund() //sets amount for the refund (needed if we are refunding multiple invoices in one payment)
-                            ->updateCreditables() //return the credits first
-                            ->processGatewayRefund() //process the gateway refund if needed
-                            ->setStatus() //sets status of payment
-                            ->updatePaymentables() //update the paymentable items
-                            ->adjustInvoices()
-                            ->save();
+        \DB::connection(config('database.default'))->transaction(function () {
+            $this->payment = Payment::withTrashed()->where('id', $this->payment->id)->lockForUpdate()->first();
+
+            $this->payment = $this
+                                ->calculateTotalRefund() //sets amount for the refund (needed if we are refunding multiple invoices in one payment)
+                                ->ensureRefundable()
+                                ->updateCreditables() //return the credits first
+                                ->processGatewayRefund() //process the gateway refund if needed
+                                ->setStatus() //sets status of payment
+                                ->updatePaymentables() //update the paymentable items
+                                ->adjustInvoices()
+                                ->save();
+        });
 
         if (array_key_exists('email_receipt', $this->refund_data) && $this->refund_data['email_receipt'] == 'true') {
 
@@ -202,6 +209,42 @@ class RefundPayment
         }
 
         return $this;
+    }
+
+    private function ensureRefundable()
+    {
+        $refundable = BcMath::sub($this->payment->amount, $this->payment->refunded, 2);
+
+        foreach ($this->payment->credits as $credit) {
+            $refundable = BcMath::add($refundable, BcMath::sub($credit->pivot->amount, $credit->pivot->refunded, 2), 2);
+        }
+
+        if (BcMath::greaterThan($this->total_refund, $refundable, 2)) {
+            $this->rejectRefund($this->total_refund, $refundable);
+        }
+
+        foreach ($this->refund_data['invoices'] ?? [] as $refunded_invoice) {
+            $available = Paymentable::query()
+                ->where('payment_id', $this->payment->id)
+                ->where('paymentable_type', 'invoices')
+                ->where('paymentable_id', $refunded_invoice['invoice_id'])
+                ->whereNull('deleted_at')
+                ->get()
+                ->reduce(fn ($carry, $paymentable) => BcMath::add($carry, BcMath::sub($paymentable->amount, $paymentable->refunded, 2), 2), '0');
+
+            if (BcMath::greaterThan($refunded_invoice['amount'], $available, 2)) {
+                $this->rejectRefund($refunded_invoice['amount'], $available);
+            }
+        }
+
+        return $this;
+    }
+
+    private function rejectRefund($amount, $refundable_amount): void
+    {
+        throw ValidationException::withMessages([
+            'id' => [ctrans('texts.attempted_refund_failed', ['amount' => $amount, 'refundable_amount' => $refundable_amount])],
+        ]);
     }
 
     /**
