@@ -55,6 +55,13 @@ class ValidRefundableRequest implements Rule
             return false;
         }
 
+        // Deleting a payment has already reversed its amount on the client.
+        if ($payment->is_deleted) {
+            $this->error_msg = ctrans('texts.deleted_payment_cannot_be_refunded');
+
+            return false;
+        }
+
         $request_invoices = request()->has('invoices') ? $this->input['invoices'] : [];
 
         if ($payment->invoices()->exists()) {

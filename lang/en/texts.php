@@ -6706,6 +6706,7 @@ $lang = array(
     'typography_preview_sample' => 'The quick brown fox jumps over 123',
     'decrease_font_size' => 'Decrease font size',
     'increase_font_size' => 'Increase font size',
+    'deleted_payment_cannot_be_refunded' => 'This payment has been deleted and cannot be refunded.',
 
     );
 
