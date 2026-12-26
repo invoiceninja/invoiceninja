@@ -392,31 +392,46 @@ class RefundPayment
                     $invoice->restore();
                 }
 
-                $invoice->service()
-                        ->updateBalance($refunded_invoice['amount'])
-                        ->updatePaidToDate($refunded_invoice['amount'] * -1)
-                        ->save();
+                // A cancelled invoice has no balance to reopen: the refund only reduces what was paid.
+                if ($invoice->status_id == Invoice::STATUS_CANCELLED) {
+                    $invoice->service()
+                            ->updatePaidToDate($refunded_invoice['amount'] * -1)
+                            ->save();
 
-                $invoice->ledger()
-                        ->updateInvoiceBalance(abs($refunded_invoice['amount']), "Refund of payment # {$this->payment->number}")
-                        ->save();
+                    $invoice->auto_bill_enabled = false;
+                    $invoice->saveQuietly();
 
-                if ($invoice->amount == $invoice->balance) {
-                    $invoice->service()->setStatus(Invoice::STATUS_SENT);
+                    $client = $invoice->client
+                                      ->service()
+                                      ->updatePaidToDate(-1 * $refunded_invoice['amount'])
+                                      ->save();
                 } else {
-                    $invoice->service()->setStatus(Invoice::STATUS_PARTIAL);
+                    $invoice->service()
+                            ->updateBalance($refunded_invoice['amount'])
+                            ->updatePaidToDate($refunded_invoice['amount'] * -1)
+                            ->save();
+
+                    $invoice->ledger()
+                            ->updateInvoiceBalance(abs($refunded_invoice['amount']), "Refund of payment # {$this->payment->number}")
+                            ->save();
+
+                    if ($invoice->amount == $invoice->balance) {
+                        $invoice->service()->setStatus(Invoice::STATUS_SENT);
+                    } else {
+                        $invoice->service()->setStatus(Invoice::STATUS_PARTIAL);
+                    }
+
+                    //26-10-2022 - disable autobill to prevent future billings;
+                    $invoice->auto_bill_enabled = false;
+
+                    $invoice->saveQuietly();
+
+                    //08-08-2023
+                    $client = $invoice->client
+                                      ->service()
+                                      ->updateBalanceAndPaidToDate($refunded_invoice['amount'], -1 * $refunded_invoice['amount'])
+                                      ->save();
                 }
-
-                //26-10-2022 - disable autobill to prevent future billings;
-                $invoice->auto_bill_enabled = false;
-
-                $invoice->saveQuietly();
-
-                //08-08-2023
-                $client = $invoice->client
-                                  ->service()
-                                  ->updateBalanceAndPaidToDate($refunded_invoice['amount'], -1 * $refunded_invoice['amount'])
-                                  ->save();
 
                 try {
                     $invoice->loadMissing(['client.country', 'client.company']);
