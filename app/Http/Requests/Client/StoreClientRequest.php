@@ -63,6 +63,7 @@ class StoreClientRequest extends Request
         $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['contacts'] = 'bail|array';
+        $rules['contacts.*.id'] = ['bail','nullable','sometimes', Rule::exists('client_contacts', 'id')->where('company_id', $user->company()->id)];
         $rules['contacts.*.email'] = 'bail|nullable|distinct|sometimes|email';
         $rules['contacts.*.password'] = [
             'bail',
