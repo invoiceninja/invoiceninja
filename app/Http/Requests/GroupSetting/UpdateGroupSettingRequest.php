@@ -95,9 +95,12 @@ class UpdateGroupSettingRequest extends Request
         $settings_data = new SettingsData();
         $settings = $settings_data->cast($settings)->toObject();
 
-
         // Do not allow a user to force pdf variables on the client settings.
         unset($settings->pdf_variables);
+
+        if (isset($settings->email_signature) && is_string($settings->email_signature)) {
+            $settings->email_signature = \App\Services\Pdf\Purify::clean($settings->email_signature, true);
+        }
 
         if (! $user->account->isFreeHostedClient()) {
             return (array) $settings;

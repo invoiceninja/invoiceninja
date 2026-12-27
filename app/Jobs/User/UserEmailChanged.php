@@ -91,7 +91,7 @@ class UserEmailChanged implements ShouldQueue
             ),
             'url' => config('ninja.app_url'),
             'button' => ctrans('texts.account_login'),
-            'signature' => $this->company->owner()->signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->company->owner()->signature),
             'logo' => $this->company->present()->logo(),
             'settings' => $this->settings,
             'whitelabel' => $this->company->account->isPaid() ? true : false,

@@ -254,7 +254,12 @@ class StoreClientRequest extends Request
         $user = auth()->user();
 
         $settings = is_array($settings) ? (object) $settings : $settings;
+
         unset($settings->pdf_variables);
+        
+        if (isset($settings->email_signature) && is_string($settings->email_signature)) {
+            $settings->email_signature = \App\Services\Pdf\Purify::clean($settings->email_signature, true);
+        }
 
         if (! $user->company()->account->isFreeHostedClient()) {
             return (array) $settings;

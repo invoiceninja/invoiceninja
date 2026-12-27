@@ -85,7 +85,7 @@ class QuoteExpiredObject
             'content' => $content,
             'url' => $this->quote->invitations->first()->getAdminLink(),
             'button' => ctrans('texts.view_quote'),
-            'signature' => $settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($settings->email_signature),
             'logo' => $this->company->present()->logo(),
             'settings' => $settings,
             'whitelabel' => $this->company->account->isPaid() ? true : false,

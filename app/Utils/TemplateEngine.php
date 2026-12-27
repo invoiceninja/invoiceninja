@@ -245,7 +245,7 @@ class TemplateEngine
         if ($this->entity_obj->client()->exists()) {
             $data = array_merge($data, Helpers::sharedEmailVariables($this->entity_obj->client));
         } else {
-            $data['signature'] = $this->settings->email_signature;
+            $data['signature'] = \App\Services\Pdf\Purify::cleanEmailHtml($this->settings->email_signature);
             $data['settings'] = $this->settings;
             // $data['whitelabel'] = $this->entity_obj ? $this->entity_obj->company->account->isPaid() : true;
             // $data['company'] = $this->entity_obj ? $this->entity_obj->company : '';

@@ -109,7 +109,7 @@ class EntityViewedObject
             'content' => $content,
             'url' => $this->invitation->getAdminLink(),
             'button' => ctrans("texts.view_{$this->entity_type}"),
-            'signature' => $settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($settings->email_signature),
             'logo' => $this->company->present()->logo(),
             'settings' => $settings,
             'whitelabel' => $this->company->account->isPaid() ? true : false,

@@ -99,6 +99,10 @@ class StoreUserRequest extends Request
         if (array_key_exists('last_name', $input)) {
             $input['last_name'] = strip_tags($input['last_name']);
         }
+        
+        if (array_key_exists('signature', $input) && is_string($input['signature'])) {
+            $input['signature'] = \App\Services\Pdf\Purify::clean($input['signature'], true);
+        }
 
         $input['id'] = null;
 

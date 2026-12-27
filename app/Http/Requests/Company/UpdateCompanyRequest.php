@@ -31,6 +31,7 @@ class UpdateCompanyRequest extends Request
         'client_portal_privacy_policy',
         'client_portal_terms',
         'portal_custom_css',
+        'email_signature',
     ];
 
     /**

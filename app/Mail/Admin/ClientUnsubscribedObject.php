@@ -40,7 +40,7 @@ class ClientUnsubscribedObject
             'content' => ctrans('texts.client_unsubscribed_help', ['client' => $this->contact->present()->name()]),
             'url' => $this->contact->getAdminLink(),
             'button' => ctrans('texts.view_client'),
-            'signature' => $this->company->settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->company->settings->email_signature),
             'settings' => $this->company->settings,
             'logo' => $this->company->present()->logo(),
             'text_body' => "\n\n" . ctrans('texts.client_unsubscribed_help', ['client' => $this->contact->present()->name()]) . "\n\n",

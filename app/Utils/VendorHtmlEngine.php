@@ -354,7 +354,7 @@ class VendorHtmlEngine
         $data['$company.website'] = ['value' => $this->settings->website ?: '&nbsp;', 'label' => ctrans('texts.website')];
         $data['$company.address'] = ['value' => $this->company->present()->address($this->settings) ?: '&nbsp;', 'label' => ctrans('texts.address')];
 
-        $data['$signature'] = ['value' => $this->settings->email_signature ?: '&nbsp;', 'label' => ''];
+        $data['$signature'] = ['value' => \App\Services\Pdf\Purify::cleanEmailHtml($this->settings->email_signature) ?: '&nbsp;', 'label' => ''];
         $data['$emailSignature'] = &$data['$signature'];
 
         if (Ninja::isHosted()) {

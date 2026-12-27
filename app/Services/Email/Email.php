@@ -191,7 +191,7 @@ class Email implements ShouldQueue
 
         $this->email_object->logo = $this->email_object->settings->company_logo;
 
-        $this->email_object->signature = $this->email_object->settings->email_signature;
+        $this->email_object->signature = \App\Services\Pdf\Purify::cleanEmailHtml($this->email_object->settings->email_signature);
 
         $this->email_object->invitation_key = $this->email_object->invitation ? $this->email_object->invitation->key : null;
 

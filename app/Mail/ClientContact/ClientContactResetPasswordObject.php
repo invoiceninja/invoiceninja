@@ -45,7 +45,7 @@ class ClientContactResetPasswordObject
             'content' => ctrans('texts.reset_password'),
             'url' => $host_url . route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email], false),
             'button' => ctrans('texts.reset'),
-            'signature' => $settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($settings->email_signature),
             'settings' => $settings,
             'company' => $this->company,
             'logo' => $this->company->present()->logo(),

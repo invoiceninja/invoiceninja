@@ -41,7 +41,7 @@ class Helpers
 
         $_settings = is_null($settings) ? $client->getMergedSettings() : $settings;
 
-        $elements['signature'] = $_settings->email_signature;
+        $elements['signature'] = \App\Services\Pdf\Purify::cleanEmailHtml($_settings->email_signature);
         $elements['settings'] = $_settings;
         $elements['whitelabel'] = $client->company->account->isPaid() ? true : false;
         $elements['company'] = $client->company;
