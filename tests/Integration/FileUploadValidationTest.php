@@ -428,4 +428,97 @@ class FileUploadValidationTest extends TestCase
         $this->assertTrue((bool) $document->is_public);
     }
 
+    /**
+     * A small uncompressed greyscale TIFF. The mimes rule looks at the content
+     * of the file, so a fake file with a .tiff name would not exercise it.
+     */
+    private function tiffImage(int $width, int $height): string
+    {
+        $pixels = str_repeat("\x80", $width * $height);
+
+        // [tag, type (3 = short, 4 = long), value]
+        $tags = [
+            [256, 4, $width],           // ImageWidth
+            [257, 4, $height],          // ImageLength
+            [258, 3, 8],                // BitsPerSample
+            [259, 3, 1],                // Compression: none
+            [262, 3, 1],                // PhotometricInterpretation: black is zero
+            [273, 4, 8],                // StripOffsets
+            [277, 3, 1],                // SamplesPerPixel
+            [278, 4, $height],          // RowsPerStrip
+            [279, 4, strlen($pixels)],  // StripByteCounts
+        ];
+
+        $ifd = pack('v', count($tags));
+
+        foreach ($tags as [$tag, $type, $value]) {
+            $ifd .= pack('vvV', $tag, $type, 1);
+            $ifd .= $type === 3 ? pack('vv', $value, 0) : pack('V', $value);
+        }
+
+        $ifd .= pack('V', 0);
+
+        return "II*\x00".pack('V', 8 + strlen($pixels)).$pixels.$ifd;
+    }
+
+    public function testTiffUploadIsAcceptedWithEitherExtension(): void
+    {
+        Storage::fake('local');
+
+        foreach (['scan.tiff', 'scan.tif'] as $name) {
+            $response = $this->postApiUpload("/api/v1/invoices/{$this->invoice->hashed_id}/upload", [
+                'documents' => [UploadedFile::fake()->createWithContent($name, $this->tiffImage(64, 48))],
+                '_method' => 'PUT',
+            ]);
+
+            $this->assertSame(200, $response->status(), "Upload failed for {$name}: ".$response->getContent());
+
+            $document = $this->latestDocument($this->invoice);
+            $this->assertNotNull($document, "Expected a document for {$name}");
+            $this->assertSame($name, $document->name);
+            $this->assertSame('tiff', $document->type);
+            $this->assertSame(64, (int) $document->width);
+            $this->assertSame(48, (int) $document->height);
+            $this->assertTrue($document->isImage());
+        }
+    }
+
+    public function testClientPortalAcceptsTiffUpload(): void
+    {
+        Storage::fake('local');
+
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+        $this->enableClientPortalUploads();
+
+        $this->actingAs($this->contact, 'contact')
+            ->post('/client/upload', [
+                'file' => UploadedFile::fake()->createWithContent('scan.tiff', $this->tiffImage(64, 48)),
+            ])
+            ->assertStatus(200);
+
+        $document = $this->latestDocument($this->client);
+        $this->assertNotNull($document);
+        $this->assertSame('tiff', $document->type);
+    }
+
+    public function testVendorPortalAcceptsTiffUpload(): void
+    {
+        Storage::fake('local');
+
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+        $this->enableVendorPortalUploads();
+
+        $vendor_contact = $this->vendor->contacts()->first();
+
+        $this->actingAs($vendor_contact, 'vendor')
+            ->post("/vendor/purchase_order/upload/{$this->purchase_order->hashed_id}", [
+                'file' => UploadedFile::fake()->createWithContent('scan.tiff', $this->tiffImage(64, 48)),
+            ])
+            ->assertStatus(200);
+
+        $document = $this->latestDocument($this->purchase_order);
+        $this->assertNotNull($document);
+        $this->assertSame('tiff', $document->type);
+    }
+
 }

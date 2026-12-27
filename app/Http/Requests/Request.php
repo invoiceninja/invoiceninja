@@ -35,7 +35,7 @@ class Request extends FormRequest
 
     protected ?string $timeLogValidationError = null;
 
-    protected $file_validation = 'sometimes|file|max:100000|mimes:png,ai,jpeg,tiff,pdf,gif,psd,txt,doc,xls,ppt,xlsx,docx,pptx,webp,xml,zip,csv,ods,odt,odp,txt';
+    protected $file_validation = 'sometimes|file|max:100000|mimes:png,ai,jpeg,tiff,tif,pdf,gif,psd,txt,doc,xls,ppt,xlsx,docx,pptx,webp,xml,zip,csv,ods,odt,odp,txt';
     /**
      * Get the validation rules that apply to the request.
      *

@@ -1612,7 +1612,7 @@ class CompanyImport implements ShouldQueue
      */
     private function isAllowedDocumentExtension(string $url): bool
     {
-        $allowed = ['png', 'ai', 'jpeg', 'jpg', 'tiff', 'pdf', 'gif', 'psd', 'txt',
+        $allowed = ['png', 'ai', 'jpeg', 'jpg', 'tiff', 'tif', 'pdf', 'gif', 'psd', 'txt',
             'doc', 'xls', 'ppt', 'xlsx', 'docx', 'pptx', 'webp', 'xml', 'zip',
             'csv', 'ods', 'odt', 'odp'];
 

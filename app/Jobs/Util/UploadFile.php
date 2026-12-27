@@ -94,7 +94,15 @@ class UploadFile implements ShouldQueue
             $this->file->hashName()
         );
 
-        if (in_array($this->file->extension(), ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'psd'])) {
+        // The extension is guessed from the file's content, and for a TIFF the
+        // guess is "tif". The rest of the app knows the type as "tiff".
+        $extension = $this->file->extension();
+
+        if ($extension === 'tif') {
+            $extension = 'tiff';
+        }
+
+        if (in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'psd'])) {
             $image_size = getimagesize($this->file);
 
             $width = $image_size[0];
@@ -107,7 +115,7 @@ class UploadFile implements ShouldQueue
         $document->url = $instance;
         $document->name = $this->sanitizeFileName($this->file->getClientOriginalName());
         // $document->name = str_replace("/", "-", $this->file->getClientOriginalName());
-        $document->type = $this->file->extension();
+        $document->type = $extension;
         $document->disk = $this->disk;
         $document->hash = $this->file->hashName();
         $document->size = $this->file->getSize();
