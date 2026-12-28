@@ -100,6 +100,37 @@ class RecurringInvoiceDstSchedulingFeatureTest extends TestCase
         }
     }
 
+    public function test_line_item_updates_preserve_the_schedule_when_next_send_date_is_omitted(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-01-01 00:00:00', 'UTC'));
+
+        try {
+            $this->configureCompanySchedule('Australia/Sydney', 6);
+            $this->configureClientSchedule($this->client, 'Australia/Sydney', 6);
+
+            $response = $this->withApiHeaders()->postJson('/api/v1/recurring_invoices', [
+                'client_id' => $this->client->hashed_id,
+                'frequency_id' => RecurringInvoice::FREQUENCY_MONTHLY,
+                'next_send_date' => '2027-01-15',
+                'line_items' => [['quantity' => 1, 'cost' => 500]],
+            ])->assertOk();
+
+            $invoice = RecurringInvoice::query()->findOrFail($this->decodePrimaryKey($response->json('data.id')));
+            $this->assertStoredSchedule($invoice, '2027-01-15', '2027-01-14 19:00:00');
+
+            foreach ([520, 540, 560, 580] as $cost) {
+                $this->withApiHeaders()->putJson('/api/v1/recurring_invoices/'.$invoice->hashed_id, [
+                    'line_items' => [['quantity' => 1, 'cost' => $cost]],
+                ])->assertOk();
+
+                $this->assertStoredSchedule($invoice->refresh(), '2027-01-15', '2027-01-14 19:00:00');
+                $this->assertEquals($cost, $invoice->line_items[0]->cost);
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_company_sync_send_time_recalculates_inherited_and_client_overridden_schedules(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-08-07 00:00:00', 'UTC'));
