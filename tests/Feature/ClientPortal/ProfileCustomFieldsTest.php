@@ -146,6 +146,20 @@ class ProfileCustomFieldsTest extends TestCase
             ->assertSet('custom_value2', '');
     }
 
+    public function testZeroCustomValueIsShownAndKeptOnSave(): void
+    {
+        $this->client->update(['custom_value4' => '0']);
+
+        $this->actingAs($this->contact->fresh(), 'contact');
+
+        Livewire::test(CustomFields::class)
+            ->assertSet('custom_value4', '0')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $this->assertSame('0', $this->client->fresh()->custom_value4);
+    }
+
     // --- computed: field definitions ---
 
     public function testCustomFieldDefinitionsContainsAllVisibleFields(): void
