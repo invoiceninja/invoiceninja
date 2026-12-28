@@ -40,7 +40,7 @@ class UpdateGroupSettingRequest extends Request
         $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
-
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
         return $rules;
 
     }

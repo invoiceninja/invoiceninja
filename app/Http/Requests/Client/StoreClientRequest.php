@@ -113,7 +113,8 @@ class StoreClientRequest extends Request
         }];
 
         $rules['settings.currency_id'] = 'required|exists:currencies,id';
-
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        
         return $this->globalRules($rules);
     }
 
