@@ -461,7 +461,7 @@ abstract class QueryFilters
         }
 
         if ($value == 'true') {
-            return $this->builder->where('is_deleted', $value)->withTrashed();
+            return $this->builder->where('is_deleted', true)->withTrashed();
         }
 
         return $this->builder->where('is_deleted', $value);
