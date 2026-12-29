@@ -16,6 +16,7 @@ use App\Http\Middleware\ThrottleRequestsWithPredis;
 use App\Models\PasskeyCredential;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Http;
 use Tests\MockAccountData;
 use Tests\PasskeyTestHelpers;
 use Tests\TestCase;
@@ -60,6 +61,9 @@ class PasskeyRegistrationTest extends TestCase
             ->exists());
 
         // The key the library stored is the one the authenticator holds.
+        config(['ninja.environment' => 'hosted', 'ninja.cloudflare.turnstile.secret' => 'test-secret']);
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true])]);
+
         $login = $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret')])
             ->postJson('/api/v1/passkeys/login/options', ['email' => $this->user->email])
             ->assertOk()
@@ -68,9 +72,11 @@ class PasskeyRegistrationTest extends TestCase
         $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret')])
             ->postJson('/api/v1/login', [
                 'email' => $this->user->email,
+                'cf-turnstile' => 'valid-token',
                 'passkey_challenge_token' => $login['challenge_token'],
                 'passkey_authentication' => $this->assertionPayload($credentialId, $login['publicKey']['challenge'], $this->androidOrigin($this->playOriginHash)),
             ])->assertOk();
+        Http::assertSentCount(1);
     }
 
     public function testAnAppSignedWithAnotherCertificateCannotRegister(): void

@@ -20,6 +20,7 @@ use App\Models\PasskeyCredential;
 use App\Models\User;
 use App\Services\Auth\Passkeys\PasskeyService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Mockery;
@@ -185,9 +186,13 @@ class LoginTest extends TestCase
         $this->assertEquals($user->email, 'test@gmail.com');
         $this->assertTrue(\Hash::check('123456', $user->password));
 
+        config(['ninja.environment' => 'hosted', 'ninja.cloudflare.turnstile.secret' => 'test-secret']);
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true])]);
+
         $data = [
             'email' => 'test@gmail.com',
             'password' => '123456',
+            'cf-turnstile' => 'valid-token',
         ];
 
 
@@ -201,6 +206,7 @@ class LoginTest extends TestCase
         // nlog(print_r($arr, 1));
 
         $response->assertStatus(200);
+        Http::assertSentCount(1);
     }
 
     public function testPrecheckReturnsPasswordOnlyForUserWithoutTwoFactor()

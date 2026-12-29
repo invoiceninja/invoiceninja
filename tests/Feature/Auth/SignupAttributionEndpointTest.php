@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Propaganistas\LaravelDisposableEmail\Facades\DisposableDomains;
 use Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -35,10 +36,6 @@ class SignupAttributionEndpointTest extends TestCase
     protected function setUp(): void
     {
 
-        if(!class_exists(InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent::class)){
-            $this->markTestSkipped('TurnstileUserAgent class does not exist');
-        }
-        
         \Mockery::mock('overload:' . \Modules\Admin\Jobs\Account\NinjaUser::class)
             ->shouldReceive('handle')
             ->once()
@@ -50,10 +47,14 @@ class SignupAttributionEndpointTest extends TestCase
 
         $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithPredis::class]);
 
-        Http::fake();
+        DisposableDomains::setMxResolver(fn () => []);
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
+            '*' => Http::response(),
+        ]);
         Bus::fake();
 
-        config(['ninja.environment' => 'hosted']);
+        config(['ninja.environment' => 'hosted', 'ninja.cloudflare.turnstile.secret' => 'test-secret']);
     }
 
     #[DataProvider('referralCodeProvider')]
@@ -274,6 +275,7 @@ public static function referralCodeProvider(): array
             'email'                 => $email,
             'password'              => 'password123',
             'password_confirmation' => 'password123',
+            'cf-turnstile'          => 'valid-token',
             'terms_of_service'      => true,
             'privacy_policy'        => true,
             'name'                  => 'Attribution Test',
