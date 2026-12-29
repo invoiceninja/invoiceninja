@@ -800,7 +800,20 @@ class HtmlEngine
         }
 
         $data['$contact.signature_raw'] = ['value' => $signature_invite?->signature_base64 ?? '', 'label' => ctrans('texts.signature')];
-        $data['$contact.signature_date'] = ['value' => $signature_invite?->signature_date ? $this->translateDate($signature_invite->signature_date, $this->client->date_format(), $this->client->locale()) : ' ', 'label' => ctrans('texts.date')];
+        //$data['$contact.signature_date'] = ['value' => $signature_invite?->signature_date ? $this->translateDate($signature_invite->signature_date, $this->client->date_format(), $this->client->locale()) : ' ', 'label' => ctrans('texts.date')];
+        
+$data['$contact.signature_date'] = [
+    'value' => $signature_invite?->signature_date
+        ? $this->translateDate(
+            $this->createClientDate($signature_invite->signature_date, $this->client->timezone()->name),
+            $this->client->date_format(),
+            $this->client->locale()
+        )
+        : ' ',
+    'label' => ctrans('texts.date'),
+];
+
+        
         $data['$contact.signature_ip'] = ['value' => $signature_invite?->signature_ip ?? '', 'label' => ctrans('texts.address')];
 
         $data['$thanks'] = ['value' => '', 'label' => ctrans('texts.thanks')];
