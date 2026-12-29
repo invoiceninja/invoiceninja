@@ -182,7 +182,7 @@ class TwilioController extends BaseController
     public function generate2faResetCode(Generate2faRequest $request)
     {
         nlog('generate2faResetCode');
-        nlog($request->all());
+        nlog($request->only('email'));
 
         $user = User::where('email', $request->email)->first();
 

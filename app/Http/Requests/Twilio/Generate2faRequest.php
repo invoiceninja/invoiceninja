@@ -13,6 +13,7 @@
 namespace App\Http\Requests\Twilio;
 
 use App\Http\Requests\Request;
+use App\Http\ValidationRules\Turnstile\Turnstile;
 use App\Libraries\MultiDB;
 
 class Generate2faRequest extends Request
@@ -32,7 +33,13 @@ class Generate2faRequest extends Request
     {
         return [
             'email' => 'required|exists:users,email',
+            'cf-turnstile' => Turnstile::apiEnabled() ? 'required|string' : 'nullable|string',
         ];
+    }
+
+    public function after(): array
+    {
+        return [Turnstile::verifyApi(...)];
     }
 
     public function prepareForValidation()

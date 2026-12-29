@@ -139,7 +139,9 @@ paths:
         - auth
       summary: "Login"
       description: |
-
+        Hosted installations with Turnstile enabled require a fresh `cf-turnstile` token for each
+        password or passkey login. The same requirement applies to POST /api/v1/sms_reset and
+        POST /api/v1/reset_password. Self-hosted installations do not require this field.
       operationId: postLogin
       parameters:
         - $ref: "#/components/parameters/X-API-SECRET"
@@ -157,6 +159,7 @@ paths:
             "email" : "fred@flintstonze.com",
             "password" : "magicpassword123",
             "one_time_password" : "12345",
+            "cf-turnstile" : "<turnstile-token>"
           }
           ```
         required: true
@@ -176,6 +179,10 @@ paths:
                   description: "The one time password if 2FA is enabled"
                   type: string
                   example: "123456"
+                cf-turnstile:
+                  description: "Single-use Cloudflare Turnstile token. Required on hosted installations with Turnstile enabled."
+                  type: string
+                  writeOnly: true
                 passkey_challenge_token:
                   description: "Challenge token returned by passkey login options or second-factor challenge."
                   type: string
@@ -208,6 +215,8 @@ paths:
                       $ref: '#/components/schemas/CompanyUser'
                   meta:
                     $ref: '#/components/schemas/Meta'
+        400:
+          description: "Invalid credentials or a rejected Turnstile token. Rejected tokens return the message 'Captcha Failed'."
         401:
           $ref: "#/components/responses/401"
         403:
@@ -216,6 +225,8 @@ paths:
           $ref: "#/components/responses/422"
         429:
           $ref: "#/components/responses/429"
+        503:
+          description: "Captcha verification unavailable"
         5XX:
           description: 'Server error'
         default:

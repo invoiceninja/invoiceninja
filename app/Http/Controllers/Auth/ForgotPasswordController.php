@@ -13,6 +13,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Login\SendPasswordResetLinkRequest;
 use App\Libraries\MultiDB;
 use App\Models\Account;
 use App\Models\Company;
@@ -46,24 +47,11 @@ class ForgotPasswordController extends Controller
     }
 
     /**
-     * @param Request $request
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
-     * @throws \Illuminate\Validation\ValidationException
      */
-    public function sendResetLinkEmail(Request $request)
+    public function sendResetLinkEmail(SendPasswordResetLinkRequest $request)
     {
-        $request->validate([
-            'email' => ['required', 'string','email:dns'],
-        ]);
-
         MultiDB::userFindAndSetDb($request->input('email'));
-        $user = MultiDB::hasUser(['email' => $request->input('email')]);
-
-        $this->validateEmail($request);
-
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
         $response = $this->broker()->sendResetLink(
             $this->credentials($request)
         );
@@ -73,9 +61,8 @@ class ForgotPasswordController extends Controller
                 return response()->json(['message' => ctrans('passwords.throttled'), 'status' => false], 429);
             }
 
-            return $response == Password::RESET_LINK_SENT
-                ? response()->json(['message' => 'Reset link sent to your email.', 'status' => true], 201)
-                : response()->json(['message' => 'Reset link sent to your email.', 'status' => true], 201); //never hint that the email is not found
+            // Keep the same response whether or not the email exists.
+            return response()->json(['message' => 'Reset link sent to your email.', 'status' => true], 201);
         }
 
         return $response == Password::RESET_LINK_SENT

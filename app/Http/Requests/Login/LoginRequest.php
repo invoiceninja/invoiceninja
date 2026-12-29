@@ -14,6 +14,7 @@ namespace App\Http\Requests\Login;
 
 use App\Http\Requests\Request;
 use App\Http\ValidationRules\Account\EmailBlackListRule;
+use App\Http\ValidationRules\Turnstile\Turnstile;
 use App\Utils\Ninja;
 
 class LoginRequest extends Request
@@ -52,7 +53,13 @@ class LoginRequest extends Request
             'passkey_authentication.clientDataJSON' => 'required_with:passkey_challenge_token|string',
             'passkey_authentication.authenticatorData' => 'required_with:passkey_challenge_token|string',
             'passkey_authentication.signature' => 'required_with:passkey_challenge_token|string',
+            'cf-turnstile' => Turnstile::apiEnabled() ? 'required|string' : 'nullable|string',
         ];
+    }
+
+    public function after(): array
+    {
+        return [Turnstile::verifyApi(...)];
     }
 
     public function messages(): array
