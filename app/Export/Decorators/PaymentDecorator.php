@@ -58,21 +58,21 @@ class PaymentDecorator extends Decorator implements DecoratorInterface
             if ($loaded_payments instanceof \Illuminate\Support\Collection) {
                 $active_payments = $this->activePayments($loaded_payments);
 
-                return $active_payments->isNotEmpty() ? $active_payments->sum(fn (Payment $payment): float => (float) ($payment->pivot->amount ?? 0)) : ctrans('texts.unpaid');
+                return $active_payments->isNotEmpty() ? $active_payments->sum(fn(Payment $payment): float => (float) ($payment->pivot->amount ?? 0)) : ctrans('texts.unpaid');
             }
 
             return $entity->payments()->exists() ? $entity->payments()->withoutTrashed()->sum('paymentables.amount') : ctrans('texts.unpaid');
         } elseif ($key == 'refunded' && (!$entity instanceof Payment)) {
             if ($loaded_payments instanceof \Illuminate\Support\Collection) {
-                return $this->activePayments($loaded_payments)->sum(fn (Payment $payment): float => (float) ($payment->pivot->refunded ?? 0));
+                return $this->activePayments($loaded_payments)->sum(fn(Payment $payment): float => (float) ($payment->pivot->refunded ?? 0));
             }
 
             return $entity->payments()->exists() ? $entity->payments()->withoutTrashed()->sum('paymentables.refunded') : '';
         } elseif ($key == 'applied' && (!$entity instanceof Payment)) {
             if ($loaded_payments instanceof \Illuminate\Support\Collection) {
                 $active_payments = $this->activePayments($loaded_payments);
-                $refunded = $active_payments->sum(fn (Payment $payment): float => (float) ($payment->pivot->refunded ?? 0));
-                $amount = $active_payments->sum(fn (Payment $payment): float => (float) ($payment->pivot->amount ?? 0));
+                $refunded = $active_payments->sum(fn(Payment $payment): float => (float) ($payment->pivot->refunded ?? 0));
+                $amount = $active_payments->sum(fn(Payment $payment): float => (float) ($payment->pivot->amount ?? 0));
 
                 return $active_payments->isNotEmpty() ? ($amount - $refunded) : '';
             }
@@ -93,7 +93,7 @@ class PaymentDecorator extends Decorator implements DecoratorInterface
 
     private function activePayments(\Illuminate\Support\Collection $payments): \Illuminate\Support\Collection
     {
-        return $payments->reject(fn (Payment $payment): bool => $payment->trashed());
+        return $payments->reject(fn(Payment $payment): bool => $payment->trashed());
     }
 
     public function date(Payment $payment)

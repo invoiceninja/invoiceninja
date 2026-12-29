@@ -16,11 +16,16 @@ use App\Libraries\MultiDB;
 use App\Models\ClientContact;
 use App\Models\CompanyGateway;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ConditionalRules;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Validator;
 
 class RFFService
 {
-    public array $mappings = [
+    private const COUNTRY_FIELDS = ['client_country_id', 'client_shipping_country_id'];
+
+    private const MAPPINGS = [
         'client_name' => 'name',
         'client_website' => 'website',
         'client_phone' => 'phone',
@@ -47,10 +52,7 @@ class RFFService
         'contact_first_name' => 'first_name',
         'contact_last_name' => 'last_name',
         'contact_email' => 'email',
-        // 'contact_phone' => 'phone',
     ];
-
-    public int $unfilled_fields = 0;
 
     public function __construct(
         public array $fields,
@@ -65,9 +67,9 @@ class RFFService
      * Rule strings may be comma- or pipe-delimited.
      *
      * @param  array<int, array{name: string, validation?: string|array, validation_rules?: string|array, filled?: mixed}>  $fields
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, string|ConditionalRules|In>>
      */
-    public static function rulesForFields(array $fields): array
+    public static function rulesForFields(array $fields, ?ClientContact $contact = null): array
     {
         $rules = [];
 
@@ -82,8 +84,20 @@ class RFFService
                 ? $raw
                 : preg_split('/[|,]/', (string) $raw, -1, PREG_SPLIT_NO_EMPTY);
 
+            if (in_array($field['name'], self::COUNTRY_FIELDS, true)) {
+                $rules[$field['name']][] = Rule::in(app('countries')->pluck('id'));
+            }
+
             if ($field['name'] === 'contact_email') {
-                $rules[$field['name']][] = 'not_regex:/@example\.com$/i';
+                $rules['contact_email'][] = 'not_regex:/@example\.com$/i';
+                $contact ??= auth()->guard('contact')->user();
+
+                if ($contact) {
+                    if (!in_array('email:rfc', $rules['contact_email'], true)) {
+                        $rules['contact_email'][] = 'email:rfc';
+                    }
+                    $rules['contact_email'][] = $contact->uniqueEmailRule();
+                }
             }
         }
 
@@ -101,26 +115,17 @@ class RFFService
             return true;
         }
 
-        $rff = new self($fields, '', '0');
-
         return Validator::make(
-            $rff->valuesFor($contact),
-            self::rulesForFields($fields)
+            self::valuesFor($contact, $fields),
+            self::rulesForFields($fields, $contact)
         )->passes();
-    }
-
-    public function check(ClientContact $contact): void
-    {
-        $this->unfilled_fields = self::passesExistingValues($contact, $this->fields)
-            ? 0
-            : count($this->fields);
     }
 
     public function handleSubmit(array $data, ClientContact $contact, callable $callback, bool $return_errors = false): bool|array
     {
         MultiDB::setDb($this->database);
 
-        $validator = Validator::make($data, self::rulesForFields($this->fields));
+        $validator = Validator::make($data, self::rulesForFields($this->fields, $contact));
 
         if ($validator->fails()) {
             if ($return_errors) {
@@ -131,61 +136,27 @@ class RFFService
             return false;
         }
 
-        if ($this->update($data, $contact)) {
-            $callback();
+        $this->update($validator->validated(), $contact);
+        $callback();
 
-            return true;
-        }
-
-        return false;
+        return true;
     }
 
-    public function update(array $data, ClientContact $_contact): bool
+    private function update(array $data, ClientContact $contact): void
     {
-        $client = [];
-        $contact = [];
-
-        MultiDB::setDb($this->database);
+        $client_data = [];
+        $contact_data = [];
 
         foreach ($data as $field => $value) {
             if (Str::startsWith($field, 'client_')) {
-                $client[$this->mappings[$field]] = $value;
-            }
-
-            if (Str::startsWith($field, 'contact_')) {
-                $contact[$this->mappings[$field]] = $value;
+                $client_data[self::MAPPINGS[$field]] = $value;
+            } elseif (Str::startsWith($field, 'contact_')) {
+                $contact_data[self::MAPPINGS[$field]] = $value;
             }
         }
 
-        // $_contact->first_name = $data['contact_first_name'] ?? '';
-        // $_contact->last_name = $data['contact_last_name'] ?? '';
-        // $_contact->client->name = $data['client_name'] ?? '';
-        // $_contact->email = $data['contact_email'] ?? '';
-        // $_contact->client->phone = $data['client_phone'] ?? '';
-        // $_contact->client->address1 = $data['client_address_line_1'] ?? '';
-        // $_contact->client->city = $data['client_city'] ?? '';
-        // $_contact->client->state = $data['client_state'] ?? '';
-        // $_contact->client->country_id = $data['client_country_id'] ?? '';
-        // $_contact->client->postal_code = $data['client_postal_code'] ?? '';
-        // $_contact->client->shipping_address1 = $data['client_shipping_address_line_1'] ?? '';
-        // $_contact->client->shipping_city = $data['client_shipping_city'] ?? '';
-        // $_contact->client->shipping_state = $data['client_shipping_state'] ?? '';
-        // $_contact->client->shipping_postal_code = $data['client_shipping_postal_code'] ?? '';
-        // $_contact->client->shipping_country_id = $data['client_shipping_country_id'] ?? '';
-        // $_contact->client->custom_value1 = $data['client_custom_value1'] ?? '';
-        // $_contact->client->custom_value2 = $data['client_custom_value2'] ?? '';
-        // $_contact->client->custom_value3 = $data['client_custom_value3'] ?? '';
-        // $_contact->client->custom_value4 = $data['client_custom_value4'] ?? '';
-        // $_contact->push();
-
-
-        $_contact
-            ->fill($contact)
-            ->push();
-
-        $_contact->client
-            ->fill($client)
-            ->push();
+        $contact->fill($contact_data)->push();
+        $contact->client->fill($client_data)->push();
 
         /** @var \App\Models\CompanyGateway $cg */
         $cg = CompanyGateway::find(
@@ -194,14 +165,28 @@ class RFFService
 
         //@phpstan-ignore-next-line
         if ($cg && $cg->update_details) {
-            $payment_gateway = $cg->driver($_contact->client)->init();
+            $payment_gateway = $cg->driver($contact->client)->init();
 
             if (method_exists($payment_gateway, "updateCustomer")) {
                 $payment_gateway->updateCustomer();
             }
         }
+    }
 
-        return true;
+    /** Let the buyer confirm country defaults before they count as saved details. */
+    public static function formValuesFor(ClientContact $contact, array $fields): array
+    {
+        $data = self::valuesFor($contact, $fields);
+
+        foreach (self::COUNTRY_FIELDS as $name) {
+            if (array_key_exists($name, $data) && !app('countries')->contains('id', $data[$name])) {
+                $data[$name] = $name === 'client_shipping_country_id' && app('countries')->contains('id', $contact->client->country_id)
+                    ? $contact->client->country_id
+                    : $contact->company->country()?->id;
+            }
+        }
+
+        return $data;
     }
 
     /**
@@ -209,13 +194,13 @@ class RFFService
      *
      * @return array<string, mixed>
      */
-    private function valuesFor(ClientContact $contact): array
+    public static function valuesFor(ClientContact $contact, array $fields): array
     {
         $data = [];
 
-        foreach ($this->fields as $field) {
+        foreach ($fields as $field) {
             $name = $field['name'];
-            $column = $this->mappings[$name] ?? null;
+            $column = self::MAPPINGS[$name] ?? null;
 
             if ($column === null) {
                 continue;
@@ -224,7 +209,7 @@ class RFFService
             if (Str::startsWith($name, 'client_')) {
                 $data[$name] = $contact->client->{$column};
             } elseif (Str::startsWith($name, 'contact_')) {
-                $data[$name] = $contact->{$column};
+                $data[$name] = $contact->{$column}; // @phpstan-ignore-line
             }
         }
 

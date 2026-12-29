@@ -61,7 +61,7 @@ class PaymentTransformer extends EntityTransformer
             'invitations.company',
             'invitations.contact',
         ]);
-        
+
         $transformer = new InvoiceTransformer($this->serializer, $this->user);
 
         return $this->includeCollection($invoices, $transformer, Invoice::class);
@@ -78,7 +78,7 @@ class PaymentTransformer extends EntityTransformer
     {
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $payment->client)) {
+        if ($this->user?->cannot('view', $payment->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -125,10 +125,7 @@ class PaymentTransformer extends EntityTransformer
             'invitation_id' => (string) $payment->invitation_id ?: '',
             'private_notes' => (string) $payment->private_notes ?: '',
             'number' => (string) ($payment->number ?? ''),
-            'custom_value1' => (string) $payment->custom_value1 ?: '',
-            'custom_value2' => (string) $payment->custom_value2 ?: '',
-            'custom_value3' => (string) $payment->custom_value3 ?: '',
-            'custom_value4' => (string) $payment->custom_value4 ?: '',
+            ...$this->transformCustomValues($payment),
             'client_id' => (string) $this->encodePrimaryKey($payment->client_id),
             'client_contact_id' => (string) $this->encodePrimaryKey($payment->client_contact_id),
             'company_gateway_id' => (string) $this->encodePrimaryKey($payment->company_gateway_id),

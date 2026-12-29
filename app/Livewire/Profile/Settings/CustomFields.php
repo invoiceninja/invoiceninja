@@ -41,10 +41,10 @@ class CustomFields extends Component
         $client = $this->client();
 
         $this->fill([
-            'custom_value1' => $client->custom_value1 ?: '',
-            'custom_value2' => $client->custom_value2 ?: '',
-            'custom_value3' => $client->custom_value3 ?: '',
-            'custom_value4' => $client->custom_value4 ?: '',
+            'custom_value1' => $client->custom_value1 ?? '',
+            'custom_value2' => $client->custom_value2 ?? '',
+            'custom_value3' => $client->custom_value3 ?? '',
+            'custom_value4' => $client->custom_value4 ?? '',
             'saved' => ctrans('texts.save'),
         ]);
     }

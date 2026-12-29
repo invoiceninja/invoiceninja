@@ -19,9 +19,7 @@ use App\Utils\BcMath;
 
 class AstTaxResponseProcessor
 {
-    public function __construct(private QuickbooksService $service)
-    {
-    }
+    public function __construct(private QuickbooksService $service) {}
 
     public function process(mixed $qb_response, Invoice $invoice): void
     {

@@ -12,6 +12,7 @@
 
 namespace Tests\Feature\EInvoice;
 
+use App\Http\Middleware\ThrottleRequestsWithPredis;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\MockAccountData;
@@ -29,15 +30,19 @@ class EInvoiceApiTest extends TestCase
     {
         parent::setUp();
 
+        if (config('ninja.testvars.travis') !== false) {
+            $this->markTestSkipped('Storecove API tests are disabled in CI');
+        }
+
         if (!config('ninja.storecove_api_key')) {
             $this->markTestSkipped('Storecove API key not set');
         }
 
         $this->makeTestData();
+        $this->company->legal_entity_id = 290868;
+        $this->company->saveQuietly();
 
-        $this->withoutMiddleware(
-            ThrottleRequests::class
-        );
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithPredis::class]);
     }
 
     public function testRetrySendRoute()

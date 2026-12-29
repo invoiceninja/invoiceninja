@@ -33,6 +33,12 @@ class GetQuotePdf extends AbstractService
             $invitation = $this->quote->invitations->first();
         }
 
+        if ($this->quote->hasPendingOptionSelection()
+            && ($this->quote->backup->option_selection['version'] ?? 1) === 2) {
+            $invitation = clone $invitation;
+            $invitation->setRelation('quote', app(QuoteOptions::class)->selectedQuote($this->quote));
+        }
+
         return (new CreateRawPdf($invitation))->handle();
 
     }

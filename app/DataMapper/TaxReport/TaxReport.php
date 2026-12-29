@@ -44,7 +44,7 @@ class TaxReport
             ? array_map(fn($row) => is_array($row) ? $row : (array) $row, $attributes['sales_breakdown'])
             : null;
         $this->sales_totals = isset($attributes['sales_totals'])
-            ? array_map(fn ($value): float => (float) $value, $attributes['sales_totals'])
+            ? array_map(fn($value): float => (float) $value, $attributes['sales_totals'])
             : null;
         $this->payment_history = isset($attributes['payment_history'])
             ? collect($attributes['payment_history'])->map(fn($payment) => new PaymentHistory($payment))

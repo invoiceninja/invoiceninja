@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Livewire;
 
 use Livewire\Component;
@@ -24,6 +26,7 @@ use App\Utils\Traits\WithSecureContext;
 use Livewire\Attributes\Locked;
 use App\Services\Quote\QuoteOptions;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -134,8 +137,22 @@ class Sign extends Component
     {
 
         $invitation = $this->resolveInvitationModel($this->invitation_id);
-        $invitation->{$this->entity_type}->sync->dn_completed = true;
-        $invitation->{$this->entity_type}->save();
+        if ($this->entity_type === 'quote' && $this->selection_key !== null) {
+            DB::transaction(function () use ($invitation) {
+                abort_unless($invitation instanceof QuoteInvitation, 409);
+                $quote = $invitation->quote;
+                $quote = $quote->withTrashed()->where('company_id', $quote->company_id)
+                    ->where('id', $quote->id)->lockForUpdate()->firstOrFail();
+                abort_unless($quote->hasOptionSelection()
+                    && ($quote->backup->option_selection['key'] ?? null) === $this->selection_key, 409);
+                app(QuoteOptions::class)->assertConfirmed($quote);
+                $quote->sync->dn_completed = true;
+                $quote->save();
+            });
+        } else {
+            $invitation->{$this->entity_type}->sync->dn_completed = true;
+            $invitation->{$this->entity_type}->save();
+        }
 
         if ($this->entity_type == 'invoice') {
             $this->redirectRoute('client.payments.process', ['request_hash' => $this->request_hash]);
@@ -216,7 +233,7 @@ class Sign extends Component
 
         try {
             app(QuoteOptions::class)->restart($quote, $this->selection_key);
-        } catch (ValidationException | HttpException $exception) {
+        } catch (ValidationException|HttpException $exception) {
             if ($exception instanceof HttpException && $exception->getStatusCode() !== 409) {
                 throw $exception;
             }

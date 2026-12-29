@@ -103,7 +103,7 @@ class ClientProfileTransformer extends ClientTransformer
             'custom_value4' => '',
             'routing_id' => '',
             'tax_info' => new \stdClass(),
-            'e_invoice' =>new \stdClass(),
+            'e_invoice' => new \stdClass(),
             'tags' => $this->transformTags($client),
         ]);
     }

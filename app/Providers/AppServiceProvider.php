@@ -98,13 +98,13 @@ class AppServiceProvider extends ServiceProvider
             if (! app()->bound('sentry')) {
                 return;
             }
-    
+
             $type = match (true) {
                 $event->exception instanceof TimeoutExceededException     => 'timeout',
                 $event->exception instanceof MaxAttemptsExceededException => 'retries_exhausted',
                 default                                                   => 'exception',
             };
-    
+
             \Sentry\withScope(function (\Sentry\State\Scope $scope) use ($event, $type) {
                 $scope->setTag('job', $event->job->resolveName());
                 $scope->setTag('connection', $event->connectionName);

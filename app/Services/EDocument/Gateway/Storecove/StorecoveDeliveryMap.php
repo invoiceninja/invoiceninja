@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\EDocument\Gateway\Storecove;
 
 use App\Services\EDocument\Gateway\Storecove\Routing\StorecoveRequiredClientFields;
@@ -18,8 +20,7 @@ class StorecoveDeliveryMap
     public function __construct(
         private ?StorecoveRoutingRules $routingRules = null,
         private ?StorecoveRequiredClientFields $requiredClientFields = null,
-    ) {
-    }
+    ) {}
 
     /**
      * @return array<string, array{

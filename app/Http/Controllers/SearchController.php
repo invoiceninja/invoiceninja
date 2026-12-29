@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
 class SearchController extends Controller
 {
     use MakesHash;
-    
+
     private array $clients = [];
 
     private array $client_contacts = [];
@@ -592,7 +592,7 @@ class SearchController extends Controller
             $data[] = $entry;
         }
 
-        usort($data, fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+        usort($data, fn(array $a, array $b): int => strcasecmp($a['name'], $b['name']));
 
         return $data;
     }

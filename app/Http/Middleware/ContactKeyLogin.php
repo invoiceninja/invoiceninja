@@ -69,7 +69,7 @@ class ContactKeyLogin
         } elseif ($request->segment(3) && config('ninja.db.multi_db_enabled')) {
             if (MultiDB::findAndSetDbByContactKey($request->segment(3))) {
                 if ($client_contact = ClientContact::query()->with('company')->where('contact_key', $request->segment(3))->first()) {
-                    if ($client_contact->company->settings->enable_client_portal_password) {
+                    if ($client_contact->company->settings->enable_client_portal_password || !$client_contact->company->getSetting('enable_portal_key_login')) {
                         return redirect()->route('client.login', ['company_key' => $client_contact->company->company_key]);
                     }
 
@@ -89,7 +89,7 @@ class ContactKeyLogin
             }
         } elseif ($request->segment(2) && $request->segment(2) == 'key_login' && $request->segment(3)) {
             if ($client_contact = ClientContact::with('company')->where('contact_key', $request->segment(3))->first()) {
-                if ($client_contact->company->settings->enable_client_portal_password) {
+                if ($client_contact->company->settings->enable_client_portal_password || !($client_contact->company->settings->enable_portal_key_login ?? false)) {
                     return redirect()->route('client.login', ['company_key' => $client_contact->company->company_key]);
                 }
 
@@ -106,39 +106,9 @@ class ContactKeyLogin
 
                 return redirect($this->setRedirectPath());
             }
-        } elseif ($this->stringInput($request, 'client_hash') && config('ninja.db.multi_db_enabled')) {
-            $clientHash = $request->input('client_hash');
-
-            if (MultiDB::findAndSetDbByClientHash($clientHash)) {
-                if ($client = Client::query()->where('client_hash', $clientHash)->first()) {
-                    $primary_contact = $client->primary_contact()->first();
-
-                    if (empty($primary_contact->email)) {
-                        $primary_contact->email = Str::random(6) . '@example.com';
-                    }
-                    $primary_contact->save();
-
-                    auth()->guard('contact')->loginUsingId($primary_contact->id, true);
-
-                    return redirect($this->setRedirectPath());
-                }
-            }
-        } elseif ($clientHash = $this->stringInput($request, 'client_hash')) {
-            if ($client = Client::query()->where('client_hash', $clientHash)->first()) {
-                $primary_contact = $client->primary_contact()->first();
-
-                if (empty($primary_contact->email)) {
-                    $primary_contact->email = Str::random(6) . '@example.com';
-                }
-                $primary_contact->save();
-
-                auth()->guard('contact')->loginUsingId($primary_contact->id, true);
-
-                return redirect($this->setRedirectPath());
-            }
         } elseif ($request->segment(3)) {
             if ($client_contact = ClientContact::query()->with('company')->where('contact_key', $request->segment(3))->first()) {
-                if ($client_contact->company->settings->enable_client_portal_password) {
+                if ($client_contact->company->settings->enable_client_portal_password || !($client_contact->company->settings->enable_portal_key_login ?? false)) {
                     return redirect()->route('client.login', ['company_key' => $client_contact->company->company_key]);
                 }
 

@@ -62,6 +62,11 @@ class PaymentController extends Controller
      */
     public function show(ShowPaymentRequest $request, Payment $payment)
     {
+        return $this->showPayment($payment);
+    }
+
+    public function showPayment(Payment $payment)
+    {
         $payment->load('invoices');
         $bank_details = false;
         $payment_intent = false;

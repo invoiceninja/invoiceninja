@@ -94,7 +94,7 @@ class AddTaxIdentifierRequest extends FormRequest
                         $fail("Individuals cannot register additional VAT numbers, only business entities");
                     }
                 },
-            ]
+            ],
         ];
     }
 

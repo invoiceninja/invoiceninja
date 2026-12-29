@@ -33,8 +33,10 @@ class SetEmailDb
             'errors' => new stdClass(),
         ];
 
-        if (config('ninja.db.multi_db_enabled') && $request->input('email') && is_string($request->input('email'))) {
-            if (! MultiDB::userFindAndSetDb($request->input('email'))) {
+        $email = $request->input('email');
+
+        if (config('ninja.db.multi_db_enabled')) {
+            if ($email && !is_string($email) || ! MultiDB::userFindAndSetDb($email)) {
                 return response()->json($error, 400);
             }
         }

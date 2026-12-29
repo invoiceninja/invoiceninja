@@ -88,7 +88,7 @@ class UpdatePurchaseOrderRequest extends Request
         $rules['quote_id'] = ['nullable', 'sometimes', 'bail', Rule::exists('quotes', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->client_id)];
 
         return $rules;
-    
+
     }
 
     public function prepareForValidation()

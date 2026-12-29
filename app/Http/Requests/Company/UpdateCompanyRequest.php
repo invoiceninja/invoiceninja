@@ -13,15 +13,11 @@
 namespace App\Http\Requests\Company;
 
 use App\DataMapper\CompanySettings;
-use App\Http\Requests\EInvoice\Peppol\AddTaxIdentifierRequest;
 use App\Http\Requests\Request;
 use App\Http\ValidationRules\Company\ValidExpenseMailbox;
 use App\Http\ValidationRules\Company\ValidSubdomain;
 use App\Http\ValidationRules\EInvoice\ValidCompanyScheme;
 use App\Http\ValidationRules\ValidSettingsRule;
-use App\Rules\CommaSeparatedEmails;
-use App\Rules\EInvoice\FranceReportingEnabled;
-use App\Services\EDocument\Standards\France\ReportingProfile;
 use App\Services\Pdf\Purify;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
@@ -35,6 +31,7 @@ class UpdateCompanyRequest extends Request
         'client_portal_privacy_policy',
         'client_portal_terms',
         'portal_custom_css',
+        'email_signature',
     ];
 
     /**
@@ -104,6 +101,15 @@ class UpdateCompanyRequest extends Request
         $rules['settings.e_invoice_forward_email'] = 'sometimes|nullable|email';
         $rules['settings.e_expense_forward_email'] = 'sometimes|nullable|email';
         $rules['settings.skip_automatic_email_with_peppol'] = 'sometimes|boolean';
+        $rules['settings.enable_portal_key_login'] = 'sometimes|boolean';
+        $rules['settings.portal_link_otp_after_days'] = 'sometimes|integer|gte:0';
+        $rules['settings.invoice_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        $rules['settings.mailgun_webhook_signing_key'] = 'sometimes|nullable|string';
+        $rules['settings.postmark_webhook_signing_key'] = 'sometimes|nullable|string';
         // $rules['settings.france_reporting_enabled'] = [
         //     'bail',
         //     'sometimes',
@@ -129,6 +135,12 @@ class UpdateCompanyRequest extends Request
     {
         $input = $this->all();
 
+        if (isset($input['settings']) && !is_array($input['settings']) && !is_object($input['settings'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'settings' => trans('validation.array', ['attribute' => 'settings']),
+            ]);
+        }
+
         if (isset($input['portal_domain']) && strlen($input['portal_domain']) > 1) {
             $input['portal_domain'] = $this->addScheme($input['portal_domain']);
             $input['portal_domain'] = rtrim(strtolower($input['portal_domain']), "/");
@@ -139,14 +151,14 @@ class UpdateCompanyRequest extends Request
             // FRREPORTING:: - force false.
             $input['settings']['france_reporting_enabled'] = false;
 
-        //     if (array_key_exists('france_reporting_enabled', $input['settings'])) {
-        //         $input['settings']['france_reporting_enabled'] = FranceReportingEnabled::normalize(
-        //             $input['settings']['france_reporting_enabled'],
-        //         );
-        //     } elseif (Ninja::isHosted()
-        //         && (bool) $this->company->getSetting('france_reporting_enabled')) {
-        //         $input['settings']['france_reporting_enabled'] = true;
-        //     }
+            //     if (array_key_exists('france_reporting_enabled', $input['settings'])) {
+            //         $input['settings']['france_reporting_enabled'] = FranceReportingEnabled::normalize(
+            //             $input['settings']['france_reporting_enabled'],
+            //         );
+            //     } elseif (Ninja::isHosted()
+            //         && (bool) $this->company->getSetting('france_reporting_enabled')) {
+            //         $input['settings']['france_reporting_enabled'] = true;
+            //     }
         }
 
         /**

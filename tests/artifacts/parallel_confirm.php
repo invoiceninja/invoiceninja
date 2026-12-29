@@ -12,6 +12,7 @@
 require __DIR__ . '/../../vendor/autoload.php';
 
 $app = require __DIR__ . '/../../bootstrap/app.php';
+Tests\ParallelDatabase::configure($app);
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 $hash = $argv[1] ?? null;

@@ -27,6 +27,7 @@ use App\Jobs\Cron\InvoiceTaxSummary;
 use App\Listeners\Invoice\InvoiceTransactionEventEntryCash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Artisan;
 
 class InvoiceTaxSummaryCashTest extends TestCase
 {
@@ -46,6 +47,8 @@ class InvoiceTaxSummaryCashTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         $this->faker = \Faker\Factory::create();
 

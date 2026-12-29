@@ -12,6 +12,7 @@
 */
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordTimeoutController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\CompanyUserController;
 use App\Http\Controllers\ConnectedAccountController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DesignController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EInvoiceController;
 use App\Http\Controllers\EInvoicePeppolController;
@@ -114,6 +116,7 @@ use App\Http\Controllers\SmtpController;
 use App\Http\Controllers\SNSController;
 use App\Http\Controllers\StaticController;
 use App\Http\Controllers\StripeController;
+use App\Http\Controllers\TerminalController;
 use App\Http\Controllers\SubdomainController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SubscriptionStepsController;
@@ -252,9 +255,31 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('company_gateways/{company_gateway}/clone', [CompanyGatewayController::class, 'clone'])->name('company_gateways.clone');
     Route::post('company_gateways/{company_gateway}/import_customers', [CompanyGatewayController::class, 'importCustomers'])->name('company_gateways.import_customers');
 
+    Route::get('terminal/config', [TerminalController::class, 'config'])->name('terminal.config');
+    Route::post('company_gateways/{company_gateway}/terminal/connection_token', [TerminalController::class, 'connectionToken'])->name('terminal.connection_token')->middleware('throttle:20,1,terminal_connection_token');
+    Route::post('company_gateways/{company_gateway}/terminal/locations', [TerminalController::class, 'storeLocation'])->name('terminal.locations')->middleware('throttle:10,1,terminal_locations');
+    Route::get('invoices/{invoice}/terminal/quote', [TerminalController::class, 'quote'])->name('terminal.quote');
+    Route::post('invoices/{invoice}/terminal/payment_intents', [TerminalController::class, 'storePaymentIntent'])->name('terminal.payment_intents.store')->middleware('throttle:20,1,terminal_payment_intents');
+    Route::post('invoices/{invoice}/terminal/payment_intents/{payment_intent}/finalize', [TerminalController::class, 'finalize'])->name('terminal.payment_intents.finalize');
+    Route::post('invoices/{invoice}/terminal/payment_intents/{payment_intent}/complete', [TerminalController::class, 'complete'])->name('terminal.payment_intents.complete');
+    Route::post('invoices/{invoice}/terminal/payment_intents/{payment_intent}/cancel', [TerminalController::class, 'cancel'])->name('terminal.payment_intents.cancel');
+    Route::post('invoices/{invoice}/terminal/payment_intents/{payment_intent}/receipt', [TerminalController::class, 'receipt'])->name('terminal.payment_intents.receipt')->middleware('throttle:10,1,terminal_receipt');
+
     Route::put('company_users/{user}', [CompanyUserController::class, 'update']);
     Route::put('company_users/{user}/preferences', [CompanyUserController::class, 'updatePreferences']);
     Route::put('company_users/{user}/flutter_settings', [CompanyUserController::class, 'updateFlutterSettings']);
+
+    Route::post('assistant/messages', [AssistantController::class, 'messages'])->name('assistant.messages');
+    // Reads are throttled per user in the controller.
+    Route::get('assistant/messages/{message_id}', [AssistantController::class, 'message'])->name('assistant.messages.show');
+    Route::post('assistant/messages/{message_id}/retry', [AssistantController::class, 'retry'])->name('assistant.messages.retry');
+    Route::delete('assistant/messages/{message_id}', [AssistantController::class, 'stop'])->name('assistant.messages.stop');
+    Route::delete('assistant/conversations/{conversation_id}', [AssistantController::class, 'deleteConversation'])->name('assistant.conversations.destroy');
+    // Consent changes are throttled per user in the controller.
+    Route::post('assistant/consent', [AssistantController::class, 'consent'])->name('assistant.consent');
+    Route::delete('assistant/consent', [AssistantController::class, 'withdrawConsent'])->name('assistant.consent.withdraw');
+    Route::post('assistant/writes', [AssistantController::class, 'storeWrite'])->name('assistant.writes.store');
+    Route::put('assistant/writes/{write_id}', [AssistantController::class, 'updateWrite'])->name('assistant.writes.update');
 
     Route::resource('credits', CreditController::class); // name = (credits. index / create / show / update / destroy / edit
     Route::put('credits/{credit}/upload', [CreditController::class, 'upload'])->name('credits.upload');
@@ -266,6 +291,8 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::resource('designs', DesignController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('designs/bulk', [DesignController::class, 'bulk'])->name('designs.bulk');
     Route::post('designs/set/default', [DesignController::class, 'default'])->name('designs.default');
+
+    Route::post('gallery/import', [GalleryController::class, 'import'])->name('gallery.import')->middleware('throttle:30,1');
 
     Route::resource('documents', DocumentController::class); // name = (documents. index / create / show / update / destroy / edit
     Route::get('documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
@@ -331,6 +358,7 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::post('logout', [LogoutController::class, 'index'])->name('logout');
 
     Route::post('one_time_token', [OneTimeTokenController::class, 'create']);
+    Route::post('one_time_token/temporary_url', [OneTimeTokenController::class, 'temporaryUrl']);
 
     Route::resource('payments', PaymentController::class); // name = (payments. index / create / show / update / destroy / edit
     Route::post('payments/refund', [PaymentController::class, 'refund'])->name('payments.refund');
@@ -550,7 +578,7 @@ Route::post('api/v1/yodlee/balance', [YodleeController::class, 'balanceWebhook']
 Route::get('api/v1/protected_download/{hash}', [ProtectedDownloadController::class, 'index'])
     ->name('protected_download')
     ->middleware(['protected_download.signature', 'throttle:300,1']);
-Route::post('api/v1/ppcp/webhook', [PayPalPPCPPaymentDriver::class, 'processWebhookRequest'])->middleware('throttle:1000,1');
+// Route::post('api/v1/ppcp/webhook', [PayPalPPCPPaymentDriver::class, 'processWebhookRequest'])->middleware('throttle:1000,1');
 
 Route::get('api/v1/calendar_connection/{provider}/authorize/{hash}', [CalendarConnectionController::class, 'redirectToProvider'])->name('calendar_connection.authorize')->middleware('throttle:10,1');
 

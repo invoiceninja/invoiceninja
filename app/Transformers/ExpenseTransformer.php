@@ -61,7 +61,7 @@ class ExpenseTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $expense->project)) {
+        if ($this->user?->cannot('view', $expense->project)) {
             $transformer = new ProjectProfileTransformer($this->serializer, $this->user);
         }
 
@@ -76,7 +76,7 @@ class ExpenseTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $expense->client)) {
+        if ($this->user?->cannot('view', $expense->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -156,10 +156,7 @@ class ExpenseTransformer extends EntityTransformer
             'date' => $expense->date ?: '',
             'number' => (string) $expense->number ?: '',
             'payment_date' => $expense->payment_date ?: '',
-            'custom_value1' => $expense->custom_value1 ?: '',
-            'custom_value2' => $expense->custom_value2 ?: '',
-            'custom_value3' => $expense->custom_value3 ?: '',
-            'custom_value4' => $expense->custom_value4 ?: '',
+            ...$this->transformCustomValues($expense),
             'updated_at' => (int) $expense->updated_at,
             'archived_at' => (int) $expense->deleted_at,
             'created_at' => (int) $expense->created_at,

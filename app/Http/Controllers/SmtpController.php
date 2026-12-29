@@ -93,12 +93,12 @@ class SmtpController extends BaseController
 
         return response()->json(['message' => 'Ok'], 200);
     }
-    
+
     /**
      * padResponse
      *
      * provide a constant delay to avoid timing oracles.
-     * 
+     *
      * @param  float $startedAt
      * @return void
      */

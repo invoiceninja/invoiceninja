@@ -365,7 +365,7 @@ class QbTaxRate implements SyncInterface
         }
 
         $existing_tax_rate_map = $this->service->company->quickbooks->settings->tax_rate_map ?? [];
-        $ninja_entries = array_values(array_filter($existing_tax_rate_map, fn (mixed $tax_rate): bool => is_array($tax_rate) && ($tax_rate['source'] ?? null) === 'ninja'));
+        $ninja_entries = array_values(array_filter($existing_tax_rate_map, fn(mixed $tax_rate): bool => is_array($tax_rate) && ($tax_rate['source'] ?? null) === 'ninja'));
 
         $this->service->company->quickbooks->settings->tax_rate_map = array_values(array_merge($tax_rates, $ninja_entries));
     }
@@ -391,7 +391,7 @@ class QbTaxRate implements SyncInterface
             ];
         }
 
-        usort($normalized, fn (array $a, array $b): int => TaxCodeComponentKey::fromComponents([$a]) <=> TaxCodeComponentKey::fromComponents([$b]));
+        usort($normalized, fn(array $a, array $b): int => TaxCodeComponentKey::fromComponents([$a]) <=> TaxCodeComponentKey::fromComponents([$b]));
 
         return $normalized;
     }
@@ -620,7 +620,7 @@ class QbTaxRate implements SyncInterface
             return 'Ninja Tax ' . substr(sha1(TaxCodeComponentKey::fromComponents($components) . microtime(true)), 0, 10);
         }
 
-        $name = implode(' + ', array_map(fn (array $component): string => $this->taxRateName($component), $components));
+        $name = implode(' + ', array_map(fn(array $component): string => $this->taxRateName($component), $components));
 
         return strlen($name) <= 31 ? $name : 'Ninja Tax ' . substr(sha1(TaxCodeComponentKey::fromComponents($components)), 0, 10);
     }

@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import {
+    applyLiveDocuNinjaEnvFromArgv,
     loadPlaywrightEnvironment,
     resolvePlaywrightUrls,
 } from './tests/e2e/environment';
 
 loadPlaywrightEnvironment();
+applyLiveDocuNinjaEnvFromArgv();
 
 const { baseUrl: baseURL } = resolvePlaywrightUrls();
 const accountCount = positiveInt(

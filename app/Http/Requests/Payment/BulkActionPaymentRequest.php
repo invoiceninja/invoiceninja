@@ -14,6 +14,7 @@ namespace App\Http\Requests\Payment;
 
 use App\Http\Requests\Request;
 use App\Models\Payment;
+use Illuminate\Validation\Rule;
 
 class BulkActionPaymentRequest extends Request
 {
@@ -31,7 +32,7 @@ class BulkActionPaymentRequest extends Request
     {
         return [
             'action' => 'required|string|in:archive,restore,delete,email,email_receipt,template',
-            'ids' => 'required|array',
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('payments', 'id')->where('company_id', auth()->user()->company()->id)],
             'template' => 'sometimes|string',
             'template_id' => 'sometimes|string',
             'send_email' => 'sometimes|bool',
@@ -41,10 +42,13 @@ class BulkActionPaymentRequest extends Request
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
-            if($this->action === 'delete') {
+            if ($this->action === 'delete') {
                 $deleted_invoices_exist = Payment::with('invoices')
-                                                            ->whereIn('id', $this->transformKeys($this->ids))
+                                                            ->whereIn('id', $this->ids)
                                                             ->whereHas('invoices', function ($query) {
                                                                 $query->where('is_deleted', true);
                                                             })
@@ -61,5 +65,12 @@ class BulkActionPaymentRequest extends Request
 
             }
         });
+    }
+
+    public function prepareForValidation(): void
+    {
+        if (is_array($this->input('ids'))) {
+            $this->merge(['ids' => $this->transformKeys($this->input('ids'))]);
+        }
     }
 }

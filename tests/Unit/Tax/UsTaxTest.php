@@ -71,6 +71,7 @@ class UsTaxTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Client\CheckVat::class]);
 
         $this->withoutMiddleware(
             ThrottleRequests::class
@@ -763,7 +764,6 @@ class UsTaxTest extends TestCase
             'shipping_country_id' => 840,
             'shipping_postal_code' => '90210',
             'has_valid_vat_number' => false,
-            'postal_code' => 'xx',
             'is_tax_exempt' => false,
         ]);
 

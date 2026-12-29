@@ -452,6 +452,11 @@ class Client extends BaseModel implements HasLocalePreference
         return $this->hasMany(Payment::class)->withTrashed();
     }
 
+    /**
+     * recurring_invoices
+     *
+     * @return HasMany
+     */
     public function recurring_invoices(): HasMany
     {
         return $this->hasMany(RecurringInvoice::class)->withTrashed();
@@ -1000,6 +1005,8 @@ class Client extends BaseModel implements HasLocalePreference
 
         $terms = &$data['terms'];
         $footer = &$data['footer'];
+        $ex_rate = &$data['exchange_rate'];
+        $public_notes = &$data['public_notes'];
 
         if (empty($terms)) {
             $defaults['terms'] = $this->getSetting($entity_name . '_terms');
@@ -1013,12 +1020,14 @@ class Client extends BaseModel implements HasLocalePreference
             $defaults['footer'] = $data['footer'];
         }
 
-        if (strlen($this->public_notes ?? '') >= 1) {
+        if (empty($public_notes) &&strlen($this->public_notes ?? '') >= 1) {
             $defaults['public_notes'] = $this->public_notes;
         }
 
-        $exchange_rate = new CurrencyApi();
-        $defaults['exchange_rate'] = 1 / $exchange_rate->exchangeRate($this->getSetting('currency_id'), $this->company->settings->currency_id);
+        if(is_null($ex_rate) || $ex_rate == 1){
+            $exchange_rate = new CurrencyApi();
+            $defaults['exchange_rate'] = 1 / $exchange_rate->exchangeRate($this->getSetting('currency_id'), $this->company->settings->currency_id);
+        }
 
         return $defaults;
     }
@@ -1045,32 +1054,32 @@ class Client extends BaseModel implements HasLocalePreference
         return $offset;
 
     }
-    
+
     /**
      * scheduledDateTimeUtc
      *
      * Returns the UTC date and time for the scheduled entity. Allows for DST awareness.
-     * 
+     *
      * @param  string|null $date
      * @return Carbon
      */
     public function scheduledDateTimeUtc(?string $date): Carbon
     {
         $sendTime = (int) $this->getSetting('entity_send_time');
-    
+
         if ($sendTime === 0) {
             return Carbon::parse($date, 'UTC')->startOfDay();
         }
-    
+
         $scheduledDate = Carbon::parse($date, $this->timezone()->name)
             ->startOfDay();
-    
+
         if ($sendTime === 24) {
             $scheduledDate->setTime(23, 59, 50);
         } else {
             $scheduledDate->setTime($sendTime, 0, 0);
         }
-    
+
         return $scheduledDate->utc();
     }
 
@@ -1119,7 +1128,7 @@ class Client extends BaseModel implements HasLocalePreference
     {
         return $this->getSetting('e_invoice_type') == 'PEPPOL' && $this->company->peppolSendingEnabled() && is_null($this->checkDeliveryNetwork());
     }
-    
+
     /**
      * reportableFrTransaction
      *
@@ -1150,7 +1159,7 @@ class Client extends BaseModel implements HasLocalePreference
         if (\App\Services\EDocument\Support\GlnIdentifier::isValid((string) $this->routing_id)) {
             return null;
         }
-        
+
         $country_code = $this->country->iso_3166_2;
 
         $router = new \App\Services\EDocument\Gateway\Storecove\StorecoveRouter();

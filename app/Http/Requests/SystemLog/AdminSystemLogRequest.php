@@ -16,7 +16,6 @@ use App\Http\Requests\Request;
 
 class AdminSystemLogRequest extends Request
 {
-
     public function authorize(): bool
     {
         /** @var \App\Models\User|null $user */

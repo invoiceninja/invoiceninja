@@ -106,6 +106,11 @@ class Number
             return (float) $value;
         }
 
+        //single comma with 1-2 trailing digits and no dot is a decimal comma (e.g. "7,9", "0,5")
+        if ($decimal === false && preg_match('/^-?\d+,\d{1,2}$/', $value)) {
+            return (float) str_replace(',', '.', $value);
+        }
+
         if (!$decimal && substr($value, -3, 1) != ",") {
             $value = $value . ".00";
         }
@@ -227,15 +232,16 @@ class Number
      *
      * @param $value            The number to be formatted
      * @param $entity
+     * @param \App\Models\Currency|null $currency  The currency of the value, when it isn't the entity's
      * @return string           The formatted value
      */
-    public static function formatMoney($value, $entity): string
+    public static function formatMoney($value, $entity, $currency = null): string
     {
         $value = floatval($value);
 
         $_value = $value;
 
-        $currency = $entity->currency();
+        $currency ??= $entity->currency();
 
         $thousand = $currency->thousand_separator;
         $decimal = $currency->decimal_separator;

@@ -46,6 +46,8 @@ class VendorMergeTest extends TestCase
     {
         parent::setUp();
 
+        Artisan::call('db:seed');
+
         $this->faker = Factory::create();
 
         if (Country::count() == 0) {

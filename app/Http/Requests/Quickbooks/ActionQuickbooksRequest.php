@@ -10,7 +10,7 @@ use App\Http\Requests\Request;
 class ActionQuickbooksRequest extends Request
 {
     use MakesHash;
-    
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -27,7 +27,7 @@ class ActionQuickbooksRequest extends Request
     public function rules(): array
     {
         $user = auth()->user();
-        
+
         return [
             'entity' => ['bail', 'required', 'string', Rule::in(['invoice'])],
             'id' => ['bail', 'required', Rule::exists('invoices', 'id')->where('company_id', $user->company()->id)],
@@ -57,7 +57,7 @@ class ActionQuickbooksRequest extends Request
     public function getInvoice(): ?Invoice
     {
         $user = auth()->user();
-     
+
         return Invoice::withTrashed()->where('company_id', $user->company()->id)->find($this->input('id'));
     }
 
@@ -68,7 +68,7 @@ class ActionQuickbooksRequest extends Request
         if (isset($input['id'])) {
             $input['id'] = $this->decodePrimaryKey($input['id']);
         }
-        
+
         $this->replace($input);
     }
 }

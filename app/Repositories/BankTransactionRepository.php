@@ -76,10 +76,10 @@ class BankTransactionRepository extends BaseRepository
                     ->cursor()
                     ->each(function ($expense) {
 
-            $expense->transaction_id = null;
-            $expense->saveQuietly();
+                        $expense->transaction_id = null;
+                        $expense->saveQuietly();
 
-        });
+                    });
 
         $bt->expense_id = null;
         $bt->vendor_id = null;

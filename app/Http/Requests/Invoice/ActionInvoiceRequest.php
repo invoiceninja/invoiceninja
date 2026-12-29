@@ -32,7 +32,7 @@ class ActionInvoiceRequest extends Request
 
     public function authorize(): bool
     {
-        return auth()->user()->can('edit', $this->invoice);
+        return auth()->user()->can('edit', $this->route('invoice'));
     }
 
     public function rules()
@@ -44,21 +44,23 @@ class ActionInvoiceRequest extends Request
 
     public function withValidator($validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
+
         $validator->after(function ($validator) {
 
-            if ($this->action == 'delete' && ! $this->invoiceDeletable($this->invoice)) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            if ($this->action == 'delete' && ! $this->invoiceDeletable($this->route('invoice'))) {
                 $validator->errors()->add('action', 'This invoice cannot be deleted');
-            } elseif ($this->action == 'cancel' && ! $this->invoiceCancellable($this->invoice)) {
+            } elseif ($this->action == 'cancel' && ! $this->invoiceCancellable($this->route('invoice'))) {
                 $validator->errors()->add('action', 'This invoice cannot be cancelled');
-            } elseif ($this->action == 'reverse' && ! $this->invoiceReversable($this->invoice)) {
+            } elseif ($this->action == 'reverse' && ! $this->invoiceReversable($this->route('invoice'))) {
                 $validator->errors()->add('action', 'This invoice cannot be reversed');
-            } elseif ($this->action == 'restore' && ! $this->invoiceRestorable($this->invoice)) {
+            } elseif ($this->action == 'restore' && ! $this->invoiceRestorable($this->route('invoice'))) {
                 $validator->errors()->add('action', 'This invoice cannot be restored');
-            } elseif ($this->action == 'mark_paid' && ! $this->invoicePayable($this->invoice)) {
+            } elseif ($this->action == 'mark_paid' && ! $this->invoicePayable($this->route('invoice'))) {
                 $validator->errors()->add('action', 'This invoice cannot be marked as paid');
             }
         });

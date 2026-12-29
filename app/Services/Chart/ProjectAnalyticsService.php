@@ -41,7 +41,7 @@ class ProjectAnalyticsService
     {
         $projects = $this->projects($project);
         $projectsById = $projects->keyBy('id');
-        $projectIds = $projects->pluck('id')->map(fn ($id) => (int) $id);
+        $projectIds = $projects->pluck('id')->map(fn($id) => (int) $id);
         $tasks = $this->tasks($projectIds);
         $invoices = $this->invoices($projectIds, $tasks);
         $expenses = $this->expenses($projectIds);
@@ -51,7 +51,7 @@ class ProjectAnalyticsService
         $expenseMetrics = $this->buildExpenseMetrics($expenses);
 
         $snapshots = $projects
-            ->map(fn (Project $project) => $this->snapshot(
+            ->map(fn(Project $project) => $this->snapshot(
                 $project,
                 $taskMetrics[(int) $project->id] ?? $this->emptyTaskMetrics(),
                 $invoiceMetrics[(int) $project->id] ?? $this->emptyInvoiceMetrics(),
@@ -167,7 +167,7 @@ class ProjectAnalyticsService
         $taskInvoiceIds = $tasks
             ->pluck('invoice_id')
             ->filter()
-            ->map(fn ($id) => (int) $id)
+            ->map(fn($id) => (int) $id)
             ->unique()
             ->values();
 
@@ -339,8 +339,8 @@ class ProjectAnalyticsService
     {
         $metrics = [];
         $tasksByInvoiceId = $tasks
-            ->filter(fn (Task $task): bool => $task->invoice_id !== null)
-            ->groupBy(fn (Task $task): int => (int) $task->invoice_id);
+            ->filter(fn(Task $task): bool => $task->invoice_id !== null)
+            ->groupBy(fn(Task $task): int => (int) $task->invoice_id);
 
         foreach ($invoices as $invoice) {
             $projectId = (int) $invoice->project_id;
@@ -591,7 +591,7 @@ class ProjectAnalyticsService
     {
         return $snapshots
             ->sortByDesc('utilization')
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'client_id' => $row['client_id'],
@@ -622,7 +622,7 @@ class ProjectAnalyticsService
     private function budgetVsActual(Collection $snapshots): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'budgeted_amount' => round($row['budgeted_amount'], 2),
@@ -644,7 +644,7 @@ class ProjectAnalyticsService
     private function estimatedVsLoggedHours(Collection $snapshots): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'estimated_hours' => round($row['budgeted_hours'], 2),
@@ -668,7 +668,7 @@ class ProjectAnalyticsService
     private function invoiceProgress(Collection $snapshots): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'completion_percentage' => round($row['completion_percentage'], 2),
@@ -692,7 +692,7 @@ class ProjectAnalyticsService
     private function forecastCompletion(Collection $snapshots): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'average_daily_velocity' => round($row['average_daily_velocity'], 2),
@@ -713,7 +713,7 @@ class ProjectAnalyticsService
     {
         return $snapshots
             ->sortBy('health_score')
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'health_score' => $row['health_score'],
@@ -732,7 +732,7 @@ class ProjectAnalyticsService
     {
         return $snapshots
             ->sortByDesc('profit_amount')
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'client_id' => $row['client_id'],
@@ -798,7 +798,7 @@ class ProjectAnalyticsService
     private function unbilledHours(Collection $snapshots): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'unbilled_hours' => round($row['unbilled_hours'], 2),
@@ -817,7 +817,7 @@ class ProjectAnalyticsService
     private function timelineVariance(Collection $snapshots): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 'due_date' => $row['due_date'],
@@ -837,7 +837,7 @@ class ProjectAnalyticsService
     private function nestedSeries(Collection $snapshots, string $seriesName, string $sourceKey): array
     {
         return $snapshots
-            ->map(fn (array $row) => (object) [
+            ->map(fn(array $row) => (object) [
                 'project_id' => $row['project_id'],
                 'project_name' => $row['project_name'],
                 $seriesName => $row[$sourceKey],
@@ -1051,8 +1051,8 @@ class ProjectAnalyticsService
     private function averageDailyVelocity(array $taskMetrics, Project $project, float $loggedHours): float
     {
         $velocity = $taskMetrics['velocity'];
-        $activeDays = count(array_filter($velocity, fn (array $bucket) => (float) $bucket['hours'] > 0));
-        $velocityHours = array_sum(array_map(fn (array $bucket) => (float) $bucket['hours'], $velocity));
+        $activeDays = count(array_filter($velocity, fn(array $bucket) => (float) $bucket['hours'] > 0));
+        $velocityHours = array_sum(array_map(fn(array $bucket) => (float) $bucket['hours'], $velocity));
 
         if ($activeDays > 0) {
             return $velocityHours / $activeDays;

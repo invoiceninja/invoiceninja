@@ -54,17 +54,24 @@ class Klarna implements LivewireMethodInterface
 
     public function paymentResponse($request)
     {
-        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->all());
-        $this->stripe->payment_hash->save();
-
-        if (in_array($request->redirect_status, ['succeeded', 'pending'])) {
-            return $this->processSuccessfulPayment($request->payment_intent);
+        try {
+            $payment_intent = $this->stripe->verifyPaymentIntent(
+                $request->input('payment_intent'),
+                ['succeeded', 'processing']
+            );
+        } catch (PaymentFailed $exception) {
+            return $this->processUnsuccessfulPayment();
         }
 
-        return $this->processUnsuccessfulPayment();
+        $this->stripe->payment_hash->withData('stripe_amount', $payment_intent->amount);
+
+        return $this->processSuccessfulPayment($payment_intent->id, [
+            data_get($payment_intent, 'latest_charge'),
+            data_get($payment_intent, 'charges.data.0.id'),
+        ]);
     }
 
-    public function processSuccessfulPayment(string $payment_intent)
+    public function processSuccessfulPayment(string $payment_intent, array $transaction_references = [])
     {
         $this->stripe->init();
 
@@ -79,7 +86,7 @@ class Klarna implements LivewireMethodInterface
             'payment_method' => $payment_intent,
             'payment_type' => PaymentType::KLARNA,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->stripe_amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent,
+            'transaction_reference' => array_values(array_filter(array_merge([$payment_intent], $transaction_references))),
             'gateway_type_id' => GatewayType::KLARNA,
         ];
 

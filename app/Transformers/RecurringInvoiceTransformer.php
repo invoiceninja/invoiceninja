@@ -78,7 +78,7 @@ class RecurringInvoiceTransformer extends EntityTransformer
     {
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $invoice->client)) {
+        if ($this->user?->cannot('view', $invoice->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -125,10 +125,7 @@ class RecurringInvoiceTransformer extends EntityTransformer
             'footer' => $invoice->footer ?: '',
             'partial' => (float) ($invoice->partial ?: 0.0),
             'partial_due_date' => $invoice->partial_due_date ?: '',
-            'custom_value1' => (string) $invoice->custom_value1 ?: '',
-            'custom_value2' => (string) $invoice->custom_value2 ?: '',
-            'custom_value3' => (string) $invoice->custom_value3 ?: '',
-            'custom_value4' => (string) $invoice->custom_value4 ?: '',
+            ...$this->transformCustomValues($invoice),
             'has_tasks' => (bool) $invoice->has_tasks,
             'has_expenses' => (bool) $invoice->has_expenses,
             'custom_surcharge1' => (float) $invoice->custom_surcharge1,

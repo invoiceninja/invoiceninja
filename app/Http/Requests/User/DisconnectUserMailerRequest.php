@@ -23,7 +23,9 @@ class DisconnectUserMailerRequest extends Request
      */
     public function authorize(): bool
     {
-        return auth()->user()->id == $this->user->id || auth()->user()->isAdmin();
+        $actioning_user = auth()->user();
+
+        return ($actioning_user->id == $this->user->id || $actioning_user->isAdmin()) && $this->user->account_id == $actioning_user->account_id;
     }
 
     public function rules()

@@ -21,6 +21,5 @@ class ProtectedDownloadResult
         public string $hash,
         public string $storage_path,
         public Carbon $expires_at,
-    ) {
-    }
+    ) {}
 }

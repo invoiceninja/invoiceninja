@@ -42,7 +42,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read mixed $hashed_id
  * @property-read \App\Models\RecurringQuote $recurring_quote
  * @property-read \App\Models\User $user
- * 
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|BaseModel exclude($columns)
  * @method static \Illuminate\Database\Eloquent\Builder|RecurringQuoteInvitation newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|RecurringQuoteInvitation newQuery()

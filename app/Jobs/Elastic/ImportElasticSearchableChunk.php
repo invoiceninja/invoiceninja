@@ -43,8 +43,7 @@ class ImportElasticSearchableChunk implements ShouldQueue
         public ?string $databaseConnection,
         public int|string $fromId,
         public int|string $toId
-    ) {
-    }
+    ) {}
 
     /**
      * Execute the job.
@@ -71,7 +70,7 @@ class ImportElasticSearchableChunk implements ShouldQueue
     private function makeImportBuilder(): \Illuminate\Database\Eloquent\Builder
     {
         $modelClass = $this->modelClass;
-        $model = new $modelClass;
+        $model = new $modelClass();
 
         if ($this->databaseConnection !== null) {
             $model->setConnection($this->databaseConnection);

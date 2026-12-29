@@ -268,6 +268,12 @@ class PdfBuilder
 
         $template_service = new TemplateService();
         $template_service->setCompany($this->service->company);
+
+        // The client's or vendor's, resolved by PdfConfiguration::init(); a config built by hand may not have one.
+        if (isset($this->service->config->locale)) {
+            $template_service->setLocale($this->service->config->locale);
+        }
+
         $data = $template_service->processData($this->service->options)->getData();
 
         //2026-02-11 - merge the html variables into the data array so they are available to the template in entity.key format.
@@ -1125,8 +1131,8 @@ class PdfBuilder
             if (isset($item->tax_rate1)) {
                 $line_tax_label = LineTaxLabelResolver::resolve(
                     $item,
-                    $this->service->company->country()->iso_3166_2,
-                    fn (float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
+                    $this->service->company->country()->iso_3166_2 ?? 'US',
+                    fn(float $rate): string => $this->service->config->formatValueNoTrailingZeroes($rate)
                 );
 
                 $data[$key][$table_type . '.tax_rate1'] = $line_tax_label
@@ -1325,7 +1331,7 @@ class PdfBuilder
     {
         $column_type = 'product';
         $type_id = 1;
-        
+
 
         if ($type == 'task') {
             $column_type = 'task';
@@ -1741,7 +1747,7 @@ class PdfBuilder
      */
     public function optionalProductTable(): array
     {
-        $optional_items = collect($this->service->getLineItems())->filter(fn ($item) => $item->is_optional ?? false);
+        $optional_items = collect($this->service->getLineItems())->filter(fn($item) => $item->is_optional ?? false);
 
         if (count($optional_items) == 0) {
             return [];

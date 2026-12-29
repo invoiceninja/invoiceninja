@@ -17,6 +17,7 @@ use App\Models\Client;
 use App\Models\Company;
 use App\Models\Credit;
 use App\Models\Expense;
+use App\Models\GroupSetting;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Project;
@@ -40,7 +41,7 @@ trait GeneratesCounter
 
     //todo in the form validation, we need to ensure that if a prefix and pattern is set we throw a validation error,
     //only one type is allow else this will cause confusion to the end user
-    
+
     /**
      * Gets the next Peppol credit number using the credit counter pattern.
      *
@@ -487,8 +488,14 @@ trait GeneratesCounter
         $settings->recurring_expense_number_counter = 1;
         $settings->purchase_order_number_counter = 1;
 
+        $this->resetInheritedCounters($settings_entity);
         $settings_entity->settings = $settings;
         $settings_entity->saveQuietly();
+    
+
+        if (!($settings_entity instanceof Client)) {
+            $client->refresh();
+        }
     }
 
     /**
@@ -573,8 +580,65 @@ trait GeneratesCounter
         $settings->recurring_expense_number_counter = 1;
         $settings->purchase_order_number_counter = 1;
 
-        $company->settings = $settings;
-        $company->save();
+            $this->resetInheritedCounters($company);
+            $company->settings = $settings;
+            $company->save();
+        
+    }
+
+    private function resetInheritedCounters(Company|GroupSetting|Client $entity): void
+    {
+        if ($entity instanceof Client) {
+            return;
+        }
+
+        $reset = function ($model) {
+            $settings = $model->settings;
+
+            if (!$settings || ($settings->reset_counter_frequency_id ?? '') !== '') {
+                return;
+            }
+
+            foreach ([
+                'invoice_number_counter',
+                'quote_number_counter',
+                'credit_number_counter',
+                'payment_number_counter',
+                'project_number_counter',
+                'recurring_invoice_number_counter',
+                'recurring_quote_number_counter',
+            ] as $counter) {
+                if (isset($settings->{$counter})) {
+                    $settings->{$counter} = 1;
+                }
+            }
+
+            $model->settings = $settings;
+
+            if ($model->isDirty('settings')) {
+                $model->saveQuietly();
+            }
+        };
+
+        $clients = Client::withTrashed();
+
+        if ($entity instanceof Company) {
+            GroupSetting::where('company_id', $entity->id)->eachById($reset);
+
+            $clients->where('company_id', $entity->id)
+                    ->with('group_settings');
+        } else {
+            $clients->where('group_settings_id', $entity->id)->with('group_settings');
+        }
+
+        $clients->eachById(function ($client) use ($entity, $reset) {
+            if ($entity instanceof Company
+                && ($client->group_settings?->settings->reset_counter_frequency_id ?? '') !== '') {
+                return;
+            }
+
+            $reset($client);
+        });
     }
 
     /**

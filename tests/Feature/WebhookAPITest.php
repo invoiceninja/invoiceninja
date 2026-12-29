@@ -12,10 +12,12 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\Util\WebhookSingle;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Bus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\MockAccountData;
 use Tests\TestCase;
@@ -107,6 +109,8 @@ class WebhookAPITest extends TestCase
     public function testWebhookRetry()
     {
 
+        Bus::fake([WebhookSingle::class]);
+
         $data = [
             'target_url' => 'http://hook.com',
             'event_id' => 1, //create client
@@ -134,7 +138,7 @@ class WebhookAPITest extends TestCase
         ])->postJson("/api/v1/webhooks/".$arr['data']['id']."/retry", $data);
 
         $response->assertStatus(200);
-
+        Bus::assertDispatchedSync(WebhookSingle::class);
     }
 
     public function testWebhookGetFilter()

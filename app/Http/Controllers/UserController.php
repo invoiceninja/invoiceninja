@@ -72,7 +72,7 @@ class UserController extends BaseController
 
         // User responses expose membership fields without expanding membership relations.
         return array_values(array_unique(array_map(
-            static fn (string $include) => str_starts_with($include, 'company_user.') ? 'company_user' : $include,
+            static fn(string $include) => str_starts_with($include, 'company_user.') ? 'company_user' : $include,
             $includes
         )));
     }
@@ -190,9 +190,10 @@ class UserController extends BaseController
             $user->oauth_provider_id = null;
             $user->oauth_user_refresh_token = null;
             $user->oauth_user_token = null;
+            $user->confirmation_code = $this->createDbHash($logged_in_user->company()->db);
             $user->save();
 
-            UserEmailChanged::dispatch($new_user, json_decode($old_user), $logged_in_user->company(), $request->hasHeader('X-React'));
+            UserEmailChanged::dispatch($user->fresh(), json_decode($old_user), $logged_in_user->company(), $request->hasHeader('X-React'));
         }
 
         event(new UserWasUpdated($user, $logged_in_user, $logged_in_user->company(), Ninja::eventVars($logged_in_user->id)));
@@ -233,37 +234,24 @@ class UserController extends BaseController
      */
     public function bulk(BulkUserRequest $request)
     {
-        /* Validate restore() here and check if restoring the user will exceed their user quote (hosted only)*/
-        $action = request()->input('action');
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $ids = request()->input('ids');
+        $users = User::withTrashed()->where('account_id', $user->company()->account_id)->whereIn('id', $ids)->get();
 
-        $users = User::withTrashed()
-                    ->whereIn('id', $ids)
-                    ->where('account_id', auth()->user()
-                    ->company()->account_id)
-                    ->get();
-
-        /*
-         * In case a user maliciously sends keys which do not belong to them, we push
-         * each user through the Policy sieve and only return users that they
-         * have access to
-         */
-
-        $return_user_collection = collect();
-
-        /** @var \App\Models\User $logged_in_user */
-        $logged_in_user = auth()->user();
-
-        $users->each(function ($user, $key) use ($logged_in_user, $action, $return_user_collection) {
-            if ($logged_in_user->can('edit', $user)) {
-                $this->user_repo->{$action}($user);
-
-                $return_user_collection->push($user->id);
-            }
+        $not_edit_authorized = $users->filter(function ($selected_user) use ($user) {
+            return $user->cannot('edit', $selected_user);
         });
 
-        return $this->listResponse(User::withTrashed()->whereIn('id', $return_user_collection));
+        if ($not_edit_authorized->isEmpty()) {
+            $users->each(function ($selected_user) use ($action) {
+                $this->user_repo->{$action}($selected_user);
+            });
+        }
+
+        return $this->listResponse(User::withTrashed()->whereIn('id', $not_edit_authorized->isEmpty() ? $ids : []));
     }
 
     /**

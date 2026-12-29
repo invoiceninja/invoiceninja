@@ -36,8 +36,7 @@ class CalculateGatewayFee extends AbstractService
         private int $gateway_type_id,
         private Invoice $invoice,
         private float $amount
-    ) {
-    }
+    ) {}
 
     /**
      * @return array{net: float, gross: float} The line item cost, and the amount the

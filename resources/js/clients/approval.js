@@ -16,6 +16,8 @@ export function setupApproval({ signature, terms, input = false, docuninja }) {
     function submit() {
         if (submitting) return;
         submitting = true;
+        const polling = window.Alpine?.store('quote_polling');
+        if (polling) polling.pending_transitions++;
         form.submit();
     }
 

@@ -11,6 +11,34 @@ use ReflectionMethod;
 
 class CompanyExportRelationsTest extends TestCase
 {
+    public function testSystemTokenCredentialsAreExcludedWithoutChangingTheOriginal(): void
+    {
+        $token = new CompanyToken();
+        $token->token = 'system-token-secret';
+        $token->is_system = true;
+
+        $job = new CompanyExport(new Company(), new User(), 'export-hash');
+        $method = new ReflectionMethod($job, 'withoutRelations');
+        $export_token = $method->invoke($job, $token);
+
+        $this->assertArrayNotHasKey('token', $export_token->toArray());
+        $this->assertSame('system-token-secret', $token->token);
+    }
+
+    public function testApiTokenCredentialsArePreserved(): void
+    {
+        $token = new CompanyToken();
+        $token->token = 'api-token-secret';
+        $token->is_system = false;
+
+        $job = new CompanyExport(new Company(), new User(), 'export-hash');
+        $method = new ReflectionMethod($job, 'withoutRelations');
+        $export_token = $method->invoke($job, $token);
+
+        $this->assertSame('api-token-secret', $export_token->toArray()['token']);
+        $this->assertSame('api-token-secret', $token->token);
+    }
+
     public function test_export_models_are_cloned_without_loaded_relations(): void
     {
         $company = new Company();

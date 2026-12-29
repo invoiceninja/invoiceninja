@@ -38,7 +38,7 @@ class SendMessageRequest extends Request
                 return;
             }
 
-            $attachment_size = collect($this->file('attachments', []))->sum(fn ($file) => $file->getSize());
+            $attachment_size = collect($this->file('attachments', []))->sum(fn($file) => $file->getSize());
 
             if ($attachment_size > 10 * 1024 * 1024) {
                 $validator->errors()->add('attachments', 'The total attachment size must not exceed 10 MB.');

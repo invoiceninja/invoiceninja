@@ -27,6 +27,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 
 class PaymentCompletedWebhook implements ShouldQueue
 {
@@ -109,7 +110,7 @@ class PaymentCompletedWebhook implements ShouldQueue
         }
 
         $payment_hash->data = array_merge((array) $payment_hash->data, [
-            'server_response' => $this->data,
+            'server_response' => Arr::except($this->data, PaymentHash::EXCLUDED_KEYS),
             'payment_hash' => $this->data['m_payment_id'],
         ]);
         $payment_hash->save();

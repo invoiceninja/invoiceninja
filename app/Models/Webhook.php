@@ -357,7 +357,7 @@ class Webhook extends BaseModel
             return '';
         }
 
-        return ctrans('texts.'.$translation_key);
+        return ctrans('texts.' . $translation_key);
     }
 
     public function getEventLabel(): string

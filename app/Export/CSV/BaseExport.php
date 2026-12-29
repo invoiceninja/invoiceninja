@@ -1012,7 +1012,7 @@ class BaseExport
         if (!is_string($projects)) {
             return $query;
         }
-        
+
         $projects =  explode(',', $projects);
         $transformed_projects = $this->transformKeys($projects);
 
@@ -1037,7 +1037,7 @@ class BaseExport
         if (!is_string($expense_categories)) {
             return $query;
         }
-        
+
         $expense_categories =  explode(',', $expense_categories);
 
         $transformed_expense_categories = $this->transformKeys($expense_categories);
@@ -1319,6 +1319,7 @@ class BaseExport
                 return $query->whereBetween($this->date_key, [now()->subDays(7), now()])->orderBy($this->date_key, 'ASC');
             case 'last30':
             case 'last_30_days':
+            case 'last30_days':
                 $this->start_date = now()->subDays(30)->format('Y-m-d');
                 $this->end_date = now()->format('Y-m-d');
                 return $query->whereBetween($this->date_key, [now()->subDays(30), now()])->orderBy($this->date_key, 'ASC');
@@ -1353,7 +1354,7 @@ class BaseExport
 
                 $this->start_date = $fin_year_start->format('Y-m-d');
                 $this->end_date = $fin_year_start->copy()->addYear()->subDay()->format('Y-m-d');
-                return $query->whereBetween($this->date_key, [$this->start_date, $this->end_date])->orderBy($this->date_key, 'ASC');
+                return $query->whereBetween($this->date_key, [$this->start_date, Carbon::parse($this->end_date)->endOfDay()])->orderBy($this->date_key, 'ASC');
             case 'last_year':
 
                 $first_month_of_year = $this->company->first_month_of_year ?? 1;
@@ -1366,11 +1367,11 @@ class BaseExport
 
                 $this->start_date = $fin_year_start->format('Y-m-d');
                 $this->end_date = $fin_year_start->copy()->addYear()->subDay()->format('Y-m-d');
-                return $query->whereBetween($this->date_key, [$this->start_date, $this->end_date])->orderBy($this->date_key, 'ASC');
+                return $query->whereBetween($this->date_key, [$this->start_date, Carbon::parse($this->end_date)->endOfDay()])->orderBy($this->date_key, 'ASC');
             case 'custom':
                 $this->start_date = $custom_start_date->format('Y-m-d');
                 $this->end_date = $custom_end_date->format('Y-m-d');
-                return $query->whereBetween($this->date_key, [$custom_start_date, $custom_end_date])->orderBy($this->date_key, 'ASC');
+                return $query->whereBetween($this->date_key, [$custom_start_date, $custom_end_date->copy()->endOfDay()])->orderBy($this->date_key, 'ASC');
             default:
                 $this->start_date = now()->startOfYear()->format('Y-m-d');
                 $this->end_date = now()->format('Y-m-d');
@@ -2022,7 +2023,7 @@ class BaseExport
                     $summary_row[$column] = array_sum($numeric);
                 } else {
                     // Non-numeric column → preserve if every row agrees, else blank.
-                    $distinct = array_unique(array_map(static fn ($v) => (string) $v, $values));
+                    $distinct = array_unique(array_map(static fn($v) => (string) $v, $values));
                     $summary_row[$column] = count($distinct) === 1 ? reset($values) : '';
                 }
             }

@@ -15,13 +15,6 @@ const form = document.getElementById('payment-form');
 const enabled = name => Boolean(+document.querySelector(`meta[name="${name}"]`)?.content);
 const signatureDialog = document.getElementById('displaySignatureModal');
 const nextSignature = document.getElementById('signature-next-step');
-const fields = {
-    rff_first_name: 'contact_first_name',
-    rff_last_name: 'contact_last_name',
-    rff_email: 'contact_email',
-    rff_city: 'client_city',
-    rff_postal_code: 'client_postal_code',
-};
 let steps = [];
 let drawing;
 let submitting = false;
@@ -46,7 +39,7 @@ function next() {
     advance();
 }
 
-['displayRequiredFieldsModal', 'displaySignatureModal', 'displayTermsModal'].forEach(id => {
+['displaySignatureModal', 'displayTermsModal'].forEach(id => {
     setupDialog(document.getElementById(id), () => {
         steps = [];
         selectedMethod?.focus();
@@ -60,21 +53,11 @@ document.querySelectorAll('.dropdown-gateway-button').forEach(button => {
         selectedMethod = button;
         form.elements.company_gateway_id.value = button.dataset.companyGatewayId;
         form.elements.payment_method_id.value = button.dataset.gatewayTypeId;
-        const missingFields = Object.values(fields).some(name => !form.elements[name].value.trim());
         steps = [];
-        if (button.dataset.isPaypal === '1' && missingFields) steps.push('displayRequiredFieldsModal');
         if (enabled('require-invoice-signature')) steps.push('displaySignatureModal');
         if (enabled('show-invoice-terms')) steps.push('displayTermsModal');
         advance();
     });
-});
-document.getElementById('rff-next-step').addEventListener('click', () => {
-    if (steps[0] !== 'displayRequiredFieldsModal') return;
-    Object.entries(fields).forEach(([source, target]) => {
-        const input = document.querySelector(`input[name="${source}"]`);
-        if (input) form.elements[target].value = input.value;
-    });
-    next();
 });
 nextSignature.addEventListener('click', () => {
     if (steps[0] !== 'displaySignatureModal' || !drawing || drawing.pad.isEmpty()) return;

@@ -53,26 +53,22 @@ class ApplyCreditPayment implements ShouldQueue
     /**
      * Execute the job.
      *
-     *
-     * @return void
+     * @return bool True when the credit application was recorded.
      */
-    public function handle()
+    public function handle(): bool
     {
-        /* Update Pivot Record amount */
-        $this->payment->credits->each(function ($cred) {
-            if ($cred->id == $this->credit->id) {
-                $cred->pivot->amount = $this->amount;
-                $cred->pivot->save();
+        // The repository already inserts the paymentable with the correct amount.
+        // Do not rewrite earlier applications for the same payment and credit.
 
-                $cred->paid_to_date += $this->amount;
-                $cred->save();
-            }
-        });
-
+        $this->credit = $this->credit->fresh() ?? $this->credit;
         $credit_balance = $this->credit->balance;
 
+        if ($this->amount > $credit_balance) {
+            return false;
+        }
+
         $item_date = Carbon::parse($this->payment->date)->format($this->payment->client->date_format());
-        $invoice_numbers = $this->payment->invoices->pluck('number')->implode(",");
+        $invoice_numbers = $this->payment->invoices()->pluck('number')->implode(',');
 
         $item = new InvoiceItem();
         $item->quantity = 0;
@@ -92,7 +88,7 @@ class ApplyCreditPayment implements ShouldQueue
                 ->adjustBalance($this->amount * -1)
                 ->updatePaidToDate($this->amount)
                 ->save();
-        } elseif ($this->amount < $credit_balance) { //compare number appropriately
+        } else { //partial credit applied
             $this->credit
                 ->service()
                 ->markSent()
@@ -105,11 +101,14 @@ class ApplyCreditPayment implements ShouldQueue
         //22-08-2022
         $this->credit
              ->client
+             ->fresh()
              ->service()
              ->adjustCreditBalance($this->amount * -1)
              ->save();
 
         /* Update Payment Applied Amount*/
         $this->payment->save();
+
+        return true;
     }
 }

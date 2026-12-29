@@ -55,7 +55,7 @@ class PurchaseOrderFilters extends QueryFilters
             if (in_array('cancelled', $status_parameters)) {
                 $po_status[] = PurchaseOrder::STATUS_CANCELLED;
             }
-            
+
             if (in_array('sent', $status_parameters)) {
                 $po_status[] = PurchaseOrder::STATUS_SENT;
             }
@@ -136,7 +136,12 @@ class PurchaseOrderFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+            return $this->builder->orderByRaw("
+            (CASE
+                WHEN purchase_orders.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(purchase_orders.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(purchase_orders.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         return $this->builder->orderBy($sort_col[0], $dir);

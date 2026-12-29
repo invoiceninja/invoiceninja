@@ -173,7 +173,7 @@ class PdfConfiguration
     {
 
         // Fixes an issue where a PO has both a client and vendor associated.
-        if($this->entity_string == 'purchase_order'){
+        if ($this->entity_string == 'purchase_order') {
 
 
             $this->currency = $this->vendor->currency();

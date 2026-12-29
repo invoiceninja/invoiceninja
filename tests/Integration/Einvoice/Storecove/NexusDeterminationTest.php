@@ -17,9 +17,11 @@ use App\Models\Client;
 use App\Models\Country;
 use App\Models\Invoice;
 use Tests\MockAccountData;
+use App\Jobs\Client\CheckVat;
 use App\Models\ClientContact;
 use App\DataMapper\Tax\TaxModel;
 use App\DataMapper\CompanySettings;
+use Illuminate\Support\Facades\Bus;
 use App\Services\EDocument\Gateway\Storecove\Storecove;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -61,6 +63,10 @@ class NexusDeterminationTest extends TestCase
         }
 
         $this->withoutMiddleware(ThrottleRequests::class);
+
+        // These scenarios supply has_valid_vat_number themselves. CheckVat would
+        // call VIES during client creation and overwrite that fixture.
+        Bus::fake([CheckVat::class]);
     }
 
     private function setupTestData(array $params = []): array

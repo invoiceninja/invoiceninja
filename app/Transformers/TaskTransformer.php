@@ -88,17 +88,17 @@ class TaskTransformer extends EntityTransformer
 
     public function includeClient(Task $task): ?Item
     {
-     
+
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
         if (!$task->client) {
             return null;
         }
 
-        if($this->user?->cannot('view', $task->client)) {
+        if ($this->user?->cannot('view', $task->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
-     
+
         return $this->includeItem($task->client, $transformer, Client::class);
     }
 
@@ -115,18 +115,18 @@ class TaskTransformer extends EntityTransformer
 
     public function includeProject(Task $task): ?Item
     {
-        
-        if(!$task->project) {
+
+        if (!$task->project) {
             return null;
         }
 
-        if($this->user?->cannot('view', $task->project)) {
+        if ($this->user?->cannot('view', $task->project)) {
             return $this->includeItem($task->project, new ProjectProfileTransformer($this->serializer, $this->user), Project::class);
         }
 
         return $this->includeItem($task->project, new ProjectTransformer($this->serializer, $this->user), Project::class);
-        
-        
+
+
     }
 
     public function transform(Task $task)
@@ -148,10 +148,7 @@ class TaskTransformer extends EntityTransformer
             'is_deleted' => (bool) $task->is_deleted,
             'time_log' => $task->time_log ?: '',
             'is_running' => (bool) $task->is_running, //@deprecate
-            'custom_value1' => $task->custom_value1 ?: '',
-            'custom_value2' => $task->custom_value2 ?: '',
-            'custom_value3' => $task->custom_value3 ?: '',
-            'custom_value4' => $task->custom_value4 ?: '',
+            ...$this->transformCustomValues($task),
             'status_id' => $this->encodePrimaryKey($task->status_id) ?: '',
             'status_sort_order' => (int) $task->status_sort_order, //deprecated 5.0.34
             'is_date_based' => (bool) $task->is_date_based,

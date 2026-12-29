@@ -2,18 +2,19 @@
 
 namespace Tests\Unit;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Client;
+use App\DataMapper\CompanySettings;
 use App\Models\Account;
+use App\Models\Client;
 use App\Models\Company;
 use App\Models\Invoice;
-use App\Utils\TruthSource;
-use Illuminate\Support\Str;
-use App\DataMapper\CompanySettings;
+use App\Models\User;
 use App\Services\Report\ARSummaryReport;
-use Illuminate\Routing\Middleware\ThrottleRequests;
+use App\Utils\TruthSource;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
+use Tests\TestCase;
 
 /**
  * Test ARSummaryReport service class with optimized implementation.
@@ -29,6 +30,8 @@ class ARSummaryReportServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        
+        Artisan::call('db:seed');
         
         $this->account = Account::factory()->create([
             'hosted_client_count' => 1000,

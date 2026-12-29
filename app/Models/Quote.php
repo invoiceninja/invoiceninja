@@ -32,6 +32,7 @@ use App\Events\Quote\QuoteReminderWasEmailed;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\Traits\HasTags;
 use App\Models\Traits\IndexableItems;
+
 /**
  * App\Models\Quote
  *
@@ -140,7 +141,7 @@ class Quote extends BaseModel
     use MakesInvoiceValues;
     use Searchable;
     use HasTags;
-    Use IndexableItems;
+    use IndexableItems;
 
     protected $presenter = QuotePresenter::class;
 
@@ -228,7 +229,7 @@ class Quote extends BaseModel
 
     public function toSearchableArray(): array
     {
-        
+
         $locale = $this->company->locale();
         App::setLocale($locale);
 
@@ -295,7 +296,7 @@ class Quote extends BaseModel
         $client_date_now = now()
             ->setTimezone($this->client->timezone()->name)
             ->toDateString();
-    
+
         /** lexigraphical comparison is used to compare the dates as strings */
         return $quote_valid_date < $client_date_now;
 

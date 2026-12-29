@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Http\Requests\Mailer;
 
 use App\Http\Requests\Request;
@@ -45,22 +47,22 @@ class CheckMailerRequest extends Request
                 Rule::in([...self::OAUTH_MAILERS, ...self::CLIENT_API_MAILERS, ...self::CLIENT_LOCAL_MAILERS]),
             ],
             'from_address' => [
-                Rule::requiredIf(fn (): bool => !in_array($this->input('mailer'), self::OAUTH_MAILERS, true)),
+                Rule::requiredIf(fn(): bool => !in_array($this->input('mailer'), self::OAUTH_MAILERS, true)),
                 'email',
             ],
             'from_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'brevo_secret' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_brevo'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_brevo'),
                 'string',
                 'min:3',
             ],
             'mailgun_secret' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_mailgun'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_mailgun'),
                 'string',
                 'min:3',
             ],
             'mailgun_domain' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_mailgun'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_mailgun'),
                 'string',
                 'min:3',
             ],
@@ -69,22 +71,22 @@ class CheckMailerRequest extends Request
                 Rule::in(['api.mailgun.net', 'api.eu.mailgun.net']),
             ],
             'postmark_secret' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_postmark'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_postmark'),
                 'string',
                 'min:3',
             ],
             'ses_access_key' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_ses'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_ses'),
                 'string',
                 'min:3',
             ],
             'ses_secret_key' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_ses'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_ses'),
                 'string',
                 'min:3',
             ],
             'ses_region' => [
-                Rule::requiredIf(fn (): bool => $this->input('mailer') === 'client_ses'),
+                Rule::requiredIf(fn(): bool => $this->input('mailer') === 'client_ses'),
                 'string',
                 'min:3',
             ],

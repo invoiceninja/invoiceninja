@@ -53,7 +53,7 @@ trait ValidatesClientImportLimit
             }
 
             $contents = $uses_hash
-                ? base64_decode(Cache::get($this->input('hash').'-client', ''))
+                ? base64_decode(Cache::get($this->input('hash') . '-client', ''))
                 : $file->getContent();
 
             if ($contents === '' || $contents === false) {
@@ -111,7 +111,7 @@ trait ValidatesClientImportLimit
                 continue;
             }
 
-            if (array_filter($record, static fn ($value): bool => trim($value ?? '') !== '') === []) {
+            if (array_filter($record, static fn($value): bool => trim($value ?? '') !== '') === []) {
                 continue;
             }
 

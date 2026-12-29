@@ -27,7 +27,6 @@ use App\Utils\Traits\MakesHash;
 use App\Exceptions\PaymentFailed;
 use App\Models\ClientGatewayToken;
 use Illuminate\Support\Facades\Cache;
-
 use App\PaymentDrivers\StripePaymentDriver;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
 use App\Http\Requests\ClientPortal\Payments\PaymentResponseRequest;
@@ -283,12 +282,15 @@ class ACSS implements LivewireMethodInterface
         /** @var \Stripe\PaymentIntent $intent */
         $intent = $this->tokenIntent($cgt);
 
-        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->all());
+        $this->stripe->payment_hash->data = array_merge((array) $this->stripe->payment_hash->data, $request->except(PaymentHash::EXCLUDED_KEYS));
         $this->stripe->payment_hash->save();
 
         if ($intent->status && $intent->status == 'processing') {
 
-            return $this->processSuccessfulPayment($intent->id);
+            return $this->processSuccessfulPayment($intent->id, [
+                data_get($intent, 'latest_charge'),
+                data_get($intent, 'charges.data.0.id'),
+            ]);
         }
 
         //@phpstan-ignore-next-line
@@ -316,7 +318,10 @@ class ACSS implements LivewireMethodInterface
         $intent = $this->tokenIntent($cgt);
 
         if ($intent->status && $intent->status == 'processing') {
-            $this->processSuccessfulPayment($intent->id);
+            $this->processSuccessfulPayment($intent->id, [
+                data_get($intent, 'latest_charge'),
+                data_get($intent, 'charges.data.0.id'),
+            ]);
         } else {
             $e = new \Exception("There was a problem processing this payment method", 500);
             $this->stripe->processInternallyFailedPayment($this->stripe, $e);
@@ -330,13 +335,13 @@ class ACSS implements LivewireMethodInterface
      *
      * @param  string $payment_intent
      */
-    public function processSuccessfulPayment(string $payment_intent)
+    public function processSuccessfulPayment(string $payment_intent, array $transaction_references = [])
     {
         $data = [
             'payment_method' => $payment_intent,
             'payment_type' => PaymentType::ACSS,
             'amount' => $this->stripe->convertFromStripeAmount($this->stripe->payment_hash->data->stripe_amount, $this->stripe->client->currency()->precision, $this->stripe->client->currency()),
-            'transaction_reference' => $payment_intent,
+            'transaction_reference' => array_values(array_filter(array_merge([$payment_intent], $transaction_references))),
             'gateway_type_id' => GatewayType::ACSS,
         ];
 

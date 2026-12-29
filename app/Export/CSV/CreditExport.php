@@ -175,8 +175,8 @@ class CreditExport extends BaseExport
 
             $searched_credit_key = array_search(str_replace("credit.", "", $key), $this->credit_report_keys);
 
-            if($searched_credit_key === false){
-                 $searched_credit_key = $key;
+            if ($searched_credit_key === false) {
+                $searched_credit_key = $key;
             }
 
             if (isset($transformed_credit[$credit_key])) {

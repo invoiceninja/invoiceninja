@@ -80,10 +80,10 @@ class HandleRestore extends AbstractService
     private function writeTaxEventCorrections(): void
     {
         $effective_date = now($this->invoice->company->timezone()?->name ?: config('app.timezone'))->toDateString();
-        $mutation_key = 'invoice_restored:'.Str::uuid();
+        $mutation_key = 'invoice_restored:' . Str::uuid();
 
         Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->where('paymentable_id', $this->invoice->id)
             ->whereNull('deleted_at')
@@ -168,7 +168,7 @@ class HandleRestore extends AbstractService
         //adjust payments down by the amount applied to the invoice payment.
 
         $this->invoice->net_payments()->each(function ($payment) {
-            
+
             $payment_adjustment = $payment->paymentables
                                             ->where('paymentable_type', '=', 'invoices')
                                             ->where('paymentable_id', $this->invoice->id)
@@ -197,6 +197,10 @@ class HandleRestore extends AbstractService
 
     private function windBackInvoiceNumber()
     {
+        if(strlen($this->invoice->number ?? '') == 0) {
+            return;
+        }
+
         $findme = '_' . ctrans('texts.deleted');
 
         $pos = strpos($this->invoice->number, $findme);

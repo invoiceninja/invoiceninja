@@ -27,10 +27,11 @@ class CompanyTokenRotator
             ->where('user_id', $user->id)
             ->where('account_id', $user->account_id)
             ->where('is_system', true)
+            ->where('is_device', false)
             ->where('created_at', '<=', $this->threshold())
             ->orderBy('id')
             ->get()
-            ->sum(fn (CompanyToken $company_token) => $this->rotateIfDue($company_token) ? 1 : 0);
+            ->sum(fn(CompanyToken $company_token) => $this->rotateIfDue($company_token) ? 1 : 0);
     }
 
     public function rotateIfDue(CompanyToken $company_token): bool
@@ -56,6 +57,7 @@ class CompanyTokenRotator
     public function isDue(CompanyToken $company_token): bool
     {
         return (bool) $company_token->is_system
+            && ! $company_token->is_device
             && (int) $company_token->created_at <= $this->threshold()->timestamp;
     }
 

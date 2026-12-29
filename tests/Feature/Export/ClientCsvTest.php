@@ -135,6 +135,57 @@ class ClientCsvTest extends TestCase
         $this->assertEquals($this->client->name, reset($records)['Name']);
     }
 
+    public function testLastYearIncludesItsLastDay()
+    {
+        $this->company->first_month_of_year = 1;
+        $this->company->save();
+
+        DB::table('clients')->where('id', $this->client->id)->update([
+            'created_at' => now()->subYear()->endOfYear()->setTime(15, 0),
+        ]);
+
+        $export = new ClientExport($this->company, [
+            'date_range' => 'last_year',
+            'date_key' => 'created_at',
+            'include_deleted' => false,
+            'report_keys' => ['client.name'],
+            'send_email' => false,
+            'user_id' => $this->user->id,
+        ]);
+
+        $reader = Reader::fromString($export->run());
+        $reader->setHeaderOffset(0);
+        $records = iterator_to_array($reader->getRecords());
+
+        $this->assertCount(1, $records);
+        $this->assertEquals($this->client->name, reset($records)['Name']);
+    }
+
+    public function testCustomDateRangeIncludesItsLastDay()
+    {
+        DB::table('clients')->where('id', $this->client->id)->update([
+            'created_at' => now()->subDays(3)->setTime(15, 0),
+        ]);
+
+        $export = new ClientExport($this->company, [
+            'date_range' => 'custom',
+            'start_date' => now()->subDays(7)->format('Y-m-d'),
+            'end_date' => now()->subDays(3)->format('Y-m-d'),
+            'date_key' => 'created_at',
+            'include_deleted' => false,
+            'report_keys' => ['client.name'],
+            'send_email' => false,
+            'user_id' => $this->user->id,
+        ]);
+
+        $reader = Reader::fromString($export->run());
+        $reader->setHeaderOffset(0);
+        $records = iterator_to_array($reader->getRecords());
+
+        $this->assertCount(1, $records);
+        $this->assertEquals($this->client->name, reset($records)['Name']);
+    }
+
     public function testContactExportCsv()
     {
         $data = [

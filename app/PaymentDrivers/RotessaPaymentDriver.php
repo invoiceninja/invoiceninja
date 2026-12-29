@@ -277,8 +277,8 @@ class RotessaPaymentDriver extends BaseDriver
         $apiKey = $this->company_gateway->getConfigField('apiKey');
 
         $r = Http::withHeaders([
-                    'Authorization' => 'Token token="' . $apiKey . '"',
-                ])
+            'Authorization' => 'Token token="' . $apiKey . '"',
+        ])
                 ->{$verb}($this->getUrl() . $uri, $payload);
 
         nlog($r->body());

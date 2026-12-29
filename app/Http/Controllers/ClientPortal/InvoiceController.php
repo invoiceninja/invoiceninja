@@ -23,6 +23,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceInvitation;
 use App\Models\QuoteInvitation;
 use App\Models\RecurringInvoiceInvitation;
+use App\Utils\FileNamePattern;
 use App\Utils\HtmlEngine;
 use App\Utils\Ninja;
 use App\Utils\Number;
@@ -249,13 +250,6 @@ class InvoiceController extends Controller
             return $invoice;
         });
 
-        //format totals
-        $formatted_total = Number::formatMoney($total, auth()->guard('contact')->user()->client);
-
-        $payment_methods = auth()->guard('contact')->user()->client->service()->getPaymentMethods($total);
-
-        //if there is only one payment method -> lets return straight to the payment page
-
         $settings = auth()->guard('contact')->user()->client->getMergedSettings();
         $variables = false;
 
@@ -269,9 +263,6 @@ class InvoiceController extends Controller
         $data = [
             'settings' => $settings,
             'invoices' => $invoices,
-            'formatted_total' => $formatted_total,
-            'payment_methods' => $payment_methods,
-            'hashed_ids' => $invoices->pluck('hashed_id'),
             'total' =>  $total,
             'variables' => $variables,
             'invitation' => $invitation,
@@ -287,7 +278,7 @@ class InvoiceController extends Controller
         if ($default_flow) {
             $docuninja_active = $invoices->first()->company->docuninjaActive();
             $signature_required = $invoices->first()->client->getSetting('require_invoice_signature');
-            
+
             $signature_accepted = $invoices->every(fn($i) => $i->sync?->dn_completed === true);
 
             $set_docuninja = $docuninja_active && !$signature_accepted && $signature_required;
@@ -313,6 +304,7 @@ class InvoiceController extends Controller
     private function downloadInvoicePDF(array $ids)
     {
         $invoices = Invoice::query()
+                            ->with(FileNamePattern::relations(Invoice::class))
                             ->whereIn('id', $ids)
                             ->withTrashed()
                             ->whereClientId(auth()->guard('contact')->user()->client_id)
@@ -329,7 +321,7 @@ class InvoiceController extends Controller
 
             return response()->streamDownload(function () use ($invoice) {
                 echo $invoice->service()->getInvoicePdf(auth()->guard('contact')->user());
-            }, $invoice->getFileName(), ['Content-Type' => 'application/pdf']);
+            }, $invoice->getDownloadFileName(), ['Content-Type' => 'application/pdf']);
         }
 
         return $this->buildZip($invoices);
@@ -345,11 +337,11 @@ class InvoiceController extends Controller
 
                 if ($invoice->client->getSetting('enable_e_invoice')) {
                     $xml = $invoice->service()->getEInvoice();
-                    $zipFile->addFromString($invoice->getFileName("xml"), $xml);
+                    $zipFile->addFromString($invoice->getDownloadFileName("xml"), $xml);
                 }
 
                 $file = $invoice->service()->getRawInvoicePdf();
-                $zip_file_name = $invoice->getFileName();
+                $zip_file_name = $invoice->getDownloadFileName();
                 $zipFile->addFromString($zip_file_name, $file);
             }
 

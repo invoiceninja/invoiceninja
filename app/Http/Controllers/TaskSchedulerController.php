@@ -91,21 +91,22 @@ class TaskSchedulerController extends BaseController
 
     public function bulk(BulkTaskSchedulerRequest $request)
     {
-
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $task_schedulers = Scheduler::withTrashed()->company()->find($ids);
+        $task_schedulers = Scheduler::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $task_schedulers->each(function ($task_scheduler, $key) use ($action, $user) {
-            if ($user->can('edit', $task_scheduler)) {
-                $this->scheduler_repository->{$action}($task_scheduler);
-            }
+        $not_edit_authorized = $task_schedulers->filter(function ($task_scheduler) use ($user) {
+            return $user->cannot('edit', $task_scheduler);
         });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $task_schedulers->each(function ($task_scheduler) use ($action) {
+                $this->scheduler_repository->{$action}($task_scheduler);
+            });
+        }
 
         return $this->listResponse(Scheduler::withTrashed()->company()->whereIn('id', $ids));
     }

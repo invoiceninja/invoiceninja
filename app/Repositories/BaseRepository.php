@@ -205,13 +205,13 @@ class BaseRepository
 
         $model->fill($tmp_data);
 
-        $model->custom_surcharge_tax1 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes1;
-        $model->custom_surcharge_tax2 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes2;
-        $model->custom_surcharge_tax3 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes3;
-        $model->custom_surcharge_tax4 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes4;
-
         if (!$model->id) {
             $this->new_model = true;
+
+            $model->custom_surcharge_tax1 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes1;
+            $model->custom_surcharge_tax2 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes2;
+            $model->custom_surcharge_tax3 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes3;
+            $model->custom_surcharge_tax4 = $client->getSetting('e_invoice_type') == 'PEPPOL' ? true : $client->company->custom_surcharge_taxes4;
 
             if (is_array($model->line_items) && !($model instanceof RecurringInvoice)) {
                 $model->line_items = (collect($model->line_items))->map(function ($item) use ($client) {
@@ -220,6 +220,11 @@ class BaseRepository
                     return $item;
                 });
             }
+        } elseif ($client->getSetting('e_invoice_type') == 'PEPPOL') {
+            $model->custom_surcharge_tax1 = true;
+            $model->custom_surcharge_tax2 = true;
+            $model->custom_surcharge_tax3 = true;
+            $model->custom_surcharge_tax4 = true;
         }
 
         $model->saveQuietly();
@@ -600,7 +605,7 @@ class BaseRepository
             ->where('tags.entity_type', Tag::GLOBAL_ENTITY_TYPE)
             ->where('tags.is_deleted', false)
             ->pluck('tags.id')
-            ->map(fn ($id): int => (int) $id)
+            ->map(fn($id): int => (int) $id)
             ->all();
     }
 
@@ -668,16 +673,16 @@ class BaseRepository
                     ->whereColumn('taggables.tag_id', 'tags.id')
                     ->where(function ($q) use ($task_ids, $expense_ids): void {
                         if (! empty($task_ids)) {
-                            $q->orWhere(fn ($w) => $w->where('taggables.taggable_type', Task::class)->whereIn('taggables.taggable_id', $task_ids));
+                            $q->orWhere(fn($w) => $w->where('taggables.taggable_type', Task::class)->whereIn('taggables.taggable_id', $task_ids));
                         }
 
                         if (! empty($expense_ids)) {
-                            $q->orWhere(fn ($w) => $w->where('taggables.taggable_type', Expense::class)->whereIn('taggables.taggable_id', $expense_ids));
+                            $q->orWhere(fn($w) => $w->where('taggables.taggable_type', Expense::class)->whereIn('taggables.taggable_id', $expense_ids));
                         }
                     });
             })
             ->pluck('tags.id')
-            ->map(fn ($id): int => (int) $id)
+            ->map(fn($id): int => (int) $id)
             ->all();
     }
 

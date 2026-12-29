@@ -26,8 +26,7 @@ class FranceEReportPayloadBuilder
         FranceEReportContext $context,
         FRReportData $report,
         string $idempotencyGuid,
-    ): array
-    {
+    ): array {
         $this->validate($company, $context, $report);
 
         $frEReport = $report->toArray();
@@ -36,13 +35,13 @@ class FranceEReportPayloadBuilder
         $declarant = $report->declarantParty;
         $frEReport['declarantParty'] = array_filter([
             'publicIdentifiers' => array_map(
-                static fn ($identifier): array => $identifier->toArray(),
+                static fn($identifier): array => $identifier->toArray(),
                 $declarant->publicIdentifiers,
             ),
             'party' => $declarant->party?->companyName
                 ? ['companyName' => $declarant->party->companyName]
                 : null,
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
 
         return FranceEReportStorecoveProjection::from([
             'legalEntityId' => $context->legalEntityId,
@@ -58,8 +57,7 @@ class FranceEReportPayloadBuilder
         Company $company,
         FranceEReportContext $context,
         FRReportData $report,
-    ): void
-    {
+    ): void {
         if ((int) $company->id !== $context->companyId
             || (int) $company->legal_entity_id !== $context->legalEntityId) {
             throw new InvalidArgumentException('France e-report context does not match the company legal entity.');

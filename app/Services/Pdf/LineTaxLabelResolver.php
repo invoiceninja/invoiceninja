@@ -41,7 +41,12 @@ final class LineTaxLabelResolver
         }
 
         $label = ctrans('texts.reverse_tax');
-        $rate = (float) ($item->reverse_tax_rate ?? 0);
+        // $rate = (float) ($item->reverse_tax_rate ?? 0);
+
+
+        $rate = $sellerCountryCode === 'BE'
+        ? 0
+        : (float) ($item->reverse_tax_rate ?? 0);
 
         return $rate > 0
             ? $label . ' ' . $formatRate($rate) . '%'

@@ -44,7 +44,7 @@ class StoreWebhookRequest extends Request
     {
         $input = $this->all();
 
-        $input['rest_method'] = $input['rest_method'] ?? 'post';
+        $input['rest_method'] ??= 'post';
 
         $this->replace($input);
     }

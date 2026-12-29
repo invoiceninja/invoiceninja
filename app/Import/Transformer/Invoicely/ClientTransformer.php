@@ -49,7 +49,7 @@ class ClientTransformer extends BaseTransformer
                     'phone'         => $this->getString($data, 'Phone'),
                 ],
             ],
-            'settings' => (array)$settings,
+            'settings' => (array) $settings,
         ];
 
         return $transformed;

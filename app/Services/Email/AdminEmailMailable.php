@@ -62,7 +62,7 @@ class AdminEmailMailable extends Mailable
                 'content' => $this->email_object->body,
                 'url' => $this->email_object->url ?? null,
                 'button' => $this->email_object->button ?? null,
-                'signature' => $this->email_object->company->owner()->signature,
+                'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->email_object->company->owner()->signature),
                 'logo' => $this->email_object->company->present()->logo(),
                 'settings' => $this->email_object->settings,
                 'whitelabel' => $this->email_object->company->account->isPaid() ? true : false,

@@ -40,7 +40,7 @@ class BulkCompanyGatewayRequest extends Request
         $user = auth()->user();
 
         return [
-            'ids' => ['required','bail','array',Rule::exists('company_gateways', 'id')->where('company_id', $user->company()->id)],
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('company_gateways', 'id')->where('company_id', $user->company()->id)],
             'action' => 'required|bail|in:archive,restore,delete',
         ];
     }

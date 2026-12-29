@@ -32,6 +32,8 @@ if (button && dialog) {
         const form = document.getElementById('reject-form');
         form.elements.user_input.value = document.getElementById('reject_reason').value;
         closeDialog(dialog);
+        const polling = window.Alpine?.store('quote_polling');
+        if (polling) polling.pending_transitions++;
         form.submit();
     });
 }

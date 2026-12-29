@@ -284,8 +284,8 @@ class ReferralPayoutReport extends Command
     private function referrerIds(): array
     {
         $user_ids = array_values(array_filter(
-            array_map(static fn (mixed $id): int => (int) $id, (array) $this->option('user_id')),
-            static fn (int $id): bool => $id > 0,
+            array_map(static fn(mixed $id): int => (int) $id, (array) $this->option('user_id')),
+            static fn(int $id): bool => $id > 0,
         ));
 
         return $user_ids !== [] ? array_values(array_unique($user_ids)) : self::DEFAULT_REFERRER_IDS;
@@ -296,7 +296,7 @@ class ReferralPayoutReport extends Command
     {
         $databases = array_values(array_filter(
             array_map('trim', (array) $this->option('account-database')),
-            static fn (string $database): bool => $database !== '',
+            static fn(string $database): bool => $database !== '',
         ));
 
         return $databases !== [] ? array_values(array_unique($databases)) : MultiDB::getDbs();

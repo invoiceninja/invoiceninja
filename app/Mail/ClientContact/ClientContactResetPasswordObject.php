@@ -38,12 +38,14 @@ class ClientContactResetPasswordObject
         App::setLocale($this->client_contact->preferredLocale());
         $t->replace(Ninja::transformTranslations($settings));
 
+        $host_url = Ninja::isHosted() ? $this->company->domain() : (strlen($this->company->portal_domain ?? '') > 5 ? $this->company->portal_domain : config('ninja.app_url'));
+
         $data = [
             'title' => ctrans('texts.your_password_reset_link'),
             'content' => ctrans('texts.reset_password'),
-            'url' => route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email]),
+            'url' => $host_url . route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email], false),
             'button' => ctrans('texts.reset'),
-            'signature' => $settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($settings->email_signature),
             'settings' => $settings,
             'company' => $this->company,
             'logo' => $this->company->present()->logo(),

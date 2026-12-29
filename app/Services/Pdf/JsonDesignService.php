@@ -420,7 +420,7 @@ class JsonDesignService
             return '';
         }
 
-        return ' background-color: '.$trimmed.';';
+        return ' background-color: ' . $trimmed . ';';
     }
 
     /**
@@ -430,22 +430,22 @@ class JsonDesignService
     {
         $paddingLeft = $this->formatCssNumber($this->pageContentInsetPx('Left'));
         $paddingRight = $this->formatCssNumber($this->pageContentInsetPx('Right'));
-        $contentPadding = 'padding-left: '.$paddingLeft.'px; padding-right: '.$paddingRight.'px;';
+        $contentPadding = 'padding-left: ' . $paddingLeft . 'px; padding-right: ' . $paddingRight . 'px;';
 
         if ($region === 'footer') {
             $paddingBottom = $this->formatCssNumber($this->pageContentInsetPx('Bottom'));
-            $contentPadding .= ' padding-bottom: '.$paddingBottom.'px;';
+            $contentPadding .= ' padding-bottom: ' . $paddingBottom . 'px;';
         }
 
         $fill = $backgroundCss !== ''
-            ? '<div style="position:absolute; inset:0;'.trim($backgroundCss).';"></div>'
+            ? '<div style="position:absolute; inset:0;' . trim($backgroundCss) . ';"></div>'
             : '';
 
-        return '<div style="position:relative; width:100%; min-height: '.$minHeight.'px; box-sizing:border-box;">'
-            .$fill
-            .'<div style="position:relative; min-height: '.$minHeight.'px; '.$contentPadding.' box-sizing:border-box;">'
-            .$html
-            .'</div></div>';
+        return '<div style="position:relative; width:100%; min-height: ' . $minHeight . 'px; box-sizing:border-box;">'
+            . $fill
+            . '<div style="position:relative; min-height: ' . $minHeight . 'px; ' . $contentPadding . ' box-sizing:border-box;">'
+            . $html
+            . '</div></div>';
     }
 
     private function pageContentInsetPx(string $edge): float
@@ -794,53 +794,53 @@ class JsonDesignService
             $contentPadTop = $this->formatCssNumber($this->pageContentInsetPx('Top'));
             $contentPadBottom = $this->formatCssNumber($this->pageContentInsetPx('Bottom'));
             $css .= <<<CSS
-                    .invoice-pagination {
-                        width: 100%;
-                        max-width: 100%;
-                        border-collapse: collapse;
-                    }
-                    .invoice-pagination > thead {
-                        display: table-header-group;
-                    }
-                    .invoice-pagination > tfoot {
-                        display: table-footer-group;
-                    }
-                    .invoice-pagination > tbody > tr {
-                        break-inside: auto;
-                        page-break-inside: auto;
-                    }
-                    .invoice-page-header,
-                    .invoice-page-footer-space {
-                        width: 100%;
-                        box-sizing: border-box;
-                    }
-                    .invoice-page-header,
-                    .invoice-page-body,
-                    .invoice-page-footer {
-                        vertical-align: top;
-                        box-sizing: border-box;
-                    }
-                    .invoice-page-body {
-                        padding-left: {$contentPadLeft}px;
-                        padding-right: {$contentPadRight}px;
-                        padding-top: {$contentPadTop}px;
-                        padding-bottom: {$contentPadBottom}px;
-                    }
-                    .invoice-page-footer {
-                        position: fixed;
-                        bottom: 0;
-                        left: 0;
-                        right: 0;
-                        width: auto;
-                        z-index: 50;
-                    }
-                    .invoice-widget--table,
-                    .invoice-widget--tasks-table {
-                        break-inside: auto;
-                        page-break-inside: auto;
-                    }
+                        .invoice-pagination {
+                            width: 100%;
+                            max-width: 100%;
+                            border-collapse: collapse;
+                        }
+                        .invoice-pagination > thead {
+                            display: table-header-group;
+                        }
+                        .invoice-pagination > tfoot {
+                            display: table-footer-group;
+                        }
+                        .invoice-pagination > tbody > tr {
+                            break-inside: auto;
+                            page-break-inside: auto;
+                        }
+                        .invoice-page-header,
+                        .invoice-page-footer-space {
+                            width: 100%;
+                            box-sizing: border-box;
+                        }
+                        .invoice-page-header,
+                        .invoice-page-body,
+                        .invoice-page-footer {
+                            vertical-align: top;
+                            box-sizing: border-box;
+                        }
+                        .invoice-page-body {
+                            padding-left: {$contentPadLeft}px;
+                            padding-right: {$contentPadRight}px;
+                            padding-top: {$contentPadTop}px;
+                            padding-bottom: {$contentPadBottom}px;
+                        }
+                        .invoice-page-footer {
+                            position: fixed;
+                            bottom: 0;
+                            left: 0;
+                            right: 0;
+                            width: auto;
+                            z-index: 50;
+                        }
+                        .invoice-widget--table,
+                        .invoice-widget--tasks-table {
+                            break-inside: auto;
+                            page-break-inside: auto;
+                        }
 
-            CSS;
+                CSS;
         }
 
         return $css;
@@ -951,7 +951,7 @@ class JsonDesignService
     private function fontFamilyWithFallback(string $fontFamily): string
     {
         $tokens = array_map('trim', explode(',', $fontFamily));
-        $tokens = array_values(array_filter($tokens, static fn ($t) => $t !== ''));
+        $tokens = array_values(array_filter($tokens, static fn($t) => $t !== ''));
 
         $hasHelvetica = false;
         $hasSansSerif = false;
@@ -985,7 +985,7 @@ class JsonDesignService
         $docSettings = $this->documentSettings();
 
         foreach (['pageMarginTop', 'pageMarginRight', 'pageMarginBottom', 'pageMarginLeft',
-                  'pagePaddingTop', 'pagePaddingRight', 'pagePaddingBottom', 'pagePaddingLeft'] as $key) {
+            'pagePaddingTop', 'pagePaddingRight', 'pagePaddingBottom', 'pagePaddingLeft'] as $key) {
             if (array_key_exists($key, $docSettings)) {
                 return true;
             }

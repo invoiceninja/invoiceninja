@@ -588,8 +588,8 @@ class ChartService
                 ->whereIn('status_id', $invoice_statuses)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->whereHas('client', fn ($client_query) => $client_query->where('user_id', $this->user->id)))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
+                ->when(! $this->is_admin, fn($query) => $query->whereHas('client', fn($client_query) => $client_query->where('user_id', $this->user->id)))
                 ->min('date'),
             Payment::query()
                 ->withTrashed()
@@ -603,8 +603,8 @@ class ChartService
                 ])
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             Expense::query()
                 ->withTrashed()
@@ -612,9 +612,9 @@ class ChartService
                 ->where('is_deleted', false)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->where(fn ($query) => $query->whereNull('client_id')->orWhereHas('client', fn ($client_query) => $client_query->where('is_deleted', false)))
-                ->where(fn ($query) => $query->whereNull('vendor_id')->orWhereHas('vendor', fn ($vendor_query) => $vendor_query->where('is_deleted', false)))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->where(fn($query) => $query->whereNull('client_id')->orWhereHas('client', fn($client_query) => $client_query->where('is_deleted', false)))
+                ->where(fn($query) => $query->whereNull('vendor_id')->orWhereHas('vendor', fn($vendor_query) => $vendor_query->where('is_deleted', false)))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
         ]);
     }
@@ -631,21 +631,21 @@ class ChartService
                 ->whereIn('status_id', [Invoice::STATUS_SENT, Invoice::STATUS_PARTIAL, Invoice::STATUS_PAID])
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             Quote::query()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false)
                 ->whereIn('status_id', [Quote::STATUS_SENT, Quote::STATUS_APPROVED])
                 ->whereNull('invoice_id')
-                ->where(fn ($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $today))
+                ->where(fn($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $today))
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query
+                ->whereHas('client', fn($query) => $query
                     ->whereNull('clients.deleted_at')
                     ->where('clients.is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             RecurringInvoice::query()
                 ->withTrashed()
@@ -654,8 +654,8 @@ class ChartService
                 ->where('status_id', RecurringInvoice::STATUS_ACTIVE)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
         ]);
     }
@@ -672,8 +672,8 @@ class ChartService
                 ->whereIn('status_id', [Invoice::STATUS_SENT, Invoice::STATUS_PARTIAL])
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             Expense::query()
                 ->withTrashed()
@@ -681,22 +681,22 @@ class ChartService
                 ->where('is_deleted', false)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->where(fn ($query) => $query->whereNull('client_id')->orWhereHas('client', fn ($client_query) => $client_query->where('is_deleted', false)))
-                ->where(fn ($query) => $query->whereNull('vendor_id')->orWhereHas('vendor', fn ($vendor_query) => $vendor_query->where('is_deleted', false)))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->where(fn($query) => $query->whereNull('client_id')->orWhereHas('client', fn($client_query) => $client_query->where('is_deleted', false)))
+                ->where(fn($query) => $query->whereNull('vendor_id')->orWhereHas('vendor', fn($vendor_query) => $vendor_query->where('is_deleted', false)))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             Quote::query()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false)
                 ->whereIn('status_id', [Quote::STATUS_SENT, Quote::STATUS_APPROVED])
                 ->whereNull('invoice_id')
-                ->where(fn ($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $today))
+                ->where(fn($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $today))
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query
+                ->whereHas('client', fn($query) => $query
                     ->whereNull('clients.deleted_at')
                     ->where('clients.is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             RecurringInvoice::query()
                 ->withTrashed()
@@ -705,8 +705,8 @@ class ChartService
                 ->where('status_id', RecurringInvoice::STATUS_ACTIVE)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', $end_date)
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('date'),
             RecurringExpense::query()
                 ->withTrashed()
@@ -715,7 +715,7 @@ class ChartService
                 ->where('status_id', RecurringInvoice::STATUS_ACTIVE)
                 ->where('next_send_date', '!=', '0000-00-00')
                 ->where('next_send_date', '<=', $end_date)
-                ->when(! $this->is_admin, fn ($query) => $query->where('user_id', $this->user->id))
+                ->when(! $this->is_admin, fn($query) => $query->where('user_id', $this->user->id))
                 ->min('next_send_date'),
         ]);
     }

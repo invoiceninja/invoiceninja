@@ -17,6 +17,7 @@ export interface CompanyEntity extends ApiEntity {
     company_key: string;
     client_can_register: boolean;
     enabled_modules?: number;
+    enable_modules?: boolean;
 }
 
 export interface ClientEntity extends ApiEntity {

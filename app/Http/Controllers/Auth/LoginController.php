@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\Response;
 use Laravel\Socialite\Facades\Socialite;
 use App\Http\Requests\Login\LoginRequest;
 use App\Http\Requests\Login\PrecheckLoginRequest;
+use App\Http\Requests\Account\CreateAccountRequest;
 use App\Services\Auth\Passkeys\PasskeyService;
 use App\Services\Company\CompanyTokenRotator;
 use App\Libraries\OAuth\Providers\Google;
@@ -106,8 +107,6 @@ class LoginController extends BaseController
             return $this->handleFailedLogin($request);
         }
 
-        $this->logLoginAttempt($request->email, 'success');
-
         /** @var \App\Models\User $user */
         $user = $this->guard()->user();
 
@@ -139,7 +138,7 @@ class LoginController extends BaseController
         $methods = ['password'];
 
         $user = MultiDB::hasUser([
-            'email' => $request->input('email' ,'')
+            'email' => $request->input('email', ''),
         ]);
 
         if ($user && $user->google_2fa_secret) {
@@ -191,7 +190,7 @@ class LoginController extends BaseController
 
             return true;
         } catch (\Throwable $e) {
-            nlog('Passkey login failed: '.$e->getMessage());
+            nlog('Passkey login failed: ' . $e->getMessage());
 
             return false;
         }
@@ -224,6 +223,8 @@ class LoginController extends BaseController
         $google2fa = new Google2FA();
 
         if (!$google2fa->verifyKey(decrypt($user->google_2fa_secret), $request->input('one_time_password'))) {
+       
+            $this->incrementLoginAttempts($request);
             return $this->loginErrorResponse(ctrans('texts.invalid_one_time_password'), 422);
         }
 
@@ -263,6 +264,10 @@ class LoginController extends BaseController
         if (Ninja::isHosted() && !$cu->first()->is_owner && !$user->account->isEnterprisePaidClient()) { //@phpstan-ignore-line
             return response()->json(['message' => 'Pro / Free accounts only the owner can log in. Please upgrade.'], 401);
         }
+
+        $this->clearLoginAttempts($request);
+
+        $this->logLoginAttempt($request->email, 'success');
 
         event(new UserLoggedIn($user, $user->account->default_company, Ninja::eventVars($user->id)));
 
@@ -375,9 +380,9 @@ class LoginController extends BaseController
             return response()->json(['message' => 'User found, but not attached to any companies, please see your administrator'], 400);
         }
 
-        $cu->each(function ($company_user) use ($request) {
-            if ($company_user->tokens()->where('company_id', $company_user->company_id)->where('is_system', true)->doesntExist()) {
-                (new CreateCompanyToken($company_user->company, $company_user->user, $request->server('HTTP_USER_AGENT')))->handle();
+        $cu->each(function ($company_user) use ($request, $company_token) {
+            if ($company_user->tokens()->where('company_id', $company_user->company_id)->where('is_system', true)->where('is_device', $company_token->is_device)->doesntExist()) {
+                (new CreateCompanyToken($company_user->company, $company_user->user, (string) $request->server('HTTP_USER_AGENT'), $company_token->is_device))->handle();
             }
         });
 
@@ -440,7 +445,7 @@ class LoginController extends BaseController
         try {
             $user = $this->getSocialiteUser($provider, $token);
         } catch (\Throwable $e) {
-            nlog('Socialite login failed: '.$e->getMessage());
+            nlog('Socialite login failed: ' . $e->getMessage());
             $user = null;
         }
 
@@ -488,7 +493,7 @@ class LoginController extends BaseController
 
             if ($existing_login_user->oauth_provider_id && $existing_login_user->oauth_provider_id !== $provider) {
                 return response()->json([
-                    'message' => 'This email is already linked to '.$existing_login_user->oauth_provider_id.' sign-in. Please sign in with '.$existing_login_user->oauth_provider_id.'.',
+                    'message' => 'This email is already linked to ' . $existing_login_user->oauth_provider_id . ' sign-in. Please sign in with ' . $existing_login_user->oauth_provider_id . '.',
                 ], 400);
             }
 
@@ -535,7 +540,16 @@ class LoginController extends BaseController
             'email' => $user->email,
             'oauth_user_id' => $user->id,
             'oauth_provider_id' => $provider,
+            'user_agent' => request()->server('HTTP_USER_AGENT'),
+            'platform' => CreateAccountRequest::resolvePlatform(),
+            'attribution' => CreateAccountRequest::signupAttribution(request()->input('attribution'), $provider),
         ];
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         MultiDB::setDefaultDatabase();
 
@@ -589,17 +603,19 @@ class LoginController extends BaseController
         $truth->setUser($user);
         $truth->setCompany($set_company);
 
-        //21-03-2024
-        $cu->each(function ($cu) {
+        $is_device = Ninja::isDevice();
 
-            if (CompanyToken::query()->where('company_id', $cu->company_id)->where('user_id', $cu->user_id)->where('is_system', true)->doesntExist()) { //@phpstan-ignore-line
-                (new CreateCompanyToken($cu->company, $cu->user, request()->server('HTTP_USER_AGENT')))->handle(); //@phpstan-ignore-line
+        //21-03-2024
+        $cu->each(function ($cu) use ($is_device) {
+
+            if (CompanyToken::query()->where('company_id', $cu->company_id)->where('user_id', $cu->user_id)->where('is_system', true)->where('is_device', $is_device)->doesntExist()) { //@phpstan-ignore-line
+                (new CreateCompanyToken($cu->company, $cu->user, (string) request()->server('HTTP_USER_AGENT'), $is_device))->handle(); //@phpstan-ignore-line
             }
         });
 
         app(CompanyTokenRotator::class)->rotateDueTokensForUser($user);
 
-        $truth->setCompanyToken(CompanyToken::where('user_id', $user->id)->where('company_id', $set_company->id)->where('is_system', true)->first());
+        $truth->setCompanyToken(CompanyToken::where('user_id', $user->id)->where('company_id', $set_company->id)->where('is_system', true)->where('is_device', $is_device)->first());
 
         return CompanyUser::query()->where('user_id', $user->id);
     }
@@ -658,7 +674,7 @@ class LoginController extends BaseController
             }
 
             if (($linked_user = MultiDB::hasUser(['email' => $email])) && $linked_user->oauth_provider_id && $linked_user->oauth_provider_id !== 'microsoft') {
-                return response()->json(['message' => 'This email is already linked to '.$linked_user->oauth_provider_id.' sign-in. Please sign in with '.$linked_user->oauth_provider_id.'.'], 400);
+                return response()->json(['message' => 'This email is already linked to ' . $linked_user->oauth_provider_id . ' sign-in. Please sign in with ' . $linked_user->oauth_provider_id . '.'], 400);
             }
 
             // Signup!
@@ -734,7 +750,7 @@ class LoginController extends BaseController
         if (request()->has('id_token')) {
             $user = $google->getTokenResponse(request()->input('id_token'));
         } elseif (request()->has('access_token')) {
-           
+
             $user = $google->harvestUser(request()->input('access_token'));
         } else {
             return response()->json(['message' => 'Illegal request'], 403);
@@ -759,7 +775,7 @@ class LoginController extends BaseController
             }
 
             if (($linked_user = MultiDB::hasUser(['email' => $google->harvestEmail($user)])) && $linked_user->oauth_provider_id && $linked_user->oauth_provider_id !== 'google') {
-                return response()->json(['message' => 'This email is already linked to '.$linked_user->oauth_provider_id.' sign-in. Please sign in with '.$linked_user->oauth_provider_id.'.'], 400);
+                return response()->json(['message' => 'This email is already linked to ' . $linked_user->oauth_provider_id . ' sign-in. Please sign in with ' . $linked_user->oauth_provider_id . '.'], 400);
             }
 
         }
@@ -810,6 +826,16 @@ class LoginController extends BaseController
     private function createNewAccount($new_account)
     {
         MultiDB::setDefaultDatabase();
+
+        $new_account['user_agent'] = request()->server('HTTP_USER_AGENT');
+        $new_account['platform'] = CreateAccountRequest::resolvePlatform();
+        $new_account['attribution'] = CreateAccountRequest::signupAttribution(request()->input('attribution'), $new_account['oauth_provider_id']);
+
+        $rc = CreateAccountRequest::referralCode();
+
+        if ($rc) {
+            $new_account['rc'] = $rc;
+        }
 
         $account = (new CreateAccount($new_account, request()->getClientIp()))->handle();
         if (!$account instanceof Account) {
@@ -1088,7 +1114,7 @@ class LoginController extends BaseController
 
     public function handleMicrosoftProviderCallback($provider = 'microsoft')
     {
-        try{
+        try {
             $socialite_user = Socialite::driver($provider)->user();
 
             $oauth_user_token = $socialite_user->accessTokenResponseBody['access_token'];
@@ -1117,8 +1143,7 @@ class LoginController extends BaseController
             } else {
                 nlog('user not found for oauth');
             }
-        }
-        catch(\Throwable $e){
+        } catch (\Throwable $e) {
             nlog("Error in handleMicrosoftProviderCallback: " . $e->getMessage());
         }
 

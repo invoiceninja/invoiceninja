@@ -14,7 +14,6 @@ namespace App\Models\Traits;
 
 trait IndexableItems
 {
-
     public function indexLineItems(): array
     {
         // Properly cast line items to ensure correct types

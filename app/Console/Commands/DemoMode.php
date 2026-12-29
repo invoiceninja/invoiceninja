@@ -298,7 +298,7 @@ class DemoMode extends Command
 
     private function createExpense($client)
     {
-        $expenses = Expense::factory()->count(rand(1, 5))->state(fn () => [
+        $expenses = Expense::factory()->count(rand(1, 5))->state(fn() => [
             'date' => now()->subDays(rand(0, 90))->toDateString(),
         ])->create([
             'user_id' => $client->user_id,

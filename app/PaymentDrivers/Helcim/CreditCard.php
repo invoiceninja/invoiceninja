@@ -386,9 +386,6 @@ class CreditCard implements MethodInterface, LivewireMethodInterface
      */
     public function paymentData(array $data): array
     {
-        $this->helcim_driver->payment_hash->data = array_merge((array) $this->helcim_driver->payment_hash->data, $data);
-        $this->helcim_driver->payment_hash->save();
-
         $data['gateway']           = $this->helcim_driver;
         $data['payment_hash']      = $this->helcim_driver->payment_hash->hash;
         $data['payment_method_id'] = GatewayType::CREDIT_CARD;

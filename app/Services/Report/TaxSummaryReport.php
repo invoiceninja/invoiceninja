@@ -180,10 +180,10 @@ class TaxSummaryReport extends BaseExport
         $is_all = in_array($this->input['date_range'], ['all', 'all_time'], true);
         $timezone = $this->company->timezone()?->name ?: config('app.timezone');
         $paymentable_query = Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false));
@@ -269,7 +269,7 @@ class TaxSummaryReport extends BaseExport
 
             if ($row['tax_details'] === []) {
                 $cash_invoice_map[] = [
-                    'number' => ctrans('texts.invoice').' '.$invoice->number,
+                    'number' => ctrans('texts.invoice') . ' ' . $invoice->number,
                     'date' => $this->translateDate($row['effective_date'], $this->company->date_format(), $this->company->locale()),
                     'formatted' => Number::formatMoney(0, $this->company),
                     'tax' => Number::formatValue(0, $this->company->currency()),
@@ -283,7 +283,7 @@ class TaxSummaryReport extends BaseExport
                 $key = (string) ($tax['tax_name'] ?? ctrans('texts.tax'));
                 $cash_map[$key]['tax_amount'] = ($cash_map[$key]['tax_amount'] ?? 0) + (float) ($tax['tax_amount'] ?? 0);
                 $cash_invoice_map[] = [
-                    'number' => ctrans('texts.invoice').' '.$invoice->number,
+                    'number' => ctrans('texts.invoice') . ' ' . $invoice->number,
                     'date' => $this->translateDate($row['effective_date'], $this->company->date_format(), $this->company->locale()),
                     'formatted' => Number::formatMoney((float) ($tax['tax_amount'] ?? 0), $this->company),
                     'tax' => Number::formatValue((float) ($tax['tax_amount'] ?? 0), $this->company->currency()),

@@ -24,13 +24,11 @@ class ApplyNumber extends AbstractService
 
     private $completed = true;
 
-    public function __construct(private Client $client, private Invoice $invoice)
-    {
-    }
+    public function __construct(private Client $client, private Invoice $invoice) {}
 
     public function run()
     {
-        if (trim((string)$this->invoice->number) !== '') {
+        if (trim((string) $this->invoice->number) !== '') {
             return $this->invoice;
         }
 

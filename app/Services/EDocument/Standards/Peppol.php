@@ -106,81 +106,81 @@ class Peppol extends AbstractService implements MutatorInterface
      **/
     private string $customizationID = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0';
 
-    /** 
-     * 
+    /**
+     *
      * @var string $profileID
-     * 
+     *
      **/
     private string $profileID = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0';
 
-    /** 
-     * 
+    /**
+     *
      * @var float $allowance_total
-     * 
+     *
      **/
     private float $allowance_total = 0;
 
-    /** 
-     * 
+    /**
+     *
      * @var array $globalTaxCategories
-     * 
+     *
      **/
     private $globalTaxCategories;
 
-    /** 
-     * 
+    /**
+     *
      * @var string $tax_category_id
-     * 
+     *
      **/
     private string $tax_category_id = 'S';
 
-    /** 
-     * 
+    /**
+     *
      * @var bool $has_category_O
-     * 
+     *
      **/
     private bool $has_category_O = false;
 
-    /** 
-     * 
+    /**
+     *
      * @var array $errors
-     * 
+     *
      **/
     private array $errors = [];
 
-    /** 
-     * 
+    /**
+     *
      * @var PeppolTaxCalculator
-     * 
+     *
      **/
     private PeppolTaxCalculator $taxCalculator;
 
-    /** 
-     * 
+    /**
+     *
      * @var PeppolLineBuilder
-     * 
+     *
      **/
     private PeppolLineBuilder $lineBuilder;
 
-    /** 
-     * 
+    /**
+     *
      * @var PeppolPartyBuilder
-     * 
+     *
      **/
     private PeppolPartyBuilder $partyBuilder;
 
-    /** 
-     * 
+    /**
+     *
      * @var PeppolAttachmentBuilder
-     * 
+     *
      **/
     private PeppolAttachmentBuilder $attachmentBuilder;
 
     private CountryHandler $countryHandler;
-    /** 
-     * 
+    /**
+     *
      * @param Invoice|Credit $invoice
-     * 
+     *
      **/
     public function __construct(public Invoice|Credit $invoice)
     {
@@ -709,12 +709,12 @@ class Peppol extends AbstractService implements MutatorInterface
     private function surchargeTaxCategory(): \InvoiceNinja\EInvoice\Models\Peppol\TaxCategoryType\TaxCategory
     {
         $first = $this->invoice->line_items[0] ?? null;
-        $headerTaxes = array_values(array_filter([1, 2, 3], fn ($i) => strlen($this->invoice->{"tax_name{$i}"} ?? '') > 1));
+        $headerTaxes = array_values(array_filter([1, 2, 3], fn($i) => strlen($this->invoice->{"tax_name{$i}"} ?? '') > 1));
         $source = $headerTaxes ? $this->invoice : $first;
         if (!$source) {
             throw new \App\Exceptions\PeppolValidationException('A surcharge requires a line with an explicit tax category.', 'line_items');
         }
-        $slots = $headerTaxes ?: array_values(array_filter([1, 2, 3], fn ($i) => strlen($source->{"tax_name{$i}"} ?? '') > 1));
+        $slots = $headerTaxes ?: array_values(array_filter([1, 2, 3], fn($i) => strlen($source->{"tax_name{$i}"} ?? '') > 1));
         if (count($slots) > 1) {
             throw new \App\Exceptions\PeppolValidationException('Multiple simultaneous surcharge taxes cannot be represented as a Peppol document charge. Use explicit surcharge lines.', 'custom_surcharge1');
         }
@@ -727,7 +727,9 @@ class Peppol extends AbstractService implements MutatorInterface
             'product_key' => 'Surcharge',
         ];
         $category = clone $this->taxCalculator->resolveLineTaxCategory(
-            $item, $rate, (string) ($source->{"tax_name{$slot}"} ?? ''),
+            $item,
+            $rate,
+            (string) ($source->{"tax_name{$slot}"} ?? ''),
         );
         unset($category->TaxExemptionReasonCode, $category->TaxExemptionReason);
 
@@ -1254,7 +1256,7 @@ class Peppol extends AbstractService implements MutatorInterface
         if ($targetCents === 0) {
             return [];
         }
-        $weightTotal = array_reduce($buckets, fn ($sum, $net) => bcadd($sum, $net, 6), '0');
+        $weightTotal = array_reduce($buckets, fn($sum, $net) => bcadd($sum, $net, 6), '0');
         if (bccomp($weightTotal, '0', 6) === 0) {
             if (count($buckets) === 1) {
                 return [array_key_first($buckets) => $amount];
@@ -1276,13 +1278,13 @@ class Peppol extends AbstractService implements MutatorInterface
             $remainders[$key] = (float) bcsub($exact, (string) $cents[$key], 8);
         }
         $keys = array_keys($buckets);
-        usort($keys, fn ($a, $b) => ($remainders[$b] <=> $remainders[$a]) ?: strcmp($a, $b));
+        usort($keys, fn($a, $b) => ($remainders[$b] <=> $remainders[$a]) ?: strcmp($a, $b));
         $remaining = $targetCents - array_sum($cents);
         for ($i = 0; $i < $remaining; $i++) {
             $cents[$keys[$i % count($keys)]]++;
         }
 
-        return array_filter(array_map(fn ($value) => $value / 100, $cents), fn ($value) => $value != 0);
+        return array_filter(array_map(fn($value) => $value / 100, $cents), fn($value) => $value != 0);
     }
 
     private function taxCategoryForKey(string $key): \InvoiceNinja\EInvoice\Models\Peppol\TaxCategoryType\TaxCategory

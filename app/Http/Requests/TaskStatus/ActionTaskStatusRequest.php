@@ -13,6 +13,7 @@
 namespace App\Http\Requests\TaskStatus;
 
 use App\Http\Requests\Request;
+use Illuminate\Validation\Rule;
 
 class ActionTaskStatusRequest extends Request
 {
@@ -29,8 +30,15 @@ class ActionTaskStatusRequest extends Request
     public function rules()
     {
         return [
-            'ids' => 'required|bail|array',
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('task_statuses', 'id')->where('company_id', auth()->user()->company()->id)],
             'action' => 'required|in:archive,restore,delete',
         ];
+    }
+
+    public function prepareForValidation(): void
+    {
+        if (is_array($this->input('ids'))) {
+            $this->merge(['ids' => $this->transformKeys($this->input('ids'))]);
+        }
     }
 }

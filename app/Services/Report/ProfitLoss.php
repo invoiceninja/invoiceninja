@@ -235,13 +235,19 @@ class ProfitLoss
             SELECT
             sum(invoices.amount) as amount,
             sum(invoices.total_taxes) as total_taxes,
-            (sum(invoices.total_taxes) / IFNULL(invoices.exchange_rate, 1)) AS net_converted_taxes,
+            sum(invoices.total_taxes / COALESCE(NULLIF(invoices.exchange_rate, 0), 1)) AS net_converted_taxes,
             sum(invoices.amount - invoices.total_taxes) as net_amount,
-            IFNULL(CAST(JSON_UNQUOTE(JSON_EXTRACT( clients.settings, '$.currency_id' )) AS SIGNED), :company_currency) AS currency_id,
-            (sum(invoices.amount - invoices.total_taxes) / IFNULL(invoices.exchange_rate, 1)) AS net_converted_amount
+            COALESCE(
+                NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(clients.settings, '$.currency_id')) AS SIGNED), 0),
+                NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(group_settings.settings, '$.currency_id')) AS SIGNED), 0),
+                :company_currency
+            ) AS currency_id,
+            sum((invoices.amount - invoices.total_taxes) / COALESCE(NULLIF(invoices.exchange_rate, 0), 1)) AS net_converted_amount
             FROM clients
             JOIN invoices
             on invoices.client_id = clients.id
+            LEFT JOIN group_settings
+            on group_settings.id = clients.group_settings_id AND group_settings.deleted_at IS NULL
             WHERE invoices.status_id IN (2,3,4)
             AND invoices.company_id = :company_id
             AND invoices.amount > 0
@@ -275,12 +281,12 @@ class ProfitLoss
             ->candidateBounds($start_date, $end_date, $timezone);
 
         Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')
             ->where('created_at', '>=', $query_start)
             ->where('created_at', '<', $query_end)
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false))
@@ -316,7 +322,7 @@ class ProfitLoss
                 TransactionEvent::PAYMENT_CASH,
                 TransactionEvent::PAYMENT_REFUNDED,
             ])
-            ->whereHas('invoice.client', fn ($query) => $query->where('is_deleted', false))
+            ->whereHas('invoice.client', fn($query) => $query->where('is_deleted', false))
             ->whereBetween('period', [
                 Carbon::parse($start_date)->startOfMonth()->toDateString(),
                 Carbon::parse($end_date)->endOfMonth()->toDateString(),
@@ -329,7 +335,7 @@ class ProfitLoss
             ->where('company_id', $this->company->id)
             ->whereIn('id', $events->pluck('payment_id')->filter()->unique())
             ->pluck('exchange_rate', 'id')
-            ->map(fn ($exchange_rate): float => (float) ($exchange_rate ?: 1))
+            ->map(fn($exchange_rate): float => (float) ($exchange_rate ?: 1))
             ->all();
         $rows = app(CashTaxEventProjector::class)->project(
             $events,
@@ -370,14 +376,14 @@ class ProfitLoss
             ->where('company_id', $this->company->id)
             ->where('payment_id', 0)
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
-            ->whereHas('invoice.client', fn ($query) => $query->where('is_deleted', false))
+            ->whereHas('invoice.client', fn($query) => $query->where('is_deleted', false))
             ->whereBetween('period', [
                 Carbon::parse($start_date)->startOfMonth()->toDateString(),
                 Carbon::parse($end_date)->endOfMonth()->toDateString(),
             ])
             ->orderBy('id')
             ->lazyById(200)
-            ->each(fn (TransactionEvent $event): bool => $runner->attemptLegacyPaymentIdBackfillForEvent($this->company, $event));
+            ->each(fn(TransactionEvent $event): bool => $runner->attemptLegacyPaymentIdBackfillForEvent($this->company, $event));
     }
 
     /**
@@ -456,7 +462,7 @@ class ProfitLoss
         $csv->insertOne([ctrans('texts.expenses')]);
         $csv->insertOne(['--------------------']);
         foreach ($this->expenses as $expense) {
-            $csv->insertOne([$expense->currency, ($expense->total - $expense->foreign_tax_amount), $expense->foreign_tax_amount]);
+            $csv->insertOne([$expense->currency, $expense->foreign_net_amount, $expense->foreign_tax_amount]);
         }
 
         return  $csv->toString();
@@ -518,6 +524,7 @@ class ProfitLoss
             $map->currency_id = $expense->currency_id ?: $expense->company->settings->currency_id;
             $map->currency = $expense->currency ? $expense->currency->code : $company_currency_code;
             $map->foreign_tax_amount = $expense_tax_total;
+            $map->foreign_net_amount = $expense->uses_inclusive_taxes ? ($expense->amount - $expense_tax_total) : (float) $expense->amount;
             $this->expenses[] = $map;
         }
 
@@ -577,7 +584,7 @@ class ProfitLoss
 
     private function getConvertedTotal($amount, $exchange_rate = 1)
     {
-        return round(($amount * $exchange_rate), 2);
+        return round($amount * ((float) $exchange_rate ?: 1), 2);
     }
 
     // private function expenseCalcWithTax()
@@ -642,12 +649,21 @@ class ProfitLoss
                 break;
 
             case 'last7':
+            case 'last_7_days':
+            case 'last7_days':
                 $this->start_date = now()->subDays(7);
                 $this->end_date = now();
                 break;
 
             case 'last30':
+            case 'last_30_days':
+            case 'last30_days':
                 $this->start_date = now()->subDays(30);
+                $this->end_date = now();
+                break;
+
+            case 'last365_days':
+                $this->start_date = now()->subDays(365);
                 $this->end_date = now();
                 break;
 
@@ -721,9 +737,9 @@ class ProfitLoss
                 ->where('is_deleted', false)
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', now()->format('Y-m-d'))
-                ->where(fn ($query) => $query
+                ->where(fn($query) => $query
                     ->whereNull('client_id')
-                    ->orWhereHas('client', fn ($client_query) => $client_query->where('is_deleted', false)))
+                    ->orWhereHas('client', fn($client_query) => $client_query->where('is_deleted', false)))
                 ->min('date'),
         ];
 
@@ -735,14 +751,14 @@ class ProfitLoss
                 ->whereIn('status_id', [Invoice::STATUS_SENT, Invoice::STATUS_PARTIAL, Invoice::STATUS_PAID])
                 ->where('date', '!=', '0000-00-00')
                 ->where('date', '<=', now()->format('Y-m-d'))
-                ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
+                ->whereHas('client', fn($query) => $query->where('is_deleted', false))
                 ->min('date');
         } else {
             $first_payment_application = Paymentable::query()
                 ->where('paymentable_type', 'invoices')
                 ->whereNull('deleted_at')
                 ->where('created_at', '>', 0)
-                ->whereHas('payment', fn ($query) => $query
+                ->whereHas('payment', fn($query) => $query
                     ->withTrashed()
                     ->where('company_id', $this->company->id)
                     ->where('is_deleted', false))

@@ -13,15 +13,9 @@ async function settle(control: Locator): Promise<void> {
 async function geometry(control: Locator) {
     return control.evaluate((el) => {
         const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-        // The portal scrolls <main> independently; keyboard focus may scroll it.
-        let x = r.x + scrollX, y = r.y + scrollY;
-        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
-            if (parent !== document.scrollingElement) {
-                x += parent.scrollLeft;
-                y += parent.scrollTop;
-            }
-        }
-        return { x, y, width: r.width, height: r.height,
+        // Hover and focus may scroll the page or reveal a scrollbar. Those move
+        // absolute coordinates without changing the control.
+        return { width: r.width, height: r.height,
             weight: s.fontWeight, size: s.fontSize, spacing: s.letterSpacing };
     });
 }
@@ -109,9 +103,14 @@ test('all sidebar pages and profile expose stable portal controls', async ({ api
             expect(response?.ok()).toBe(true);
             await clearPortalOverlays(page);
             await waitForAlpine(page);
+            // Livewire replaces these controls after wire:init (invoice summary, PDF slot).
+            // Collecting them before that finishes detaches the element mid-check.
+            await page.waitForLoadState('networkidle');
             const controls = page.locator('main button:visible, main a.button:visible, main a.button-link:visible, main input[type="submit"]:visible');
             checked[path] = await controls.count();
-            for (const control of await controls.all()) await expectStableControl(page, control);
+            for (let index = 0; index < checked[path]; index++) {
+                await expectStableControl(page, controls.nth(index));
+            }
         });
     }
     expect(Object.values(checked).reduce((sum, count) => sum + count, 0)).toBeGreaterThan(0);

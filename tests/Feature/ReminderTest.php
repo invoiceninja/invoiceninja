@@ -22,8 +22,10 @@ use App\Models\Invoice;
 use Tests\MockAccountData;
 use App\Models\CompanyToken;
 use App\Models\ClientContact;
+use App\Jobs\Entity\EmailEntity;
 use App\Jobs\Util\ReminderJob;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use App\Utils\Traits\MakesHash;
 use App\DataMapper\CompanySettings;
 use App\DataMapper\InvoiceItem;
@@ -31,6 +33,7 @@ use App\Factory\CompanyUserFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  *
@@ -153,6 +156,63 @@ class ReminderTest extends TestCase
             'balance' => 10,
         ]);
 
+    }
+
+    #[TestWith([25])]
+    #[TestWith([0])]
+    public function testLockedInvoiceReceivesItsNextReminderAfterTheLookbackWindow(int $late_fee): void
+    {
+        config(['ninja.environment' => 'selfhost', 'ninja.db.multi_db_enabled' => false]);
+        Queue::fake([EmailEntity::class]);
+
+        $settings = CompanySettings::defaults();
+        $settings->lock_invoices = 'when_paid';
+        $settings->entity_send_time = 0;
+        $settings->send_reminders = true;
+        $settings->enable_reminder1 = true;
+        $settings->schedule_reminder1 = 'after_due_date';
+        $settings->num_days_reminder1 = 1;
+        $settings->late_fee_amount1 = $late_fee;
+        $settings->enable_reminder2 = true;
+        $settings->schedule_reminder2 = 'after_due_date';
+        $settings->num_days_reminder2 = 45;
+        $this->buildData($settings);
+
+        $deposit_due = now()->startOfDay()->addDays(7);
+        $invoice = $this->invoice;
+        $invoice->status_id = Invoice::STATUS_PARTIAL;
+        $invoice->paid_to_date = 2;
+        $invoice->balance = 8;
+        $invoice->partial = 3;
+        $invoice->partial_due_date = $deposit_due;
+        $invoice->due_date = $deposit_due->copy()->addDays(90)->toDateString();
+        $invoice->service()->createInvitations()->setReminder()->save();
+
+        $this->travelTo($deposit_due->copy()->addDay()->addHour());
+        (new ReminderJob())->handle();
+        $invoice->refresh();
+
+        $this->assertNotNull($invoice->reminder1_sent);
+        $this->assertEquals(8, $invoice->balance);
+        $fee_invoices = $this->client->invoices()->whereKeyNot($invoice->id)->get();
+        if ($late_fee > 0) {
+            $fee_invoice = $fee_invoices->sole();
+            $this->assertEquals($late_fee, $fee_invoice->balance);
+            $this->assertSame($deposit_due->copy()->addDays(2)->toDateTimeString(), $fee_invoice->next_send_date);
+        } else {
+            $this->assertCount(0, $fee_invoices);
+        }
+
+        // The job only selects next_send_date values from the last month.
+        $second_reminder = $deposit_due->copy()->addDays(45);
+        $this->assertSame($second_reminder->toDateTimeString(), $invoice->next_send_date);
+        $this->travelTo($second_reminder->copy()->addHour());
+        (new ReminderJob())->handle();
+
+        $this->assertNotNull($invoice->fresh()->reminder2_sent);
+        Queue::assertPushed(EmailEntity::class, fn (EmailEntity $job) =>
+            $job->entity->is($invoice) && $job->reminder_template === 'reminder2'
+        );
     }
 
     public function testReminderScheduleIssue11160()

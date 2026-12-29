@@ -59,11 +59,11 @@ class ReconcilePaymentApplicationTransactionEventsRunner
 
         $paymentable_query = Paymentable::query()
             ->with([
-                'payment' => fn ($query) => $query->withTrashed(),
+                'payment' => fn($query) => $query->withTrashed(),
             ])
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $company->id)
                 ->where('is_deleted', false));
@@ -166,11 +166,11 @@ class ReconcilePaymentApplicationTransactionEventsRunner
         }
 
         $paymentables = Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->where('paymentable_id', $event->invoice_id)
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $company->id)
                 ->where('is_deleted', false))
@@ -757,7 +757,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
         $payment_id = (int) $paymentable->payment_id;
 
         $by_payment_id = $candidates->filter(
-            fn (TransactionEvent $event): bool => $payment_id > 0 && (int) $event->payment_id === $payment_id,
+            fn(TransactionEvent $event): bool => $payment_id > 0 && (int) $event->payment_id === $payment_id,
         );
 
         if ($by_payment_id->count() > 1) {
@@ -776,7 +776,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
         }
 
         $by_history = $candidates->filter(
-            fn (TransactionEvent $event): bool => $this->findPaymentHistoryIndex($event, $paymentable) !== null,
+            fn(TransactionEvent $event): bool => $this->findPaymentHistoryIndex($event, $paymentable) !== null,
         );
 
         if ($by_history->count() > 1) {
@@ -801,7 +801,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
 
         $amount = (float) $paymentable->amount;
         $amount_matches = $candidates->filter(
-            fn (TransactionEvent $event): bool => abs((float) $event->payment_applied - $amount) < 0.01,
+            fn(TransactionEvent $event): bool => abs((float) $event->payment_applied - $amount) < 0.01,
         );
 
         if ($amount_matches->count() === 1) {
@@ -950,7 +950,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
             ->where('invoice_id', $invoice_id)
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
             ->get()
-            ->filter(fn (TransactionEvent $event): bool => ! data_get($event->payment_request, 'schema_version'));
+            ->filter(fn(TransactionEvent $event): bool => ! data_get($event->payment_request, 'schema_version'));
     }
 
     private function legacyEventMatchesPaymentApplication(TransactionEvent $event, Paymentable $paymentable): bool
@@ -1085,7 +1085,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
             return null;
         }
 
-        $date = data_get($event->metadata, 'tax_report.payment_history.'.$index.'.date');
+        $date = data_get($event->metadata, 'tax_report.payment_history.' . $index . '.date');
 
         return $date !== null && $date !== '' ? (string) $date : null;
     }
@@ -1112,7 +1112,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
             ->where('payment_id', $source->payment_id)
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
             ->get()
-            ->filter(fn (TransactionEvent $event): bool => (int) data_get($event->payment_request, 'source_event_id') === (int) $source->id
+            ->filter(fn(TransactionEvent $event): bool => (int) data_get($event->payment_request, 'source_event_id') === (int) $source->id
                 && data_get($event->payment_request, 'tax_correction_kind') === 'payment_application_date'
                 && data_get($event->payment_request, 'direction') === 'apply')
             ->sortByDesc('id')
@@ -1143,7 +1143,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
             ->where('event_id', TransactionEvent::PAYMENT_CASH)
             ->whereDate('period', $period_end)
             ->get()
-            ->filter(fn (TransactionEvent $event): bool => ! data_get($event->payment_request, 'schema_version'));
+            ->filter(fn(TransactionEvent $event): bool => ! data_get($event->payment_request, 'schema_version'));
     }
 
     /**
@@ -1174,7 +1174,7 @@ class ReconcilePaymentApplicationTransactionEventsRunner
 
         if ($candidates->count() > 1) {
             $identified = $candidates->filter(
-                fn (TransactionEvent $event): bool => $this->legacyEventMatchesPaymentApplication($event, $paymentable),
+                fn(TransactionEvent $event): bool => $this->legacyEventMatchesPaymentApplication($event, $paymentable),
             );
 
             if ($identified->count() !== 1 || (int) $identified->first()->id !== (int) $legacy_event->id) {

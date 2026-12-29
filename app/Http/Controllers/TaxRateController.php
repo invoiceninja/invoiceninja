@@ -427,15 +427,17 @@ class TaxRateController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
         $ids = $request->input('ids');
 
-        $tax_rates = TaxRate::withTrashed()->company()->find($ids);
+        $tax_rates = TaxRate::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $tax_rates->each(function ($tax_rate, $key) use ($action, $user) {
-            if ($user->can('edit', $tax_rate)) {
+        $not_edit_authorized = $tax_rates->filter(function ($tax_rate) use ($user) {
+            return $user->cannot('edit', $tax_rate);
+        });
 
+        if ($not_edit_authorized->isEmpty()) {
+            $tax_rates->each(function ($tax_rate) use ($action, $user) {
                 if (in_array($action, ['archive','delete'])) {
                     $settings = $user->company()->settings;
 
@@ -451,9 +453,8 @@ class TaxRateController extends BaseController
                 }
 
                 $this->base_repo->{$action}($tax_rate);
-
-            }
-        });
+            });
+        }
 
         return $this->listResponse(TaxRate::withTrashed()->company()->whereIn('id', $ids));
     }

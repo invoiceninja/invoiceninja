@@ -91,11 +91,10 @@ class EInvoiceController extends BaseController
         if ($entity instanceof Invoice && isset($entity->e_invoice->Invoice)) {
             $e = new EInvoice();
             $einvoice = $e->decode('Peppol', json_encode($entity->e_invoice->Invoice), 'json');
-        }
-        else {
+        } else {
             $einvoice = new \InvoiceNinja\EInvoice\Models\Peppol\Invoice();
         }
-        
+
         $payment_means_array = $request->input('payment_means', []);
 
         $einvoice->PaymentMeans = [];
@@ -163,7 +162,7 @@ class EInvoiceController extends BaseController
         $stub = new \stdClass();
         $stub->Invoice = $einvoice;
 
-        
+
         $entity->e_invoice = $entity->filterNullsRecursive(
             json_decode(json_encode($stub), true)
         );

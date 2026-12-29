@@ -47,9 +47,7 @@ class ImportGoCardlessCustomers implements ShouldQueue
 
     private bool $completed = true;
 
-    public function __construct(public string $company_key, public int $company_gateway_id)
-    {
-    }
+    public function __construct(public string $company_key, public int $company_gateway_id) {}
 
     public function handle(): void
     {
@@ -60,7 +58,7 @@ class ImportGoCardlessCustomers implements ShouldQueue
         $company_gateway = CompanyGateway::query()
             ->where('is_deleted', 0)
             ->where('gateway_key', 'b9886f9257f0c6ee7c302f1c74475f6c')
-            ->whereHas('company', fn ($query) => $query->where('company_key', $this->company_key))
+            ->whereHas('company', fn($query) => $query->where('company_key', $this->company_key))
             ->find($this->company_gateway_id);
 
         if (! $company_gateway) {

@@ -399,7 +399,7 @@ class MolliePaymentDriver extends BaseDriver
                      */
                     $status_id = Payment::STATUS_FAILED;
 
-                    if(in_array($payment->status, ['canceled', 'failed'])) {
+                    if (in_array($payment->status, ['canceled', 'failed'])) {
                         $this->sendFailureMail($payment->details->failureMessage ?? "There was a problem processing your payment.");
                     }
 

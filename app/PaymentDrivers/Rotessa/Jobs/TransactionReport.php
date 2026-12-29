@@ -50,8 +50,8 @@ class TransactionReport implements ShouldQueue
             config(['database.default' => config('ninja.db.default')]);
             $this->runAction();
             return;
-        
-        } 
+
+        }
 
         foreach (MultiDB::$dbs as $db) {
             MultiDB::setDB($db);

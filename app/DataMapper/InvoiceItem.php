@@ -158,7 +158,7 @@ class InvoiceItem
 
     public static function formatTagsForDisplay(mixed $tags): string
     {
-        return str_replace(',', ' · ', self::normalizeTags($tags));
+        return str_replace(',', ' · ', self::serializeTags($tags));
     }
 
     /**

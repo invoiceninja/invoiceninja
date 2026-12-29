@@ -22,7 +22,6 @@ use App\Libraries\MultiDB;
 use App\Mail\Subscription\OtpCode;
 use App\Models\Client;
 use App\Models\ClientContact;
-use App\Models\Invoice;
 use App\Models\RecurringInvoice;
 use App\Models\Subscription;
 use App\Repositories\ClientContactRepository;
@@ -33,8 +32,6 @@ use App\Utils\Traits\MakesHash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
-use Laracasts\Presenter\Exceptions\PresenterException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -256,7 +253,18 @@ class BillingPortalPurchasev2 extends Component
 
         $subscription = $this->subscription();
 
-        $code = Cache::get("subscriptions:otp:{$this->email}");
+        $key = "subscriptions:otp:{$this->email}";
+        $code = Cache::get($key);
+
+        if ($code === null
+            || !(is_string($user_code) || is_int($user_code))
+            || !hash_equals((string) $code, (string) $user_code)) {
+            $errors = $this->getErrorBag();
+            $errors->add('login', ctrans('texts.invalid_code'));
+            return $this;
+        }
+
+        Cache::forget($key);
 
         if ($user_code != $code) {
             $errors = $this->getErrorBag();
@@ -533,16 +541,15 @@ class BillingPortalPurchasev2 extends Component
 
     public function handleRff()
     {
+        $contact = $this->contact();
 
         $validated = $this->validate([
             'contact_first_name' => ['required'],
             'contact_last_name' => ['required'],
             'client_city' => ['required'],
             'client_postal_code' => ['required'],
-            'contact_email' => ['required', 'email'],
+            'contact_email' => ['required', 'email:rfc', $contact->uniqueEmailRule()],
         ]);
-
-        $contact = $this->contact();
 
         $this->check_rff = false;
 

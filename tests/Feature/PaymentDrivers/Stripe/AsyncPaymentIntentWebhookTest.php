@@ -141,12 +141,23 @@ class AsyncPaymentIntentWebhookTest extends TestCase
         $payment_hash = $this->makePaymentHash();
         $payment_intent = $this->makePaymentIntent($payment_hash);
         $succeeded_job = new PaymentIntentWebhook(
-            ['object' => $payment_intent->toArray()],
+            [
+                'object' => $payment_intent->toArray(),
+                'ph' => ['hash' => $payment_hash->hash],
+                'client' => ['id' => $this->client->id],
+                'company_gateway' => ['id' => $this->company_gateway->id],
+            ],
             $this->company->company_key,
             $this->company_gateway->id,
         );
 
         $this->invokeUpdateAsyncPayment($succeeded_job, $payment_hash, $payment_intent);
+
+        $data = $payment_hash->fresh()->data;
+        $this->assertSame($payment_intent->id, $data->object->id);
+        foreach (['ph', 'client', 'company_gateway'] as $key) {
+            $this->assertObjectNotHasProperty($key, $data);
+        }
 
         $payment = Payment::query()
             ->where('transaction_reference', $payment_intent->id)

@@ -40,7 +40,7 @@ class UpdateRecurringExpenseRequest extends Request
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-        
+
         /* Ensure we have a client name, and that all emails are unique*/
         $rules = [];
 

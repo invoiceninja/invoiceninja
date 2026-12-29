@@ -24,6 +24,7 @@ use App\Models\VendorContact;
 use App\Utils\Traits\AppSetup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class DocumentsTest extends TestCase
@@ -46,6 +47,8 @@ class DocumentsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         $this->account = Account::factory()->create();
         $this->user = User::factory()->create([

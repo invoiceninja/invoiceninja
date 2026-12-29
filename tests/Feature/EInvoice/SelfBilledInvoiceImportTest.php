@@ -39,6 +39,8 @@ class SelfBilledInvoiceImportTest extends TestCase
         Storage::fake('public');
         Bus::fake();
         Http::preventStrayRequests();
+        // Reset the fixture's logo request history without allowing any new endpoints.
+        Http::fake([]);
     }
 
     private function xml(): string

@@ -172,8 +172,8 @@ class CalendarConnection implements Arrayable, JsonSerializable
         }
 
         return collect($calendars)
-            ->map(fn (mixed $calendar): array => $this->normalizeCalendar($calendar))
-            ->filter(fn (array $calendar): bool => isset($calendar['calendar_id']) && $calendar['calendar_id'] !== '')
+            ->map(fn(mixed $calendar): array => $this->normalizeCalendar($calendar))
+            ->filter(fn(array $calendar): bool => isset($calendar['calendar_id']) && $calendar['calendar_id'] !== '')
             ->values()
             ->all();
     }
@@ -256,7 +256,7 @@ class CalendarConnection implements Arrayable, JsonSerializable
     {
         return array_filter(
             $values,
-            fn ($value): bool => $value !== null && $value !== '' && $value !== []
+            fn($value): bool => $value !== null && $value !== '' && $value !== []
         );
     }
 }

@@ -33,13 +33,13 @@ class SetDbByCompanyKey
             'errors' => new stdClass(),
         ];
 
-        if ($request->header('X-API-COMPANY-KEY') && config('ninja.db.multi_db_enabled')) {
-            if (! MultiDB::findAndSetDbByCompanyKey($request->header('X-API-COMPANY-KEY'))) {
-                return response()->json($error, 403);
-            }
-        } elseif (! config('ninja.db.multi_db_enabled')) {
+        if (! config('ninja.db.multi_db_enabled')) {
             return $next($request);
-        } else {
+        }
+
+        $company_key = $request->header('X-API-COMPANY-KEY');
+
+        if (! is_string($company_key) || ! MultiDB::findAndSetDbByCompanyKey($company_key)) {
             return response()->json($error, 403);
         }
 

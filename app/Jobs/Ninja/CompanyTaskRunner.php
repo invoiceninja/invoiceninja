@@ -62,9 +62,10 @@ class CompanyTaskRunner implements ShouldQueue
                 try {
                     /** @var \App\Models\Scheduler $scheduler */
 
-                    if(Ninja::isHosted() && !$scheduler->company->account->isPaid()) 
+                    if (Ninja::isHosted() && !$scheduler->company->account->isPaid()) {
                         return;
-                    
+                    }
+
 
                     $scheduler->service()->runTask();
                 } catch (\Throwable $e) {

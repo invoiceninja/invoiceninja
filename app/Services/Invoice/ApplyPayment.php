@@ -42,13 +42,14 @@ class ApplyPayment extends AbstractService
                  ->updatePartial($amount_paid)
                  ->updateBalance($amount_paid)
                  ->updatePaidToDate($amount_paid * -1)
+                 ->updateStatus()
                  ->save();
         } else {
             // --- Stage 2: Paying the exact invoice balance ------------
             if (BcMath::equal($this->payment_amount, $this->invoice->balance)) {
                 $amount_paid = $this->payment_amount * -1;
                 $status = Invoice::STATUS_PAID;
-            } 
+            }
             // --- Stage 3: Paying less than the invoice balance -------------
             elseif (BcMath::lessThan($this->payment_amount, $this->invoice->balance)) {
                 $amount_paid = $this->payment_amount * -1;
@@ -94,7 +95,7 @@ class ApplyPayment extends AbstractService
              ->updateBalance($amount_paid)
              ->save();
 
-        $this->invoice =$this->invoice
+        $this->invoice = $this->invoice
              ->service()
              ->applyNumber()
              ->workFlow()

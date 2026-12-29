@@ -158,8 +158,8 @@ class RazorpayPaymentDriver extends BaseDriver
             return response()->json([], 200);
         }
 
-        $entity['notes']['payment_hash'] = $entity['notes']['payment_hash']
-            ?? $event['payload']['order']['entity']['notes']['payment_hash']
+        $entity['notes']['payment_hash'] ??= 
+             $event['payload']['order']['entity']['notes']['payment_hash']
             ?? null;
 
         PaymentCapturedWebhook::dispatch($entity, $request->company_key, $this->company_gateway->id)

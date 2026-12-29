@@ -297,7 +297,7 @@ class CalendarConnectionService
             ->all();
 
         return array_map(
-            fn (array $calendar): array => $calendar + [
+            fn(array $calendar): array => $calendar + [
                 'selected' => in_array($calendar['calendar_id'], $selectedIds, true),
             ],
             $availableCalendars
@@ -400,7 +400,7 @@ class CalendarConnectionService
             ];
         }
 
-        usort($events, fn (array $first, array $second): int => strcmp((string) $first['start'], (string) $second['start']));
+        usort($events, fn(array $first, array $second): int => strcmp((string) $first['start'], (string) $second['start']));
 
         return $this->withoutConvertedEvents($user, $events);
     }
@@ -415,7 +415,7 @@ class CalendarConnectionService
     {
         $eventIds = collect($events)
             ->pluck('calendar_event_id')
-            ->filter(fn (mixed $eventId): bool => is_string($eventId) && $eventId !== '')
+            ->filter(fn(mixed $eventId): bool => is_string($eventId) && $eventId !== '')
             ->unique()
             ->values();
 
@@ -429,7 +429,7 @@ class CalendarConnectionService
             ->whereNull('deleted_at')
             ->whereIn('meta->calendar_event_id', $eventIds->all())
             ->get(['meta'])
-            ->map(fn (Task $task): ?string => $task->meta?->calendar_event_id)
+            ->map(fn(Task $task): ?string => $task->meta?->calendar_event_id)
             ->filter()
             ->flip();
 
@@ -438,7 +438,7 @@ class CalendarConnectionService
         }
 
         return collect($events)
-            ->reject(fn (array $event): bool => $convertedEventIds->has((string) ($event['calendar_event_id'] ?? '')))
+            ->reject(fn(array $event): bool => $convertedEventIds->has((string) ($event['calendar_event_id'] ?? '')))
             ->values()
             ->all();
     }
@@ -469,7 +469,7 @@ class CalendarConnectionService
         }
 
         $connection->calendars = collect($calendarIds)
-            ->map(fn (string $calendarId): array => Arr::only((array) $availableCalendars->get($calendarId), [
+            ->map(fn(string $calendarId): array => Arr::only((array) $availableCalendars->get($calendarId), [
                 'calendar_id',
                 'name',
                 'primary',
@@ -741,7 +741,7 @@ class CalendarConnectionService
             $payload['scope'] = implode(' ', $this->scopes($provider));
         }
 
-        return array_filter($payload, fn (?string $value): bool => $value !== null && $value !== '');
+        return array_filter($payload, fn(?string $value): bool => $value !== null && $value !== '');
     }
 
     /**
@@ -1013,7 +1013,7 @@ class CalendarConnectionService
      */
     private function withoutNullValues(array $values): array
     {
-        return array_filter($values, fn (mixed $value): bool => $value !== null && $value !== '');
+        return array_filter($values, fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
     /**

@@ -45,6 +45,8 @@ class StoreVendorRequest extends Request
         $rules['name'] = 'bail|required|string';
         $rules['number'] = ['bail', 'nullable', Rule::unique('vendors')->where('company_id', $user->company()->id)];
         $rules['contacts'] = 'bail|array';
+        
+        $rules['contacts.*.id'] = ['bail','nullable','sometimes', Rule::exists('vendor_contacts', 'id')->where('company_id', $user->company()->id)];
         $rules['contacts.*.email'] = 'bail|nullable|distinct|sometimes|email';
         $rules['contacts.*.password'] = [
             'bail',

@@ -426,7 +426,7 @@ class InvoiceSumInclusive
         $values = $this->invoice_items->getGroupedReverseTaxes();
 
         foreach ($values->pluck('key')->unique() as $key) {
-            $rows = $values->filter(fn ($value) => $value['key'] === $key);
+            $rows = $values->filter(fn($value) => $value['key'] === $key);
 
             $this->reverse_tax_map->push([
                 'name' => $rows->pluck('tax_name')->first(),
@@ -452,6 +452,10 @@ class InvoiceSumInclusive
 
     public function getTaxMapForDisplay()
     {
+        if ($this->client->company->country()->iso_3166_2 === 'BE') {
+            return $this->tax_map;
+        }
+
         return $this->tax_map->concat($this->reverse_tax_map);
     }
 

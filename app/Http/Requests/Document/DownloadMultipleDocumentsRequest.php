@@ -19,7 +19,6 @@ use App\Utils\Traits\MakesHash;
 
 class DownloadMultipleDocumentsRequest extends Request
 {
-
     /**
      * Determine if the user is authorized to make this request.
      *

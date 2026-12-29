@@ -41,7 +41,7 @@ class Helpers
 
         $_settings = is_null($settings) ? $client->getMergedSettings() : $settings;
 
-        $elements['signature'] = $_settings->email_signature;
+        $elements['signature'] = \App\Services\Pdf\Purify::cleanEmailHtml($_settings->email_signature);
         $elements['settings'] = $_settings;
         $elements['whitelabel'] = $client->company->account->isPaid() ? true : false;
         $elements['company'] = $client->company;
@@ -367,11 +367,11 @@ class Helpers
                 }
 
                 if ($matches->keys()->first() == ':MONTH') {
-                    $output = \Carbon\Carbon::create()->month((int)$output)->translatedFormat('F');
+                    $output = \Carbon\Carbon::create()->month((int) $output)->translatedFormat('F');
                 }
 
                 if ($matches->keys()->first() == ':MONTHYEAR') {
-                    $final_date = $monthStart->copy()->addMonths((int)$output - $currentDateTime->month);
+                    $final_date = $monthStart->copy()->addMonths((int) $output - $currentDateTime->month);
 
                     $output = \sprintf(
                         '%s %s',

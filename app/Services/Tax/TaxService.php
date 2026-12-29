@@ -41,9 +41,9 @@ class TaxService
                 $this->client->private_notes = $vat_check->getAddress();
             }
 
-            Cache::put('vat_status_'.$this->client->client_hash, 'valid', 3600);
+            Cache::put('vat_status_' . $this->client->client_hash, 'valid', 3600);
         } else {
-            Cache::put('vat_status_'.$this->client->client_hash, 'invalid', 3600);
+            Cache::put('vat_status_' . $this->client->client_hash, 'invalid', 3600);
         }
 
         $this->client->saveQuietly();

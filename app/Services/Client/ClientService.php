@@ -136,6 +136,15 @@ class ClientService
         return $this;
     }
 
+    public function getPaymentBalance(): string
+    {
+        return (string) Payment::withTrashed()
+            ->where('client_id', $this->client->id)
+            ->where('is_deleted', 0)
+            ->whereIn('status_id', [Payment::STATUS_COMPLETED, Payment::STATUS_PENDING, Payment::STATUS_PARTIALLY_REFUNDED, Payment::STATUS_REFUNDED])
+            ->sum(DB::raw('payments.amount - payments.applied'));
+    }
+
     public function updatePaymentBalance()
     {
 

@@ -12,9 +12,12 @@
 
 namespace App\Http\Controllers\ClientPortal;
 
-use Illuminate\Support\Str;
 use Illuminate\Http\Request;
-use App\Models\ClientContact;
+use App\Models\CreditInvitation;
+use App\Models\InvoiceInvitation;
+use App\Models\PurchaseOrderInvitation;
+use App\Models\QuoteInvitation;
+use App\Models\RecurringInvoiceInvitation;
 use App\Jobs\Mail\NinjaMailer;
 use App\Jobs\Mail\NinjaMailerJob;
 use App\Http\Controllers\Controller;
@@ -26,28 +29,22 @@ class EmailPreferencesController extends Controller
 {
     public function index(string $entity, string $invitation_key, Request $request): \Illuminate\View\View
     {
+        $invitation = $this->resolveInvitation($entity, $invitation_key);
+        $guard = $entity === 'purchase_order' ? 'vendor' : 'contact';
+        abort_unless(auth()->guard($guard)->onceUsingId($invitation->contact->id), 404);
 
-        request()->session()->invalidate();
-        request()->session()->regenerate(true);
-        request()->session()->regenerateToken();
-
-        $class = "\\App\\Models\\" . ucfirst(Str::camel($entity)) . 'Invitation';
-        $invitation = $class::where('key', $invitation_key)->firstOrFail();
-
-        auth()->guard('contact')->loginUsingId($invitation->contact->id, true);
-
-        $data['receive_emails'] = $invitation->contact->is_locked ? false : true;
-        $data['company'] = $invitation->company;
-
-        return $this->render('generic.email_preferences', $data);
+        return view('public.email-preferences', [
+            'receive_emails' => !$invitation->contact->is_locked,
+            'company' => $invitation->company,
+        ]);
     }
 
     public function update(string $entity, string $invitation_key, Request $request): \Illuminate\Http\RedirectResponse
     {
-        $class = "\\App\\Models\\" . ucfirst(Str::camel($entity)) . 'Invitation';
-        $invitation = $class::withTrashed()->where('key', $invitation_key)->firstOrFail();
+        $invitation = $this->resolveInvitation($entity, $invitation_key);
+        $validated = $request->validate(['action' => ['required', 'in:subscribe,unsubscribe']]);
 
-        $invitation->contact->is_locked = $request->action === 'unsubscribe' ? true : false;
+        $invitation->contact->is_locked = $validated['action'] === 'unsubscribe';
         $invitation->contact->push();
 
         if ($invitation->contact->is_locked && !Cache::has("unsubscribe_notification_suppression:{$invitation_key}")) {
@@ -63,5 +60,31 @@ class EmailPreferencesController extends Controller
         }
 
         return back()->with('message', ctrans('texts.updated_settings'));
+    }
+
+    private function resolveInvitation(string $entity, string $invitation_key): \Illuminate\Database\Eloquent\Model
+    {
+        $class = match ($entity) {
+            'invoice' => InvoiceInvitation::class,
+            'quote' => QuoteInvitation::class,
+            'credit' => CreditInvitation::class,
+            'recurring_invoice' => RecurringInvoiceInvitation::class,
+            'purchase_order' => PurchaseOrderInvitation::class,
+            default => abort(404),
+        };
+        $invitation = $class::where('key', $invitation_key)->firstOrFail();
+        $contact = $invitation->contact;
+        $document = $invitation->{$entity};
+        $party = $entity === 'purchase_order' ? $contact?->vendor : $contact?->client;
+        $party_id = $entity === 'purchase_order' ? 'vendor_id' : 'client_id';
+
+        abort_unless($contact && !$contact->trashed() && $document && !$document->is_deleted
+            && $party && !$party->is_deleted && $invitation->company && !$invitation->company->is_disabled, 404);
+        abort_unless((int) $contact->company_id === (int) $invitation->company_id
+            && (int) $document->company_id === (int) $invitation->company_id
+            && (int) $party->company_id === (int) $invitation->company_id
+            && (int) $document->{$party_id} === (int) $contact->{$party_id}, 404);
+
+        return $invitation;
     }
 }

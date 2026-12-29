@@ -61,10 +61,10 @@ class RegisterRequest extends FormRequest
 
         foreach (array_keys($rules) as $field) {
             if ($field === 'email') {
-                $rules[$field] = array_merge($rules[$field], ['email:rfc,dns', 'max:191', Rule::unique('client_contacts')->where('company_id', $company->id)]);
+                $rules[$field] = array_merge($rules[$field], ['email:rfc', 'max:191', Rule::unique('client_contacts')->where('company_id', $company->id)]);
             }
 
-            if ($field === 'current_password') {
+            if ($field === 'password') {
                 $rules[$field] = array_merge($rules[$field], ['string', 'min:6', 'confirmed']);
             }
         }

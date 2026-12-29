@@ -30,6 +30,7 @@ use App\Services\EDocument\Gateway\Storecove\Storecove;
 use App\Services\EDocument\Standards\Validation\XsltDocumentValidator;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -56,6 +57,8 @@ class PeppolCountryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::preventStrayRequests();
 
         $this->makeTestData();
 
@@ -182,6 +185,18 @@ class PeppolCountryTest extends TestCase
      */
     private function buildScenario(array $params): array
     {
+        // VAT validity belongs to the scenario, not a live provider's availability.
+        $valid_vat = $params['has_valid_vat'] ?? true;
+        Http::fake([
+            'vat.businesspress.io/api/vat/validation/validate' => Http::response([
+                'success' => true,
+                'data' => ['valid' => $valid_vat],
+            ]),
+            'ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number' => Http::response([
+                'valid' => $valid_vat,
+            ]),
+        ]);
+
         $senderCode = $params['company_country'];
         $receiverCode = $params['client_country'];
         $defaults = $this->countryDefaults();

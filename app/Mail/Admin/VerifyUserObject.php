@@ -51,7 +51,7 @@ class VerifyUserObject
             'button' => ctrans('texts.button_confirmation_message'),
             'settings' => $this->company->settings,
             'logo' => $this->company->present()->logo(),
-            'signature' => $this->company->settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->company->settings->email_signature),
             'text_body' => ctrans('texts.confirmation_message'),
             'template' => $this->company->account->isPremium() ? 'email.template.admin_premium' : 'email.template.admin',
         ];

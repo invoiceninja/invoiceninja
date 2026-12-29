@@ -98,41 +98,25 @@ class PrePaymentController extends Controller
 
         $total = $invoice->balance;
 
-        $invitation = $invoice->invitations->first();
+        $invoice->balance = Number::formatValue($invoice->balance, $invoice->client->currency());
 
-        //format totals
-        $formatted_total = Number::formatMoney($invoice->amount, auth()->guard('contact')->user()->client);
-
-        $payment_methods = auth()->guard('contact')->user()->client->service()->getPaymentMethods($request->amount);
-
-        //if there is only one payment method -> lets return straight to the payment page
-        $invoices = collect();
-        $invoices->push($invoice);
-
-        $invoices->map(function ($invoice) {
-            $invoice->balance = Number::formatValue($invoice->balance, $invoice->client->currency());
-            return $invoice;
-        });
-
-
+        $settings = auth()->guard('contact')->user()->client->getMergedSettings();
+        $invitation = $invoice->invitations()->first();
         $variables = false;
 
-        if (($invitation = $invoices->first()->invitations()->first() ?? false) && $invoice->client->getSetting('show_accept_invoice_terms')) {
+        if ($invitation && $settings->show_accept_invoice_terms) {
             $variables = (new HtmlEngine($invitation))->generateLabelsAndValues();
         }
 
         $data = [
-            'settings' => auth()->guard('contact')->user()->client->getMergedSettings(),
-            'invoices' => $invoices,
-            'formatted_total' => $formatted_total,
-            'payment_methods' => $payment_methods,
-            'hashed_ids' => $invoices->pluck('hashed_id'),
-            'total' =>  $total,
+            'settings' => $settings,
+            'invoices' => collect([$invoice]),
+            'total' => $total,
             'pre_payment' => true,
             'frequency_id' => $request->frequency_id,
             'remaining_cycles' => $request->remaining_cycles,
             'is_recurring' => $request->is_recurring == 'on' ? true : false,
-            'variables' => $variables = ($invitation && auth()->guard('contact')->user()->client->getSetting('show_accept_invoice_terms')) ? (new HtmlEngine($invitation))->generateLabelsAndValues() : false,
+            'variables' => $variables,
             'docuninja_active' => false,
             'requires_signature' => false,
         ];

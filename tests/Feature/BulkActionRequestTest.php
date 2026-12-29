@@ -43,14 +43,10 @@ class BulkActionRequestTest extends TestCase
         '/api/v1/tokens/bulk' => ['archive', 'restore', 'delete'],
         '/api/v1/vendors/bulk' => ['archive', 'restore', 'delete'],
         '/api/v1/webhooks/bulk' => ['archive', 'restore', 'delete'],
-    ];
-
-    /**
-     * Endpoints that constrain action but do not decode/validate hashed ids.
-     *
-     * @var array<string, array<int, string>>
-     */
-    private const ACTION_ONLY_ENDPOINTS = [
+        '/api/v1/recurring_quotes/bulk' => ['archive', 'restore', 'delete'],
+        '/api/v1/tags/bulk' => ['archive', 'restore', 'delete'],
+        '/api/v1/tasks/bulk' => ['archive', 'restore', 'delete', 'start', 'stop', 'template'],
+        '/api/v1/projects/bulk' => ['archive', 'restore', 'delete', 'invoice', 'template'],
         '/api/v1/bank_integrations/bulk' => ['archive', 'restore', 'delete'],
         '/api/v1/bank_transaction_rules/bulk' => ['archive', 'restore', 'delete'],
         '/api/v1/bank_transactions/bulk' => ['archive', 'restore', 'delete', 'convert_matched', 'unlink'],
@@ -68,6 +64,19 @@ class BulkActionRequestTest extends TestCase
 
         Session::start();
         Model::reguard();
+    }
+
+    public function testBulkRequestsRejectEmptySelections(): void
+    {
+        foreach (array_keys(self::HASH_VALIDATED_ENDPOINTS) as $endpoint) {
+            $this->withHeaders([
+                'X-API-SECRET' => config('ninja.api_secret'),
+                'X-API-TOKEN' => $this->token,
+            ])->postJson($endpoint, [
+                'action' => 'archive',
+                'ids' => [],
+            ])->assertUnprocessable()->assertJsonValidationErrors('ids');
+        }
     }
 
     public function testBulkRequestsRejectMalformedAndRawIds(): void
@@ -95,7 +104,7 @@ class BulkActionRequestTest extends TestCase
 
     public function testBulkRequestsRejectUnsupportedActions(): void
     {
-        foreach (array_keys($this->allEndpoints()) as $endpoint) {
+        foreach (array_keys(self::HASH_VALIDATED_ENDPOINTS) as $endpoint) {
             $this->withHeaders([
                 'X-API-SECRET' => config('ninja.api_secret'),
                 'X-API-TOKEN' => $this->token,
@@ -145,13 +154,5 @@ class BulkActionRequestTest extends TestCase
             'ids' => ['not-a-valid-hash'],
         ])->assertStatus(422)
             ->assertJsonValidationErrors(['action']);
-    }
-
-    /**
-     * @return array<string, array<int, string>>
-     */
-    private function allEndpoints(): array
-    {
-        return array_merge(self::HASH_VALIDATED_ENDPOINTS, self::ACTION_ONLY_ENDPOINTS);
     }
 }

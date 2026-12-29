@@ -16,13 +16,11 @@
 @push('footer')
     <script>
         document.addEventListener('livewire:init', () => {
-            Livewire.on('purchase.submit', (event) => {
+            Livewire.on('purchase.submit', () => {
                 document.getElementById('payment-method-form').submit();
             });
 
-            const target = document.getElementById('container');
-
-            Livewire.on('purchase.next', (event) => {
+            Livewire.on('purchase.next', () => {
                 document.getElementById('spinner').classList.remove('hidden');
                 document.getElementById('container').classList.add('hidden');
 
@@ -30,16 +28,6 @@
                     document.getElementById('spinner').classList.add('hidden');
                     document.getElementById('container').classList.remove('hidden');
                 }, 1500);
-            });
-
-            Livewire.on('update-shipping-data', (event) => {
-                for (field in event) {
-                    let element = document.querySelector(`input[name=${field}]`);
-
-                    if (element) {
-                        element.value = event[field];
-                    }
-                }
             });
         });
     </script>

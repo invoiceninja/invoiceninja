@@ -107,12 +107,12 @@ class UniqueEmailTest extends TestCase
 
     protected function tearDown(): void
     {
-
-
-        DB::connection('db-ninja-01')->table('users')->delete();
-        DB::connection('db-ninja-02')->table('users')->delete();
-
+        if (config('ninja.db.multi_db_enabled')) {
+            DB::connection('db-ninja-01')->table('users')->delete();
+            DB::connection('db-ninja-02')->table('users')->delete();
+        }
+    
         parent::tearDown();
-
+    
     }
 }

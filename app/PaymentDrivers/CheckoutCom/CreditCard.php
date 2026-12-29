@@ -17,6 +17,7 @@ use App\Http\Requests\ClientPortal\Payments\PaymentResponseRequest;
 use App\Jobs\Util\SystemLogger;
 use App\Models\ClientGatewayToken;
 use App\Models\GatewayType;
+use App\Models\PaymentHash;
 use App\Models\SystemLog;
 use App\PaymentDrivers\CheckoutComPaymentDriver;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
@@ -189,7 +190,7 @@ class CreditCard implements MethodInterface, LivewireMethodInterface
             'client_id' => $this->checkout->client->id,
         ];
 
-        $state = array_merge($state, $request->all());
+        $state = array_merge($state, $request->except(PaymentHash::EXCLUDED_KEYS));
         $state['store_card'] = boolval($state['store_card']);
 
         $this->checkout->payment_hash->data = array_merge((array) $this->checkout->payment_hash->data, $state);

@@ -40,10 +40,7 @@ class ClientContactLoginTransformer extends EntityTransformer
             'is_primary' => (bool) $contact->is_primary,
             'is_locked' => (bool) $contact->is_locked,
             'phone' => $contact->phone ?: '',
-            'custom_value1' => $contact->custom_value1 ?: '',
-            'custom_value2' => $contact->custom_value2 ?: '',
-            'custom_value3' => $contact->custom_value3 ?: '',
-            'custom_value4' => $contact->custom_value4 ?: '',
+            ...$this->transformCustomValues($contact),
             'token' => $contact->token ?: '',
         ];
     }

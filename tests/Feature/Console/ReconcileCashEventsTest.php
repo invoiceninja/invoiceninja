@@ -46,6 +46,8 @@ class ReconcileCashEventsTest extends TestCase
     {
         parent::setUp();
 
+        Artisan::call('db:seed');
+
         $this->withoutMiddleware(ThrottleRequests::class);
         $this->withoutExceptionHandling();
         $this->buildData();

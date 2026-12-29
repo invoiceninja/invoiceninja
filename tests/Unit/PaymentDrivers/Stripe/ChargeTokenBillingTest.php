@@ -117,7 +117,7 @@ class ChargeTokenBillingTest extends TestCase
         $driver->shouldReceive('createPayment')->once()->with([
             'gateway_type_id' => GatewayType::CREDIT_CARD,
             'payment_type' => $payment_type,
-            'transaction_reference' => 'ch_saved',
+            'transaction_reference' => ['ch_saved', 'pi_saved'],
             'amount' => 10,
         ], Payment::STATUS_COMPLETED)->andReturn($payment);
 

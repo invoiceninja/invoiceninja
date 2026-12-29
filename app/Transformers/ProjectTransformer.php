@@ -88,7 +88,7 @@ class ProjectTransformer extends EntityTransformer
 
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $project->client)) {
+        if ($this->user?->cannot('view', $project->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -103,7 +103,7 @@ class ProjectTransformer extends EntityTransformer
             'tasks.project.tags',
             'tasks.project.documents',
         ]);
-        
+
         $transformer = new TaskTransformer($this->serializer, $this->user);
 
         return $this->includeAuthorizedCollection(
@@ -116,7 +116,7 @@ class ProjectTransformer extends EntityTransformer
 
     public function includeInvoices(Project $project): \League\Fractal\Resource\Collection
     {
-       
+
         $transformer = new InvoiceTransformer($this->serializer, $this->user);
 
         return $this->includeAuthorizedCollection(
@@ -170,10 +170,7 @@ class ProjectTransformer extends EntityTransformer
             'private_notes' => (string) $project->private_notes ?: '',
             'public_notes' => (string) $project->public_notes ?: '',
             'budgeted_hours' => (float) $project->budgeted_hours,
-            'custom_value1' => (string) $project->custom_value1 ?: '',
-            'custom_value2' => (string) $project->custom_value2 ?: '',
-            'custom_value3' => (string) $project->custom_value3 ?: '',
-            'custom_value4' => (string) $project->custom_value4 ?: '',
+            ...$this->transformCustomValues($project),
             'color' => (string) $project->color ?: '',
             'current_hours' => (int) $project->current_hours ?: 0,
             'tags' => $this->transformTags($project),

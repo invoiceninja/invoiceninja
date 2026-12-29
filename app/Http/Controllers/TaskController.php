@@ -526,28 +526,17 @@ class TaskController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $tasks = Task::withTrashed()->whereIn('id', $this->transformKeys($ids))->company();
+        $tasks = Task::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $_tasks = (clone $tasks);
+        $not_view_authorized = $tasks->filter(function ($task) use ($user) {
+            return $user->cannot('view', $task);
+        });
 
-        if ($request->action == 'bulk_update') {
-
-            $this->task_repo->bulkUpdate($tasks, $request->column, $request->new_value);
-
-            return $this->listResponse(Task::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
-
-        }
-
-        $tasks = $tasks->get();
-
-        if ($action == 'template' && $user->can('view', $tasks->first())) {
-
-            $hash_or_response = request()->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
+            $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
                 $tasks->pluck('hashed_id')->toArray(),
@@ -561,15 +550,29 @@ class TaskController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $tasks->each(function ($task) use ($action, $user) {
-            if ($user->can('edit', $task)) {
-                $this->task_repo->{$action}($task);
-            }
+        $not_edit_authorized = $tasks->filter(function ($task) use ($user) {
+            return $user->cannot('edit', $task);
         });
 
-        return $this->listResponse(Task::withTrashed()->company()->whereIn('id', $this->transformKeys($ids)));
+        if ($action == 'bulk_update' && $not_edit_authorized->isEmpty()) {
+            $this->task_repo->bulkUpdate(Task::withTrashed()->company()->whereIn('id', $ids), $request->column, $request->new_value);
+
+            return $this->listResponse(Task::withTrashed()->whereIn('id', $ids)->company());
+        } elseif ($action == 'bulk_update') {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($not_edit_authorized->isEmpty()) {
+            $tasks->each(function ($task) use ($action) {
+                $this->task_repo->{$action}($task);
+            });
+        }
+
+        return $this->listResponse(Task::withTrashed()->company()->whereIn('id', $ids));
     }
 
     /**
@@ -704,8 +707,8 @@ class TaskController extends BaseController
 
                 if ($task_record->isDirty(['status_order', 'status_id'])) {
                     $task_record->save();
-                } 
-                
+                }
+
             }
         }
 

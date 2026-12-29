@@ -19,6 +19,7 @@ use App\Export\CSV\TaskExport;
 use App\Export\CSV\VendorExport;
 use App\Factory\CompanyUserFactory;
 use App\Factory\InvoiceItemFactory;
+use App\Jobs\Report\PreviewReport;
 use App\Models\Account;
 use App\Models\Client;
 use App\Models\ClientContact;
@@ -31,7 +32,7 @@ use App\Models\User;
 use App\Repositories\InvoiceRepository;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Routing\Middleware\ThrottleRequests;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Bus;
 use League\Csv\Reader;
 use League\Csv\ResultSet;
 use Tests\TestCase;
@@ -301,9 +302,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('john@doe.com', $this->getFirstValueByColumn($csv, 'Contact Email'));
 
@@ -353,15 +352,15 @@ class ReportCsvGenerationTest extends TestCase
 
     }
 
-    private function poll($hash)
+    private function previewCsv(string $hash): string
     {
-        $response = Http::retry(100, 200, throw: false)
-                    ->withHeaders([
-                        'X-API-SECRET' => config('ninja.api_secret'),
-                        'X-API-TOKEN' => $this->token,
-                    ])->post(config('ninja.app_url')."/api/v1/exports/preview/{$hash}");
-
-        return $response;
+        // The sync job stores the export in this worker's array cache.
+        return $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->post("/api/v1/exports/preview/{$hash}")
+            ->assertOk()
+            ->streamedContent();
     }
 
 
@@ -545,9 +544,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('Vendor 1', $this->getFirstValueByColumn($csv, 'Vendor Name'));
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Vendor Number'));
@@ -633,9 +630,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals('Vendor 1', $this->getFirstValueByColumn($csv, 'Vendor Name'));
@@ -746,9 +741,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         // nlog($csv);
         $this->assertEquals(3600, $this->getFirstValueByColumn($csv, 'Task Duration'));
@@ -808,9 +801,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->account->forceDelete();
 
@@ -855,9 +846,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals(3600, $this->getFirstValueByColumn($csv, 'Task Duration'));
         $this->assertEquals('test', $this->getFirstValueByColumn($csv, 'Task Description'));
@@ -907,9 +896,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals('product_key', $this->getFirstValueByColumn($csv, 'Product'));
@@ -1011,9 +998,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         // nlog($csv);
 
@@ -1079,9 +1064,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->account->forceDelete();
@@ -1119,9 +1102,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals(500, $this->getFirstValueByColumn($csv, 'Payment Amount'));
@@ -1155,9 +1136,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $reader = Reader::fromString($csv);
         $reader->setHeaderOffset(0);
@@ -1196,9 +1175,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Name'));
@@ -1215,7 +1192,8 @@ class ReportCsvGenerationTest extends TestCase
     public function testCreditJsonReport()
     {
 
-        config(['queue.default' => 'redis']);
+        // Keep the preview pending while checking the 409 response.
+        Bus::fake([PreviewReport::class]);
 
         Credit::factory()->count(100)->create([
                 'user_id' => $this->user->id,
@@ -1243,6 +1221,7 @@ class ReportCsvGenerationTest extends TestCase
         ])->postJson('/api/v1/reports/credits?output=json', $data);
 
         $response->assertStatus(200);
+        Bus::assertDispatched(PreviewReport::class);
 
         $arr = $response->json();
 
@@ -1289,8 +1268,7 @@ class ReportCsvGenerationTest extends TestCase
         $response->assertStatus(200);
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Credit Credit Number'));
@@ -1310,8 +1288,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->account->forceDelete();
 
@@ -1367,8 +1344,7 @@ class ReportCsvGenerationTest extends TestCase
         $response->assertStatus(200);
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Invoice Invoice Number'));
@@ -1434,8 +1410,7 @@ class ReportCsvGenerationTest extends TestCase
         $response->assertStatus(200);
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Recurring Invoice Invoice Number'));
@@ -1494,9 +1469,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Recurring Invoice Invoice Number'));
         $this->assertEquals('Daily', $this->getFirstValueByColumn($csv, 'Recurring Invoice How Often'));
@@ -1562,8 +1535,7 @@ class ReportCsvGenerationTest extends TestCase
         $arr = $response->json();
 
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Invoice Invoice Number'));
@@ -1673,9 +1645,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('1234', $this->getFirstValueByColumn($csv, 'Quote Number'));
@@ -1750,9 +1720,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('100.00', $this->getFirstValueByColumn($csv, 'Purchase Order Amount'));
         $this->assertEquals('50.00', $this->getFirstValueByColumn($csv, 'Purchase Order Balance'));
@@ -1829,9 +1797,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals('Vendor 1', $this->getFirstValueByColumn($csv, 'Vendor Name'));
@@ -1885,9 +1851,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
@@ -1969,9 +1933,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('12345', $this->getFirstValueByColumn($csv, 'Invoice Invoice Number'));
@@ -2002,9 +1964,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $reader = Reader::fromString($csv);
@@ -2095,9 +2055,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals(floatval(100), $this->getFirstValueByColumn($csv, 'Credit Amount'));
@@ -2190,9 +2148,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals(floatval(100), $this->getFirstValueByColumn($csv, 'Invoice Amount'));
@@ -2273,9 +2229,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
 
         $this->assertEquals(floatval(100), $this->getFirstValueByColumn($csv, 'Recurring Invoice Amount'));
@@ -2357,9 +2311,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $hash = $arr['message'];
 
-        $response = $this->poll($hash);
-
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals(floatval(100), $this->getFirstValueByColumn($csv, 'Quote Amount'));
         $this->assertEquals(floatval(50), $this->getFirstValueByColumn($csv, 'Quote Balance'));
@@ -2414,8 +2366,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals(floatval(100), $this->getFirstValueByColumn($csv, 'Expense Amount'));
         $this->assertEquals('Public', $this->getFirstValueByColumn($csv, 'Expense Public Notes'));
@@ -2435,8 +2386,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->account->forceDelete();
 
@@ -2479,8 +2429,7 @@ class ReportCsvGenerationTest extends TestCase
 
         $arr = $response->json();
         $hash = $arr['message'];
-        $response = $this->poll($hash);
-        $csv = $response->body();
+        $csv = $this->previewCsv($hash);
 
         $this->assertEquals('bob', $this->getFirstValueByColumn($csv, 'Client Name'));
         $this->assertEquals('Vendor 1', $this->getFirstValueByColumn($csv, 'Vendor Name'));

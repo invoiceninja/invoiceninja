@@ -40,7 +40,7 @@ class InvoiceTransformer extends EntityTransformer
         'location',
         'project',
         'credits',
-        'paymentables'
+        'paymentables',
     ];
 
     public function includeLocation(Invoice $invoice)
@@ -72,7 +72,7 @@ class InvoiceTransformer extends EntityTransformer
     {
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $invoice->client)) {
+        if ($this->user?->cannot('view', $invoice->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -87,7 +87,7 @@ class InvoiceTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $invoice->project)) {
+        if ($this->user?->cannot('view', $invoice->project)) {
             $transformer = new ProjectProfileTransformer($this->serializer, $this->user);
         }
 
@@ -187,10 +187,7 @@ class InvoiceTransformer extends EntityTransformer
             'footer' => $invoice->footer ?: '',
             'partial' => (float) ($invoice->partial ?: 0.0),
             'partial_due_date' => ($invoice->partial_due_date && $invoice->partial_due_date != "-0001-11-30") ? $invoice->partial_due_date->format('Y-m-d') : '',
-            'custom_value1' => (string) $invoice->custom_value1 ?: '',
-            'custom_value2' => (string) $invoice->custom_value2 ?: '',
-            'custom_value3' => (string) $invoice->custom_value3 ?: '',
-            'custom_value4' => (string) $invoice->custom_value4 ?: '',
+            ...$this->transformCustomValues($invoice),
             'has_tasks' => (bool) false, //@deprecated v5.0.23
             'has_expenses' => (bool) false, //@deprecated v5.0.23
             'custom_surcharge1' => (float) $invoice->custom_surcharge1,

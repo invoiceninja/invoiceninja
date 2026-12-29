@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,9 +9,10 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
-namespace App\Services\EDocument\Standards\France\Models;
-use App\DataMapper\FranceEReporting\ReportDataValidator;
 
+namespace App\Services\EDocument\Standards\France\Models;
+
+use App\DataMapper\FranceEReporting\ReportDataValidator;
 use Symfony\Component\Serializer\Attribute\SerializedPath;
 
 class B2BIInvoice
@@ -142,7 +144,7 @@ class B2BIInvoice
                     ?? [],
                 $country,
             ),
-        ], static fn (mixed $value): bool => ! is_null($value) && $value !== []);
+        ], static fn(mixed $value): bool => ! is_null($value) && $value !== []);
     }
 
     /**
@@ -152,7 +154,7 @@ class B2BIInvoice
     private function invoiceLinesToArray(array $invoiceLines, ?string $country): array
     {
         return array_values(array_filter(array_map(
-            static fn (mixed $line): array => $line instanceof B2BIInvoiceLine ? $line->toArray($country) : (array) $line,
+            static fn(mixed $line): array => $line instanceof B2BIInvoiceLine ? $line->toArray($country) : (array) $line,
             $invoiceLines,
         )));
     }
@@ -164,7 +166,7 @@ class B2BIInvoice
     private function taxSubtotalsToArray(array $taxSubtotals, ?string $country): array
     {
         return array_values(array_filter(array_map(
-            static fn (mixed $taxSubtotal): array => $taxSubtotal instanceof B2BITaxSubtotal ? $taxSubtotal->toArray($country) : (array) $taxSubtotal,
+            static fn(mixed $taxSubtotal): array => $taxSubtotal instanceof B2BITaxSubtotal ? $taxSubtotal->toArray($country) : (array) $taxSubtotal,
             $taxSubtotals,
         )));
     }

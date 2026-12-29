@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\Pdf;
 
 class Purify
@@ -421,7 +423,24 @@ class Purify
         return self::sanitizeHtml($html, $is_fragment);
     }
 
-    private static function sanitizeHtml(string $html, bool $is_fragment, bool $inline_pdf_images = false): string
+    /**
+     * Sanitize HTML used in outbound email signatures.
+     *
+     * Honors the global DISABLE_PURIFY_HTML override, and preserves
+     * mailto:, tel:, and root-relative URLs that signatures commonly contain.
+     */
+    public static function cleanEmailHtml(?string $html): string
+    {
+        $html = (string) $html;
+
+        if (config('ninja.disable_purify_html') || strlen($html) <= 1) {
+            return str_replace('%24', '$', $html);
+        }
+
+        return self::sanitizeHtml($html, true, false, true);
+    }
+
+    private static function sanitizeHtml(string $html, bool $is_fragment, bool $inline_pdf_images = false, bool $allow_email_uris = false): string
     {
 
         $html = str_replace('%24', '$', $html);
@@ -452,7 +471,7 @@ class Purify
         $imageFetcher = $inline_pdf_images ? new ImageFetcher() : null;
 
         // Function to recursively check nodes
-        $cleanNodes = function ($node) use (&$cleanNodes, $imageFetcher) {
+        $cleanNodes = function ($node) use (&$cleanNodes, $imageFetcher, $allow_email_uris) {
 
             $allowed_elements = self::$allowed_elements;
             $allowed_attributes = self::$allowed_attributes;
@@ -546,6 +565,11 @@ class Purify
                     // Special handling for URLs (src and href)
                     if (($attr_name === 'src' || $attr_name === 'href') && !empty($allowed_values)) {
                         if ($attr_name === 'href' && in_array($value, self::$allowed_href_template_variables, true)) {
+                            $node->setAttribute($name, $value);
+                            continue;
+                        }
+
+                        if ($allow_email_uris && self::isAllowedEmailUri($attr_name, $value)) {
                             $node->setAttribute($name, $value);
                             continue;
                         }
@@ -654,6 +678,22 @@ class Purify
     private static function isRemoteImageUrl(string $url): bool
     {
         return str_starts_with($url, 'http://') || str_starts_with($url, 'https://');
+    }
+
+    private static function isAllowedEmailUri(string $attr_name, string $value): bool
+    {
+        $value = trim($value);
+
+        if ($attr_name === 'href' && preg_match('/^mailto:[^\s<>"\']+$/i', $value)) {
+            return true;
+        }
+
+        if ($attr_name === 'href' && preg_match('/^tel:[0-9+\-().\s]+$/i', $value)) {
+            return true;
+        }
+
+        // Root-relative URLs, excluding protocol-relative //host paths.
+        return (bool) preg_match('#^/(?!/)[^\s]*$#', $value);
     }
 
 }

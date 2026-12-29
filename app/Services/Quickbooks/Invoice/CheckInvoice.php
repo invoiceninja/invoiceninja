@@ -26,8 +26,7 @@ class CheckInvoice
     public function __construct(
         private QuickbooksService $service,
         private InvoiceCollisionPolicy $collision,
-    ) {
-    }
+    ) {}
 
     public function handle(Invoice $invoice): Invoice
     {

@@ -174,6 +174,88 @@ class CreditPaymentTest extends TestCase
         $this->assertEquals($payment->applied, 5);
     }
 
+    public function testCreditOnlyPaymentIsNotShownAsUnapplied()
+    {
+        $invoice = Invoice::factory()->create(['user_id' => $this->user->id, 'company_id' => $this->company->id, 'client_id' => $this->client->id]);
+        $invoice->line_items = $this->buildLineItems();
+        $invoice->uses_inclusive_taxes = false;
+        $invoice->discount = 0;
+        $invoice->tax_rate1 = 0;
+        $invoice->tax_name1 = '';
+        $invoice->tax_rate2 = 0;
+        $invoice->tax_name2 = '';
+        $invoice = (new InvoiceSum($invoice))->build()->getInvoice();
+        $invoice->setRelation('client', $this->client);
+        $invoice->setRelation('company', $this->company);
+        $invoice->service()->markSent()->save();
+
+        $credit = Credit::factory()->create(['user_id' => $this->user->id, 'company_id' => $this->company->id, 'client_id' => $this->client->id]);
+        $credit->line_items = $this->buildLineItems();
+        $credit->uses_inclusive_taxes = false;
+        $credit->discount = 0;
+        $credit->tax_rate1 = 0;
+        $credit->tax_name1 = '';
+        $credit->tax_rate2 = 0;
+        $credit->tax_name2 = '';
+        $credit = (new InvoiceSum($credit))->build()->getCredit();
+        $credit->setRelation('client', $this->client);
+        $credit->setRelation('company', $this->company);
+        $credit->service()->markSent()->save();
+
+        $data = [
+            'amount' => 0,
+            'client_id' => $this->client->hashed_id,
+            'invoices' => [
+                [
+                    'invoice_id' => $invoice->hashed_id,
+                    'amount' => 10,
+                ],
+            ],
+            'credits' => [
+                [
+                    'credit_id' => $credit->hashed_id,
+                    'amount' => 10,
+                ],
+            ],
+            'date' => '2019/12/12',
+        ];
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/payments/', $data);
+
+        $response->assertStatus(200);
+
+        $payment = Payment::whereId($this->decodePrimaryKey($response->json()['data']['id']))->first();
+
+        $this->assertEquals(0, $payment->amount);
+        $this->assertEquals(0, $payment->applied);
+        $this->assertStringContainsString(ctrans('texts.payment_status_4'), $payment->badgeForStatus());
+        $this->assertStringNotContainsString(ctrans('texts.unapplied'), $payment->badgeForStatus());
+    }
+
+    public function testUnappliedCashPaymentIsStillShownAsUnapplied()
+    {
+        $data = [
+            'amount' => 10,
+            'client_id' => $this->client->hashed_id,
+            'date' => '2019/12/12',
+        ];
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/payments/', $data);
+
+        $response->assertStatus(200);
+
+        $payment = Payment::whereId($this->decodePrimaryKey($response->json()['data']['id']))->first();
+
+        $this->assertEquals(0, $payment->applied);
+        $this->assertStringContainsString(ctrans('texts.unapplied'), $payment->badgeForStatus());
+    }
+
     /*
 
     public function testDoublePaymentTestWithInvalidAmounts()

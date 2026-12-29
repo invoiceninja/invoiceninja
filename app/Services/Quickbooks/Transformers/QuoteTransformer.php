@@ -223,7 +223,7 @@ class QuoteTransformer extends BaseTransformer
                 $item->discount = 0;
                 $item->is_amount_discount = true;
 
-                $item->tax_rate1 = ($include_discount == 'true') ? (float)$tax_array[0] : 0;
+                $item->tax_rate1 = ($include_discount == 'true') ? (float) $tax_array[0] : 0;
                 $item->tax_name1 = ($include_discount == 'true') ? $tax_array[1] : '';
 
                 $item->type_id = '1';

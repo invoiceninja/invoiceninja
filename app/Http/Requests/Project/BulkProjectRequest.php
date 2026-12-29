@@ -14,6 +14,7 @@ namespace App\Http\Requests\Project;
 
 use App\Http\Requests\Request;
 use App\Utils\Traits\MakesHash;
+use Illuminate\Validation\Rule;
 
 class BulkProjectRequest extends Request
 {
@@ -39,9 +40,8 @@ class BulkProjectRequest extends Request
 
         return [
             'action' => 'required|string|in:invoice,template,archive,restore,delete',
-            // 'ids' => 'required|array',
-            'ids' => ['required', 'array', function ($attribute, $value, $fail) {
-                $projects = \App\Models\Project::withTrashed()->whereIn('id', $this->transformKeys($value))->company()->get();
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('projects', 'id')->where('company_id', auth()->user()->company()->id), function ($attribute, $value, $fail) {
+                $projects = \App\Models\Project::withTrashed()->whereIn('id', $value)->company()->get();
 
                 if ($projects->isEmpty()) {
                     return;
@@ -59,5 +59,12 @@ class BulkProjectRequest extends Request
             'send_email' => 'sometimes|bool',
         ];
 
+    }
+
+    public function prepareForValidation(): void
+    {
+        if (is_array($this->input('ids'))) {
+            $this->merge(['ids' => $this->transformKeys($this->input('ids'))]);
+        }
     }
 }

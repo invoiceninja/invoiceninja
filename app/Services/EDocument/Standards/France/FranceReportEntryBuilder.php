@@ -200,7 +200,7 @@ class FranceReportEntryBuilder
     {
         $paymentAmount = $this->normalizeAmount($paymentAmount);
         $weights = array_map(
-            static fn (array $tax): string => BcMath::abs(
+            static fn(array $tax): string => BcMath::abs(
                 BcMath::add($tax['base_amount'] ?? 0, $tax['total'] ?? 0, 6),
                 6,
             ),
@@ -208,7 +208,7 @@ class FranceReportEntryBuilder
         );
         $totalWeight = array_reduce(
             $weights,
-            static fn (string $carry, string $weight): string => BcMath::add($carry, $weight, 6),
+            static fn(string $carry, string $weight): string => BcMath::add($carry, $weight, 6),
             '0',
         );
         $remaining = (string) $paymentAmount;
@@ -336,7 +336,7 @@ class FranceReportEntryBuilder
             return $amount;
         }
 
-        return '-'.$amount;
+        return '-' . $amount;
     }
 
     /**

@@ -62,7 +62,7 @@
 
         document.addEventListener('DOMContentLoaded', () => {
 
-            @if($_key)
+            @if($_key && !request()->has('silent'))
                 window.history.pushState({}, "", "{{ url("vendor/purchase_order/{$_key}") }}");
             @endif
 

@@ -30,8 +30,7 @@ final readonly class TaxExportContext
         public string $exempt_code,
         public array $tax_rate_map,
         public array $composite_tax_code_map,
-    ) {
-    }
+    ) {}
 
     public static function fromQuickbooksSync(QuickbooksSync $settings): self
     {

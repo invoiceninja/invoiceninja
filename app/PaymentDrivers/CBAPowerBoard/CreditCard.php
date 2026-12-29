@@ -335,7 +335,9 @@ class CreditCard implements LivewireMethodInterface
     {
         nlog($request->all());
 
-        $this->powerboard->payment_hash->data = array_merge((array) $this->powerboard->payment_hash->data, ['response' => $request->all()]);
+        $this->powerboard->payment_hash->data = array_merge((array) $this->powerboard->payment_hash->data, [
+            'response' => $request->except(PaymentHash::EXCLUDED_KEYS),
+        ]);
         $this->powerboard->payment_hash->save();
 
         $payload = [];

@@ -195,17 +195,17 @@ class PaymentService
 
         return $this;
     }
-    
+
     /**
      * completePendingPayment
-     * 
+     *
      * Transition a pending payment to completed, allows for completed payment functionality to be applied.
      *
      * @return Payment
      */
     public function completePendingPayment(): Payment
     {
-        if($this->payment->status_id !== Payment::STATUS_PENDING) {
+        if ($this->payment->status_id !== Payment::STATUS_PENDING) {
             return $this->payment;
         }
 
@@ -216,18 +216,18 @@ class PaymentService
         $payment_hash = $this->payment->payment_hash ?? null;
 
         if ($payment_hash && isset($payment_hash->data->billing_context->subscription_id)) {
-     
+
             if (is_int($payment_hash->data->billing_context->subscription_id)) {
                 $billing_subscription = Subscription::find($payment_hash->data->billing_context->subscription_id);
             } else {
                 $billing_subscription = \App\Models\Subscription::find($this->decodePrimaryKey($payment_hash->data->billing_context->subscription_id));
             }
 
-            if(!$billing_subscription) {
+            if (!$billing_subscription) {
                 return $this->payment;
             }
 
-              /** @var \App\Models\Subscription $billing_subscription */
+            /** @var \App\Models\Subscription $billing_subscription */
             (new SubscriptionService($billing_subscription))->completePurchase($payment_hash);
 
         }

@@ -18,6 +18,7 @@ use App\Models\Quote;
 use App\Models\Task;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Tests\Fixtures\Mcp\Fixture;
 use Tests\TestCase;
 
@@ -32,6 +33,9 @@ class McpWorkflowTest extends TestCase
     {
         parent::setUp();
         config(['mcp.enabled' => true, 'database.default' => config('ninja.db.default')]);
+
+        Artisan::call('db:seed');
+
         $this->fixture = (new Fixture())->create();
     }
 

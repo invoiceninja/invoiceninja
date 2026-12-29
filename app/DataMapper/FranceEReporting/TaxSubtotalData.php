@@ -131,7 +131,7 @@ final readonly class TaxSubtotalData implements Arrayable, JsonSerializable
             'amount' => is_null($this->amount) ? null : ReportDataValidator::numericValue($this->amount, 'taxSubtotals.amount'),
             'exemptionReason' => $this->exemptionReason,
             'exemptionReasonCode' => $this->exemptionReasonCode,
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     /** @return array<string, int|float|string> */

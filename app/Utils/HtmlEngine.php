@@ -14,6 +14,7 @@ namespace App\Utils;
 
 use Exception;
 use App\Models\Account;
+use App\DataMapper\InvoiceItem;
 use App\Utils\Traits\AppSetup;
 use App\Models\QuoteInvitation;
 use App\Utils\Traits\MakesHash;
@@ -179,6 +180,7 @@ class HtmlEngine
         $data['$payment_due'] = ['value' => $this->translateDate($this->entity->due_date, $this->client->date_format(), $this->client->locale()) ?: ' ', 'label' => ctrans('texts.payment_due')];
         $data['$invoice.due_date'] = &$data['$due_date'];
         $data['$invoice.number'] = ['value' => $this->entity->number ?: ' ', 'label' => ctrans('texts.invoice_number')];
+        $data['$invoice.tags'] = ['value' => InvoiceItem::formatTagsForDisplay($this->entity->tags), 'label' => ctrans('texts.tags')];
         $data['$invoice.po_number'] = ['value' => $this->entity->po_number ?: ' ', 'label' => ctrans('texts.po_number')];
         $data['$poNumber'] = &$data['$invoice.po_number'];
         $data['$po_number'] = &$data['$invoice.po_number'];
@@ -232,6 +234,7 @@ class HtmlEngine
         $data['$approveButton']             = ['value' => '', 'label' => ctrans('texts.approve')];
         $data['$quote.reference']           = ['value' => '', 'label' => ctrans('texts.reference')];
         $data['$contact.signature']         = ['value' => '', 'label' => ctrans('texts.signature')];
+        $data['$vendor.tags'] = ['value' => InvoiceItem::formatTagsForDisplay($this->entity->vendor?->tags), 'label' => ctrans('texts.tags')];
         $data['$vendor_name']                = ['value' => '', 'label' => ctrans('texts.vendor_name')];
         $data['$vendor.name']               = ['value' => '', 'label' => ctrans('texts.vendor_name')];
         $data['$vendor.number']             = ['value' => '', 'label' => ctrans('texts.vendor_number')];
@@ -485,6 +488,7 @@ class HtmlEngine
         $data['$quote.amount'] = ['value' => Number::formatMoney($this->entity_calc->getTotal(), $this->client) ?: ' ', 'label' => ctrans('texts.quote_total')];
         $data['$credit.total'] = ['value' => Number::formatMoney($this->entity_calc->getTotal(), $this->client) ?: ' ', 'label' => ctrans('texts.credit_total')];
         $data['$credit.number'] = ['value' => $this->entity->number ?: ' ', 'label' => ctrans('texts.credit_number')];
+        $data['$credit.tags'] = &$data['$invoice.tags'];
         $data['$credit.total'] = &$data['$credit.total'];
         $data['$credit.po_number'] = &$data['$invoice.po_number'];
         $data['$credit.date'] = ['value' => $this->translateDate($this->entity->date, $this->client->date_format(), $this->client->locale()), 'label' => ctrans('texts.credit_date')];
@@ -503,13 +507,13 @@ class HtmlEngine
 
         $data['$user.name'] = ['value' => $this->entity->user->present()->name(), 'label' => ctrans('texts.name')];
 
-        $data['$user.signature'] = ['value' => $this->entity->user->signature ?? '', 'label' => ctrans('texts.signature')];
+        $data['$user.signature'] = ['value' => \App\Services\Pdf\Purify::cleanEmailHtml($this->entity->user->signature ?? ''), 'label' => ctrans('texts.signature')];
         $data['$user.first_name'] = ['value' => $this->entity->user->first_name, 'label' => ctrans('texts.first_name')];
         $data['$user.last_name'] = ['value' => $this->entity->user->last_name, 'label' => ctrans('texts.last_name')];
         $data['$created_by_user'] = &$data['$user.name'];
 
         $data['$assigned_to_user'] = ['value' => $this->entity->assigned_user ? $this->entity->assigned_user->present()->name() : '', 'label' => ctrans('texts.name')];
-        $data['$assigned_user.signature'] = ['value' => $this->entity->assigned_user ? $this->entity->assigned_user->signature : '', 'label' => ctrans('texts.signature')];
+        $data['$assigned_user.signature'] = ['value' => \App\Services\Pdf\Purify::cleanEmailHtml($this->entity->assigned_user ? $this->entity->assigned_user->signature : ''), 'label' => ctrans('texts.signature')];
 
         $data['$assigned_user.first_name'] = ['value' => $this->entity->assigned_user ? $this->entity->assigned_user->first_name : '', 'label' => ctrans('texts.first_name')];
         $data['$assigned_user.last_name'] = ['value' => $this->entity->assigned_user ? $this->entity->assigned_user->last_name : '', 'label' => ctrans('texts.last_name')];
@@ -526,6 +530,7 @@ class HtmlEngine
 
         $data['$quote.date'] = ['value' => $this->translateDate($this->entity->date, $this->client->date_format(), $this->client->locale()) ?: ' ', 'label' => ctrans('texts.quote_date')];
         $data['$quote.number'] = ['value' => $this->entity->number ?: ' ', 'label' => ctrans('texts.quote_number')];
+        $data['$quote.tags'] = &$data['$invoice.tags'];
         $data['$quote.po_number'] = &$data['$invoice.po_number'];
         $data['$quote.quote_number'] = &$data['$quote.number'];
         $data['$quote_no'] = &$data['$quote.number'];
@@ -573,6 +578,7 @@ class HtmlEngine
 
         $data['$client_name'] = ['value' => $this->entity->present()->clientName() ?: ' ', 'label' => ctrans('texts.client_name')];
         $data['$client.name'] = &$data['$client_name'];
+        $data['$client.tags'] = ['value' => InvoiceItem::formatTagsForDisplay($this->client->tags), 'label' => ctrans('texts.tags')];
         $data['$client'] = &$data['$client_name'];
 
         $data['$client.address1'] = &$data['$address1'];
@@ -652,6 +658,7 @@ class HtmlEngine
         $data['$contact.custom3'] = ['value' => isset($this->contact) ? $this->contact->custom_value3 : ' ', 'label' => $this->helpers->makeCustomField($this->company->custom_fields, 'contact3')];
         $data['$contact.custom4'] = ['value' => isset($this->contact) ? $this->contact->custom_value4 : ' ', 'label' => $this->helpers->makeCustomField($this->company->custom_fields, 'contact4')];
 
+        $data['$company.tags'] = ['value' => '', 'label' => ctrans('texts.tags')];
         $data['$company.city_state_postal'] = ['value' => $this->company->present()->cityStateZip($this->settings->city, $this->settings->state, $this->settings->postal_code, false) ?: ' ', 'label' => ctrans('texts.city_state_postal')];
         $data['$company.postal_city_state'] = ['value' => $this->company->present()->cityStateZip($this->settings->city, $this->settings->state, $this->settings->postal_code, true) ?: ' ', 'label' => ctrans('texts.postal_city_state')];
         $data['$company.postal_city'] = ['value' => $this->company->present()->cityStateZip($this->settings->city, null, $this->settings->postal_code, true) ?: ' ', 'label' => ctrans('texts.postal_city')];
@@ -673,7 +680,7 @@ class HtmlEngine
         $data['$company.website'] = ['value' => $this->settings->website ?: ' ', 'label' => ctrans('texts.website')];
         $data['$company.address'] = ['value' => $this->company->present()->address($this->settings) ?: ' ', 'label' => ctrans('texts.address')];
 
-        $data['$signature'] = ['value' => $this->settings->email_signature ?: ' ', 'label' => ''];
+        $data['$signature'] = ['value' => \App\Services\Pdf\Purify::cleanEmailHtml($this->settings->email_signature) ?: ' ', 'label' => ''];
         $data['$emailSignature'] = &$data['$signature'];
 
         $data['$spc_qr_code'] = ['value' => $this->company->present()->getSpcQrCode($this->client->currency()->code, $this->entity->number, $this->entity->balance, $this->helpers->formatCustomFieldValue($this->company->custom_fields, 'company1', $this->settings->custom_value1, $this->client)), 'label' => ''];

@@ -176,14 +176,22 @@ class PaywareApi
             ],
         ];
 
-        $response = Http::withOptions([
+        $request = Http::withOptions([
             'cookies' => $cookieJar,
             'verify' => true,
             'allow_redirects' => false,
         ])
             ->timeout(30)
-            ->acceptJson()
-            ->post($this->baseUrl . '/vpos/api/transactions', $payload);
+            ->acceptJson();
+
+        // The vPOS API refuses a state-changing request (403) unless it carries the CSRF token that
+        // the login response set as the XSRF-TOKEN cookie, echoed in the X-XSRF-TOKEN header.
+        $csrfToken = $cookieJar->getCookieByName('XSRF-TOKEN')?->getValue();
+        if ($csrfToken !== null && $csrfToken !== '') {
+            $request = $request->withHeaders(['X-XSRF-TOKEN' => $csrfToken]);
+        }
+
+        $response = $request->post($this->baseUrl . '/vpos/api/transactions', $payload);
 
         if ($response->failed()) {
             throw new \Exception('payware API error: ' . $response->body());

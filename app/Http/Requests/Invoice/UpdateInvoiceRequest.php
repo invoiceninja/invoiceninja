@@ -111,16 +111,18 @@ class UpdateInvoiceRequest extends Request
 
     public function withValidator($validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
         $validator->after(function ($validator) {
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
 
             if (request()->input('paid') == 'true') {
             } elseif ($this->invoice->company->verifactuEnabled() && $this->invoice->status_id !== \App\Models\Invoice::STATUS_DRAFT) {
                 $validator->errors()->add('status_id', ctrans('texts.locked_invoice'));
-            } elseif(in_array($this->invoice->status_id, [\App\Models\Invoice::STATUS_CANCELLED, \App\Models\Invoice::STATUS_REVERSED])) {
+            } elseif (in_array($this->invoice->status_id, [\App\Models\Invoice::STATUS_CANCELLED, \App\Models\Invoice::STATUS_REVERSED])) {
                 $validator->errors()->add('status_id', ctrans('texts.locked_invoice'));
             }
 

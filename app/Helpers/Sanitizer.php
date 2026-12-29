@@ -13,7 +13,7 @@
 namespace App\Helpers;
 
 class Sanitizer
-{    
+{
     /**
      * removeBlanks from an array
      *

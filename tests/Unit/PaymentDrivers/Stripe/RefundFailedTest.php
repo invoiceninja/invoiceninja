@@ -4,6 +4,7 @@ namespace Tests\Unit\PaymentDrivers\Stripe;
 
 use App\Factory\CompanyGatewayFactory;
 use App\Http\Requests\Payments\PaymentWebhookRequest;
+use App\Libraries\MultiDB;
 use App\Models\CompanyGateway;
 use App\Models\Payment;
 use App\PaymentDrivers\Stripe\Jobs\RefundFailed;
@@ -25,9 +26,14 @@ class RefundFailedTest extends TestCase
 
     private CompanyGateway $gateway;
 
+    private array $original_databases;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->original_databases = MultiDB::$dbs;
+        // Keep the database scan on the connection holding this test's transaction.
+        MultiDB::$dbs = [config('database.default')];
         $this->makeTestData();
 
         $this->gateway = CompanyGatewayFactory::create($this->company->id, $this->user->id);
@@ -39,6 +45,13 @@ class RefundFailedTest extends TestCase
             'account_id' => 'acct_refund_test',
         ]);
         $this->gateway->save();
+    }
+
+    protected function tearDown(): void
+    {
+        MultiDB::$dbs = $this->original_databases;
+
+        parent::tearDown();
     }
 
     #[DataProvider('paymentCases')]

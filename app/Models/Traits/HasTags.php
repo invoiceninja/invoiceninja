@@ -40,7 +40,7 @@ trait HasTags
     {
         return $this->morphToMany(Tag::class, 'taggable')
             ->withTrashed();
-            // ->where('tags.is_deleted', false);
+        // ->where('tags.is_deleted', false);
     }
 
     /**
@@ -92,7 +92,7 @@ trait HasTags
             ]);
         }
 
-        return $found->map(fn ($id) => (int) $id)->all();
+        return $found->map(fn($id) => (int) $id)->all();
     }
 
     /**
@@ -123,7 +123,7 @@ trait HasTags
             ]);
         }
 
-        $out = array_filter($out, fn (int $tag_id): bool => $tag_id > 0);
+        $out = array_filter($out, fn(int $tag_id): bool => $tag_id > 0);
 
         if (count($out) !== count($tag_ids)) {
             throw ValidationException::withMessages([

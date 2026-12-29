@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Livewire\Flow2;
 
 use Livewire\Component;
@@ -70,7 +72,7 @@ class DocuNinjaLoader extends Component
             // document was ever resolved - a false completion from the old failure path.
             if ($sync && $sync->dn_completed === true
                 && empty($sync->dn_document_hashed_id)
-                && !collect($sync->invitations)->contains(fn ($i) => filled(data_get($i, 'dn_id')))) {
+                && !collect($sync->invitations)->contains(fn($i) => filled(data_get($i, 'dn_id')))) {
 
                 nlog("docuninja: clearing false completion on {$this->entity_type} {$entity->hashed_id}");
 

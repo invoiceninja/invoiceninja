@@ -166,6 +166,25 @@ class ClientApiTest extends TestCase
         $this->assertTrue($client->getSetting('auto_archive_invoice'));
     }
 
+    public function testClientStoreRejectsContactFromAnotherCompany(): void
+    {
+        $company = Company::factory()->create(['account_id' => $this->company->account_id]);
+        $client = Client::factory()->create(['company_id' => $company->id, 'user_id' => $this->user->id]);
+        $contact = ClientContact::factory()->create([
+            'company_id' => $company->id,
+            'client_id' => $client->id,
+            'user_id' => $this->user->id,
+        ]);
+
+        $this->withHeaders(['X-API-TOKEN' => $this->token])
+            ->postJson('/api/v1/clients', [
+                'name' => 'New client',
+                'contacts' => [['id' => $contact->hashed_id]],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('contacts.0.id');
+    }
+
     public function testClientSendEmailMutation()
     {
         $data= [
@@ -184,7 +203,6 @@ class ClientApiTest extends TestCase
                         'custom_value4' => '',
                         'email' => 'contact1@gmail.com',
                         'first_name' => 'Jane',
-                        'id' => 'contact_id_primary_001',
                         'is_locked' => false,
                         'is_primary' => true,
                         'last_login' => 1776969312,
@@ -207,7 +225,6 @@ class ClientApiTest extends TestCase
                         'custom_value4' => '',
                         'email' => 'contact2@gmail.com',
                         'first_name' => 'John',
-                        'id' => 'contact_id_secondary_002',
                         'is_locked' => false,
                         'is_primary' => false,
                         'last_login' => 1775759681,

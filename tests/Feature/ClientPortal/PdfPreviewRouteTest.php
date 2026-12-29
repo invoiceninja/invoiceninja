@@ -28,6 +28,8 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\Livewire;
 use Mockery;
 use ReflectionClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -329,6 +331,8 @@ class PdfPreviewRouteTest extends TestCase
             ->assertNotFound();
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testClientCanRequestTheSamePreviewUrlRepeatedly(): void
     {
         $pdf = '%PDF-1.7 test-pdf';

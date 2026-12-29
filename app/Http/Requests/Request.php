@@ -129,22 +129,22 @@ class Request extends FormRequest
 
     public function decodePrimaryKeys($input)
     {
-        foreach([
-            'group_settings_id', 
-            'group_id', 
-            'subscription_id', 
-            'assigned_user_id', 
-            'user_id', 
-            'vendor_id', 
-            'location_id', 
-            'client_id', 
+        foreach ([
+            'group_settings_id',
+            'group_id',
+            'subscription_id',
+            'assigned_user_id',
+            'user_id',
+            'vendor_id',
+            'location_id',
+            'client_id',
             'invoice_id',
-            'quote_id', 
-            'expense_id', 
-            'design_id', 
-            'project_id', 
-            'company_gateway_id', 
-            'transaction_id', 
+            'quote_id',
+            'expense_id',
+            'design_id',
+            'project_id',
+            'company_gateway_id',
+            'transaction_id',
             'category_id'] as $field) {
             if (array_key_exists($field, $input) && is_string($input[$field])) {
                 $input[$field] = $this->decodePrimaryKey($input[$field]);
@@ -322,7 +322,7 @@ class Request extends FormRequest
 
         usort(
             $log,
-            static fn (array $left, array $right): int => $left[0] <=> $right[0]
+            static fn(array $left, array $right): int => $left[0] <=> $right[0]
         );
 
         foreach ($log as $index => $entry) {

@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Utils\Traits\AppSetup;
 use Faker\Factory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class PaymentsTest extends TestCase
@@ -33,6 +34,8 @@ class PaymentsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Artisan::call('db:seed');
 
         $this->faker = Factory::create();
     }

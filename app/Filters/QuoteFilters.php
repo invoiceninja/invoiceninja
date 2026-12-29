@@ -154,7 +154,12 @@ class QuoteFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(number,'[^0-9]+','')+0 " . $dir);
+            return $this->builder->orderByRaw("
+            (CASE
+                WHEN quotes.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                    THEN REGEXP_SUBSTR(quotes.number, '^[0-9]+')
+                ELSE REGEXP_REPLACE(quotes.number, '[^0-9]+', '')
+            END)+0 " . $dir);
         }
 
         if ($sort_col[0] == 'valid_until') {
@@ -186,6 +191,10 @@ class QuoteFilters extends QueryFilters
                         ->whereColumn('clients.id', 'quotes.client_id')
                         ->limit(1), $dir);
 
+        }
+
+        if ($sort_col[0] == 'location_id') {
+            return $this->sortByLocationId($dir);
         }
 
         /** Relationship sorting - contacts */

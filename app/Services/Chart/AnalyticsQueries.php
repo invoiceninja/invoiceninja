@@ -741,9 +741,10 @@ trait AnalyticsQueries
             return;
         }
 
-        // Subscription contributes MRR from its start date (the `date` field),
-        // falling back to next_send_date, then chart start.
-        $subscriptionStart = $ri->date ? \Carbon\Carbon::parse($ri->date) : ($nextSendDate ?? $start->copy());
+        // Subscription contributes MRR from its start date (the `date` field).
+        // When unset, active subscriptions contribute across the selected chart range
+        // (next_send_date is the next billing event, not subscription start).
+        $subscriptionStart = $ri->date ? \Carbon\Carbon::parse($ri->date) : $start->copy();
         $activeStart = $subscriptionStart->gt($start) ? $subscriptionStart->copy()->startOfMonth() : $start->copy()->startOfMonth();
         $activeEnd = $subEnd->lt($end) ? $subEnd->copy()->startOfMonth() : $end->copy()->startOfMonth();
 

@@ -60,9 +60,7 @@ class EntityLevel implements EntityLevelInterface
 
     private array $errors = [];
 
-    public function __construct(private ?StorecoveIdentifierValidator $identifierValidator = null)
-    {
-    }
+    public function __construct(private ?StorecoveIdentifierValidator $identifierValidator = null) {}
 
     private function init(string $locale): self
     {
@@ -108,8 +106,8 @@ class EntityLevel implements EntityLevelInterface
 
         $result['credit'] = $result['invoice'] ?? [];
         $result['invoice'] = [];
-        $result['client'] = $result['client'] ?? [];
-        $result['company'] = $result['company'] ?? [];
+        $result['client'] ??= [];
+        $result['company'] ??= [];
 
         return $result;
     }
@@ -401,7 +399,7 @@ class EntityLevel implements EntityLevelInterface
         $id = trim($id);
 
         if ($scheme === '0088') {
-            return GlnIdentifier::tryParse('0088:'.$id) !== null
+            return GlnIdentifier::tryParse('0088:' . $id) !== null
                 ? []
                 : [
                     'field' => 'routing_id',

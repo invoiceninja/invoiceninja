@@ -31,6 +31,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
@@ -58,6 +59,100 @@ class PaymentTest extends TestCase
         );
     }
 
+
+    public function testClientPaidToDateRecalculationIncludesUnderpaidDepositOnSentInvoice(): void
+    {
+        [$client, $invoice] = $this->buildSentInvoiceForApplyPayment(cost: 1000, partial: 200);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/payments', [
+            'client_id' => $client->hashed_id,
+            'amount' => 100,
+            'date' => now()->toDateString(),
+            'invoices' => [
+                ['invoice_id' => $invoice->hashed_id, 'amount' => 100],
+            ],
+        ])->assertOk();
+
+        $invoice->refresh();
+        $this->assertEquals(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertEquals(100, $invoice->paid_to_date);
+        $this->assertEquals(100, $client->refresh()->paid_to_date);
+
+        $client->service()->calculatePaidToDate();
+
+        $this->assertEquals($invoice->paid_to_date, $client->refresh()->paid_to_date);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testClientMergePreservesPartiallyAppliedPaymentUntilDeletion(bool $keep_payer): void
+    {
+        [$payer, $invoice] = $this->buildSentInvoiceForApplyPayment(cost: 200);
+        $other = Client::factory()->create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+        ]);
+        [$target, $source] = $keep_payer ? [$payer, $other] : [$other, $payer];
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+            'X-API-PASSWORD' => config('ninja.testvars.password'),
+        ]);
+        $payment_id = $this->postJson('/api/v1/payments', [
+            'client_id' => $payer->hashed_id,
+            'amount' => 150,
+            'date' => now()->toDateString(),
+        ])->assertOk()->json('data.id');
+
+        $this->putJson("/api/v1/payments/{$payment_id}", [
+            'invoices' => [['invoice_id' => $invoice->hashed_id, 'amount' => 100]],
+        ])->assertOk();
+        $this->assertEquals(150, $payer->fresh()->paid_to_date);
+
+        $this->postJson("/api/v1/clients/{$target->hashed_id}/{$source->hashed_id}/merge")->assertOk();
+        $target->refresh();
+        $this->assertEquals(150, $target->paid_to_date);
+        $this->assertEquals(50, $target->payment_balance);
+        $this->assertEquals(100, $target->balance);
+        $this->assertEquals(100, $invoice->fresh()->paid_to_date);
+
+        $this->postJson('/api/v1/payments/bulk?action=delete', ['ids' => [$payment_id]])->assertOk();
+        $target->refresh();
+        $this->assertEquals(0, $target->paid_to_date);
+        $this->assertEquals(0, $target->payment_balance);
+        $this->assertEquals(200, $target->balance);
+        $this->assertEquals(200, $invoice->fresh()->balance);
+    }
+
+    public function testClientMergeCombinesPaymentsReceivedAfterBothClientsWereLoaded(): void
+    {
+        [$target, $source] = Client::factory()->count(2)->create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+        ]);
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ]);
+
+        foreach ([[$target, 25.10], [$source, 40.15]] as [$client, $amount]) {
+            $this->postJson('/api/v1/payments', [
+                'client_id' => $client->hashed_id,
+                'amount' => $amount,
+                'date' => now()->toDateString(),
+            ])->assertOk();
+        }
+
+        $merged = $target->service()->merge($source)->save();
+
+        $this->assertEquals(65.25, $merged->paid_to_date);
+        $this->assertEquals(65.25, $merged->payment_balance);
+        $this->assertEquals(0, $merged->balance);
+    }
 
     public function testDeletedCreditPayment()
     {
@@ -1665,23 +1760,55 @@ class PaymentTest extends TestCase
         ];
     }
 
-    /**
-     * Apply amount = 100 — under the partial (1000). Stage 1 of ApplyPayment:
-     * partial is decremented (900), status stays SENT, balance=1900.
-     */
     public function testApplyPaymentBelowPartial()
     {
         [$client, $invoice, $payment] = $this->setupAndApplyPaymentOfAmount(100);
 
         $this->assertEquals(1900.0, $invoice->balance);
         $this->assertEquals(900.0, $invoice->partial);
-        $this->assertEquals(Invoice::STATUS_SENT, $invoice->status_id);
+        $this->assertEquals(Invoice::STATUS_PARTIAL, $invoice->status_id);
         $this->assertEquals(100.0, $invoice->paid_to_date);
 
         $this->assertEquals(1900.0, $client->balance);
         $this->assertEquals(10000.0, $client->paid_to_date);
 
         $this->assertEquals(100.0, $payment->applied);
+    }
+
+    public function testDepositPaidInStagesPreservesTheDueDateUntilMet(): void
+    {
+        [$client, $invoice] = $this->buildSentInvoiceForApplyPayment(cost: 1000, partial: 200);
+        $deposit_due = now()->addDays(7)->toDateString();
+        $invoice->partial_due_date = $deposit_due;
+        $invoice->due_date = now()->addDays(30)->toDateString();
+        $invoice->saveQuietly();
+
+        $this->applyPaymentDirectly($client, $invoice, 100);
+        $invoice->refresh();
+
+        $this->assertSame(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertEquals(900, $invoice->balance);
+        $this->assertEquals(100, $invoice->getPayableAmount());
+        $this->assertSame($deposit_due, $invoice->partial_due_date?->toDateString());
+
+        $client->service()->calculatePaidToDate();
+        $this->assertEquals(100, $client->fresh()->paid_to_date);
+
+        $this->applyPaymentDirectly($client, $invoice, 100);
+        $invoice->refresh();
+
+        $this->assertSame(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertFalse($invoice->hasPartial());
+        $this->assertNull($invoice->partial_due_date);
+        $this->assertEquals(800, $invoice->getPayableAmount());
+
+        $this->applyPaymentDirectly($client, $invoice, 800);
+        $invoice->refresh();
+
+        $this->assertSame(Invoice::STATUS_PAID, $invoice->status_id);
+        $this->assertEquals(0, $invoice->balance);
+        $this->assertEquals(1000, $invoice->paid_to_date);
+        $this->assertEquals(0, $client->fresh()->balance);
     }
 
     /**

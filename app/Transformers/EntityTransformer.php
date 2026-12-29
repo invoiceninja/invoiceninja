@@ -72,7 +72,7 @@ class EntityTransformer extends TransformerAbstract
 
         $tags = $entity->relationLoaded('tags') ? $entity->tags : $entity->tags()->get();
 
-        return $tags->map(fn ($tag) => [
+        return $tags->map(fn($tag) => [
             'id' => (string) $this->encodePrimaryKey($tag->id),
             'name' => (string) $tag->name,
             'color' => $tag->color,
@@ -83,10 +83,28 @@ class EntityTransformer extends TransformerAbstract
     {
         if ($this->user) {
             $data = $data
-                ->filter(fn ($entity) => $this->user->can('view', $entity))
+                ->filter(fn($entity) => $this->user->can('view', $entity))
                 ->values();
         }
 
         return $this->includeCollection($data, $transformer, $entity_type);
+    }
+
+    protected function transformCustomValue(mixed $value): string
+    {
+        return is_null($value) ? '' : (string) $value;
+    }
+
+    /**
+     * @return array{custom_value1: string, custom_value2: string, custom_value3: string, custom_value4: string}
+     */
+    protected function transformCustomValues(object $entity): array
+    {
+        return [
+            'custom_value1' => $this->transformCustomValue($entity->custom_value1),
+            'custom_value2' => $this->transformCustomValue($entity->custom_value2),
+            'custom_value3' => $this->transformCustomValue($entity->custom_value3),
+            'custom_value4' => $this->transformCustomValue($entity->custom_value4),
+        ];
     }
 }

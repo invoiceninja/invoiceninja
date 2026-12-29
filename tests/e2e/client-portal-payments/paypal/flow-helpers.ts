@@ -375,10 +375,6 @@ async function findPayPalHostedCardInput(
         for (const selector of target.selectors) {
             const input = frame.locator(selector).first();
 
-            if ((await input.count()) === 0) {
-                continue;
-            }
-
             if (await input.isVisible({ timeout: 250 }).catch(() => false)) {
                 return input;
             }

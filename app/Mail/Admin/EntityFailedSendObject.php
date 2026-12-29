@@ -154,6 +154,7 @@ class EntityFailedSendObject
 
         $html_variables = (new HtmlEngine($this->invitation))->makeValues();
         $signature = str_replace(array_keys($html_variables), array_values($html_variables), $signature);
+        $signature = \App\Services\Pdf\Purify::cleanEmailHtml($signature);
         $content = ctrans(
             $this->template_body,
             [

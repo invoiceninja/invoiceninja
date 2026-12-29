@@ -351,7 +351,7 @@ class Nordigen
 
             return ['status' => 'SUSPENDED', 'error' => $e->getMessage()];
 
-        } catch (InstitutionServiceError | InstitutionConnectionError | UnknownRequestError $e) {
+        } catch (InstitutionServiceError|InstitutionConnectionError|UnknownRequestError $e) {
 
             return $this->normalizeWakeException($e);
 
@@ -421,6 +421,8 @@ class Nordigen
     public function getTransactions(Company $company, string $accountId, ?string $dateFrom = null): array
     {
         $transactionResponse = $this->client->account($accountId)->getAccountTransactions($dateFrom);
+
+        nlog(['nordigen_transactions' => $transactionResponse]);
 
         $it = new TransactionTransformer($company);
         return $it->transform($transactionResponse);

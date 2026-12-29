@@ -258,7 +258,12 @@ class PaymentFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-            return $this->builder->orderByRaw("REGEXP_REPLACE(payments.number,'[^0-9]+','')+0 " . $dir);
+            return $this->builder->orderByRaw("
+                (CASE
+                    WHEN payments.number REGEXP '^[0-9]+[[:space:]]+[(]'
+                        THEN REGEXP_SUBSTR(payments.number, '^[0-9]+')
+                    ELSE REGEXP_REPLACE(payments.number, '[^0-9]+', '')
+                END)+0 " . $dir);
         }
 
         return $this->builder->orderBy($sort_col[0], $dir);
@@ -277,14 +282,14 @@ class PaymentFilters extends QueryFilters
         if (trim($includes) === '') {
             return $this->builder;
         }
-        
+
         $requested_includes = array_values(array_filter(
             array_map('trim', explode(',', $includes)),
-            static fn (string $include): bool => $include !== ''
+            static fn(string $include): bool => $include !== ''
         ));
 
         $include_roots = array_map(
-            static fn (string $include): string => explode('.', trim($include), 2)[0],
+            static fn(string $include): string => explode('.', trim($include), 2)[0],
             $requested_includes
         );
 

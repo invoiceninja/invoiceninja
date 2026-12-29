@@ -17,6 +17,7 @@ use App\Factory\CloneRecurringQuoteToQuoteFactory;
 use App\Factory\RecurringQuoteFactory;
 use App\Filters\RecurringQuoteFilters;
 use App\Http\Requests\RecurringQuote\ActionRecurringQuoteRequest;
+use App\Http\Requests\RecurringQuote\BulkRecurringQuoteRequest;
 use App\Http\Requests\RecurringQuote\CreateRecurringQuoteRequest;
 use App\Http\Requests\RecurringQuote\DestroyRecurringQuoteRequest;
 use App\Http\Requests\RecurringQuote\EditRecurringQuoteRequest;
@@ -488,24 +489,26 @@ class RecurringQuoteController extends BaseController
      *       ),
      *     )
      */
-    public function bulk()
+    public function bulk(BulkRecurringQuoteRequest $request)
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $action = request()->input('action');
+        $recurring_quotes = RecurringQuote::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        $ids = request()->input('ids');
-
-        $recurring_quotes = RecurringQuote::withTrashed()->company()->find($this->transformKeys($ids));
-
-        $recurring_quotes->each(function ($recurring_quote, $key) use ($action, $user) {
-            if ($user->can('edit', $recurring_quote)) {
-                $this->recurring_quote_repo->{$action}($recurring_quote);
-            }
+        $not_edit_authorized = $recurring_quotes->filter(function ($recurring_quote) use ($user) {
+            return $user->cannot('edit', $recurring_quote);
         });
 
-        return $this->listResponse(RecurringQuote::withTrashed()->company()->whereIn('id', $this->transformKeys($ids)));
+        if ($not_edit_authorized->isEmpty()) {
+            $recurring_quotes->each(function ($recurring_quote) use ($action) {
+                $this->recurring_quote_repo->{$action}($recurring_quote);
+            });
+        }
+
+        return $this->listResponse(RecurringQuote::withTrashed()->company()->whereIn('id', $ids));
     }
 
     /**

@@ -29,8 +29,7 @@ class BaseCountry implements CountryHandler
     public function __construct(
         private ?StorecoveIdentifierValidator $identifierValidator = null,
         private ?StorecoveSchemeResolver $schemeResolver = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Default sender mutations — no-op.
@@ -156,12 +155,12 @@ class BaseCountry implements CountryHandler
 
         return $pairs;
     }
-    
+
     /**
      * resolveCompanyScheme
-     * 
-     * The base case is that we always return the companys VAT and a generic ICD code 
-     * 
+     *
+     * The base case is that we always return the companys VAT and a generic ICD code
+     *
      * @param Company $company
      * @return array
      */

@@ -12,39 +12,14 @@
             </div>
         @endunless  
 
-        <form id="required-client-info-form" x-on:submit.prevent="$wire.handleSubmit(Object.fromEntries(new FormData(document.getElementById('required-client-info-form'))))">
-            @foreach($fields as $field)
-                @if(!array_key_exists('filled', $field))
-                    @component('portal.ninja2020.components.general.card-element', ['title' => $field['label']])
-                        @if($field['name'] == 'client_country_id' || $field['name'] == 'client_shipping_country_id')
-                            <select id="client_country" class="input w-full form-select bg-white" name="{{ $field['name'] }}" wire:model="{{ $field['name'] }}">
-                                <option value="none"></option>
-
-                                @foreach($countries as $country)
-                                    <option value="{{ $country->id }}">
-                                        {{ $country->iso_3166_2 }} ({{ $country->getName() }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        @else
-                            <input class="input w-full" type="{{ $field['type'] ?? 'text' }}" name="{{ $field['name'] }}" wire:model="{{ $field['name'] }}">
-                        @endif
-
-                        @if(session()->has('validation_errors') && array_key_exists($field['name'], session('validation_errors')))
-                            <p class="mt-2 text-gray-900 border-red-300 px-2 py-1 bg-gray-100">{{ session('validation_errors')[$field['name']][0] }}</p>
-                        @endif
-                    @endcomponent
-                @endif
-            @endforeach
-
-            @component('portal.ninja2020.components.general.card-element-single')
-                <div class="flex justify-end">
-                    <button type="button" id="copy-billing-button" class="button button-secondary leading-normal px-2 py-1">
-                        {{ ctrans('texts.copy_billing') }}
-                    </button>
-                </div>
-            @endcomponent
-
+        @component('portal.ninja2020.components.general.required-client-form', [
+            'fields' => $fields,
+            'countries' => $countries,
+            'field_errors' => session('validation_errors', []),
+            'smooth' => false,
+            'show_form' => $show_form,
+            'use_shipping_defaults' => $use_shipping_defaults,
+        ])
             @if($show_terms)
 
                 @component('portal.ninja2020.components.general.card-element', ['title' => ctrans('texts.terms_of_service') ])
@@ -78,13 +53,17 @@
 
             @component('portal.ninja2020.components.general.card-element-single')
                 <div class="flex flex-col items-end">
-                    <button class="button button-primary bg-primary"  {{ $terms_accepted ? '' : 'disabled' }}>
-                        {{ trans('texts.continue') }}
-                    </button>
+                <button type="submit"
+                        class="button button-primary bg-primary"
+                        wire:loading.attr="disabled"
+                        wire:target="handleSubmit"
+                        @disabled(!$terms_accepted)>
+                    {{ trans('texts.continue') }}
+                </button>
                     <small class="mt-1 text-gray-800">{{ ctrans('texts.required_client_info_save_label') }}</small>
                 </div>
             @endcomponent
-        </form>
+        @endcomponent
     </div>
 
     @if(!$show_form)
@@ -98,106 +77,3 @@
     @endif
 
 </div>
-
-@script
-<script>
-(function() {
-    function copyBillingToShipping() {
-        const form = document.getElementById('required-client-info-form');
-        if (!form) return;
-        
-        // Pure vanilla JavaScript - read directly from DOM and update DOM
-        // Mapping: billing field => shipping field
-        const fieldMappings = [
-            { from: 'client_address_line_1', to: 'client_shipping_address_line_1' },
-            { from: 'client_address_line_2', to: 'client_shipping_address_line_2' },
-            { from: 'client_city', to: 'client_shipping_city' },
-            { from: 'client_state', to: 'client_shipping_state' },
-            { from: 'client_postal_code', to: 'client_shipping_postal_code' },
-            { from: 'client_country_id', to: 'client_shipping_country_id' }
-        ];
-        
-        fieldMappings.forEach(function(mapping) {
-            var from = mapping.from;
-            var to = mapping.to;
-            
-            // Find the billing input field
-            var billingField = form.querySelector('[name="' + from + '"]');
-            // Find the shipping input field
-            var shippingField = form.querySelector('[name="' + to + '"]');
-            
-            if (!billingField || !shippingField) return;
-            
-            // Try multiple methods to get the current value
-            var currentValue = '';
-            
-            // Method 1: Direct .value property
-            var directValue = billingField.value || '';
-            
-            // Method 2: Try getting from Livewire if available (for wire:model fields)
-            var livewireValue = null;
-            try {
-                // Check if Livewire is available and has the property
-                if (typeof window.Livewire !== 'undefined') {
-                    var component = window.Livewire.find(billingField.closest('[wire\\:id]')?.getAttribute('wire:id'));
-                    if (component) {
-                        livewireValue = component.get(from);
-                    }
-                }
-            } catch (e) {
-                // Livewire not available or error reading
-            }
-            
-            // Method 3: Use FormData to get form values
-            var formData = new FormData(form);
-            var formDataValue = formData.get(from);
-            
-            // Choose the best value - prioritize what user sees/types
-            // If direct value exists and is not empty, use it
-            // Otherwise try Livewire, then FormData
-            if (directValue !== '' && directValue !== null && directValue !== undefined) {
-                currentValue = directValue;
-            } else if (livewireValue !== null && livewireValue !== undefined && livewireValue !== '') {
-                currentValue = String(livewireValue);
-            } else if (formDataValue !== null && formDataValue !== undefined) {
-                currentValue = String(formDataValue);
-            } else {
-                currentValue = '';
-            }
-            
-            // Directly set the shipping field's DOM .value property
-            shippingField.value = currentValue;
-            
-            // Trigger the appropriate event so Livewire's wire:model can sync
-            if (shippingField.tagName === 'SELECT') {
-                // For select elements, trigger 'change' event
-                var changeEvent = new Event('change', { bubbles: true, cancelable: true });
-                shippingField.dispatchEvent(changeEvent);
-            } else {
-                // For input elements, trigger 'input' event
-                var inputEvent = new Event('input', { bubbles: true, cancelable: true });
-                shippingField.dispatchEvent(inputEvent);
-            }
-        });
-    }
-    
-    // Wait for DOM to be ready, then attach event listener
-    function attachListener() {
-        var button = document.getElementById('copy-billing-button');
-        if (button) {
-            button.addEventListener('click', copyBillingToShipping);
-        } else {
-            // Try again after a short delay in case the button hasn't rendered yet
-            setTimeout(attachListener, 100);
-        }
-    }
-    
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', attachListener);
-    } else {
-        // DOM is already ready
-        attachListener();
-    }
-})();
-</script>
-@endscript

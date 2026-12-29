@@ -144,7 +144,7 @@ class RO extends BaseCountry
 
         // Sort PartyIdentification by null values
 
-        if(isset($p_invoice->AccountingSupplierParty->Party->PartyIdentification)){
+        if (isset($p_invoice->AccountingSupplierParty->Party->PartyIdentification)) {
             $query = $p_invoice->AccountingSupplierParty->Party->PartyIdentification;
             usort($query, function ($a, $b) {
                 if ($a->value === null && $b->value !== null) {
@@ -157,7 +157,7 @@ class RO extends BaseCountry
             });
             $p_invoice->AccountingSupplierParty->Party->PartyIdentification = $query;
         }
-        
+
         return $p_invoice;
     }
 
