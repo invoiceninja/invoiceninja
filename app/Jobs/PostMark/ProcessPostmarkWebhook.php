@@ -94,6 +94,14 @@ class ProcessPostmarkWebhook implements ShouldQueue
      */
     public function handle()
     {
+        if (! empty($this->request['Metadata']['docuninja_invitation'])) {
+            if (class_exists(\InvoiceNinja\AdminApi\Services\DocuNinja\DocuNinja::class)) {
+                (new \InvoiceNinja\AdminApi\Services\DocuNinja\DocuNinja())->emailEvent('postmark', $this->request);
+            }
+
+            return;
+        }
+
         MultiDB::findAndSetDbByCompanyKey($this->request['Tag']);
         $this->company = Company::query()->where('company_key', $this->request['Tag'])->first(); /** @phpstan-ignore-line */
 
