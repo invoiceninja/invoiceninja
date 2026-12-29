@@ -82,7 +82,7 @@ class InvoicePay extends Component
         $this->signature_accepted = true;
         $invite = \App\Models\InvoiceInvitation::withTrashed()->find($this->invitation_id);
         $invite->signature_base64 = $base64;
-        $invite->signature_date = now()->addSeconds($invite->contact->client->timezone_offset());
+        $invite->signature_date = now();
         $this->setContext($invite->key, 'signature', $base64); // $this->context['signature'] = $base64;
         $invite->save();
 

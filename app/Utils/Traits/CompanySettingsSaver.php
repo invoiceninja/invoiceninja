@@ -60,6 +60,16 @@ trait CompanySettingsSaver
 
         $company_settings = CompanySettings::defaults();
 
+        // Write-only credentials are absent from normal settings round trips.
+        $original = $entity->getOriginal('settings');
+        $company_settings->mailgun_webhook_signing_key = $original->mailgun_webhook_signing_key ?? '';
+        $company_settings->postmark_webhook_signing_key = $original->postmark_webhook_signing_key ?? '';
+
+        // The legacy Postmark endpoint distinguishes an absent secret from an explicitly cleared one.
+        if (($original->email_sending_method ?? null) === 'client_postmark' && !property_exists($original, 'postmark_webhook_signing_key')) {
+            unset($company_settings->postmark_webhook_signing_key);
+        }
+
         $existing = $entity->settings->pdf_variables ?? null;
 
         if (is_object($existing) && count(get_object_vars($existing)) > 0) {

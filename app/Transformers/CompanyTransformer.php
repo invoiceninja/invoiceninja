@@ -117,6 +117,8 @@ class CompanyTransformer extends EntityTransformer
     public function transform(Company $company)
     {
         $std = new \stdClass();
+        $settings = (object) (array) $company->settings;
+        unset($settings->mailgun_webhook_signing_key, $settings->postmark_webhook_signing_key);
 
         return [
             'id' => (string) $this->encodePrimaryKey($company->id),
@@ -141,7 +143,9 @@ class CompanyTransformer extends EntityTransformer
             'subdomain' => (string) $company->subdomain ?: '',
             'portal_mode' => (string) $company->portal_mode ?: '',
             'portal_domain' => (string) $company->portal_domain ?: '',
-            'settings' => $company->settings ?? '',
+            'settings' => $settings,
+            'has_mailgun_webhook_signing_key' => filled($company->settings->mailgun_webhook_signing_key ?? null),
+            'has_postmark_webhook_signing_key' => filled($company->settings->postmark_webhook_signing_key ?? null),
             'enabled_tax_rates' => (int) $company->enabled_tax_rates,
             'enabled_modules' => (int) $company->enabled_modules,
             'updated_at' => (int) $company->updated_at,

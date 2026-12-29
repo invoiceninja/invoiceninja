@@ -15,23 +15,17 @@ namespace App\Jobs\Mailgun;
 use App\Utils\Ninja;
 use App\Models\Company;
 use App\Models\SystemLog;
-use App\Libraries\MultiDB;
+use App\Services\Email\MailWebhook;
 use Illuminate\Bus\Queueable;
 use App\Jobs\Util\SystemLogger;
-use App\Models\QuoteInvitation;
-use App\Models\CreditInvitation;
-use App\Models\InvoiceInvitation;
 use Illuminate\Queue\SerializesModels;
 use Turbo124\Beacon\Facades\LightLogs;
-use App\Models\PurchaseOrderInvitation;
 use Illuminate\Queue\InteractsWithQueue;
-use App\Models\RecurringInvoiceInvitation;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use App\DataMapper\Analytics\Mail\EmailSpam;
 use App\DataMapper\Analytics\Mail\EmailBounce;
 use App\Notifications\Ninja\EmailSpamNotification;
-use App\Notifications\Ninja\EmailBounceNotification;
 
 class ProcessMailgunWebhook implements ShouldQueue
 {
@@ -56,11 +50,12 @@ class ProcessMailgunWebhook implements ShouldQueue
         'events' => [],
     ];
 
-    /**
-     * Create a new job instance.
-     *
-     */
-    public function __construct(private array $request) {}
+    private ?string $customer_company_key = null;
+
+    public function __construct(private array $request, ?string $customer_company_key = null)
+    {
+        $this->customer_company_key = $customer_company_key;
+    }
 
     private function getSystemLog(string $message_id): ?SystemLog
     {
@@ -81,44 +76,40 @@ class ProcessMailgunWebhook implements ShouldQueue
         $system_log->save();
     }
 
-
-
     /**
      * Execute the job.
      */
-    public function handle()
+    public function handle(): void
     {
+        MailWebhook::process(
+            'client_mailgun',
+            $this->customer_company_key,
+            data_get($this->request, 'event-data.tags.0'),
+            data_get($this->request, 'event-data.message.headers.message-id'),
+            $this->processEvent(...)
+        );
+    }
 
-        if (empty($this->request['event-data']['tags'][0])) { //@phpstan-ignore-line
+    private function processEvent(Company $company, string $message_id)
+    {
+        $this->request['MessageID'] = $message_id;
+        [$this->invitation, $this->entity] = MailWebhook::invitation($company, $message_id);
+
+        if (!$this->invitation && $this->customer_company_key !== null) {
             return;
         }
 
-        MultiDB::findAndSetDbByCompanyKey($this->request['event-data']['tags'][0]);
-
-        /** @var \App\Models\Company|null $company */
-        $company = Company::where('company_key', $this->request['event-data']['tags'][0])->first();
-
-        if ($company && $this->request['event-data']['event'] == 'complained' && config('ninja.notification.slack')) {
+        if ($this->request['event-data']['event'] === 'complained' && config('ninja.notification.slack')) {
             $company->notification(new EmailSpamNotification($company))->ninja();
         }
 
-        /** Free accounts do not have email delivery meta data stored. */
-        if (!$company || (Ninja::isHosted() && $company->account->isFreeHostedClient())) {
+        if (!$this->invitation || (Ninja::isHosted() && $company->account->isFreeHostedClient())) {
             return;
         }
 
-        $this->message_id = $this->request['event-data']['message']['headers']['message-id'];
-
-        $this->request['MessageID'] = $this->message_id;
-
-        $this->invitation = $this->discoverInvitation($this->message_id);
-
-        if (!$this->invitation) {
-            return;
-        }
-
-        if (isset($this->request['event-details']['delivery-status']['message'])) {
-            $this->invitation->email_error = $this->request['event-details']['delivery-status']['message'];
+        $this->message_id = $message_id;
+        if (isset($this->request['event-data']['delivery-status']['message'])) {
+            $this->invitation->email_error = $this->request['event-data']['delivery-status']['message'];
         }
 
         switch ($this->request['event-data']['event']) {
@@ -201,10 +192,10 @@ class ProcessMailgunWebhook implements ShouldQueue
             'bounce_id' => '',
             'recipient' => $this->request['event-data']['recipient'] ?? '',
             'status' => $this->request['event-data']['event'] ?? '',
-            'delivery_message' => collect($this->request['event-data']['geolocation'])->implode(" ") ?? '',
-            'server' => collect($this->request['event-data']['geolocation'])->implode(" - ") ??  '',
+            'delivery_message' => collect($this->request['event-data']['geolocation'] ?? [])->implode(" ") ?? '',
+            'server' => collect($this->request['event-data']['geolocation'] ?? [])->implode(" - ") ??  '',
             'server_ip' => $this->request['event-data']['ip'] ?? '',
-            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'])->format('Y-m-d H:i:s') ?? '',
+            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'] ?? now())->format('Y-m-d H:i:s') ?? '',
         ];
 
         if ($sl instanceof SystemLog) {
@@ -283,25 +274,30 @@ class ProcessMailgunWebhook implements ShouldQueue
         $this->invitation->email_status = 'delivered';
         $this->invitation->saveQuietly();
 
-        $sl = $this->getSystemLog($this->request['MessageID']);
+        $this->recordEvent($this->getEvent(), SystemLog::EVENT_MAIL_DELIVERY);
+    }
 
+    private function recordEvent(array $event, int $type): void
+    {
+        $sl = $this->getSystemLog($this->message_id);
         if ($sl) {
             $data = $sl->log;
-            $data['history']['events'][] = $this->getEvent();
+            $data['history']['events'][] = $event;
             $this->updateSystemLog($sl, $data);
             return;
         }
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
+        $history = $this->fetchMessage();
+        $history['events'] = [$event];
 
-        SystemLogger::dispatch(
-            $data,
+        (new SystemLogger(
+            array_merge($this->request, ['history' => $history]),
             SystemLog::CATEGORY_MAIL,
-            SystemLog::EVENT_MAIL_DELIVERY,
+            $type,
             SystemLog::TYPE_WEBHOOK_RESPONSE,
-            $this->invitation->contact->client,
+            $this->invitation->contact?->client,
             $this->invitation->company
-        );
+        ))->handle();
     }
 
     /*
@@ -372,30 +368,23 @@ class ProcessMailgunWebhook implements ShouldQueue
 
         $bounce = new EmailBounce(
             $this->request['event-data']['tags'][0],
-            $this->request['event-data']['message']['headers']['from'] ?? $this->request['event-data']['message']['headers']['to'],
+            $this->request['event-data']['message']['headers']['from'] ?? $this->request['event-data']['message']['headers']['to'] ?? '',
             $this->message_id
         );
 
         LightLogs::create($bounce)->queue();
 
-        $sl = $this->getSystemLog($this->message_id);
-
         $event = [
-            'bounce_id' => $this->request['event-data']['id'],
+            'bounce_id' => $this->request['event-data']['id'] ?? '',
             'recipient' => $this->request['event-data']['message']['headers']['to'] ?? '',
             'status' => $this->request['event-data']['event'] ?? '',
             'delivery_message' => $this->request['event-data']['delivery-status']['message'] ?? $this->request['event-data']['delivery-status']['bounce-code'] ?? '',
             'server' => $this->request['event-data']['delivery-status']['message'] ??  '',
             'server_ip' => '',
-            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'])->format('Y-m-d H:i:s') ?? '',
+            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'] ?? now())->format('Y-m-d H:i:s') ?? '',
         ];
 
-        if ($sl) {
-            $data = $sl->log;
-            $data['history']['events'][] = $event;
-            $this->updateSystemLog($sl, $data);
-        }
-
+        $this->recordEvent($event, SystemLog::EVENT_MAIL_BOUNCED);
     }
 
     /*
@@ -446,13 +435,11 @@ class ProcessMailgunWebhook implements ShouldQueue
 
         $spam = new EmailSpam(
             $this->request['event-data']['tags'][0],
-            $this->request['event-data']['message']['headers']['from'],
+            $this->request['event-data']['message']['headers']['from'] ?? '',
             $this->message_id
         );
 
         LightLogs::create($spam)->queue();
-
-        $sl = $this->getSystemLog($this->message_id);
 
         $event = [
             'bounce_id' => '',
@@ -461,39 +448,10 @@ class ProcessMailgunWebhook implements ShouldQueue
             'delivery_message' => 'Spam Complaint',
             'server' => '',
             'server_ip' => $this->request['event-data']['envelope']['sending-ip'] ?? '',
-            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'])->format('Y-m-d H:i:s') ?? '',
+            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'] ?? now())->format('Y-m-d H:i:s') ?? '',
         ];
 
-        if ($sl) {
-            $data = $sl->log;
-            $data['history']['events'][] = $event;
-            $this->updateSystemLog($sl, $data);
-        }
-
-    }
-
-    private function discoverInvitation($message_id)
-    {
-        $invitation = false;
-
-        if ($invitation = InvoiceInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'invoice';
-            return $invitation;
-        } elseif ($invitation = QuoteInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'quote';
-            return $invitation;
-        } elseif ($invitation = RecurringInvoiceInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'recurring_invoice';
-            return $invitation;
-        } elseif ($invitation = CreditInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'credit';
-            return $invitation;
-        } elseif ($invitation = PurchaseOrderInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'purchase_order';
-            return $invitation;
-        } else {
-            return $invitation;
-        }
+        $this->recordEvent($event, SystemLog::EVENT_MAIL_SPAM_COMPLAINT);
     }
 
     private function fetchMessage(): array
@@ -512,7 +470,7 @@ class ProcessMailgunWebhook implements ShouldQueue
                 'subject' => $subject,
                 'entity' => $this->entity ?? '',
                 'entity_id' => $this->invitation->{$this->entity}->hashed_id ?? '',
-                'events' => [$this->getEvent()],
+                'events' => [],
             ];
 
         } catch (\Exception $e) {
@@ -530,10 +488,10 @@ class ProcessMailgunWebhook implements ShouldQueue
             'bounce_id' => '',
             'recipient' => $recipients,
             'status' => $this->request['event-data']['event'] ?? '',
-            'delivery_message' => $this->request['event-details']['delivery-status']['description'] ?? $this->request['event-details']['delivery-status']['message'] ?? '',
+            'delivery_message' => $this->request['event-data']['delivery-status']['description'] ?? $this->request['event-data']['delivery-status']['message'] ?? '',
             'server' => $this->request['event-data']['recipient-domain'] ??  '',
             'server_ip' => $this->request['event-data']['envelope']['sending-ip'] ?? '',
-            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'])->format('Y-m-d H:i:s') ?? '',
+            'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'] ?? now())->format('Y-m-d H:i:s') ?? '',
         ];
 
     }

@@ -6586,6 +6586,46 @@ paths:
           $ref: "#/components/responses/403"
         default:
           $ref: "#/components/responses/default"
+  /api/v1/mailgun_webhook/{company_key}:
+    post:
+      operationId: companyMailgunWebhook
+      summary: Receive events signed with the company's Mailgun HTTP webhook signing key
+      tags: [mailgun]
+      security: []
+      parameters:
+        - {name: company_key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature]
+              properties:
+                signature: {type: object}
+                event-data: {type: object}
+      responses:
+        "200": {description: Event acknowledged}
+        "406": {description: Invalid webhook authentication}
+
+  /api/v1/postmark_webhook/{company_key}:
+    post:
+      operationId: companyPostmarkWebhook
+      summary: Receive events from the company's Postmark server
+      tags: [postmark]
+      security: []
+      parameters:
+        - {name: company_key, in: path, required: true, schema: {type: string}}
+        - {name: X-API-SECURITY, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Event acknowledged}
+        "403": {description: Invalid webhook authentication}
+
   /api/v1/postmark_webhook:
     post:
       tags:
@@ -28849,6 +28889,12 @@ components:
           example: true
         custom_surcharge_taxes4:
           description: "A flag determining whether to apply taxes on custom surcharge amounts for the fourth custom"
+        has_mailgun_webhook_signing_key:
+          type: boolean
+          readOnly: true
+        has_postmark_webhook_signing_key:
+          type: boolean
+          readOnly: true
         company_key:
           description: "The static company key hash used to identify the Company"
           readOnly: true
@@ -35267,10 +35313,10 @@ components:
           type: string
           example: "123456"
         postmark_webhook_signing_key:
-          description: "Signing key used to verify Postmark webhooks"
+          description: "Shared secret for the Postmark X-API-SECURITY webhook header"
           type: string
           nullable: true
-          default: ""
+          writeOnly: true
         mailgun_secret:
           description: "The Mailgun secret API key"
           type: string
@@ -35279,7 +35325,7 @@ components:
           description: "Signing key used to verify Mailgun webhooks"
           type: string
           nullable: true
-          default: ""
+          writeOnly: true
         mailgun_domain:
           description: "The Mailgun domain"
           type: string

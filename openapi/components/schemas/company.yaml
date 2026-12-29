@@ -123,6 +123,12 @@
           example: true
         custom_surcharge_taxes4:
           description: "A flag determining whether to apply taxes on custom surcharge amounts for the fourth custom"
+        has_mailgun_webhook_signing_key:
+          type: boolean
+          readOnly: true
+        has_postmark_webhook_signing_key:
+          type: boolean
+          readOnly: true
         company_key:
           description: "The static company key hash used to identify the Company"
           readOnly: true
