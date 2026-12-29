@@ -16,6 +16,7 @@ use App\Http\Requests\Request;
 use App\Http\ValidationRules\Account\BlackListRule;
 use App\Http\ValidationRules\Account\EmailBlackListRule;
 use App\Http\ValidationRules\NewUniqueUserRule;
+use App\Http\ValidationRules\Turnstile\Turnstile;
 use App\Utils\Ninja;
 use Illuminate\Validation\Validator;
 
@@ -260,6 +261,11 @@ class CreateAccountRequest extends Request
         ];
     }
 
+    public function after(): array
+    {
+        return [Turnstile::verifyApi(...)];
+    }
+
     public function withValidator(Validator $validator)
     {
 
@@ -385,7 +391,10 @@ class CreateAccountRequest extends Request
     public function prepareForValidation()
     {
 
-        nlog(array_merge(['signup' => 'true', 'ipaddy' => request()->ip(), 'headers' => request()->headers->all()], $this->all()));
+        nlog(array_merge(
+            ['signup' => 'true', 'ipaddy' => $this->ip()],
+            $this->except('password', 'password_confirmation', 'cf-turnstile', 'hash')
+        ));
 
         $input = $this->all();
 

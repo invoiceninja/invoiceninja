@@ -67,25 +67,6 @@ class AccountController extends BaseController
      */
     public function store(CreateAccountRequest $request)
     {
-
-        if ($request->input('cf-turnstile') && config('ninja.cloudflare.turnstile.secret')) {
-            $r = \Illuminate\Support\Facades\Http::post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-                'secret' => config('ninja.cloudflare.turnstile.secret'),
-                'response' => $request->input('cf-turnstile'),
-                'remoteip' => $request->getClientIp(),
-            ]);
-
-            if ($r->successful()) {
-
-                if ($r->json()['success'] === true) {
-                    // Captcha passed
-                } else {
-                    return response()->json(['message' => 'Captcha Failed'], 400);
-                }
-            }
-
-        }
-
         if ($request->has('hash') && config('ninja.cloudflare.turnstile.secret')) {
 
             if (Secure::decrypt($request->input('hash')) !== $request->input('email')) {
@@ -94,7 +75,7 @@ class AccountController extends BaseController
 
         }
 
-        $account = (new CreateAccount($request->all(), $request->getClientIp()))->handle();
+        $account = (new CreateAccount($request->except('cf-turnstile'), $request->getClientIp()))->handle();
         if (! ($account instanceof Account)) {
             return $account;
         }
