@@ -70,7 +70,7 @@ class InventoryNotificationObject
             'content' => $content,
             'url' => $this->product->portalUrl(),
             'button' => ctrans('texts.view'),
-            'signature' => $this->product->company->settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->product->company->settings->email_signature),
             'logo' => $this->product->company->present()->logo(),
             'settings' => $this->product->company->settings,
             'whitelabel' => $this->product->company->account->isPaid() ? true : false,

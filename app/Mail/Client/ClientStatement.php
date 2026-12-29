@@ -59,7 +59,7 @@ class ClientStatement extends Mailable
                 'settings' => $this->data['settings'],
                 'whitelabel' => $this->data['whitelabel'],
                 'logo' => $this->data['logo'],
-                'signature' => $this->data['signature'],
+                'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->data['signature'] ?? ''),
                 'company' => $this->data['company'],
                 'greeting' => $this->data['greeting'],
             ]

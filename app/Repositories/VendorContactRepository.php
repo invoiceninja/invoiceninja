@@ -67,7 +67,7 @@ class VendorContactRepository extends BaseRepository
             $update_contact = null;
 
             if (isset($contact['id'])) {
-                $update_contact = VendorContact::where('id', $contact['id'])->where('company_id', $vendor->company_id)->first();
+                $update_contact = VendorContact::where('vendor_id', $vendor->id)->where('id', $contact['id'])->where('company_id', $vendor->company_id)->first();
             }
 
             if (! $update_contact) {

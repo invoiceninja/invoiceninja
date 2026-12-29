@@ -44,7 +44,7 @@ class ClientContactRequestCancellationObject
             'content' => $content,
             'url' => config('ninja.web_url'),
             'button' => ctrans('texts.account_login'),
-            'signature' => $this->company->settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->company->settings->email_signature),
             'settings' => $this->company->settings,
             'logo' => $this->company->present()->logo(),
             'template' => $this->company->account->isPremium() ? 'email.template.admin_premium' : 'email.template.admin',

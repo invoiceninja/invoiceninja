@@ -197,6 +197,10 @@ class HandleRestore extends AbstractService
 
     private function windBackInvoiceNumber()
     {
+        if(strlen($this->invoice->number ?? '') == 0) {
+            return;
+        }
+
         $findme = '_' . ctrans('texts.deleted');
 
         $pos = strpos($this->invoice->number, $findme);

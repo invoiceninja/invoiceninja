@@ -76,7 +76,7 @@ class ClientContactRepository extends BaseRepository
             $update_contact = null;
 
             if (isset($contact['id'])) {
-                $update_contact = ClientContact::find($contact['id']);
+                $update_contact = ClientContact::where('client_id', $client->id)->where('id', $contact['id'])->first();
             }
 
             if (! $update_contact) {

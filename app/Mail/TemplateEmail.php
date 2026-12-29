@@ -108,6 +108,8 @@ class TemplateEmail extends Mailable
             $signature = $settings->email_signature;
         }
 
+        $signature = \App\Services\Pdf\Purify::cleanEmailHtml($signature);
+
         if (property_exists($settings, 'email_from_name') && strlen($settings->email_from_name) > 1) {
             $email_from_name = $settings->email_from_name;
         } else {

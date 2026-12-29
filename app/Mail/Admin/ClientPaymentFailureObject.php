@@ -139,6 +139,7 @@ class ClientPaymentFailureObject
         $html_variables['$total'] = $this->getAmount();
 
         $signature = str_replace(array_keys($html_variables), array_values($html_variables), $signature);
+        $signature = \App\Services\Pdf\Purify::cleanEmailHtml($signature);
         $subject = str_replace(array_keys($html_variables), array_values($html_variables), $this->getSubject());
         $content = str_replace(array_keys($html_variables), array_values($html_variables), $content);
 

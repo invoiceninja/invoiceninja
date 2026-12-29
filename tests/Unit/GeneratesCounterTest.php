@@ -65,6 +65,198 @@ class GeneratesCounterTest extends TestCase
         $this->makeTestData();
     }
 
+    private function resetCompany(string $pattern = '{$client_id_number}/{$year}-{$client_counter}'): Company
+    {
+        $settings = CompanySettings::defaults();
+        $settings->reset_counter_frequency_id = '10';
+        $settings->reset_counter_date = '2026-01-01';
+        $settings->invoice_number_pattern = $pattern;
+        $settings->invoice_number_counter = 25;
+
+        return Company::factory()->create([
+            'account_id' => $this->account->id,
+            'settings' => $settings,
+        ]);
+    }
+
+    private function resetGroup(Company $company, array $settings): GroupSetting
+    {
+        $group = new GroupSetting();
+        $group->name = 'Counter group';
+        $group->company_id = $company->id;
+        $group->settings = (object) $settings;
+        $group->save();
+
+        return $group;
+    }
+
+    private function resetClient(Company $company, string $id, ?GroupSetting $group = null, array $settings = []): Client
+    {
+        return Client::factory()->create([
+            'company_id' => $company->id,
+            'user_id' => $this->user->id,
+            'id_number' => $id,
+            'group_settings_id' => $group?->id,
+            'settings' => (object) ($settings + (array) ClientSettings::defaults()),
+        ]);
+    }
+
+    public function testCompanyResetRestartsEachClientOnce(): void
+    {
+        $company = $this->resetCompany();
+        $a = $this->resetClient($company, 'A');
+        $b = $this->resetClient($company, 'B');
+
+        $this->travelTo('2025-02-01');
+        $this->assertSame('A/2025-0001', $this->getNextInvoiceNumber($a->fresh(), null));
+        $this->assertSame('A/2025-0002', $this->getNextInvoiceNumber($a->fresh(), null));
+        $this->assertSame('B/2025-0001', $this->getNextInvoiceNumber($b->fresh(), null));
+
+        $this->travelTo('2026-02-01');
+        $this->assertSame('A/2026-0001', $this->getNextInvoiceNumber($a->fresh(), null));
+        $this->assertSame('B/2026-0001', $this->getNextInvoiceNumber($b->fresh(), null));
+        $this->assertSame('A/2026-0002', $this->getNextInvoiceNumber($a->fresh(), null));
+        $this->assertSame('2027-01-01', $company->fresh()->settings->reset_counter_date);
+    }
+
+    public static function resetScopeProvider(): iterable
+    {
+        foreach (['company', 'group', 'client'] as $schedule) {
+            foreach (['company' => 'counter', 'group' => 'group_counter', 'client' => 'client_counter', 'alias' => 'clientCounter'] as $scope => $token) {
+                yield "$schedule schedule, $token" => [$schedule, $scope === 'alias' ? 'client' : $scope, $token];
+            }
+        }
+    }
+
+    #[DataProvider('resetScopeProvider')]
+    public function testResetScheduleAndCounterScopes(string $schedule, string $scope, string $token): void
+    {
+        $this->travelTo('2026-02-01');
+        $company = $this->resetCompany('{$year}-{$' . $token . '}');
+        $annual = ['reset_counter_frequency_id' => '10', 'reset_counter_date' => '2026-01-01'];
+        $counters = ['invoice_number_counter' => 25];
+        $group = $this->resetGroup($company, $counters + ($schedule === 'group' ? $annual : []));
+        $client = $this->resetClient($company, 'A', $group, $counters + ($schedule === 'client' ? $annual : []));
+        $sibling = $this->resetClient($company, 'B', $group, $counters);
+        $outside = $this->resetClient($company, 'C', null, $counters);
+
+        $affected = match ($schedule) {
+            'company' => ['company', 'group', 'client'],
+            'group' => ['group', 'client'],
+            'client' => ['client'],
+        };
+        $first = in_array($scope, $affected, true) ? 1 : 25;
+        foreach ([$first, $first + 1] as $number) {
+            $this->assertSame(sprintf('2026-%04d', $number), $this->getNextInvoiceNumber($client->fresh(), null));
+        }
+
+        foreach (compact('company', 'group', 'client') as $name => $model) {
+            $settings = $model->fresh()->settings;
+            $expected = in_array($name, $affected, true) ? 1 : 25;
+            $this->assertEquals($expected + ($name === $scope ? 2 : 0), $settings->invoice_number_counter, $name);
+            $date = $name === $schedule ? '2027-01-01' : ($name === 'company' ? '2026-01-01' : null);
+            $this->assertSame($date, $settings->reset_counter_date ?? null, $name);
+        }
+
+        $this->assertEquals($schedule === 'client' ? 25 : 1, $sibling->fresh()->settings->invoice_number_counter);
+        $this->assertEquals($schedule === 'company' ? 1 : 25, $outside->fresh()->settings->invoice_number_counter);
+    }
+
+    #[DataProvider('companyScopedEntityProvider')]
+    public function testCompanyNumberFirstResetsInheritedCounters(string $entity, string $factory, string $patternKey): void
+    {
+        $this->travelTo('2026-02-01');
+        $company = $this->resetCompany();
+        $group = $this->resetGroup($company, ['invoice_number_counter' => 10]);
+        $client = $this->resetClient($company, 'A', $group, ['invoice_number_counter' => 20]);
+
+        $this->nextCompanyEntityNumber($entity, $factory::create($company->id, $this->user->id));
+
+        $this->assertSame('2027-01-01', $company->fresh()->settings->reset_counter_date);
+        $this->assertEquals(1, $group->fresh()->settings->invoice_number_counter);
+        $this->assertEquals(1, $client->fresh()->settings->invoice_number_counter);
+        $this->assertSame('A/2026-0001', $this->getNextInvoiceNumber($client->fresh(), null));
+    }
+
+    public function testInheritedResetRespectsOverridesAndOnlyChangesExistingCounters(): void
+    {
+        $this->travelTo('2026-02-01');
+        $company = $this->resetCompany();
+        $counters = array_fill_keys([
+            'invoice_number_counter', 'quote_number_counter', 'credit_number_counter',
+            'payment_number_counter', 'project_number_counter', 'recurring_invoice_number_counter',
+            'recurring_quote_number_counter',
+        ], 15);
+        $settings = $counters + ['client_number_counter' => 8, 'payment_terms' => '30'];
+        $schedules = [
+            'inherited' => [],
+            'disabled' => ['reset_counter_frequency_id' => '0'],
+            'independent' => ['reset_counter_frequency_id' => '5', 'reset_counter_date' => '2026-03-01'],
+        ];
+        $cases = [];
+        foreach (['ungrouped' => []] + $schedules as $name => $override) {
+            $group = $name === 'ungrouped' ? null : $this->resetGroup($company, $settings + $override);
+            if ($group) {
+                $cases[] = [$group, !$override];
+            }
+            foreach ($schedules as $type => $local) {
+                $client = $this->resetClient($company, "$name-$type", $group, $settings + $local);
+                $cases[] = [$client, !$override && !$local];
+            }
+        }
+
+        $archived = $this->resetClient($company, 'archived', null, $settings);
+        $archived->deleteQuietly();
+        $cases[] = [$archived, true];
+        $other = $this->resetCompany();
+        $otherGroup = $this->resetGroup($other, $settings);
+        $cases[] = [$otherGroup, false];
+        $cases[] = [$this->resetClient($other, 'other', $otherGroup, $settings), false];
+        $unused = $this->resetClient($company, 'unused');
+        $before = $unused->fresh()->settings;
+
+        $this->getNextInvoiceNumber($this->resetClient($company, 'A'), null);
+
+        $this->assertEquals($before, $unused->fresh()->settings);
+        foreach ($cases as [$model, $inherits]) {
+            $expected = clone $model->settings;
+            if ($inherits) {
+                foreach ($counters as $key => $value) {
+                    $expected->{$key} = 1;
+                }
+            }
+            $this->assertEquals($expected, $model->fresh()->settings, $model->getTable() . ' ' . $model->id);
+        }
+    }
+
+    public function testGroupResetSkipsClientsWithIndependentOrDisabledSchedules(): void
+    {
+        $this->travelTo('2026-02-01');
+        $company = $this->resetCompany();
+        $group = $this->resetGroup($company, [
+            'reset_counter_frequency_id' => '10',
+            'reset_counter_date' => '2026-01-01',
+        ]);
+        $counters = ['invoice_number_counter' => 12];
+        $inherits = $this->resetClient($company, 'A', $group, $counters);
+        $disabled = $this->resetClient($company, 'B', $group, $counters + ['reset_counter_frequency_id' => '0']);
+        $independent = $this->resetClient($company, 'C', $group, $counters + [
+            'reset_counter_frequency_id' => '10',
+            'reset_counter_date' => '2026-03-01',
+        ]);
+
+        $this->assertSame('A/2026-0001', $this->getNextInvoiceNumber($inherits->fresh(), null));
+        $this->assertSame('B/2026-0012', $this->getNextInvoiceNumber($disabled->fresh(), null));
+        $this->assertSame('C/2026-0012', $this->getNextInvoiceNumber($independent->fresh(), null));
+
+        $this->travelTo('2026-03-15');
+        $this->assertSame('C/2026-0001', $this->getNextInvoiceNumber($independent->fresh(), null));
+        $this->assertSame('A/2026-0002', $this->getNextInvoiceNumber($inherits->fresh(), null));
+        $this->assertSame('B/2026-0013', $this->getNextInvoiceNumber($disabled->fresh(), null));
+        $this->assertSame('2027-01-01', $group->fresh()->settings->reset_counter_date);
+        $this->assertSame('2026-01-01', $company->fresh()->settings->reset_counter_date);
+    }
+
     public function testResetCounterFromClientCounter()
     {
 

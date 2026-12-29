@@ -116,6 +116,10 @@ class UpdateUserRequest extends Request
         if (isset($input['password']) && is_string($input['password'])) {
             $input['password'] = trim($input['password']);
         }
+        
+        if (array_key_exists('signature', $input) && is_string($input['signature'])) {
+            $input['signature'] = \App\Services\Pdf\Purify::clean($input['signature'], true);
+        }
 
         $this->replace($input);
     }

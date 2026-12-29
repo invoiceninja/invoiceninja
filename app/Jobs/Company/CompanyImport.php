@@ -244,6 +244,7 @@ class CompanyImport implements ShouldQueue
         'portal_custom_footer',
         'portal_custom_css',
         'portal_custom_head',
+        'email_signature',
     ];
 
     private array $counter_setting_keys = [
@@ -709,6 +710,13 @@ class CompanyImport implements ShouldQueue
         }
 
         foreach ($this->protected_input as $protected_var) {
+            if ($protected_var === 'email_signature') {
+                $settings->email_signature = Purify::cleanEmailHtml(
+                    is_string($settings->email_signature ?? null) ? $settings->email_signature : ''
+                );
+                continue;
+            }
+
             $settings->{$protected_var} = Purify::clean($settings->{$protected_var}, true);
         }
 
@@ -1814,6 +1822,10 @@ class CompanyImport implements ShouldQueue
             unset($user_array['hashed_id']); //@phpstan-ignore-line
             unset($user_array['id']); //@phpstan-ignore-line
 
+            if (array_key_exists('signature', $user_array) && is_string($user_array['signature'])) {
+                $user_array['signature'] = Purify::cleanEmailHtml($user_array['signature']);
+            }
+
             /*Make sure we are searching for archived users also and restore if we find them.*/
 
             $new_user = User::withTrashed()->firstOrNew(
@@ -2214,6 +2226,10 @@ class CompanyImport implements ShouldQueue
 
             $obj_array = $this->filterVersionProps($class, $obj_array);
 
+            if (in_array($class, [Client::class, GroupSetting::class], true) && array_key_exists('settings', $obj_array)) {
+                $obj_array['settings'] = $this->sanitizeImportedSettingsSignature($obj_array['settings']);
+            }
+
             /* Expenses that don't have a number will not be inserted - so need to override here*/
             if ($class == 'App\Models\Expense' && is_null($obj->{$match_key})) {
                 $new_obj = new Expense();
@@ -2457,6 +2473,17 @@ class CompanyImport implements ShouldQueue
         return $this->ids[$resource]["{$old}"];
     }
 
+
+    private function sanitizeImportedSettingsSignature(mixed $settings): mixed
+    {
+        if (is_object($settings) && isset($settings->email_signature) && is_string($settings->email_signature)) {
+            $settings->email_signature = Purify::cleanEmailHtml($settings->email_signature);
+        } elseif (is_array($settings) && isset($settings['email_signature']) && is_string($settings['email_signature'])) {
+            $settings['email_signature'] = Purify::cleanEmailHtml($settings['email_signature']);
+        }
+
+        return $settings;
+    }
 
     private function sendImportMail($message)
     {

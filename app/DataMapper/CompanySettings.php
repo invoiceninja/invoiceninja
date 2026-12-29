@@ -564,7 +564,12 @@ class CompanySettings extends BaseSettings
 
     public bool $show_is_optional_in_quotes = false;
 
+    public string $mailgun_webhook_signing_key = '';
+    public string $postmark_webhook_signing_key = '';
+
     public static $casts = [
+        'mailgun_webhook_signing_key' => 'string',
+        'postmark_webhook_signing_key' => 'string',
         'show_is_optional_in_quotes' => 'bool',
         'portal_link_otp_after_days' => 'int',
         'enable_portal_key_login' => 'bool',

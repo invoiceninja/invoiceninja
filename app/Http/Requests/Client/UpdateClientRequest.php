@@ -110,6 +110,8 @@ class UpdateClientRequest extends Request
         }];
 
         $rules['settings.currency_id'] = 'required|exists:currencies,id';
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        
 
         return $this->globalRules($rules);
     }
@@ -245,11 +247,17 @@ class UpdateClientRequest extends Request
         // Do not allow a user to force pdf variables on the client settings.
         unset($settings['pdf_variables']);
 
+
+        if (isset($settings['email_signature']) && is_string($settings['email_signature'])) {
+            $settings['email_signature'] = \App\Services\Pdf\Purify::clean($settings['email_signature'], true);
+        }
+
         if (! $account->isFreeHostedClient()) {
             return $settings;
         }
 
         $settings = is_array($settings) ? (object) $settings : $settings;
+
         $saveable_casts = CompanySettings::$free_plan_casts;
 
         foreach ($settings as $key => $value) {
