@@ -108,6 +108,8 @@ class UpdateCompanyRequest extends Request
         $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        $rules['settings.mailgun_webhook_signing_key'] = 'sometimes|nullable|string';
+        $rules['settings.postmark_webhook_signing_key'] = 'sometimes|nullable|string';
         // $rules['settings.france_reporting_enabled'] = [
         //     'bail',
         //     'sometimes',
