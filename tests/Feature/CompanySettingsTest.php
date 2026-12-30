@@ -46,6 +46,26 @@ class CompanySettingsTest extends TestCase
         Model::reguard();
     }
 
+    public function testWebhookSigningKeysAreReturnedAsCompanySettings(): void
+    {
+        $url = '/api/v1/companies/'.$this->encodePrimaryKey($this->company->id);
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
+        $settings = (array) $this->company->settings;
+        $settings['mailgun_webhook_signing_key'] = 'mailgun-test-key';
+        $settings['postmark_webhook_signing_key'] = 'postmark-test-key';
+
+        $this->putJson($url, ['settings' => $settings])->assertOk();
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.settings.mailgun_webhook_signing_key', 'mailgun-test-key')
+            ->assertJsonPath('data.settings.postmark_webhook_signing_key', 'postmark-test-key');
+
+        $settings['mailgun_webhook_signing_key'] = '';
+        $settings['postmark_webhook_signing_key'] = '';
+        $this->putJson($url, ['settings' => $settings])->assertOk()
+            ->assertJsonPath('data.settings.mailgun_webhook_signing_key', '')
+            ->assertJsonPath('data.settings.postmark_webhook_signing_key', '');
+    }
+
     public function testClientNumberCantBeModified()
     {
         $settings = $this->company->settings;

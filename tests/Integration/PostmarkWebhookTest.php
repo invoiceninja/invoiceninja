@@ -29,9 +29,13 @@ class PostmarkWebhookTest extends TestCase
     {
         parent::setUp();
 
-        if (! config('services.postmark.token')) {
-            $this->markTestSkipped('Postmark Secret Set');
-        }
+        config(['services.postmark.token' => 'test-platform-token']);
+        \Mockery::mock('overload:'.\Postmark\PostmarkClient::class)
+            ->shouldReceive('getOutboundMessageDetails')
+            ->andReturn(new \Postmark\Models\DynamicResponseModel([
+                'Recipients' => ['john@gmail.com'],
+                'MessageEvents' => [],
+            ]));
 
         $this->makeTestData();
     }

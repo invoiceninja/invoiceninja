@@ -63,6 +63,10 @@ class UpdateLocationRequest extends Request
 
         unset($input['client_id'], $input['vendor_id']);
 
+        if (!isset($input['country_id'])) {
+            $input['country_id'] = (int) auth()->user()->company()->settings->country_id;
+        }
+
         $this->replace($input);
     }
 }

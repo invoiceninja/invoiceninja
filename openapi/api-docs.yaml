@@ -6597,6 +6597,46 @@ paths:
           $ref: "#/components/responses/403"
         default:
           $ref: "#/components/responses/default"
+  /api/v1/mailgun_webhook/{company_key}:
+    post:
+      operationId: companyMailgunWebhook
+      summary: Receive events signed with the company's Mailgun HTTP webhook signing key
+      tags: [mailgun]
+      security: []
+      parameters:
+        - {name: company_key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature]
+              properties:
+                signature: {type: object}
+                event-data: {type: object}
+      responses:
+        "200": {description: Event acknowledged}
+        "406": {description: Invalid webhook authentication}
+
+  /api/v1/postmark_webhook/{company_key}:
+    post:
+      operationId: companyPostmarkWebhook
+      summary: Receive events from the company's Postmark server
+      tags: [postmark]
+      security: []
+      parameters:
+        - {name: company_key, in: path, required: true, schema: {type: string}}
+        - {name: X-API-SECURITY, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Event acknowledged}
+        "403": {description: Invalid webhook authentication}
+
   /api/v1/postmark_webhook:
     post:
       tags:

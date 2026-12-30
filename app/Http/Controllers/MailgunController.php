@@ -13,10 +13,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\InboundMail\InboundMailEngine;
-use App\Utils\Ninja;
-use App\Models\Company;
-use App\Libraries\MultiDB;
 use Illuminate\Http\Request;
+use App\Services\Email\MailWebhook;
 use App\Utils\Traits\SavesDocuments;
 use App\Jobs\Mailgun\ProcessMailgunWebhook;
 use App\Jobs\Mailgun\ProcessMailgunInboundWebhook;
@@ -64,28 +62,52 @@ class MailgunController extends BaseController
      *       ),
      *     )
      */
-    public function webhook(Request $request)
+    public function webhook(Request $request, ?string $company_key = null)
     {
+        $system = $company_key === null;
+        $unauthorized = response()->json(['message' => 'Unauthorized'], 406);
+        $timestamp = $request->input('signature.timestamp');
+        $token = $request->input('signature.token');
 
-        $input = $request->all();
-
-        if (!isset($request['signature']['timestamp'])) {
-            return response()->json(['message' => 'Success'], 200);
+        if ((!is_string($timestamp) && !is_int($timestamp)) || !ctype_digit((string) $timestamp)
+            || abs(time() - (int) $timestamp) > ($system ? 15 : 300)) {
+            return $system ? response()->json(['message' => 'Success']) : $unauthorized;
         }
 
-        if (\abs(\time() - $request['signature']['timestamp']) > 15) {
-            return response()->json(['message' => 'Success'], 200);
+        $success = response()->json(['message' => $system ? 'Success.' : 'Success']);
+        $signing_key = $system
+            ? config('services.mailgun.webhook_signing_key')
+            : MailWebhook::company($company_key, 'client_mailgun')?->getSetting('mailgun_webhook_signing_key');
+
+        if (!$this->isAuthorizedByMailgunHash($timestamp, $token, $request->input('signature.signature'), $signing_key)) {
+            return $system ? $success : $unauthorized;
         }
 
-        if ($this->isAuthorizedByMailgunHash(
-            $input['signature']['timestamp'] ?? null,
-            $input['signature']['token'] ?? null,
-            $input['signature']['signature'] ?? null,
-        )) {
-            ProcessMailgunWebhook::dispatch($request->all())->delay(rand(2, 10));
+        $event = $request->input('event-data');
+        $tag = data_get($event, 'tags.0');
+        $message_id = data_get($event, 'message.headers.message-id');
+
+        // Provider verification and unrelated messages on the same domain need only an acknowledgement.
+        if (!is_string($tag) || blank($tag) || ($company_key !== null && $tag !== $company_key)
+            || !is_string($message_id) || blank($message_id)
+            || !in_array($event['event'] ?? null, ['delivered', 'failed', 'complained', 'opened'], true)) {
+            return $success;
         }
 
-        return response()->json(['message' => 'Success.'], 200);
+        $job = new ProcessMailgunWebhook([
+            'event-data' => $event,
+            'signature' => ['timestamp' => (int) $timestamp],
+        ], $company_key);
+
+        $event_id = $event['id'] ?? null;
+        MailWebhook::dispatchOnce(
+            $job->delay(rand(2, 10)),
+            $tag,
+            is_string($event_id) && filled($event_id) ? $event_id : $token,
+            $token
+        );
+
+        return $success;
     }
 
     /**
@@ -134,6 +156,7 @@ class MailgunController extends BaseController
             $input['timestamp'] ?? null,
             $input['token'] ?? null,
             $input['signature'] ?? null,
+            config('services.mailgun.webhook_signing_key'),
         );
         // Mailgun also posts a HMAC nonce as `token`; the inbound mailbox
         // shared secret is expected as a query parameter, so do not fall back
@@ -168,17 +191,13 @@ class MailgunController extends BaseController
         return response()->json(['message' => 'Success.'], 200);
     }
 
-    private function isAuthorizedByMailgunHash(mixed $timestamp, mixed $token, mixed $signature): bool
+    private function isAuthorizedByMailgunHash(mixed $timestamp, mixed $token, mixed $signature, mixed $signing_key): bool
     {
-        $signing_key = config('services.mailgun.webhook_signing_key');
-
-        if (!filled($signing_key) || $timestamp === null || $token === null || $signature === null || is_array($signature)) {
+        if (!is_string($signing_key) || blank($signing_key) || (!is_string($timestamp) && !is_int($timestamp))
+            || !is_string($token) || blank($token) || !is_string($signature)) {
             return false;
         }
 
-        return \hash_equals(
-            \hash_hmac('sha256', (string) $timestamp . (string) $token, $signing_key),
-            (string) $signature
-        );
+        return hash_equals(hash_hmac('sha256', $timestamp . $token, $signing_key), $signature);
     }
 }
