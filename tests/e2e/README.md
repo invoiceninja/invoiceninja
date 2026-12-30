@@ -77,6 +77,44 @@ run on a dedicated Redis queue in a fresh worker with one ImageMagick thread.
 It archives its generated provider documents after each case and uses the portal
 fixtures to restore Invoice Ninja settings and clean up clients/quotes.
 
+## Payment link checkout and fulfillment
+
+`client-portal-payment-link-credits.spec.ts` drives the payment link in Chromium.
+It compares the checkout, invoice, completed payment allocations, remaining credit,
+recurring invoice and HTTP purchase callback. A loopback server receives the merchant
+callbacks. No external gateway or merchant account is needed.
+
+| Scenario | Expected result |
+| --- | --- |
+| Credit eligibility | The portal shows Apply Credit for an effective `use_credits_payment` of `option` or `always` and a positive, unexpired balance. The tests cover company, group and client settings. |
+| Partial credit | Applying $30 to a $100 plan leaves $70 due with no active plan or purchase callback. |
+| Abandoned checkout | The CLI advances its clock 90 minutes and runs `CleanStaleInvoiceOrder` for the test company. Only a new, paid order may generate a callback. |
+| Repeat purchase | Reloading a receipt leaves the payment and callback counts unchanged. Buying the same link again needs a second paid invoice. Both single and recurring links are covered. |
+| Two open orders | Paying for a $1 item leaves a $100 plan unpaid. The suite checks credit in separate tabs and a newly registered buyer using the local processor. |
+| Two clients | Each browser context pays with its own credit. Only that client's invoice, balance, plan and callback change. |
+| Gateway settlement | The local processor simulates success, a repeated notification, a decline and pending settlement. Each completed transaction produces one purchase callback. |
+
+The browser selects the Custom gateway. The PHP fixture supplies the outcome to
+`BaseDriver::createPayment()` and uses the payment service for pending settlement.
+These cases cover the shared driver and omit live card processing. Receipt reloads
+are GETs. The suite uses the controls offered by the portal and does not submit
+expired or repeated forms, substitute checkout data or use another buyer's checkout.
+Passing these flows alone cannot establish server-side rejection of those requests.
+
+Use a disposable local installation with a migrated and seeded database named
+`invoiceninja_links_e2e`. These tests create a separate company for each case and
+leave the test records in that database for inspection. Point the CLI and portal at
+the same installation. Set `APP_ENV=local` or `testing`, `MULTI_DB_ENABLED=false`,
+`MAIL_MAILER=array`, `QUEUE_CONNECTION=sync`, and a loopback `APP_URL`. Use a
+persistent session driver and cache such as `file` so checkout spans requests.
+Start the portal at that URL, set `CLIENT_PORTAL_BASE_URL` to the same URL
+if overriding the Playwright defaults and run from the repository root.
+Keep the default single worker to stay within the portal rate limit.
+
+```sh
+PLAYWRIGHT_LINK_CREDITS=1 npm run test:e2e -- tests/e2e/client-portal-payment-link-credits.spec.ts
+```
+
 ## Quote state coverage
 
 Run the local portal and state suites together:

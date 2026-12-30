@@ -239,20 +239,12 @@ class LocationData extends AbstractService
 
     private function getBusinessCountryName(): string
     {
-        if ($this->businessLocation) {
-            return $this->businessLocation->country->name;
-        }
-
-        return $this->entity->client->country->name ?? $this->entity->company->country()->name;
+        return $this->getBusinessCountry()?->name ?? '';
     }
 
     private function getBusinessCountryCode(): string
     {
-        if ($this->businessLocation) {
-            return $this->businessLocation->country->iso_3166_2;
-        }
-
-        return $this->entity->client->country->iso_3166_2 ?? $this->entity->company->country()->iso_3166_2;
+        return $this->getBusinessCountry()?->iso_3166_2 ?? '';
     }
 
     private function getShippingAddress1(): string
