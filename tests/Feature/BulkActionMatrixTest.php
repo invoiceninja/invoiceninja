@@ -97,7 +97,11 @@ class BulkActionMatrixTest extends BulkActionTestCase
         $class = self::ROUTES[$route][0];
 
         if ($route === 'users') {
-            $user = Models\User::factory()->create(['account_id' => $company->account_id, 'email' => Str::random().'@example.com']);
+            $user = Models\User::factory()->create([
+                'account_id' => $company->account_id,
+                'email' => Str::random().'@example.com',
+                'phone' => null,
+            ]);
             CompanyUserFactory::create($user->id, $company->id, $company->account_id)->save();
 
             return $user;

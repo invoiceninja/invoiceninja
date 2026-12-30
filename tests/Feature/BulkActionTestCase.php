@@ -48,8 +48,11 @@ abstract class BulkActionTestCase extends TestCase
         $this->account = Account::factory()->create([
             'hosted_client_count' => 1000,
             'hosted_company_count' => 1000,
+            'account_sms_verified' => true,
         ]);
-        $this->account->num_users = 3;
+        // Hosted restore stops once active users reach num_users. These tests
+        // create extra users and then restore a two-record selection.
+        $this->account->num_users = 10;
         $this->account->save();
 
         $this->company = Company::factory()->create([
