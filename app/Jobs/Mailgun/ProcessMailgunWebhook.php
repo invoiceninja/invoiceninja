@@ -12,7 +12,6 @@
 
 namespace App\Jobs\Mailgun;
 
-use App\Utils\Ninja;
 use App\Models\Company;
 use App\Models\SystemLog;
 use App\Services\Email\MailWebhook;
@@ -70,8 +69,10 @@ class ProcessMailgunWebhook implements ShouldQueue
 
     }
 
-    private function updateSystemLog(SystemLog $system_log, array $data): void
+    private function appendEvent(SystemLog $system_log, array $event): void
     {
+        $data = $system_log->log;
+        $data['history']['events'][] = $event;
         $system_log->log = $data;
         $system_log->save();
     }
@@ -103,7 +104,7 @@ class ProcessMailgunWebhook implements ShouldQueue
             $company->notification(new EmailSpamNotification($company))->ninja();
         }
 
-        if (!$this->invitation || (Ninja::isHosted() && $company->account->isFreeHostedClient())) {
+        if (!$this->invitation) {
             return;
         }
 
@@ -198,12 +199,7 @@ class ProcessMailgunWebhook implements ShouldQueue
             'date' => \Carbon\Carbon::parse($this->request['event-data']['timestamp'] ?? now())->format('Y-m-d H:i:s') ?? '',
         ];
 
-        if ($sl instanceof SystemLog) {
-            $data = $sl->log;
-            $data['history']['events'][] = $event;
-            $this->updateSystemLog($sl, $data);
-        }
-
+        $this->appendEvent($sl, $event);
     }
 
     /*
@@ -281,9 +277,7 @@ class ProcessMailgunWebhook implements ShouldQueue
     {
         $sl = $this->getSystemLog($this->message_id);
         if ($sl) {
-            $data = $sl->log;
-            $data['history']['events'][] = $event;
-            $this->updateSystemLog($sl, $data);
+            $this->appendEvent($sl, $event);
             return;
         }
 
@@ -375,7 +369,7 @@ class ProcessMailgunWebhook implements ShouldQueue
         LightLogs::create($bounce)->queue();
 
         $event = [
-            'bounce_id' => $this->request['event-data']['id'] ?? '',
+            'bounce_id' => $this->customer_company_key === null ? ($this->request['event-data']['id'] ?? '') : '',
             'recipient' => $this->request['event-data']['message']['headers']['to'] ?? '',
             'status' => $this->request['event-data']['event'] ?? '',
             'delivery_message' => $this->request['event-data']['delivery-status']['message'] ?? $this->request['event-data']['delivery-status']['bounce-code'] ?? '',

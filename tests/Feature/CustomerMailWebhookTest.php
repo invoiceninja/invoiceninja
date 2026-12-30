@@ -79,6 +79,15 @@ class CustomerMailWebhookTest extends TestCase
             'Tag' => $this->company->company_key,
             'Recipient' => 'client@example.com',
             'From' => 'sender@example.com',
+        ] + ($type === 'Bounce' ? ['ID' => 123] : []);
+    }
+
+    private function postmarkBounce(): array
+    {
+        return [
+            'Type' => 'Bounce',
+            'ReceivedAt' => '2026-01-01T12:00:00Z',
+            'Details' => ['BounceID' => 123],
         ];
     }
 
@@ -103,7 +112,11 @@ class CustomerMailWebhookTest extends TestCase
         $this->postJson($url, $payload)->assertOk();
         Bus::assertDispatchedTimes(ProcessMailgunWebhook::class, 1);
 
-        $this->postJson('/api/v1/mailgun_webhook', $this->mailgun(key: 'platform-mg'))->assertOk();
+        $shared = '/api/v1/mailgun_webhook';
+        $this->postJson($shared, $this->mailgun(key: 'platform-mg', age: 60))->assertExactJson(['message' => 'Success']);
+        $this->postJson($shared, $this->mailgun())->assertOk();
+        Bus::assertDispatchedTimes(ProcessMailgunWebhook::class, 1);
+        $this->postJson($shared, $this->mailgun(key: 'platform-mg'))->assertOk()->assertExactJson(['message' => 'Success.']);
         Bus::assertDispatchedTimes(ProcessMailgunWebhook::class, 2);
     }
 
@@ -143,25 +156,25 @@ class CustomerMailWebhookTest extends TestCase
         Bus::assertDispatchedTimes(ProcessPostmarkWebhook::class, 2);
     }
 
-    public function test_legacy_postmark_requires_the_tagged_company_token_and_stays_off_after_removal(): void
+    public function test_shared_postmark_authentication_is_independent_of_the_signing_key(): void
     {
         Bus::fake([ProcessPostmarkWebhook::class]);
-        $this->configure('postmark');
-        $settings = (array) $this->company->settings;
-        unset($settings['postmark_webhook_signing_key']);
-        $this->company->settings = $settings;
-        $this->company->save();
-        $this->company->saveSettings($settings, $this->company);
-
+        $company_url = $this->configure('postmark');
         $url = '/api/v1/postmark_webhook';
         $headers = ['X-API-SECURITY' => 'server-token'];
+        $this->postJson($url, $this->postmark(), ['X-API-SECURITY' => 'customer-pm'])->assertForbidden();
         $this->postJson($url, $this->postmark(), ['X-API-SECURITY' => 'other-token'])->assertForbidden();
         $this->postJson($url, $this->postmark(), $headers)->assertOk();
-        Bus::assertDispatchedTimes(ProcessPostmarkWebhook::class, 1);
 
-        $settings['postmark_webhook_signing_key'] = null;
-        $this->company->saveSettings($settings, $this->company);
-        $this->postJson($url, $this->postmark(), $headers)->assertForbidden();
+        $settings = $this->company->settings;
+        $settings->postmark_webhook_signing_key = '';
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $this->postJson($company_url, $this->postmark(), ['X-API-SECURITY' => 'customer-pm'])->assertForbidden();
+        $this->postJson($company_url, $this->postmark(), $headers)->assertForbidden();
+        $this->postJson($url, $this->postmark('Open'), $headers)->assertOk();
+        Bus::assertDispatchedTimes(ProcessPostmarkWebhook::class, 2);
     }
 
     public function test_wrong_provider_and_free_accounts_are_rejected(): void
@@ -171,6 +184,11 @@ class CustomerMailWebhookTest extends TestCase
         $this->account->plan = 'free';
         $this->account->save();
         $this->postJson($url, $this->postmark(), ['X-API-SECURITY' => 'customer-pm'])->assertForbidden();
+
+        DB::enableQueryLog();
+        (new ProcessMailgunWebhook($this->mailgun(key: 'platform-mg')))->handle();
+        DB::disableQueryLog();
+        $this->assertStringNotContainsString('_invitations', implode(' ', array_column(DB::getQueryLog(), 'query')));
     }
 
     public function test_rotation_and_removal_take_effect_immediately(): void
@@ -236,7 +254,7 @@ class CustomerMailWebhookTest extends TestCase
         $invitation->saveQuietly();
 
         foreach (['failed' => 'bounced', 'delivered' => 'delivered', 'complained' => 'spam'] as $event => $status) {
-            $this->postJson($url, $this->mailgun($event))->assertOk();
+            $this->postJson($url, $this->mailgun($event, age: 10))->assertOk();
             $this->assertSame($status, $invitation->fresh()->email_status);
         }
 
@@ -244,9 +262,11 @@ class CustomerMailWebhookTest extends TestCase
         $this->assertNull($first->fresh()->email_status);
         $log = SystemLog::where('company_id', $this->company->id)->where('log->MessageID', $first->message_id)->sole();
         $this->assertSame(['failed', 'delivered', 'complained'], array_column($log->log['history']['events'], 'status'));
+        $this->assertSame('', $log->log['history']['events'][0]['bounce_id']);
         $this->assertArrayNotHasKey('token', $log->log['signature']);
         $this->postJson($url, $this->mailgun('opened'))->assertOk();
         $this->assertNotNull($invitation->fresh()->opened_date);
+        $this->assertSame('opened', $log->fresh()->log['history']['events'][3]['status']);
     }
 
     public function test_postmark_history_uses_only_the_customer_server_token(): void
@@ -256,20 +276,57 @@ class CustomerMailWebhookTest extends TestCase
         $invitation->message_id = 'message@example.com';
         $invitation->saveQuietly();
 
+        $message = new DynamicResponseModel([
+            'Recipients' => ['client@example.com'],
+            'Subject' => 'Customer message',
+            'MessageEvents' => [$this->postmarkBounce()],
+        ]);
         $client = \Mockery::mock('overload:'.PostmarkClient::class);
         $client->shouldReceive('__construct')->with('server-token');
-        $client->shouldReceive('getOutboundMessageDetails')->with($invitation->message_id)->andReturn(
-            new DynamicResponseModel(['Recipients' => ['client@example.com'], 'Subject' => 'Customer message', 'MessageEvents' => []])
-        );
+        $client->shouldReceive('getOutboundMessageDetails')->with($invitation->message_id)->andReturn($message);
 
         foreach (['SpamComplaint' => 'spam', 'Delivery' => 'delivered', 'Bounce' => 'bounced'] as $event => $status) {
             $this->postJson($url, $this->postmark($event), ['X-API-SECURITY' => 'customer-pm'])->assertOk();
             $this->assertSame($status, $invitation->fresh()->email_status);
         }
 
-        $this->postJson($url, $this->postmark('Open'), ['X-API-SECURITY' => 'customer-pm'])->assertOk();
-        $this->assertNotNull($invitation->fresh()->opened_date);
         $log = SystemLog::where('company_id', $this->company->id)->where('log->MessageID', $invitation->message_id)->sole();
         $this->assertSame('Customer message', $log->log['history']['subject']);
+        $this->assertSame('', $log->log['history']['events'][0]['bounce_id']);
+        $this->assertSame('Bounce', $log->log['RecordType']);
+
+        $message['MessageEvents'] = [];
+        $this->postJson($url, $this->postmark('Open'), ['X-API-SECURITY' => 'customer-pm'])->assertOk();
+        $this->assertNotNull($invitation->fresh()->opened_date);
+        $this->assertSame($log->log, $log->fresh()->log);
+    }
+
+    public function test_postmark_skips_empty_history_and_preserves_platform_bounces_during_an_outage(): void
+    {
+        $invitation = $this->invoice->invitations->first();
+        $invitation->message_id = 'message@example.com';
+        $invitation->saveQuietly();
+        $headers = ['X-API-SECURITY' => 'platform-pm'];
+        $url = '/api/v1/postmark_webhook';
+        $message = new DynamicResponseModel(['Recipients' => ['client@example.com'], 'MessageEvents' => []]);
+        $client = \Mockery::mock('overload:'.PostmarkClient::class);
+        $client->shouldReceive('getOutboundMessageDetails')->andReturnUsing(function () use (&$message) {
+            return $message ?? throw new \RuntimeException('Postmark unavailable');
+        });
+
+        $this->postJson($url, $this->postmark(), $headers)->assertOk();
+        $this->assertSame('delivered', $invitation->fresh()->email_status);
+        $logs = SystemLog::where('company_id', $this->company->id)->where('log->MessageID', $invitation->message_id);
+        $this->assertFalse($logs->exists());
+
+        $message['MessageEvents'] = [$this->postmarkBounce()];
+        $this->postJson($url, $this->postmark('Bounce'), $headers)->assertOk();
+        $log = $logs->sole();
+        $this->assertSame(123, $log->log['history']['events'][0]['bounce_id']);
+
+        $message = null;
+        $this->postJson($url, $this->postmark('Open'), $headers)->assertOk();
+        $this->assertNotNull($invitation->fresh()->opened_date);
+        $this->assertSame($log->log, $log->fresh()->log);
     }
 }

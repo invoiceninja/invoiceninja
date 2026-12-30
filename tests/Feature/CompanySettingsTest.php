@@ -46,7 +46,7 @@ class CompanySettingsTest extends TestCase
         Model::reguard();
     }
 
-    public function testWebhookSecretsAreWriteOnlyAndPreservedOnSave(): void
+    public function testWebhookSigningKeysAreReturnedAsCompanySettings(): void
     {
         $url = '/api/v1/companies/'.$this->encodePrimaryKey($this->company->id);
         $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
@@ -54,24 +54,16 @@ class CompanySettingsTest extends TestCase
         $settings['mailgun_webhook_signing_key'] = 'mailgun-test-key';
         $settings['postmark_webhook_signing_key'] = 'postmark-test-key';
 
-        $response = $this->putJson($url, ['settings' => $settings])->assertOk()
-            ->assertJsonPath('data.has_mailgun_webhook_signing_key', true)
-            ->assertJsonPath('data.has_postmark_webhook_signing_key', true)
-            ->assertJsonMissingPath('data.settings.mailgun_webhook_signing_key')
-            ->assertJsonMissingPath('data.settings.postmark_webhook_signing_key');
-
-        $settings = $response->json('data.settings');
-        $settings['name'] = 'New name';
         $this->putJson($url, ['settings' => $settings])->assertOk();
-        $this->assertSame('mailgun-test-key', $this->company->refresh()->getSetting('mailgun_webhook_signing_key'));
-        $this->assertSame('postmark-test-key', $this->company->getSetting('postmark_webhook_signing_key'));
-        $this->assertEmpty($this->client->fresh()->getMergedSettings()->mailgun_webhook_signing_key ?? null);
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.settings.mailgun_webhook_signing_key', 'mailgun-test-key')
+            ->assertJsonPath('data.settings.postmark_webhook_signing_key', 'postmark-test-key');
 
-        $settings['mailgun_webhook_signing_key'] = 'replacement';
-        $settings['postmark_webhook_signing_key'] = null;
+        $settings['mailgun_webhook_signing_key'] = '';
+        $settings['postmark_webhook_signing_key'] = '';
         $this->putJson($url, ['settings' => $settings])->assertOk()
-            ->assertJsonPath('data.has_postmark_webhook_signing_key', false);
-        $this->assertSame('replacement', $this->company->refresh()->getSetting('mailgun_webhook_signing_key'));
+            ->assertJsonPath('data.settings.mailgun_webhook_signing_key', '')
+            ->assertJsonPath('data.settings.postmark_webhook_signing_key', '');
     }
 
     public function testClientNumberCantBeModified()

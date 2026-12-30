@@ -101,6 +101,9 @@ class StoreLocationRequest extends Request
             $input['color'] = '';
         }
 
+        if(!isset($input['country_id'])) {
+            $input['country_id'] = (int) auth()->user()->company()->settings->country_id;
+        }
 
         $this->replace($input);
     }

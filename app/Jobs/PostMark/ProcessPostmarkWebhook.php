@@ -42,14 +42,6 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
     private $entity;
 
-    private array $default_response = [
-        'recipients' => '',
-        'subject' => 'Message not found.',
-        'entity' => '',
-        'entity_id' => '',
-        'events' => [],
-    ];
-
     private ?Company $company = null;
 
     private ?string $customer_company_key = null;
@@ -73,17 +65,34 @@ class ProcessPostmarkWebhook implements ShouldQueue
             ->where('type_id', SystemLog::TYPE_WEBHOOK_RESPONSE)
             ->where('category_id', SystemLog::CATEGORY_MAIL)
             ->when($this->invitation->contact?->client_id, fn($query, $client_id) => $query->where('client_id', $client_id))
-            // ->whereJsonContains('log', ['MessageID' => $message_id])
             ->where('log->MessageID', $message_id)
             ->orderBy('id', 'desc')
             ->first();
-
     }
 
-    private function updateSystemLog(SystemLog $system_log, array $data): void
+    private function recordHistory(int $event_id): void
     {
-        $system_log->log = $data;
-        $system_log->save();
+        $history = $this->fetchMessage();
+        if (empty($history['events'])) {
+            return;
+        }
+
+        $data = array_merge($this->request, ['history' => $history]);
+        $log = $this->getSystemLog($this->request['MessageID']);
+        if ($log) {
+            $log->log = $data;
+            $log->save();
+            return;
+        }
+
+        (new SystemLogger(
+            $data,
+            SystemLog::CATEGORY_MAIL,
+            $event_id,
+            SystemLog::TYPE_WEBHOOK_RESPONSE,
+            $this->invitation->contact?->client,
+            $this->company
+        ))->handle();
     }
 
     /**
@@ -114,7 +123,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
             $company->notification(new EmailSpamNotification($company))->ninja();
         }
 
-        if (!$this->invitation || (Ninja::isHosted() && $company->account->isFreeHostedClient())) {
+        if (!$this->invitation) {
             return;
         }
 
@@ -191,25 +200,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
         $this->invitation->opened_date = now();
         $this->invitation->saveQuietly();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (
-            new SystemLogger(
-                $data,
-                SystemLog::CATEGORY_MAIL,
-                SystemLog::EVENT_MAIL_OPENED,
-                SystemLog::TYPE_WEBHOOK_RESPONSE,
-                $this->invitation->contact?->client,
-                $this->invitation->company
-            )
-        )->handle();
+        $this->recordHistory(SystemLog::EVENT_MAIL_OPENED);
     }
 
     // {
@@ -231,25 +222,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
         $this->invitation->email_status = 'delivered';
         $this->invitation->saveQuietly();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (
-            new SystemLogger(
-                $data,
-                SystemLog::CATEGORY_MAIL,
-                SystemLog::EVENT_MAIL_DELIVERY,
-                SystemLog::TYPE_WEBHOOK_RESPONSE,
-                $this->invitation->contact?->client,
-                $this->invitation->company
-            )
-        )->handle();
+        $this->recordHistory(SystemLog::EVENT_MAIL_DELIVERY);
     }
 
     // {
@@ -291,17 +264,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
         LightLogs::create($bounce)->send();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (new SystemLogger($data, SystemLog::CATEGORY_MAIL, SystemLog::EVENT_MAIL_BOUNCED, SystemLog::TYPE_WEBHOOK_RESPONSE, $this->invitation->contact?->client, $this->invitation->company))->handle();
-
+        $this->recordHistory(SystemLog::EVENT_MAIL_BOUNCED);
     }
 
     // {
@@ -342,16 +305,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
         LightLogs::create($spam)->send();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (new SystemLogger($data, SystemLog::CATEGORY_MAIL, SystemLog::EVENT_MAIL_SPAM_COMPLAINT, SystemLog::TYPE_WEBHOOK_RESPONSE, $this->invitation->contact?->client, $this->company))->handle();
+        $this->recordHistory(SystemLog::EVENT_MAIL_SPAM_COMPLAINT);
     }
 
     public function getRawMessage(string $message_id)
@@ -389,12 +343,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
     private function fetchMessage(): array
     {
-        if (strlen($this->request['MessageID']) < 1) {
-            return $this->default_response;
-        }
-
         try {
-
             $messageDetail = $this->getRawMessage($this->request['MessageID']);
 
             $recipients = collect($messageDetail['recipients'])->flatten()->implode(',');
@@ -403,7 +352,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
             $events = collect($messageDetail->messageevents)->map(function ($event) {
 
                 return [
-                    'bounce_id' => $event?->Details?->BounceID ?? '',
+                    'bounce_id' => $this->customer_company_key === null ? ($event->Details->BounceID ?? '') : '',
                     'recipient' => $event->Recipient ?? '',
                     'status' => $event->Type ?? '',
                     'delivery_message' => $event->Details->DeliveryMessage ?? $event->Details->Summary ?? '',
@@ -422,10 +371,8 @@ class ProcessPostmarkWebhook implements ShouldQueue
                 'events' => $events,
             ];
 
-        } catch (\Exception $e) {
-
-            return $this->default_response;
-
+        } catch (\Exception) {
+            return [];
         }
     }
 

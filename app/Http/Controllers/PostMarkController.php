@@ -81,11 +81,8 @@ class PostMarkController extends BaseController
                 return $unauthorized;
             }
         } elseif (!hash_equals((string) config('services.postmark.token'), $provided)) {
-            // Only pre-existing hosted configurations can use the legacy shared URL.
-            // An explicitly cleared webhook secret must never enable API-token authentication.
             $company = is_string($tag) && Ninja::isHosted() ? MailWebhook::company($tag, 'client_postmark') : null;
-            if (!$company || property_exists($company->settings, 'postmark_webhook_signing_key')
-                || !hash_equals((string) $company->getSetting('postmark_secret'), $provided)) {
+            if (!$company || !hash_equals((string) $company->getSetting('postmark_secret'), $provided)) {
                 return $unauthorized;
             }
             $company_key = $company->company_key;

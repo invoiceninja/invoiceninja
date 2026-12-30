@@ -673,10 +673,10 @@
           type: string
           example: "123456"
         postmark_webhook_signing_key:
-          description: "Shared secret for the Postmark X-API-SECURITY webhook header"
+          description: "Signing key used to verify Postmark webhooks"
           type: string
           nullable: true
-          writeOnly: true
+          default: ""
         mailgun_secret:
           description: "The Mailgun secret API key"
           type: string
@@ -685,7 +685,7 @@
           description: "Signing key used to verify Mailgun webhooks"
           type: string
           nullable: true
-          writeOnly: true
+          default: ""
         mailgun_domain:
           description: "The Mailgun domain"
           type: string

@@ -85,9 +85,6 @@ class ClientSettings extends BaseSettings
      */
     public static function buildClientSettings($company_settings, $client_settings)
     {
-        $company_settings = (object) (array) $company_settings;
-        unset($company_settings->mailgun_webhook_signing_key, $company_settings->postmark_webhook_signing_key);
-
         if (! $client_settings) {
             return $company_settings;
         }

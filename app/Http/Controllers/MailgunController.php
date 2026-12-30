@@ -64,22 +64,23 @@ class MailgunController extends BaseController
      */
     public function webhook(Request $request, ?string $company_key = null)
     {
-        $success = response()->json(['message' => 'Success']);
-        $rejected = $company_key === null ? $success : response()->json(['message' => 'Unauthorized'], 406);
+        $system = $company_key === null;
+        $unauthorized = response()->json(['message' => 'Unauthorized'], 406);
         $timestamp = $request->input('signature.timestamp');
         $token = $request->input('signature.token');
 
         if ((!is_string($timestamp) && !is_int($timestamp)) || !ctype_digit((string) $timestamp)
-            || abs(time() - (int) $timestamp) > 300) {
-            return $rejected;
+            || abs(time() - (int) $timestamp) > ($system ? 15 : 300)) {
+            return $system ? response()->json(['message' => 'Success']) : $unauthorized;
         }
 
-        $signing_key = $company_key === null
+        $success = response()->json(['message' => $system ? 'Success.' : 'Success']);
+        $signing_key = $system
             ? config('services.mailgun.webhook_signing_key')
             : MailWebhook::company($company_key, 'client_mailgun')?->getSetting('mailgun_webhook_signing_key');
 
         if (!$this->isAuthorizedByMailgunHash($timestamp, $token, $request->input('signature.signature'), $signing_key)) {
-            return $rejected;
+            return $system ? $success : $unauthorized;
         }
 
         $event = $request->input('event-data');

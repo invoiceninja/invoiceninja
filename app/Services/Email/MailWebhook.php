@@ -72,6 +72,11 @@ final class MailWebhook
 
     public static function invitation(Company $company, string $message_id): array
     {
+        // Free hosted accounts can trigger platform spam alerts but do not store delivery history.
+        if (Ninja::isHosted() && $company->account->isFreeHostedClient()) {
+            return [null, null];
+        }
+
         foreach ([
             'invoice' => InvoiceInvitation::class,
             'quote' => QuoteInvitation::class,
