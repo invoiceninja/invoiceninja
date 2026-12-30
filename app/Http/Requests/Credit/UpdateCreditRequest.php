@@ -62,6 +62,10 @@ class UpdateCreditRequest extends Request
         $rules['number'] = ['bail', 'sometimes', 'nullable', Rule::unique('credits')->where('company_id', $user->company()->id)->ignore($this->credit->id)];
 
         $rules['client_id'] = ['bail', 'sometimes', 'integer', Rule::in([$this->credit->client_id])];
+        $rules['project_id'] = [
+            'nullable', 'sometimes', 'bail', 'integer',
+            Rule::exists('projects', 'id')->where('client_id', $this->credit->client_id),
+        ];
 
         $rules['invitations'] = 'sometimes|bail|array';
         $rules['invitations.*.client_contact_id'] = 'bail|required|distinct';
