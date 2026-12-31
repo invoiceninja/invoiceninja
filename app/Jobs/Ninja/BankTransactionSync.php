@@ -23,6 +23,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Bus;
 
 class BankTransactionSync implements ShouldQueue
 {
@@ -31,6 +32,7 @@ class BankTransactionSync implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    private array $jobs = [];
     /**
      * Create a new job instance.
      *
@@ -41,6 +43,7 @@ class BankTransactionSync implements ShouldQueue
     {
         //
     }
+
 
     /**
      * Execute the job.
@@ -56,6 +59,7 @@ class BankTransactionSync implements ShouldQueue
 
                 $this->processYodlee();
                 $this->processNordigen();
+
             }
 
         } else {
@@ -63,7 +67,18 @@ class BankTransactionSync implements ShouldQueue
             $this->processNordigen();
         }
 
-        nlog("syncing transactions - done");
+
+
+        if ($this->jobs === []) {
+            return;
+        }
+
+        Bus::chain($this->jobs)
+            ->catch(function (\Throwable $e) {
+                nlog('BankTransactionSync chain job failed: ' . $e->getMessage());
+            })
+            ->dispatch();
+
     }
 
     private function processYodlee()
@@ -75,11 +90,12 @@ class BankTransactionSync implements ShouldQueue
 
                 if ($account->isEnterprisePaidClient()) {
                     $account->bank_integrations()->where('integration_type', BankIntegration::INTEGRATION_TYPE_YODLEE)->where('auto_sync', true)->where('disabled_upstream', 0)->cursor()->each(function ($bank_integration) use ($account) {
-                        ProcessBankTransactionsYodlee::dispatch($account->bank_integration_account_id, $bank_integration);
+                        $this->jobs[] = new ProcessBankTransactionsYodlee($account->bank_integration_account_id, $bank_integration->id, $bank_integration->company->db);
                     });
                 }
 
             });
+
         }
     }
     private function processNordigen()

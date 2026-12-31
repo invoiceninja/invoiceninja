@@ -217,7 +217,7 @@ class BankIntegrationController extends BaseController
         if (Ninja::isHosted() && $user->account->bank_integration_account_id) {
             $user_account->bank_integrations->where("integration_type", BankIntegration::INTEGRATION_TYPE_YODLEE)->each(function ($bank_integration) use ($user_account) {
                 /** @var \App\Models\BankIntegration $bank_integration */
-                ProcessBankTransactionsYodlee::dispatch($user_account->bank_integration_account_id, $bank_integration);
+                ProcessBankTransactionsYodlee::dispatch($user_account->bank_integration_account_id, $bank_integration->id, $bank_integration->company->db);
             });
         }
 
@@ -401,7 +401,7 @@ class BankIntegrationController extends BaseController
         if (Ninja::isHosted() && $account->isPaid() && $account->plan == 'enterprise') {
             $account->bank_integrations()->where('integration_type', BankIntegration::INTEGRATION_TYPE_YODLEE)->where('auto_sync', true)->cursor()->each(function ($bank_integration) use ($account) {
                 /** @var \App\Models\BankIntegration $bank_integration */
-                ProcessBankTransactionsYodlee::dispatch($account->bank_integration_account_id, $bank_integration);
+                ProcessBankTransactionsYodlee::dispatch($account->bank_integration_account_id, $bank_integration->id, $bank_integration->company->db);
             });
         }
 
