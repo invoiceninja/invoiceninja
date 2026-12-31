@@ -567,7 +567,12 @@ class CompanySettings extends BaseSettings
     public string $mailgun_webhook_signing_key = '';
     public string $postmark_webhook_signing_key = '';
 
+    public float $default_expense_markup = 0;
+    public float $minimum_expense_markup = 0;
+
     public static $casts = [
+        'default_expense_markup' => 'float',
+        'minimum_expense_markup' => 'float',
         'mailgun_webhook_signing_key' => 'string',
         'postmark_webhook_signing_key' => 'string',
         'show_is_optional_in_quotes' => 'bool',
@@ -853,6 +858,8 @@ class CompanySettings extends BaseSettings
     ];
 
     public static $free_plan_casts = [
+        'default_expense_markup' => 'float',
+        'minimum_expense_markup' => 'float',
         'currency_id' => 'string',
         'company_gateway_ids' => 'string',
         'address1' => 'string',
