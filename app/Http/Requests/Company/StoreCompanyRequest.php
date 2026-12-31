@@ -49,6 +49,8 @@ class StoreCompanyRequest extends Request
         $rules['name'] = new ValidCompanyQuantity();
         $rules['company_logo'] = 'mimes:jpeg,jpg,png,gif|max:10000'; // max 10000kb
         $rules['settings'] = new ValidSettingsRule();
+        $rules['settings.mailgun_webhook_signing_key'] = 'sometimes|nullable|string';
+        $rules['settings.postmark_webhook_signing_key'] = 'sometimes|nullable|string';
 
         if (isset($input['portal_mode']) && ($input['portal_mode'] == 'domain' || $input['portal_mode'] == 'iframe')) {
             $rules['portal_domain'] = 'sometimes|url';

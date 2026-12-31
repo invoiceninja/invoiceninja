@@ -97,8 +97,6 @@ class BulkActionAuthorizationTest extends BulkActionTestCase
     public function testMixedInvoiceEmailLeavesDraftsUntouchedAndReleasesLock(): void
     {
         config(['cache.default' => 'array']);
-        $this->account->account_sms_verified = true;
-        $this->account->save();
         $invoices = collect([$this->restrictedUser, $this->adminUser])->map(fn (User $owner) =>
             Invoice::factory()->create([
                 'company_id' => $this->company->id,

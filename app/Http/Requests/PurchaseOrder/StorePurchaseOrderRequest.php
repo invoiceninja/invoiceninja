@@ -78,6 +78,17 @@ class StorePurchaseOrderRequest extends Request
         $rules['invoice_id'] = ['nullable', 'sometimes', 'bail', Rule::exists('invoices', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->client_id)];
         $rules['quote_id'] = ['nullable', 'sometimes', 'bail', Rule::exists('quotes', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->client_id)];
 
+        $rules['project_id'] = [
+            'nullable', 'sometimes', 'bail', 'integer',
+            Rule::exists('projects', 'id')
+                ->where('company_id', $user->company()->id)
+                ->when(
+                    is_scalar($this->client_id),
+                    fn ($rule) =>
+                    $rule->where('client_id', $this->client_id)
+                ),
+        ];
+
         $rules = $this->globalRules($rules);
         $rules['vendor_id'] = 'bail|required|exists:vendors,id,company_id,' . $user->company()->id . ',is_deleted,0';
         return $rules;

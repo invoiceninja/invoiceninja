@@ -238,6 +238,7 @@ class OpenApiContractTest extends TestCase
             'post /api/v1/support/messages/send', 'post /api/v1/self-update', 'post /api/v1/self-update/check_version',
         ],
         'is a webhook for an external service' => [
+            'post /api/v1/mailgun_webhook/{company_key}', 'post /api/v1/postmark_webhook/{company_key}',
             'post /api/v1/postmark_webhook', 'post /api/v1/confirm_purchase', 'post /api/v1/process_webhook',
         ],
         'needs a passkey device' => [

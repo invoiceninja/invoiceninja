@@ -715,6 +715,12 @@ class CompanyController extends BaseController
         return $this->itemResponse($company->fresh());
     }
 
+    public function revealSettings(DefaultCompanyRequest $request, Company $company)
+    {
+        return $this->itemResponse($company)->header('Cache-Control', 'no-store, private');
+
+    }
+
     /**
      * Update the specified resource in storage.
      *

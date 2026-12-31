@@ -141,7 +141,7 @@ class CompanyTransformer extends EntityTransformer
             'subdomain' => (string) $company->subdomain ?: '',
             'portal_mode' => (string) $company->portal_mode ?: '',
             'portal_domain' => (string) $company->portal_domain ?: '',
-            'settings' => $company->settings ?? '',
+            'settings' => $this->transformSettings($company),
             'enabled_tax_rates' => (int) $company->enabled_tax_rates,
             'enabled_modules' => (int) $company->enabled_modules,
             'updated_at' => (int) $company->updated_at,
@@ -224,6 +224,28 @@ class CompanyTransformer extends EntityTransformer
             'enable_modules' => (bool) $company->enable_modules,
         ];
 
+    }
+
+    private function transformSettings(Company $company): mixed
+    {
+        $settings = $company->settings;
+
+        if (!is_object($settings)) {
+            return '';
+        }
+
+        if (request()->routeIs('api.companies.reveal_settings')
+            && request()->route('company') === $company) {
+            return $settings;
+        }
+
+        foreach (Company::SENSITIVE_SETTINGS as $prop) {
+            if (($settings->{$prop} ?? '') !== '') {
+                $settings->{$prop} = Company::SETTINGS_MASK;
+            }
+        }
+
+        return $settings;
     }
 
     /**

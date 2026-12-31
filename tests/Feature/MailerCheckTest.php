@@ -18,16 +18,21 @@ use App\Http\Requests\Mailer\CheckMailerRequest;
 use App\Mail\TestMailServer;
 use App\Models\Company;
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\MockAccountData;
 use Tests\TestCase;
 
 class MailerCheckTest extends TestCase
 {
+    use DatabaseTransactions;
+    use MockAccountData;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -124,6 +129,116 @@ class MailerCheckTest extends TestCase
         $this->assertArrayHasKey('from_address', $validator->errors()->toArray());
     }
 
+    public function testMissingMailerFieldsAreFilledFromCompanySettings(): void
+    {
+        [, $company] = $this->oauthUserAndCompany('microsoft');
+        $settings = CompanySettings::defaults();
+        $settings->custom_sending_email = 'saved@example.com';
+        $settings->email_from_name = 'Saved Sender';
+        $settings->brevo_secret = 'saved-brevo-secret';
+        $company->settings = $settings;
+
+        $request = new CheckMailerRequest([
+            'mailer' => 'client_brevo',
+        ]);
+        $request->prepareForValidation();
+
+        $this->assertSame('saved@example.com', $request->input('from_address'));
+        $this->assertSame('Saved Sender', $request->input('from_name'));
+        $this->assertSame('saved-brevo-secret', $request->input('brevo_secret'));
+    }
+
+    public function testMaskedMailerSecretsAreRestoredFromCompanySettings(): void
+    {
+        [, $company] = $this->oauthUserAndCompany('microsoft');
+        $settings = CompanySettings::defaults();
+        $settings->email_from_name = 'Saved Sender';
+        $settings->mailgun_secret = 'saved-mailgun-secret';
+        $settings->mailgun_domain = 'mg.example.com';
+        $company->settings = $settings;
+
+        $request = new CheckMailerRequest([
+            'mailer' => 'client_mailgun',
+            'from_address' => 'sender@example.com',
+            'from_name' => Company::SETTINGS_MASK,
+            'mailgun_secret' => Company::SETTINGS_MASK,
+            'mailgun_domain' => 'mg.example.com',
+        ]);
+        $request->prepareForValidation();
+
+        $this->assertSame('saved-mailgun-secret', $request->input('mailgun_secret'));
+        $this->assertSame('sender@example.com', $request->input('from_address'));
+        $this->assertSame(Company::SETTINGS_MASK, $request->input('from_name'));
+    }
+
+    public function testMaskedMailerSecretRequiresAStoredValue(): void
+    {
+        $this->setUpMailerCompany();
+        Mail::shouldReceive('mailer')->never();
+
+        $this->postJson('/api/v1/mailer/check', [
+            'mailer' => 'client_postmark',
+            'from_address' => 'sender@example.com',
+            'postmark_secret' => Company::SETTINGS_MASK,
+        ])->assertUnprocessable()->assertJsonValidationErrors('postmark_secret');
+    }
+
+    public function testMaskedSesKeyCanBeUsedWithANewSecret(): void
+    {
+        $this->setUpMailerCompany();
+        $settings = $this->company->settings;
+        $settings->ses_access_key = 'saved-access-key';
+        $settings->ses_secret_key = 'saved-secret-key';
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $this->expectTestMail('ses', $this->user->email)
+            ->shouldReceive('ses_config')->once()->with('saved-access-key', 'new-secret', 'us-east-1', null);
+        $this->postJson('/api/v1/mailer/check', [
+            'mailer' => 'client_ses',
+            'from_address' => 'sender@example.com',
+            'ses_region' => 'us-east-1',
+            'ses_access_key' => Company::SETTINGS_MASK,
+            'ses_secret_key' => 'new-secret',
+        ])->assertOk();
+
+        $this->assertSame('saved-secret-key', $this->company->fresh()->settings->ses_secret_key);
+    }
+
+    public function testSmtpCredentialsUseTheEightCharacterMask(): void
+    {
+        [, $company] = $this->oauthUserAndCompany('microsoft');
+        $company->smtp_username = 'saved-username';
+        $company->smtp_password = 'saved-password';
+
+        $request = new CheckMailerRequest([
+            'mailer' => 'smtp',
+            'smtp_username' => '********',
+            'smtp_password' => '********',
+        ]);
+        $request->prepareForValidation();
+
+        $this->assertSame('saved-username', $request->input('smtp_username'));
+        $this->assertSame('saved-password', $request->input('smtp_password'));
+    }
+
+    public function testProvidedMailerFieldsAreNotOverwritten(): void
+    {
+        [, $company] = $this->oauthUserAndCompany('microsoft');
+        $settings = CompanySettings::defaults();
+        $settings->postmark_secret = 'saved-postmark-secret';
+        $company->settings = $settings;
+
+        $request = new CheckMailerRequest([
+            'mailer' => 'client_postmark',
+            'from_address' => 'sender@example.com',
+            'postmark_secret' => 'request-postmark-secret',
+        ]);
+        $request->prepareForValidation();
+
+        $this->assertSame('request-postmark-secret', $request->input('postmark_secret'));
+    }
+
     public function testSmtpMailerRejectsMetadataAddress(): void
     {
         $request = new CheckMailerRequest([
@@ -145,29 +260,83 @@ class MailerCheckTest extends TestCase
     public function testApiMailerIsConfiguredAndSends(array $payload, string $driver, string $configurationMethod, array $arguments): void
     {
         [$user] = $this->oauthUserAndCompany('microsoft');
-        $pendingMail = Mockery::mock();
-        $configuredMailer = Mockery::mock();
-
-        Mail::shouldReceive('mailer')->once()->with($driver)->andReturn($configuredMailer);
-        Mail::shouldReceive('forgetMailers')->once();
-        $configuredMailer
+        $this->expectTestMail($driver, $user->email)
             ->shouldReceive($configurationMethod)
             ->once()
             ->withArgs($arguments)
             ->andReturnSelf();
-        $configuredMailer
-            ->shouldReceive('to')
-            ->once()
-            ->with($user->email)
-            ->andReturn($pendingMail);
-        $pendingMail
-            ->shouldReceive('send')
-            ->once()
-            ->with(Mockery::type(TestMailServer::class));
 
         $response = (new MailerController())->check(new CheckMailerRequest($payload));
 
         $this->assertSame(200, $response->getStatusCode());
+    }
+
+    #[DataProvider('apiMailerProvider')]
+    public function testMailerCheckUsesStoredCredentialsForMaskedCompanySettings(array $payload, string $driver, string $configurationMethod, array $arguments): void
+    {
+        $this->setUpMailerCompany();
+        $credentials = array_intersect_key($payload, array_flip(Company::SENSITIVE_SETTINGS));
+        $this->assertNotEmpty($credentials);
+        $settings = $this->company->settings;
+        foreach ($credentials as $field => $value) {
+            $settings->{$field} = $value;
+        }
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $masked = $this->getJson('/api/v1/companies/'.$this->company->hashed_id)->assertOk()->json('data.settings');
+        foreach (array_keys($credentials) as $field) {
+            $this->assertSame(Company::SETTINGS_MASK, $masked[$field]);
+            $payload[$field] = $masked[$field];
+        }
+
+        $this->expectTestMail($driver, $this->user->email)
+            ->shouldReceive($configurationMethod)->once()->withArgs($arguments)->andReturnSelf();
+
+        $response = $this->postJson('/api/v1/mailer/check', $payload)->assertOk()
+            ->assertJsonPath('mailer', $payload['mailer']);
+        foreach ($credentials as $value) {
+            $this->assertStringNotContainsString($value, $response->getContent());
+        }
+    }
+
+    public function testSmtpMailerCheckUsesStoredCredentialsForEightAsterisks(): void
+    {
+        $this->setUpMailerCompany();
+        $this->company->smtp_username = 'saved-smtp-username';
+        $this->company->smtp_password = 'saved-smtp-password';
+        $this->company->save();
+        $this->expectTestMail('smtp', $this->user->email);
+
+        $this->postJson('/api/v1/mailer/check', [
+            'mailer' => 'smtp',
+            'from_address' => 'sender@example.com',
+            'smtp_host' => '192.0.2.1',
+            'smtp_port' => 587,
+            'smtp_username' => '********',
+            'smtp_password' => '********',
+        ])->assertOk()->assertJsonPath('mailer', 'smtp');
+
+        $this->assertSame('saved-smtp-username', config('mail.mailers.smtp.username'));
+        $this->assertSame('saved-smtp-password', config('mail.mailers.smtp.password'));
+    }
+
+    private function setUpMailerCompany(): void
+    {
+        $this->makeTestData();
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
+    }
+
+    private function expectTestMail(string $driver, string $recipient): Mockery\MockInterface
+    {
+        $pendingMail = Mockery::mock();
+        $configuredMailer = Mockery::mock();
+        Mail::shouldReceive('mailer')->once()->with($driver)->andReturn($configuredMailer);
+        Mail::shouldReceive('forgetMailers')->times($driver === 'smtp' ? 2 : 1);
+        $configuredMailer->shouldReceive('to')->once()->with($recipient)->andReturn($pendingMail);
+        $pendingMail->shouldReceive('send')->once()->with(Mockery::type(TestMailServer::class));
+
+        return $configuredMailer;
     }
 
     public function testMailerCheckReportsTokenRefreshFailure(): void

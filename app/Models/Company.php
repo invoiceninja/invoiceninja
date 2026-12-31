@@ -406,6 +406,18 @@ class Company extends BaseModel
         'smtp_port' => 'int',
     ];
 
+    public const SETTINGS_MASK = '**********';
+
+    public const SENSITIVE_SETTINGS = [
+        'postmark_secret',
+        'mailgun_secret',
+        'brevo_secret',
+        'ses_access_key',
+        'ses_secret_key',
+        'mailgun_webhook_signing_key',
+        'postmark_webhook_signing_key',
+    ];
+
     protected $with = [];
 
     public function shouldCalculateTax()

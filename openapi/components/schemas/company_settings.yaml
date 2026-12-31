@@ -945,6 +945,12 @@
         delivery_note_design_id:
           description: 'The hashed id of the template design (a design with is_template set) used to render the delivery note PDF. When it is empty or not a template, the built-in layout is used'
           type: string
+        default_expense_markup:
+          description: 'The default markup applied when an expense is invoiced, as a percentage of the expense cost'
+          type: number
+          format: float
+          minimum: 0
+          example: 0
         e_expense_forward_email:
           description: 'Email address received e-expenses are forwarded to, for a processing service such as Yuki or WinAuditor'
           type: string
@@ -1002,6 +1008,12 @@
         merge_e_invoice_to_pdf:
           description: 'Whether the e-invoice XML is embedded in the PDF'
           type: boolean
+        minimum_expense_markup:
+          description: 'The minimum markup allowed when an expense is invoiced, as a percentage of the expense cost'
+          type: number
+          format: float
+          minimum: 0
+          example: 0
         page_layout:
           description: 'The PDF page orientation, portrait or landscape'
           type: string

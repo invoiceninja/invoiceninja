@@ -15,6 +15,9 @@ namespace Tests\Feature;
 use Tests\TestCase;
 use App\Utils\Ninja;
 use App\Models\Activity;
+use App\Models\Client;
+use App\Models\Company;
+use App\Models\Project;
 use App\Helpers\Cache\Atomic;
 use App\DataMapper\ClientSettings;
 use Tests\MockAccountData;
@@ -79,6 +82,111 @@ class PurchaseOrderTest extends TestCase
         $this->assertSame(PurchaseOrder::STATUS_SENT, $purchase_order->status_id);
         $this->assertEquals(1000, $purchase_order->amount);
         $this->assertEquals(1000, $purchase_order->balance);
+    }
+
+    public function testPurchaseOrderAcceptsProjectWithMatchingClientOrNoClient(): void
+    {
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ]);
+
+        foreach ([[], ['client_id' => null], ['client_id' => $this->client->hashed_id]] as $client) {
+            $this->postJson('/api/v1/purchase_orders', [
+                'vendor_id' => $this->vendor->hashed_id,
+                'project_id' => $this->project->hashed_id,
+                ...$client,
+            ])->assertOk()
+                ->assertJsonPath('data.project_id', $this->project->hashed_id)
+                ->assertJsonPath('data.client_id', $client['client_id'] ?? '');
+        }
+    }
+
+    public function testPurchaseOrderRejectsProjectFromAnotherCompany(): void
+    {
+        $company = Company::factory()->create(['account_id' => $this->account->id]);
+        $client = Client::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $company->id,
+        ]);
+        $project = Project::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $company->id,
+            'client_id' => $client->id,
+        ]);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ]);
+
+        $this->postJson('/api/v1/purchase_orders', [
+            'vendor_id' => $this->vendor->hashed_id,
+            'project_id' => $project->hashed_id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('project_id');
+
+        $this->putJson("/api/v1/purchase_orders/{$this->purchase_order->hashed_id}", [
+            'project_id' => $project->hashed_id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('project_id');
+    }
+
+    public function testPurchaseOrderRejectsProjectForAnotherClient(): void
+    {
+        $other_client = Client::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+        ]);
+        $data = [
+            'vendor_id' => $this->vendor->hashed_id,
+            'client_id' => $other_client->hashed_id,
+            'project_id' => $this->project->hashed_id,
+        ];
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ]);
+
+        $this->postJson('/api/v1/purchase_orders', $data)
+            ->assertUnprocessable()->assertJsonValidationErrors('project_id');
+        $this->putJson("/api/v1/purchase_orders/{$this->purchase_order->hashed_id}", $data)
+            ->assertUnprocessable()->assertJsonValidationErrors('project_id');
+    }
+
+    public function testPurchaseOrderUpdateDistinguishesOmittedAndClearedClientAndProject(): void
+    {
+        $other_client = Client::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+        ]);
+        $this->purchase_order->update(['client_id' => $other_client->id]);
+        $url = "/api/v1/purchase_orders/{$this->purchase_order->hashed_id}";
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ]);
+
+        $this->putJson($url, [
+            'project_id' => $this->project->hashed_id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('project_id');
+
+        $this->putJson($url, [
+            'client_id' => null,
+            'project_id' => $this->project->hashed_id,
+        ])->assertOk()
+            ->assertJsonPath('data.client_id', '')
+            ->assertJsonPath('data.project_id', $this->project->hashed_id);
+
+        $this->putJson($url, [
+            'client_id' => $other_client->hashed_id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('project_id');
+
+        $this->putJson($url, [
+            'client_id' => $other_client->hashed_id,
+            'project_id' => null,
+        ])->assertOk()
+            ->assertJsonPath('data.client_id', $other_client->hashed_id)
+            ->assertJsonPath('data.project_id', '');
     }
 
     public function testExpensePurchaseOrderConversion()

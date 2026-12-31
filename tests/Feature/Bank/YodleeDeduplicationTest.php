@@ -101,7 +101,13 @@ class YodleeDeduplicationTest extends TestCase
      */
     private function isDuplicate(array $transaction): bool
     {
-        $job = new ProcessBankTransactionsYodlee('token', $this->current_integration);
+        $job = new ProcessBankTransactionsYodlee(
+            'token',
+            $this->current_integration->id,
+            (string) ($this->company->db ?: config('database.default')),
+        );
+
+        $job->company = $this->company;
 
         $method = new ReflectionMethod($job, 'isDuplicateTransaction');
 

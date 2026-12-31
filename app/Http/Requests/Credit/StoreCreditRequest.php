@@ -59,6 +59,10 @@ class StoreCreditRequest extends Request
         $rules['documents.*'] = $this->fileValidation();
 
         $rules['client_id'] = 'required|integer|exists:clients,id,company_id,' . $user->company()->id;
+        $rules['project_id'] = [
+            'nullable', 'sometimes', 'bail', 'integer',
+            Rule::exists('projects', 'id')->where('client_id', $this->client_id),
+        ];
 
         $rules['invitations'] = 'sometimes|bail|array';
         $rules['invitations.*.client_contact_id'] = 'bail|required|distinct';

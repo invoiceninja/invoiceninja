@@ -18,6 +18,7 @@ use App\Http\ValidationRules\Company\ValidExpenseMailbox;
 use App\Http\ValidationRules\Company\ValidSubdomain;
 use App\Http\ValidationRules\EInvoice\ValidCompanyScheme;
 use App\Http\ValidationRules\ValidSettingsRule;
+use App\Models\Company;
 use App\Services\Pdf\Purify;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
@@ -110,6 +111,10 @@ class UpdateCompanyRequest extends Request
         $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
         $rules['settings.mailgun_webhook_signing_key'] = 'sometimes|nullable|string';
         $rules['settings.postmark_webhook_signing_key'] = 'sometimes|nullable|string';
+
+        $rules['settings.default_expense_markup'] = 'sometimes|nullable|numeric|gte:0';
+        $rules['settings.minimum_expense_markup'] = 'sometimes|nullable|numeric|gte:0';
+
         // $rules['settings.france_reporting_enabled'] = [
         //     'bail',
         //     'sometimes',
@@ -260,6 +265,14 @@ class UpdateCompanyRequest extends Request
             //     $settings['e_invoice_type'] = 'VERIFACTU';
             // }
 
+        }
+
+        $existing_settings = $this->company->settings;
+
+        foreach (Company::SENSITIVE_SETTINGS as $prop) {
+            if (($settings[$prop] ?? null) === Company::SETTINGS_MASK) {
+                $settings[$prop] = $existing_settings->{$prop} ?? '';
+            }
         }
 
         if (isset($settings['e_invoice_type']) && $settings['e_invoice_type'] == 'VERIFACTU' && $this->company->verifactuEnabled()) {

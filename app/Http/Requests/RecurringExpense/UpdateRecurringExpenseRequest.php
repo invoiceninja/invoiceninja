@@ -64,7 +64,27 @@ class UpdateRecurringExpenseRequest extends Request
             $rules['client_id'] = 'bail|sometimes|integer|exists:clients,id,company_id,' . $user->company()->id;
         }
 
+        $client_id = $this->input('client_id', $this->recurring_expense->client_id);
+        $rules['project_id'] = [
+            'nullable', 'sometimes', 'bail', 'integer',
+            Rule::exists('projects', 'id')
+                ->where('company_id', $user->company()->id)
+                ->when(is_scalar($client_id), fn ($rule) => $rule->where('client_id', $client_id)),
+        ];
+
         return $this->globalRules($rules);
+    }
+
+    public function validationData(): array
+    {
+        $data = parent::validationData();
+
+        // A client-only update must still match the retained project.
+        if (isset($data['client_id']) && !array_key_exists('project_id', $data)) {
+            $data['project_id'] = $this->recurring_expense->project_id;
+        }
+
+        return $data;
     }
 
     public function messages()

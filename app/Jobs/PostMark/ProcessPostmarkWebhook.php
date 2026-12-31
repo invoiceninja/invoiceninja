@@ -15,13 +15,8 @@ namespace App\Jobs\PostMark;
 use App\DataMapper\Analytics\Mail\EmailBounce;
 use App\DataMapper\Analytics\Mail\EmailSpam;
 use App\Jobs\Util\SystemLogger;
-use App\Libraries\MultiDB;
+use App\Services\Email\MailWebhook;
 use App\Models\Company;
-use App\Models\CreditInvitation;
-use App\Models\InvoiceInvitation;
-use App\Models\PurchaseOrderInvitation;
-use App\Models\QuoteInvitation;
-use App\Models\RecurringInvoiceInvitation;
 use App\Models\SystemLog;
 use App\Notifications\Ninja\EmailBounceNotification;
 use App\Notifications\Ninja\EmailSpamNotification;
@@ -47,22 +42,17 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
     private $entity;
 
-    private array $default_response = [
-        'recipients' => '',
-        'subject' => 'Message not found.',
-        'entity' => '',
-        'entity_id' => '',
-        'events' => [],
-    ];
-
     private ?Company $company = null;
 
-    /**
-     * Create a new job instance.
-     *
-     */
-    public function __construct(private array $request, private string $security_token)
-    {
+    private ?string $customer_company_key = null;
+
+    public function __construct(
+        private array $request,
+        private string $security_token = '',
+        ?string $customer_company_key = null
+    ) {
+        $this->customer_company_key = $customer_company_key;
+
         if (Ninja::isHosted()) {
             $this->onQueue('postmark');
         }
@@ -75,40 +65,76 @@ class ProcessPostmarkWebhook implements ShouldQueue
             ->where('type_id', SystemLog::TYPE_WEBHOOK_RESPONSE)
             ->where('category_id', SystemLog::CATEGORY_MAIL)
             ->when($this->invitation->contact?->client_id, fn($query, $client_id) => $query->where('client_id', $client_id))
-            // ->whereJsonContains('log', ['MessageID' => $message_id])
             ->where('log->MessageID', $message_id)
             ->orderBy('id', 'desc')
             ->first();
-
     }
 
-    private function updateSystemLog(SystemLog $system_log, array $data): void
+    private function recordHistory(int $event_id): void
     {
-        $system_log->log = $data;
-        $system_log->save();
+        $history = $this->fetchMessage();
+        if (empty($history['events'])) {
+            return;
+        }
+
+        $data = array_merge($this->request, ['history' => $history]);
+        $log = $this->getSystemLog($this->request['MessageID']);
+        if ($log) {
+            $log->log = $data;
+            $log->save();
+            return;
+        }
+
+        (new SystemLogger(
+            $data,
+            SystemLog::CATEGORY_MAIL,
+            $event_id,
+            SystemLog::TYPE_WEBHOOK_RESPONSE,
+            $this->invitation->contact?->client,
+            $this->company
+        ))->handle();
     }
 
     /**
      * Execute the job.
      *
      */
-    public function handle()
+    public function handle(): void
     {
-        MultiDB::findAndSetDbByCompanyKey($this->request['Tag']);
-        $this->company = Company::query()->where('company_key', $this->request['Tag'])->first(); /** @phpstan-ignore-line */
+        MailWebhook::process(
+            'client_postmark',
+            $this->customer_company_key,
+            $this->request['Tag'] ?? null,
+            $this->request['MessageID'] ?? null,
+            $this->processEvent(...)
+        );
+    }
 
-        $this->invitation = $this->discoverInvitation($this->request['MessageID']);
+    private function processEvent(Company $company, string $message_id)
+    {
+        $this->request['MessageID'] = $message_id;
+        [$this->invitation, $this->entity] = MailWebhook::invitation($company, $message_id);
 
-        if ($this->company && $this->request['RecordType'] == 'SpamComplaint' && config('ninja.notification.slack')) {
-            $this->company->notification(new EmailSpamNotification($this->company))->ninja();
-        }
-
-        /** Free accounts do not have email delivery meta data stored. */
-        if (!$this->invitation || (Ninja::isHosted() && $this->company->account->isFreeHostedClient())) {
+        if (!$this->invitation && $this->customer_company_key !== null) {
             return;
         }
 
-        if (array_key_exists('Details', $this->request)) {
+        if ($this->request['RecordType'] === 'SpamComplaint' && config('ninja.notification.slack')) {
+            $company->notification(new EmailSpamNotification($company))->ninja();
+        }
+
+        if (!$this->invitation) {
+            return;
+        }
+
+        $this->company = $company;
+        if ($this->customer_company_key !== null) {
+            $this->security_token = (string) $company->getSetting('postmark_secret');
+        } elseif (blank($this->security_token)) {
+            $this->security_token = (string) config('services.postmark.token');
+        }
+
+        if (isset($this->request['Details'])) {
             $this->invitation->email_error = $this->request['Details'];
         }
 
@@ -117,7 +143,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
                 return $this->processDelivery();
             case 'Bounce':
 
-                if ($this->request['Subject'] == ctrans('texts.confirmation_subject')) {
+                if (($this->request['Subject'] ?? null) === ctrans('texts.confirmation_subject') && filled($this->request['Email'] ?? null)) {
                     $this->company->notification(new EmailBounceNotification($this->request['Email']))->ninja();
                 }
 
@@ -174,25 +200,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
         $this->invitation->opened_date = now();
         $this->invitation->saveQuietly();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (
-            new SystemLogger(
-                $data,
-                SystemLog::CATEGORY_MAIL,
-                SystemLog::EVENT_MAIL_OPENED,
-                SystemLog::TYPE_WEBHOOK_RESPONSE,
-                $this->invitation->contact->client,
-                $this->invitation->company
-            )
-        )->handle();
+        $this->recordHistory(SystemLog::EVENT_MAIL_OPENED);
     }
 
     // {
@@ -214,25 +222,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
         $this->invitation->email_status = 'delivered';
         $this->invitation->saveQuietly();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (
-            new SystemLogger(
-                $data,
-                SystemLog::CATEGORY_MAIL,
-                SystemLog::EVENT_MAIL_DELIVERY,
-                SystemLog::TYPE_WEBHOOK_RESPONSE,
-                $this->invitation->contact->client,
-                $this->invitation->company
-            )
-        )->handle();
+        $this->recordHistory(SystemLog::EVENT_MAIL_DELIVERY);
     }
 
     // {
@@ -268,23 +258,13 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
         $bounce = new EmailBounce(
             $this->request['Tag'],
-            $this->request['From'],
+            $this->request['From'] ?? '',
             $this->request['MessageID']
         );
 
         LightLogs::create($bounce)->send();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-            return;
-        }
-
-        (new SystemLogger($data, SystemLog::CATEGORY_MAIL, SystemLog::EVENT_MAIL_BOUNCED, SystemLog::TYPE_WEBHOOK_RESPONSE, $this->invitation->contact->client, $this->invitation->company))->handle();
-
+        $this->recordHistory(SystemLog::EVENT_MAIL_BOUNCED);
     }
 
     // {
@@ -319,66 +299,32 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
         $spam = new EmailSpam(
             $this->request['Tag'],
-            $this->request['From'],
+            $this->request['From'] ?? '',
             $this->request['MessageID']
         );
 
         LightLogs::create($spam)->send();
 
-        $data = array_merge($this->request, ['history' => $this->fetchMessage()]);
-
-        $sl = $this->getSystemLog($this->request['MessageID']);
-
-        if ($sl) {
-            $this->updateSystemLog($sl, $data);
-        }
-
-    }
-
-    private function discoverInvitation($message_id)
-    {
-        $invitation = false;
-
-        if ($invitation = InvoiceInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'invoice';
-            return $invitation;
-        } elseif ($invitation = QuoteInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'quote';
-            return $invitation;
-        } elseif ($invitation = RecurringInvoiceInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'recurring_invoice';
-            return $invitation;
-        } elseif ($invitation = CreditInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'credit';
-            return $invitation;
-        } elseif ($invitation = PurchaseOrderInvitation::where('message_id', $message_id)->first()) {
-            $this->entity = 'purchase_order';
-            return $invitation;
-        } else {
-            return $invitation;
-        }
+        $this->recordHistory(SystemLog::EVENT_MAIL_SPAM_COMPLAINT);
     }
 
     public function getRawMessage(string $message_id)
     {
-
-        $postmark = new PostmarkClient($this->security_token);
-        $messageDetail = $postmark->getOutboundMessageDetails($message_id);
-
-        try {
-            $messageDetail = $postmark->getOutboundMessageDetails($message_id);
-        } catch (\Throwable $e) {
-
-            $postmark_secret = config('services.postmark-outlook.token');
-            $postmark = new PostmarkClient($postmark_secret);
-            $messageDetail = $postmark->getOutboundMessageDetails($message_id);
-
+        if (blank($this->security_token)) {
+            throw new \RuntimeException('Postmark API credentials are unavailable.');
         }
 
-        return $messageDetail;
+        try {
+            return (new PostmarkClient($this->security_token))->getOutboundMessageDetails($message_id);
+        } catch (\Exception $e) {
+            $outlook_token = config('services.postmark-outlook.token');
+            if ($this->customer_company_key !== null || blank($outlook_token)) {
+                throw $e;
+            }
 
+            return (new PostmarkClient($outlook_token))->getOutboundMessageDetails($message_id);
+        }
     }
-
 
     public function getBounceId(string $message_id): ?int
     {
@@ -397,23 +343,8 @@ class ProcessPostmarkWebhook implements ShouldQueue
 
     private function fetchMessage(): array
     {
-        if (strlen($this->request['MessageID']) < 1) {
-            return $this->default_response;
-        }
-
         try {
-
-            $postmark = new PostmarkClient($this->security_token);
-
-            try {
-                $messageDetail = $postmark->getOutboundMessageDetails($this->request['MessageID']);
-            } catch (\Exception $e) {
-
-                $postmark_secret = config('services.postmark-outlook.token');
-                $postmark = new PostmarkClient($postmark_secret);
-                $messageDetail = $postmark->getOutboundMessageDetails($this->request['MessageID']);
-
-            }
+            $messageDetail = $this->getRawMessage($this->request['MessageID']);
 
             $recipients = collect($messageDetail['recipients'])->flatten()->implode(',');
             $subject = $messageDetail->subject ?? '';
@@ -421,7 +352,7 @@ class ProcessPostmarkWebhook implements ShouldQueue
             $events = collect($messageDetail->messageevents)->map(function ($event) {
 
                 return [
-                    'bounce_id' => $event?->Details?->BounceID ?? '',
+                    'bounce_id' => $this->customer_company_key === null ? ($event->Details->BounceID ?? '') : '',
                     'recipient' => $event->Recipient ?? '',
                     'status' => $event->Type ?? '',
                     'delivery_message' => $event->Details->DeliveryMessage ?? $event->Details->Summary ?? '',
@@ -440,10 +371,8 @@ class ProcessPostmarkWebhook implements ShouldQueue
                 'events' => $events,
             ];
 
-        } catch (\Exception $e) {
-
-            return $this->default_response;
-
+        } catch (\Exception) {
+            return [];
         }
     }
 
