@@ -488,7 +488,8 @@ class StripeTerminalTest extends TestCase
 
         $this->api()->postJson($url)->assertStatus(422);
         $this->api()->postJson($url, ['location_id' => 'tml_someone_elses'])->assertStatus(422)->assertJson(['error_code' => 'location_required']);
-        $this->api()->postJson($url, ['location_id' => 'tml_1'])->assertOk()->assertJsonStructure(['secret']);
+        $response = $this->api()->postJson($url, ['location_id' => 'tml_1'])->assertOk()->assertJsonStructure(['secret']);
+        $this->assertStringNotContainsString('sk_test_terminal', $response->getContent());
     }
 
     public function testACreateStripeNeverAnsweredFreesTheInvoiceAfterTwoMinutes(): void
@@ -957,7 +958,8 @@ class StripeTerminalTest extends TestCase
         $this->company->settings = $settings;
         $this->company->save();
 
-        $this->api()->postJson("/api/v1/company_gateways/{$this->company_gateway->hashed_id}/terminal/locations")->assertOk();
+        $response = $this->api()->postJson("/api/v1/company_gateways/{$this->company_gateway->hashed_id}/terminal/locations")->assertOk();
+        $this->assertStringNotContainsString('sk_test_terminal', $response->getContent());
 
         $intent = $this->collect()->json();
         $this->stripe->charge($intent['payment_intent_id']);

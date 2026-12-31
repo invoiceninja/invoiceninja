@@ -46,24 +46,75 @@ class CompanySettingsTest extends TestCase
         Model::reguard();
     }
 
-    public function testWebhookSigningKeysAreReturnedAsCompanySettings(): void
+    public function testSensitiveSettingsAreMaskedAndPreservedOnCompanyUpdate(): void
     {
         $url = '/api/v1/companies/'.$this->encodePrimaryKey($this->company->id);
         $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
-        $settings = (array) $this->company->settings;
-        $settings['mailgun_webhook_signing_key'] = 'mailgun-test-key';
-        $settings['postmark_webhook_signing_key'] = 'postmark-test-key';
+        $mask = str_repeat('*', 10);
+        $secrets = [
+            'postmark_secret' => 'postmark-test-secret',
+            'mailgun_secret' => 'mailgun-test-secret',
+            'brevo_secret' => 'brevo-test-secret',
+            'ses_access_key' => 'ses-test-access',
+            'ses_secret_key' => 'ses-test-secret',
+            'mailgun_webhook_signing_key' => 'mailgun-test-key',
+            'postmark_webhook_signing_key' => 'postmark-test-key',
+        ];
 
+        $updated = $this->putJson($url, ['settings' => $secrets + (array) $this->company->settings])->assertOk();
+        $read = $this->getJson($url)->assertOk();
+        foreach ($secrets as $field => $value) {
+            $updated->assertJsonPath("data.settings.$field", $mask);
+            $read->assertJsonPath("data.settings.$field", $mask);
+            $this->assertStringNotContainsString($value, $read->getContent());
+        }
+
+        $settings = $read->json('data.settings');
+        $settings['name'] = 'Updated company name';
         $this->putJson($url, ['settings' => $settings])->assertOk();
-        $this->getJson($url)->assertOk()
-            ->assertJsonPath('data.settings.mailgun_webhook_signing_key', 'mailgun-test-key')
-            ->assertJsonPath('data.settings.postmark_webhook_signing_key', 'postmark-test-key');
+
+        $saved = $this->company->fresh()->settings;
+        $this->assertSame($settings['name'], $saved->name);
+        foreach ($secrets as $field => $value) {
+            $this->assertSame($value, $saved->{$field});
+        }
+
+        $settings['mailgun_webhook_signing_key'] = 'new-key-01';
+        $this->putJson($url, ['settings' => $settings])->assertOk()
+            ->assertJsonPath('data.settings.mailgun_webhook_signing_key', $mask);
+
+        $saved = $this->company->fresh()->settings;
+        $this->assertSame('new-key-01', $saved->mailgun_webhook_signing_key);
+        $this->assertSame('postmark-test-key', $saved->postmark_webhook_signing_key);
 
         $settings['mailgun_webhook_signing_key'] = '';
         $settings['postmark_webhook_signing_key'] = '';
         $this->putJson($url, ['settings' => $settings])->assertOk()
             ->assertJsonPath('data.settings.mailgun_webhook_signing_key', '')
             ->assertJsonPath('data.settings.postmark_webhook_signing_key', '');
+        $saved = $this->company->fresh()->settings;
+        $this->assertSame('', $saved->mailgun_webhook_signing_key);
+        $this->assertSame('', $saved->postmark_webhook_signing_key);
+    }
+
+    public function testMaskDoesNotCreateCredentialsForOlderCompanySettings(): void
+    {
+        $settings = $this->company->settings;
+        unset($settings->postmark_webhook_signing_key);
+        $settings->brevo_secret = '';
+        $this->company->settings = $settings;
+        $this->company->save();
+
+        $url = '/api/v1/companies/'.$this->company->hashed_id;
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
+        $input = $this->getJson($url)->assertOk()
+            ->assertJsonMissingPath('data.settings.postmark_webhook_signing_key')
+            ->assertJsonPath('data.settings.brevo_secret', '')
+            ->json('data.settings');
+        $input['postmark_webhook_signing_key'] = '**********';
+        $this->putJson($url, ['settings' => $input])->assertOk()
+            ->assertJsonPath('data.settings.postmark_webhook_signing_key', '');
+        $this->assertSame('', $this->company->fresh()->settings->postmark_webhook_signing_key);
     }
 
     public function testClientNumberCantBeModified()

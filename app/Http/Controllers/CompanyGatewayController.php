@@ -31,6 +31,7 @@ use App\Models\CompanyGateway;
 use App\PaymentDrivers\CheckoutCom\CheckoutSetupWebhook;
 use App\PaymentDrivers\Stripe\Jobs\StripeWebhook;
 use App\Repositories\CompanyGatewayRepository;
+use App\Transformers\CompanyGatewayEditTransformer;
 use App\Transformers\CompanyGatewayTransformer;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
@@ -205,6 +206,8 @@ class CompanyGatewayController extends BaseController
      */
     public function store(StoreCompanyGatewayRequest $request)
     {
+        $this->entity_transformer = CompanyGatewayEditTransformer::class;
+
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
@@ -342,6 +345,9 @@ class CompanyGatewayController extends BaseController
      */
     public function show(ShowCompanyGatewayRequest $request, CompanyGateway $company_gateway)
     {
+        
+        $this->entity_transformer = CompanyGatewayEditTransformer::class;
+
         return $this->itemResponse($company_gateway);
     }
 
@@ -396,6 +402,10 @@ class CompanyGatewayController extends BaseController
      */
     public function edit(EditCompanyGatewayRequest $request, CompanyGateway $company_gateway)
     {
+        
+
+        $this->entity_transformer = CompanyGatewayEditTransformer::class;
+
         return $this->itemResponse($company_gateway);
     }
 
@@ -450,6 +460,10 @@ class CompanyGatewayController extends BaseController
      */
     public function update(UpdateCompanyGatewayRequest $request, CompanyGateway $company_gateway)
     {
+        
+        
+        $this->entity_transformer = CompanyGatewayEditTransformer::class;
+
         $company_gateway->fill($request->all());
 
         /*Always ensure at least one fees and limits object is set per gateway*/
@@ -645,6 +659,9 @@ class CompanyGatewayController extends BaseController
 
     public function clone(CloneCompanyGatewayRequest $request, CompanyGateway $company_gateway)
     {
+        
+        $this->entity_transformer = CompanyGatewayEditTransformer::class;
+
         $new_company_gateway = $company_gateway->replicate();
         $new_company_gateway->label .= ' (' . ctrans('texts.clone') . ') ' . now()->format('Y-m-d H:i:s');
         $new_company_gateway->save();
