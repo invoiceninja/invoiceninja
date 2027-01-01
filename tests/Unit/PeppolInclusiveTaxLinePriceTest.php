@@ -111,7 +111,7 @@ class PeppolInclusiveTaxLinePriceTest extends TestCase
         $line = $this->buildLine($this->item(18, 8.00, 6, 129.60, 10), true);
 
         $this->assertSame('122.26', $line->LineExtensionAmount->amount);
-        $this->assertSame('7.54717', $line->Price->PriceAmount->amount);
+        $this->assertSame('7.54716981', $line->Price->PriceAmount->amount);
         $this->assertSame('13.59', $line->AllowanceCharge[0]->Amount->amount);
         $this->assertSame('135.85', $line->AllowanceCharge[0]->BaseAmount->amount);
         $this->assertR120($line, 18);
@@ -123,7 +123,7 @@ class PeppolInclusiveTaxLinePriceTest extends TestCase
         $line = $this->buildLine($this->item(12, 4.50, 6, 54.00), true);
 
         $this->assertSame('50.94', $line->LineExtensionAmount->amount);
-        $this->assertSame('4.245283', $line->Price->PriceAmount->amount);
+        $this->assertSame('4.24528302', $line->Price->PriceAmount->amount);
         $this->assertR120($line, 12);
     }
 
@@ -134,6 +134,26 @@ class PeppolInclusiveTaxLinePriceTest extends TestCase
 
         $this->assertSame('754.72', $line->LineExtensionAmount->amount);
         $this->assertR120($line, 100);
+    }
+
+    public function testInclusiveSmallPriceVeryLargeQuantityStaysWithinTolerance(): void
+    {
+        // 75,000 × 0.10 incl. 6 % → net 7075.47. A six-decimal price (0.094340) gives
+        // 7075.50, 0.03 off and outside R120's tolerance; eight decimals give 7075.4715.
+        $line = $this->buildLine($this->item(75000, 0.10, 6, 7500.00), true);
+
+        $this->assertSame('7075.47', $line->LineExtensionAmount->amount);
+        $this->assertSame('0.09433962', $line->Price->PriceAmount->amount);
+        $this->assertR120($line, 75000);
+    }
+
+    public function testInclusiveSmallPriceVeryLargeQuantityWithPercentageDiscount(): void
+    {
+        // Same line with a 10 % discount → line total 6750.00, net 6367.92
+        $line = $this->buildLine($this->item(75000, 0.10, 6, 6750.00, 10), true);
+
+        $this->assertSame('6367.92', $line->LineExtensionAmount->amount);
+        $this->assertR120($line, 75000);
     }
 
     public function testInclusiveAmountDiscountIsNet(): void
