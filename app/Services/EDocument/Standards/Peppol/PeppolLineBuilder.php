@@ -298,12 +298,14 @@ class PeppolLineBuilder
     /**
      * Net unit price (BT-146) of a line whose cost includes tax, backed out with the
      * same rate as the line's LineExtensionAmount in buildLines(). It is not rounded to
-     * the currency precision: quantity × a two-decimal net price drifts from
+     * the currency precision: quantity × a rounded net price drifts from
      * LineExtensionAmount past PEPPOL-EN16931-R120's 0.02 tolerance on larger quantities.
+     * Eight decimals keep that drift under 0.0025 up to a quantity of 500,000; six were
+     * not enough for 75,000 × 0.10 incl. 6 % (0.03 off).
      */
     private function inclusiveNetUnitPrice(object $item): float
     {
-        return InclusiveTax::backout((float) $item->cost, [(float) ($item->tax_rate1 ?? 0)], 6)['net'];
+        return InclusiveTax::backout((float) $item->cost, [(float) ($item->tax_rate1 ?? 0)], 8)['net'];
     }
 
     /**
