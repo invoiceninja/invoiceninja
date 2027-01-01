@@ -390,11 +390,14 @@ class WaveTest extends TestCase
         $invoice = Invoice::find($invoice_id);
 
         $this->assertEquals(3500.41, $invoice->amount);
-        $this->assertEquals(0, $invoice->balance);
+        $this->assertEquals(3500.41, $invoice->balance);
         $this->assertEquals(2, count($invoice->line_items));
+        $this->assertFalse($invoice->payments()->exists());
 
-        $this->assertTrue($invoice->payments()->exists());
-        $this->assertEquals(3500.41, $invoice->payments->first()->amount);
+        $invoice = Invoice::find($base_transformer->getInvoiceId('3'));
+
+        $this->assertEquals(0, $invoice->balance);
+        $this->assertEquals(590.5, $invoice->payments()->sole()->amount);
     }
 
     // public function testVendorCsvImport()

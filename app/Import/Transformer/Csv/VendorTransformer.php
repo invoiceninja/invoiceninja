@@ -21,13 +21,15 @@ use App\Import\Transformer\BaseTransformer;
 class VendorTransformer extends BaseTransformer
 {
     /**
-     * @param $data
+     * @param $vendor_data
      *
      * @return array|bool
      */
-    public function transform($data)
+    public function transform($vendor_data)
     {
-        if (isset($data->name) && $this->hasVendor($data->name)) {
+        $data = reset($vendor_data);
+
+        if (! empty($data['vendor.name']) && $this->hasVendor($data['vendor.name'])) {
             throw new ImportException('Vendor already exists');
         }
 
@@ -56,8 +58,8 @@ class VendorTransformer extends BaseTransformer
             'language_id' => $this->getString($data, 'vendor.language_id'),
             'classification' => $this->getString($data, 'vendor.classification'),
             'is_tax_exempt' => $this->toBoolean($this->getString($data, 'vendor.is_tax_exempt')),
-            'contacts' => [
-                [
+            'contacts' => array_map(
+                fn ($data) => [
                     'first_name' => $this->getString(
                         $data,
                         'contact.first_name'
@@ -82,7 +84,8 @@ class VendorTransformer extends BaseTransformer
                         'contact.custom_value4'
                     )),
                 ],
-            ],
+                array_values($vendor_data)
+            ),
             'country_id' => isset($data['vendor.country_id'])
                 ? $this->getCountryId($data['vendor.country_id'])
                 : null,

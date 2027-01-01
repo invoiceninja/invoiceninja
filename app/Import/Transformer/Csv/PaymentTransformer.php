@@ -55,6 +55,7 @@ class PaymentTransformer extends BaseTransformer
             'custom_value3' => $this->getCustomFieldValue('payment3', $this->getString($data, 'payment.custom_value3')),
             'custom_value4' => $this->getCustomFieldValue('payment4', $this->getString($data, 'payment.custom_value4')),
             'client_id' => $client_id,
+            'type_id' => $this->getPaymentTypeId($this->getString($data, 'payment.method')),
         ];
 
         if (

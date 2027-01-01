@@ -353,6 +353,8 @@ class Csv extends BaseImport implements ImportInterface
 
         $this->transformer = new VendorTransformer($this->company);
 
+        $data = $this->groupClients($data, 'vendor.name');
+
         $vendor_count = $this->ingest($data, $entity_type);
 
         $this->entity_count['vendors'] = $vendor_count;

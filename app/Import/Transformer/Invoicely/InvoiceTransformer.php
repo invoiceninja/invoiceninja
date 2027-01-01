@@ -21,6 +21,8 @@ use App\Models\Invoice;
  */
 class InvoiceTransformer extends BaseTransformer
 {
+    protected bool $has_decimal_point = true;
+
     /**
      * @param $data
      *
@@ -32,13 +34,19 @@ class InvoiceTransformer extends BaseTransformer
             throw new ImportException('Invoice number already exists');
         }
 
+        $status = strtolower($this->getString($data, 'Status'));
+
+        if (in_array($status, ['cancelled', 'canceled', 'void'])) {
+            throw new ImportException('Void invoice not imported');
+        }
+
         $transformed = [
             'company_id' => $this->company->id,
             'client_id'  => $this->getClient($this->getString($data, 'Client'), null),
             'number'     => $this->getString($data, 'Details', null),
             'date'       => isset($data['Date']) ? $this->parseDate($data['Date']) : null,
-            'due_date'   => isset($data['Due']) ? $this->parseDate($data['Due']) : null,
-            'status_id'  => Invoice::STATUS_SENT,
+            'due_date'   => ! empty($data['Due']) ? $this->parseDate($data['Due']) : null,
+            'status_id'  => $status === 'draft' ? Invoice::STATUS_DRAFT : Invoice::STATUS_SENT,
             'line_items' => [
                 [
                     'cost'     => $amount = $this->getFloat($data, 'Total'),
@@ -47,7 +55,7 @@ class InvoiceTransformer extends BaseTransformer
             ],
         ];
 
-        if (strtolower($data['Status']) === 'paid') {
+        if ($status === 'paid') {
             $transformed['payments'] = [
                 [
                     'date'   => isset($data['Date']) ? $this->parseDate($data['Date']) : date('Y-m-d'),

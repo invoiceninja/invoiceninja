@@ -83,7 +83,7 @@ trait ValidatesClientImportLimit
         }
 
         $csv = Reader::fromString($contents);
-        $delimiter_stats = Info::getDelimiterStats($csv, [',', '.', ';', '|']);
+        $delimiter_stats = Info::getDelimiterStats($csv, [',', ';', '|']);
         arsort($delimiter_stats);
         $csv->setDelimiter(array_key_first($delimiter_stats));
 

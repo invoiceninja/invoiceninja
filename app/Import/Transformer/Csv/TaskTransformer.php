@@ -12,9 +12,12 @@
 
 namespace App\Import\Transformer\Csv;
 
+use App\Import\ImportException;
 use App\Import\Transformer\BaseTransformer;
 use App\Models\TaskStatus;
 use Carbon\Carbon;
+use Carbon\CarbonInterval;
+use Carbon\Exceptions\InvalidIntervalException;
 
 /**
  * Class TaskTransformer.
@@ -22,6 +25,9 @@ use Carbon\Carbon;
 class TaskTransformer extends BaseTransformer
 {
     private int $stubbed_timestamp = 0;
+
+    /** @var array<int, int> */
+    private array $end_dates = [];
     /**
      * @param $task_items_data
      *
@@ -30,6 +36,7 @@ class TaskTransformer extends BaseTransformer
     public function transform($task_items_data)
     {
         $this->stubbed_timestamp = time();
+        $this->end_dates = [];
 
         if (count($task_items_data) == count($task_items_data, COUNT_RECURSIVE)) {
             $task_data = $task_items_data;
@@ -72,7 +79,7 @@ class TaskTransformer extends BaseTransformer
         ];
 
         if (count($task_items_data) == count($task_items_data, COUNT_RECURSIVE)) {
-            $transformed['time_log'] = $this->parseLog($task_items_data) ? json_encode([$this->parseLog($task_items_data)]) : json_encode([]);
+            $transformed['time_log'] = json_encode(array_filter([$this->parseLog($task_items_data)]));
             return $transformed;
         }
 
@@ -80,7 +87,7 @@ class TaskTransformer extends BaseTransformer
                             ->map(function ($item) {
                                 return $this->parseLog($item);
 
-                            })->toJson();
+                            })->filter()->toJson();
 
         $transformed['time_log'] = $time_log;
 
@@ -104,20 +111,73 @@ class TaskTransformer extends BaseTransformer
             }
         }
 
+        foreach (['task.start_date', 'task.end_date'] as $field) {
+            if (isset($item[$field])) {
+                $item[$field] = $this->normalizeDate($item[$field]);
+            }
+        }
+
         if (isset($item['task.start_date'])) {
             $start_date = $this->resolveStartDate($item);
-            $end_date = $this->resolveEndDate($item);
-        } elseif (isset($item['task.duration'])) {
 
-            $starttime = strtotime($item['task.duration']) ? strtotime($item['task.duration']) : strtotime('TODAY');
-            $duration =  $starttime - strtotime('TODAY');
+            if (empty($item['task.end_date']) && empty($item['task.end_time'])) {
+                /** Durations of the same day follow each other */
+                $day = $start_date;
+                $start_date = $this->end_dates[$day] ?? $day;
+                $this->end_dates[$day] = $end_date = $start_date + $this->getDuration($item);
+            } else {
+                $end_date = $this->resolveEndDate($item);
+            }
+        } elseif (isset($item['task.duration'])) {
             $start_date = $this->stubbed_timestamp;
-            $end_date = $this->stubbed_timestamp + $duration;
+            $end_date = $this->stubbed_timestamp += $this->getDuration($item);
         } else {
             return false;
         }
 
         return [(int) $start_date, (int) $end_date, (string) $notes, (bool) $is_billable];
+    }
+
+    /** The day or the month can come first, our own export has the format of the company */
+    private function normalizeDate(string $date): string
+    {
+        if ($this->company->date_format() === 'm/d/Y') {
+            return $date;
+        }
+
+        return preg_replace_callback('#^\d{1,2}/\d{1,2}/(\d{4}|\d{2})\b#', fn($matches) => $this->parseDate($matches[0]), $date);
+    }
+
+    /** 02:30:00, 2h 30m, 2.5 hours, or the seconds of our own export */
+    private function getDuration($item): int
+    {
+        $duration = $this->getString($item, 'task.duration');
+
+        if (str_contains($duration, ':')) {
+            [$hours, $minutes, $seconds] = array_map('intval', array_pad(explode(':', $duration), 3, 0));
+
+            return $hours * 3600 + $minutes * 60 + $seconds;
+        }
+
+        $duration = str_replace(',', '.', $duration);
+
+        if ($duration !== '' && ! is_numeric($duration)) {
+            try {
+                $seconds = CarbonInterval::fromString(preg_replace(['/mins?\b/i', '/hrs?\b/i'], ['m', 'h'], $duration))->totalSeconds;
+            } catch (InvalidIntervalException $e) {
+                $seconds = null;
+            }
+
+            if ($seconds === null || ! preg_match('/\d/', $duration)) {
+                throw new ImportException("Unknown duration {$duration}");
+            }
+
+            return (int) $seconds;
+        }
+
+        $duration = (float) $duration;
+
+        return (int) round($duration > 24 ? $duration : $duration * 3600);
     }
 
     private function resolveStartDate($item)
@@ -165,7 +225,7 @@ class TaskTransformer extends BaseTransformer
     private function resolveEndDate($item)
     {
 
-        $stub_end_date = $item['task.end_date'] ?? $item['task.start_date'];
+        $stub_end_date = ($item['task.end_date'] ?? '') ?: $item['task.start_date'];
         $stub_end_date .= isset($item['task.end_time']) ? " " . $item['task.end_time'] : '';
 
         try {
@@ -251,7 +311,7 @@ class TaskTransformer extends BaseTransformer
         }
 
         try {
-            return Carbon::parse($data[$field])->format('Y-m-d');
+            return Carbon::parse($this->normalizeDate($data[$field]))->format('Y-m-d');
         } catch (\Exception $e) {
             return null;
         }

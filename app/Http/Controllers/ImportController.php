@@ -515,7 +515,7 @@ class ImportController extends Controller
     public function detectDelimiter($csvfile): string
     {
 
-        $delimiters = [',', '.', ';', '|'];
+        $delimiters = [',', ';', '|'];
         $bestDelimiter = ',';
         $count = 0;
 

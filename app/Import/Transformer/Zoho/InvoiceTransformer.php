@@ -12,6 +12,7 @@
 
 namespace App\Import\Transformer\Zoho;
 
+use App\DataMapper\ClientSettings;
 use App\Import\ImportException;
 use App\Import\Transformer\BaseTransformer;
 use App\Models\Invoice;
@@ -21,6 +22,8 @@ use App\Models\Invoice;
  */
 class InvoiceTransformer extends BaseTransformer
 {
+    protected bool $has_decimal_point = true;
+
     /**
      * @param $line_items_data
      *
@@ -39,6 +42,10 @@ class InvoiceTransformer extends BaseTransformer
             throw new ImportException('Invoice number already exists');
         }
 
+        if (strtolower($this->getString($invoice_data, 'Invoice Status')) === 'void') {
+            throw new ImportException('Void invoice not imported');
+        }
+
         $invoiceStatusMap = [
             'sent'  => Invoice::STATUS_SENT,
             'draft' => Invoice::STATUS_DRAFT,
@@ -50,7 +57,7 @@ class InvoiceTransformer extends BaseTransformer
             'client_id'    => $this->harvestClient($invoice_data),
             'number'       => $this->getString($invoice_data, 'Invoice Number', null),
             'date'         => isset($invoice_data['Invoice Date']) ? $this->parseDate($invoice_data['Invoice Date']) : null,
-            'due_date'     => isset($invoice_data['Due Date']) ? $this->parseDate($invoice_data['Due Date']) : null,
+            'due_date'     => ! empty($invoice_data['Due Date']) ? $this->parseDate($invoice_data['Due Date']) : null,
             'po_number'    => $this->getString($invoice_data, 'PurchaseOrder'),
             'public_notes' => $this->getString($invoice_data, 'Notes'),
             // 'currency_id'  => $this->getCurrencyByCode($invoice_data, 'Currency'),
@@ -59,6 +66,8 @@ class InvoiceTransformer extends BaseTransformer
             'status_id'    => $invoiceStatusMap[$status
                     = strtolower($this->getString($invoice_data, 'Invoice Status'))] ?? Invoice::STATUS_SENT,
             'terms'        => $this->getString($invoice_data, 'Terms & Conditions'),
+            'is_amount_discount' => true,
+            'uses_inclusive_taxes' => $this->toBoolean($invoice_data['Is Inclusive Tax'] ?? false),
 
             // 'viewed'       => $status === 'viewed',
         ];
@@ -70,22 +79,68 @@ class InvoiceTransformer extends BaseTransformer
             $line_items[] = [
                 'product_key'        => $this->getString($record, 'Item Name'),
                 'notes'              => $this->getString($record, $item_notes_key),
-                'cost'               => round($this->getFloat($record, 'Item Price'), 2),
+                'cost'               => $this->getFloat($record, 'Item Price'),
                 'quantity'           => $this->getFloat($record, 'Quantity'),
-                'discount'           => $this->getString($record, 'Discount Amount'),
+                'discount'           => $this->getFloat($record, 'Discount Amount'),
                 'is_amount_discount' => true,
+                'tax_name1'          => $this->getString($record, 'Item Tax') ?: $this->getString($record, 'Item Tax1'),
+                'tax_rate1'          => $this->getFloat($record, 'Item Tax %') ?: $this->getFloat($record, 'Item Tax1 %'),
             ];
         }
+
+        $extras = [
+            'Shipping Charge' => $this->getFloat($invoice_data, 'Shipping Charge'),
+            'Adjustment' => $this->getFloat($invoice_data, 'Adjustment'),
+            'Round Off' => $this->getFloat($invoice_data, 'Round Off'),
+        ];
+
+        $discount = $this->getFloat($invoice_data, 'Entity Discount Amount')
+            ?: $this->getFloat($invoice_data, 'SubTotal') * $this->getFloat($invoice_data, 'Entity Discount Percent') / 100;
+
+        if ($this->toBoolean($invoice_data['Is Discount Before Tax'] ?? true)) {
+            $line_items = $this->spreadDiscount($line_items, $discount);
+        } else {
+            $extras['Discount'] = -$discount;
+        }
+
+        /** These have no tax */
+        foreach (array_filter($extras) as $name => $amount) {
+            $line_items[] = ['notes' => $name, 'cost' => $amount, 'quantity' => 1];
+        }
+
         $transformed['line_items'] = $line_items;
+
+        $this->checkCurrency($transformed['client_id'], $this->getString($invoice_data, 'Currency Code'));
+        $transformed = $this->matchTotal($transformed, $transformed['amount']);
 
         if ($transformed['balance'] < $transformed['amount']) {
             $transformed['payments'] = [[
-                'date'   => isset($invoice_data['Last Payment Date']) ? $this->parseDate($invoice_data['Invoice Date']) : date('Y-m-d'),
+                'date'   => ! empty($invoice_data['Last Payment Date']) ? $this->parseDate($invoice_data['Last Payment Date']) : date('Y-m-d'),
                 'amount' => $transformed['amount'] - $transformed['balance'],
             ]];
         }
 
         return $transformed;
+    }
+
+    /** A discount of the invoice would also lower the tax for the lines without one */
+    private function spreadDiscount(array $line_items, float $discount): array
+    {
+        $totals = array_map(fn ($item) => $item['cost'] * $item['quantity'] - $item['discount'], $line_items);
+        $total = array_sum($totals);
+
+        foreach ($total != 0 ? $totals : [] as $key => $line_total) {
+            $share = round($discount * $line_total / $total, 2);
+            $line_items[$key]['discount'] += $share;
+            $discount -= $share;
+            $total -= $line_total;
+
+            if (round($total, 2) == 0) {
+                break;
+            }
+        }
+
+        return $line_items;
     }
 
     private function harvestClient($invoice_data)
@@ -129,6 +184,9 @@ class InvoiceTransformer extends BaseTransformer
             return $client_id_search->first()->id;
         }
 
+        $settings = ClientSettings::defaults();
+        $settings->currency_id = (string) $this->getCurrencyByCode($invoice_data, 'Currency Code');
+
         $client_repository = app()->make(\App\Repositories\ClientRepository::class);
         $client_repository->import_mode = true;
 
@@ -146,6 +204,7 @@ class InvoiceTransformer extends BaseTransformer
                 'state' => $this->getString($invoice_data, 'Billing State'),
                 'postal_code' => $this->getString($invoice_data, 'Billing Code'),
                 'country_id' => $this->getCountryId($this->getString($invoice_data, 'Billing Country')),
+                'settings' => $settings,
             ],
             \App\Factory\ClientFactory::create(
                 $this->company->id,

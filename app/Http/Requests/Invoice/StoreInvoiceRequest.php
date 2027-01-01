@@ -30,6 +30,8 @@ class StoreInvoiceRequest extends Request
     /** @var class-string */
     protected ?string $tag_entity_type = Invoice::class;
 
+    public bool $import_mode = false;
+
     /**
      * Determine if the user is authorized to make this request.
      *
@@ -101,7 +103,7 @@ class StoreInvoiceRequest extends Request
 
         $lock_key = "|INVOICE|" . hash('sha256', json_encode($input)) . "|" . $user->company()->company_key;
 
-        if (!Atomic::set($lock_key, true, 1)) {
+        if (!$this->import_mode && !Atomic::set($lock_key, true, 1)) {
             throw new DuplicatePaymentException('Duplicate request.', 429);
         }
 

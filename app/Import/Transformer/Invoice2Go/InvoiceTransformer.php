@@ -22,13 +22,13 @@ use Illuminate\Support\Str;
  */
 class InvoiceTransformer extends BaseTransformer
 {
+    protected bool $has_decimal_point = true;
+
     /**
      * @param $line_items_data
      *
      * @return bool|array
      */
-    private $is_amount_discount = false;
-
     public function transform($invoice_data)
     {
         if (!isset($invoice_data['DocumentNumber'])) {
@@ -45,11 +45,11 @@ class InvoiceTransformer extends BaseTransformer
             'fully_paid' => Invoice::STATUS_PAID,
         ];
 
-        $this->is_amount_discount = $this->getFloat($invoice_data, 'Discount') > 0 ? true : false;
-
         $transformed = [
-            'is_amount_discount' => $this->is_amount_discount,
-            'discount' => $this->getFloat($invoice_data, 'Discount'),
+            'is_amount_discount' => true,
+            'discount' => $this->getFloat($invoice_data, 'DiscountAmount'),
+            /** name,auto_apply,inclusive,... */
+            'uses_inclusive_taxes' => (bool) preg_match('/;[^,]*,[^,]*,true,/', $this->getString($invoice_data, 'Taxes')),
             'company_id'  => $this->company->id,
             'number'      => $this->getString($invoice_data, 'DocumentNumber', null),
             'public_notes'       => $this->getString($invoice_data, 'Comment'),
@@ -66,7 +66,7 @@ class InvoiceTransformer extends BaseTransformer
 
         // if($this->hasClient($this->getString($invoice_data, 'Name') || $this->getContact($this->getString($invoice_data, 'EmailRecipient')))) {
 
-        $client_id = $this->getClient($this->getString($invoice_data, 'Name'), $this->getString($invoice_data, 'EmailRecipient'));
+        $client_id = $this->getClient($this->getString($invoice_data, 'Name'), $this->getString($invoice_data, 'EmailRecipient'), $this->getString($invoice_data, 'CurrencyCode'));
 
         // }
 
@@ -74,8 +74,11 @@ class InvoiceTransformer extends BaseTransformer
             $transformed['client_id'] = $client_id;
         }
 
+        $this->checkCurrency($client_id, $this->getString($invoice_data, 'CurrencyCode'));
+        $transformed = $this->matchTotal($transformed, $transformed['amount']);
+
         $settings = new \stdClass();
-        (string) $settings->currency_id = $this->getCurrencyByCode($invoice_data, 'Currency');
+        (string) $settings->currency_id = $this->getCurrencyByCode($invoice_data, 'CurrencyCode');
 
         $transformed['client'] = [
             'name'              => $this->getString($invoice_data, 'Name'),
@@ -102,7 +105,7 @@ class InvoiceTransformer extends BaseTransformer
                     'amount' => $this->getFloat($invoice_data, 'Payments'),
                 ],
             ];
-        } elseif (isset($invoice_data['AmountPaidAmount']) && isset($invoice_data['DatePaid'])) {
+        } elseif ($this->getFloat($invoice_data, 'AmountPaidAmount') > 0 && isset($invoice_data['DatePaid'])) {
             $transformed['payments'] = [
                 [
                     'date'   => $this->parseDate($invoice_data['DatePaid']),
@@ -192,10 +195,9 @@ class InvoiceTransformer extends BaseTransformer
         $default_data
             = [
                 [
-                    'cost'             	  => $this->getFloat($invoice_data, 'TotalAmount'),
+                    'cost'             	  => $this->getFloat($invoice_data, 'TotalAmount') + $this->getFloat($invoice_data, 'DiscountAmount'),
                     'quantity'           => 1,
-                    'discount'           => $this->getFloat($invoice_data, 'DiscountValue'),
-                    'is_amount_discount' => false,
+                    'is_amount_discount' => true,
                 ],
             ];
 
@@ -211,17 +213,22 @@ class InvoiceTransformer extends BaseTransformer
         foreach ($processed as $item) {
             $_item['cost'] = $item['unit_price'];
             $_item['quantity'] = $item['qty'] ?? 1;
-            $_item['discount'] = $item['discount_percentage'] > $item['discount_amount'] ? $item['discount_percentage'] : $item['discount_amount'];
-            $_item['is_amount_discount'] = $item['discount_type'] == 'percentage' ? false : true;
+            $_item['discount'] = $item['discount_type'] == 'percentage'
+                ? round((float) $_item['cost'] * (float) $_item['quantity'] * (float) $item['discount_percentage'] / 100, 2)
+                : $item['discount_amount'];
+            $_item['is_amount_discount'] = true;
             $_item['product_key'] = $item['code'] ?? '';
             $_item['notes'] = $item['description'] ?? '';
 
             $_item = $this->parseTaxes($_item, $item);
-            $this->is_amount_discount = $_item['is_amount_discount'];
 
             $line_items[] = $_item;
             $_item = [];
 
+        }
+
+        if ($shipping = $this->getFloat($invoice_data, 'ShipAmount')) {
+            $line_items[] = ['notes' => 'Shipping', 'cost' => $shipping, 'quantity' => 1];
         }
 
         return $line_items;
@@ -235,6 +242,11 @@ class InvoiceTransformer extends BaseTransformer
 
         $ninja_item['tax_name1'] = 'Tax';
         $ninja_item['tax_rate1'] = $i2g_item['applied_taxes']['rate'];
+
+        if ($i2g_item['applied_taxes']['rate2']) {
+            $ninja_item['tax_name2'] = 'Tax 2';
+            $ninja_item['tax_rate2'] = $i2g_item['applied_taxes']['rate2'];
+        }
 
         return $ninja_item;
 
@@ -270,7 +282,8 @@ class InvoiceTransformer extends BaseTransformer
             return '';
         }
 
-        return array_combine($keys, $values);
+        /** A second tax is the next row */
+        return array_combine($keys, $values) + ['rate2' => explode(",", $csv[2] ?? '')[array_search('rate', $keys)] ?? ''];
     }
 
     public function parseCsvWithNestedCsv($csvString, $delimiter = ',', $enclosure = '"', $lineEnding = ';')

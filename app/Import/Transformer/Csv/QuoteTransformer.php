@@ -80,7 +80,7 @@ class QuoteTransformer extends BaseTransformer
             'date' => isset($quote_data['quote.date'])
                 ? $this->parseDate($quote_data['quote.date'])
                 : now()->format('Y-m-d'),
-            'due_date' => isset($quote_data['quote.due_date'])
+            'due_date' => ! empty($quote_data['quote.due_date'])
                 ? $this->parseDate($quote_data['quote.due_date'])
                 : null,
             'terms' => $this->getString($quote_data, 'quote.terms'),
@@ -116,7 +116,7 @@ class QuoteTransformer extends BaseTransformer
             )),
             'footer' => $this->getString($quote_data, 'quote.footer'),
             'partial' => $this->getFloat($quote_data, 'quote.partial'),
-            'partial_due_date' =>  isset($quote_data['quote.partial_due_date']) ? $this->parseDate($quote_data['quote.partial_due_date']) : null,
+            'partial_due_date' =>  ! empty($quote_data['quote.partial_due_date']) ? $this->parseDate($quote_data['quote.partial_due_date']) : null,
             'custom_surcharge1' => $this->getString(
                 $quote_data,
                 'quote.custom_surcharge1'
@@ -143,6 +143,10 @@ class QuoteTransformer extends BaseTransformer
 
         if (array_key_exists('quote.uses_inclusive_taxes', $quote_data)) {
             $transformed['uses_inclusive_taxes'] = $this->toBoolean($quote_data['quote.uses_inclusive_taxes']);
+        }
+
+        if (($quote_data['quote.is_amount_discount'] ?? '') !== '') {
+            $transformed['is_amount_discount'] = $this->toBoolean($quote_data['quote.is_amount_discount']);
         }
 
         /* If we can't find the client, then lets try and create a client */
