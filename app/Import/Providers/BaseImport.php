@@ -722,6 +722,10 @@ class BaseImport
                         $projects[$task->project_id] = $task;
                     }
 
+                    if (! empty($task_data['archived'])) {
+                        $task->deleteQuietly();
+                    }
+
                     $count++;
 
                 }

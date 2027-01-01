@@ -35,7 +35,7 @@ class ImportRequest extends Request
     {
         return [
             'import_type' => 'required',
-            'files' => 'required_without:hash|array|min:1|max:6',
+            'files' => 'required_without:hash|array|min:1|max:10',
             'hash' => 'nullable|string',
             'column_map' => 'required_with:hash|array',
             'skip_header' => 'required_with:hash|boolean',

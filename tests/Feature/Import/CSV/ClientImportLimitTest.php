@@ -220,7 +220,7 @@ class ClientImportLimitTest extends TestCase
     public static function providerImports(): iterable
     {
         foreach (['preimport', 'upload', 'cached'] as $flow) {
-            foreach (['freshbooks', 'waveaccounting', 'zoho', 'invoicely', 'xero'] as $import_type) {
+            foreach (['freshbooks', 'waveaccounting', 'zoho', 'invoicely', 'harvest', 'xero'] as $import_type) {
                 yield $flow.' '.$import_type => [$flow, $import_type];
             }
         }

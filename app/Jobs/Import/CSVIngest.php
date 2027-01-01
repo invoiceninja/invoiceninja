@@ -23,6 +23,7 @@ use App\Import\Providers\Wave;
 use App\Import\Providers\Xero;
 use App\Import\Providers\Zoho;
 use App\Import\Providers\QBBackup;
+use App\Import\Providers\Harvest;
 use App\Import\Providers\Invoicely;
 use App\Import\Providers\Freshbooks;
 use App\Import\Providers\Invoice2Go;
@@ -154,6 +155,8 @@ class CSVIngest implements ShouldQueue
                 return new Zoho($this->request, $this->company);
             case 'freshbooks':
                 return new Freshbooks($this->request, $this->company);
+            case 'harvest':
+                return new Harvest($this->request, $this->company);
             case 'xero':
                 return new Xero($this->request, $this->company);
             case 'quickbooks':

@@ -3958,6 +3958,7 @@ $lang = array(
     'invoice2go' => 'Invoice2go',
     'invoicely' => 'Invoicely',
     'waveaccounting' => 'Wave Accounting',
+    'harvest' => 'Harvest',
     'xero' => 'Xero',
     'zoho' => 'Zoho',
     'accounting' => 'Accounting',
