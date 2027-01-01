@@ -1,0 +1,3 @@
+ItemCode,ItemName,Quantity,PurchasesDescription,PurchasesUnitPrice,PurchasesAccount,PurchasesTaxRate,SalesDescription,SalesUnitPrice,SalesAccount,SalesTaxRate,InventoryAssetAccount,CostOfGoodsSoldAccount,Status,InventoryType
+DEV,Development,,,,,,Development hour,95.00,,,,,Active,Untracked
+DES,Design,12.0000,,40.00,,,,"1,290.00",,,,,Active,Tracked

@@ -220,7 +220,7 @@ class ClientImportLimitTest extends TestCase
     public static function providerImports(): iterable
     {
         foreach (['preimport', 'upload', 'cached'] as $flow) {
-            foreach (['freshbooks', 'waveaccounting', 'zoho', 'invoicely'] as $import_type) {
+            foreach (['freshbooks', 'waveaccounting', 'zoho', 'invoicely', 'xero'] as $import_type) {
                 yield $flow.' '.$import_type => [$flow, $import_type];
             }
         }
@@ -232,6 +232,16 @@ class ClientImportLimitTest extends TestCase
 
         $this->submitImport('cached', "Organization,Email\nSame Client,one@example.com\nSame Client,two@example.com\n", [
             'import_type' => 'freshbooks',
+            'column_map' => ['client' => ['mapping' => []]],
+        ])->assertOk();
+    }
+
+    public function testXeroContactRowsAreGroupedByContactName(): void
+    {
+        $this->existing_clients = 4;
+
+        $this->submitImport('cached', "*ContactName,EmailAddress\nSame Client,one@example.com\nSame Client,two@example.com\n", [
+            'import_type' => 'xero',
             'column_map' => ['client' => ['mapping' => []]],
         ])->assertOk();
     }

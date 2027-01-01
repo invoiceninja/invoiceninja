@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use App\Import\Providers\Csv;
 use Illuminate\Bus\Queueable;
 use App\Import\Providers\Wave;
+use App\Import\Providers\Xero;
 use App\Import\Providers\Zoho;
 use App\Import\Providers\QBBackup;
 use App\Import\Providers\Invoicely;
@@ -153,6 +154,8 @@ class CSVIngest implements ShouldQueue
                 return new Zoho($this->request, $this->company);
             case 'freshbooks':
                 return new Freshbooks($this->request, $this->company);
+            case 'xero':
+                return new Xero($this->request, $this->company);
             case 'quickbooks':
                 return new QBBackup($this->request, $this->company);
             default:
