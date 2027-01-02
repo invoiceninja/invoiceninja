@@ -756,7 +756,7 @@ class ImportHarvestTest extends TestCase
     {
         File::put($this->directory . '/time_entries.csv', <<<'CSV'
             Date,Client,Project,Project Code,Task,Notes,Hours,Hours Rounded,Billable?,Invoiced?,First Name,Last Name,Employee Id,Roles,Teams,Employee?,Billable Rate,Billable Amount,Cost Rate,Cost Amount,Currency,External Reference URL
-            2026-05-01,Acme & Co,Migration,MIG,Development,Built import pipeline,1.25,1.5,Yes,No,Ada,Lovelace,EMP-1,Developer,Platform,Yes,150,187.50,75,93.75,CAD,https://example.test/time/1
+            2026-05-01,Acme & Co,Migration,MIG,Development,Built import pipeline,1.25,1.5,Yes,Yes,Ada,Lovelace,EMP-1,Developer,Platform,Yes,150,187.50,75,93.75,CAD,https://example.test/time/1
             CSV);
 
         Http::fake(function (Request $request) {
@@ -777,6 +777,8 @@ class ImportHarvestTest extends TestCase
 
             $this->assertSame($this->harvestApiUrl() . '/tasks', $request->url());
             $this->assertSame('existing-project-migration', $request['project_id']);
+            /** Invoiced in Harvest, so not billable */
+            $this->assertFalse($request['time_log'][0][3]);
 
             return Http::response(['data' => ['id' => 'task-migration']], 201);
         });

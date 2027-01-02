@@ -60,7 +60,6 @@ class RecordTransformer extends BaseTransformer
         if (isset($data['time_log'])) {
             $data['time_log'] = json_encode($data['time_log']);
             $data['assigned_user_id'] ??= $this->getIds('users')[mb_strtolower($data['custom_value2'] ?? '')] ?? null;
-            /** Time that is on an invoice is not billed again */
             $data['archived'] = $record['invoiced'];
             $this->checkNew(Task::class, $data, ['project_id', 'time_log', 'description', 'custom_value2']);
         }
@@ -102,7 +101,8 @@ class RecordTransformer extends BaseTransformer
     private function checkNew(string $model, array $data, array $fields): void
     {
         $get_key = fn(array $record) => implode('|', array_map(
-            fn($field) => is_numeric($record[$field] ?? '') ? (float) $record[$field] : trim($record[$field] ?? ''),
+            /** Time can be invoiced in Harvest between two imports, leave out if it is billable */
+            fn($field) => is_numeric($record[$field] ?? '') ? (float) $record[$field] : preg_replace('/,(true|false)]]$/', '', trim($record[$field] ?? '')),
             $fields
         ));
 

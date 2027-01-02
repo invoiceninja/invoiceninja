@@ -20,6 +20,9 @@ use App\Models\Invoice;
  */
 class InvoiceTransformer extends RecordTransformer
 {
+    /** @var array<int, array<string, mixed>> the imported invoices with payments that are not in the payments file */
+    public array $errors = [];
+
     /**
      * @param array<string, array<int, array<string, mixed>>> $payments the rows of the payments file, by invoice
      */
@@ -35,6 +38,10 @@ class InvoiceTransformer extends RecordTransformer
         /** The file with the lines has no totals and payments */
         if (! isset($row['invoice amount'])) {
             throw new ImportException('No Invoice Amount');
+        }
+
+        if ($this->hasInvoice($record['payload']['number'])) {
+            throw new ImportException('Invoice number already exists');
         }
 
         $invoice = parent::transform($record);
@@ -57,9 +64,25 @@ class InvoiceTransformer extends RecordTransformer
             $invoice['status_id'] = $balance <= 0 ? Invoice::STATUS_PAID : Invoice::STATUS_SENT;
         }
 
+        $listed = array_sum(array_column($payments, 'amount'));
+        $missing = ($row['paid amount'] ?? '') !== '' ? round($paid - $listed, 2) : 0;
+
+        if ($missing < 0) {
+            throw new ImportException(sprintf('The payments add up to %.2f, the paid amount of the invoice is %.2f', $listed, $paid));
+        }
+
         /** The payments file may not go back as far as the invoices */
-        if ($paid > 0 && round(array_sum(array_column($payments, 'amount')) - $paid, 2) != 0) {
-            $payments = [['date' => ($row['last payment date'] ?? '') ?: $invoice['date'], 'amount' => $paid]];
+        if ($missing > 0) {
+            $date = ($row['last payment date'] ?? '') ?: $invoice['date'];
+
+            if ($this->payments) {
+                $this->errors[] = [
+                    'payment' => $row,
+                    'error' => sprintf('%.2f of the paid amount is not in the payments file, it was imported with the date %s', $missing, $date),
+                ];
+            }
+
+            $payments[] = ['date' => $date, 'amount' => $missing];
         }
 
         return $invoice + ['payments' => $payments];

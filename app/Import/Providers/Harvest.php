@@ -105,6 +105,10 @@ class Harvest extends BaseImport
         $this->transformer = new InvoiceTransformer($this->company, $payments);
         $this->entity_count['invoices'] = $this->ingestInvoices($invoices, '');
 
+        foreach ($this->transformer->errors as $error) {
+            $this->error_array['payment'][] = $error;
+        }
+
         $this->company->update_products = $initial_update_products_value;
         $this->company->save();
     }

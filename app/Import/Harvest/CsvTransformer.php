@@ -402,13 +402,17 @@ class CsvTransformer
                 $references['assigned_user_id'] = $this->reference(Entity::Users, $this->key($email));
             }
 
+            /** Time that is on an invoice is not billed again */
+            $invoiced = $this->boolean($this->value($row, ['invoiced?', 'invoiced']));
+            $billable = ! $invoiced && $this->boolean($this->value($row, ['billable?', 'billable']), true);
+
             $records[] = $this->record($key, $label, $this->compact([
                 'description' => trim(implode("\n", array_filter([$task, $notes]))),
-                'time_log' => [[$start, $end, $notes, $this->boolean($this->value($row, ['billable?', 'billable']), true)]],
+                'time_log' => [[$start, $end, $notes, $billable]],
                 'rate' => $this->number($this->value($row, ['billable rate', 'rate'])),
                 'custom_value1' => $task,
                 'custom_value2' => trim($this->value($row, ['first name']) . ' ' . $this->value($row, ['last name'])),
-            ]), $references) + ['invoiced' => $this->boolean($this->value($row, ['invoiced?', 'invoiced']))];
+            ]), $references) + ['invoiced' => $invoiced];
         }
 
         return $records;
