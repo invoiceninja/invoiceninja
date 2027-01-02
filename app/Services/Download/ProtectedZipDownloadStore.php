@@ -37,7 +37,7 @@ class ProtectedZipDownloadStore
             contents: $this->archive_writer->write($this->buildArchiveEntries($files)),
             storage_path: $company->file_path() . "downloads/{$archive_name}",
             download_name: $archive_name,
-            expires_at: now()->addHour(),
+            expires_at: now()->addHours(24),
             user: $user,
         );
     }
