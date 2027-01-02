@@ -52,7 +52,6 @@ class LogoutController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param Request $request
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(Request $request)

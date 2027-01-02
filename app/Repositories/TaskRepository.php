@@ -554,9 +554,6 @@ class TaskRepository extends BaseRepository
         }
     }
 
-    /**
-     * @param $task
-     */
     public function restore($task)
     {
         if (!$task->trashed()) {
@@ -569,9 +566,6 @@ class TaskRepository extends BaseRepository
 
     }
 
-    /**
-     * @param $task
-     */
     public function delete($task)
     {
         if ($task->is_deleted) {

@@ -22,8 +22,6 @@ class ExpenseTransformer extends BaseTransformer
     protected bool $has_decimal_point = true;
 
     /**
-     * @param $line_items_data
-     *
      * @return bool|array
      */
     public function transform($line_items_data)

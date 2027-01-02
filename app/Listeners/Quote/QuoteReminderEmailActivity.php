@@ -23,8 +23,6 @@ class QuoteReminderEmailActivity implements ShouldQueue
 
     /**
      * Create the event listener.
-     *
-     * @param ActivityRepository $activity_repo
      */
     public function __construct(protected ActivityRepository $activity_repo) {}
 

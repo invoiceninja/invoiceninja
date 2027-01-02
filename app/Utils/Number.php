@@ -21,9 +21,6 @@ use App\Models\Currency;
 class Number
 {
     /**
-     * @param float $value
-     * @param int   $precision
-     *
      * @return float
      */
     public static function roundValue(float $value, int $precision = 2): float
@@ -231,7 +228,6 @@ class Number
      * Formats a given value based on the clients currency AND country.
      *
      * @param $value            The number to be formatted
-     * @param $entity
      * @param \App\Models\Currency|null $currency  The currency of the value, when it isn't the entity's
      * @return string           The formatted value
      */

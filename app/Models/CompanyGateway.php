@@ -233,9 +233,6 @@ class CompanyGateway extends BaseModel
         // throw new \Exception("Payment Driver does not exist");
     }
 
-    /**
-     * @param $config
-     */
     public function setConfig($config)
     {
         $this->config = encrypt(json_encode($config));
@@ -272,8 +269,6 @@ class CompanyGateway extends BaseModel
     }
 
     /**
-     * @param $field
-     *
      * @return mixed
      */
     public function getConfigField($field)

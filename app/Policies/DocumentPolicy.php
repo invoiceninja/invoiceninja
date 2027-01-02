@@ -23,7 +23,6 @@ class DocumentPolicy extends EntityPolicy
     /**
      * view checks if the user can view the documentable entity
      *
-     * @param  User $user
      * @param  Document $entity
      * @return bool
      */

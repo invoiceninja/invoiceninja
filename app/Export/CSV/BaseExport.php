@@ -923,8 +923,6 @@ class BaseExport
     /**
      * Apply Product Filters
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     *
      * @return Builder
      */
     public function applyProductFilters(Builder $query): Builder
@@ -952,7 +950,6 @@ class BaseExport
     /**
      * Add Client Filter
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
      * @param  mixed $clients
      *
      * @return Builder
@@ -974,9 +971,6 @@ class BaseExport
 
     /**
      * Add Vendor Filter
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  ?string $vendors
      *
      * @return Builder
      */
@@ -1001,9 +995,6 @@ class BaseExport
     /**
      * AddProjectFilter
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  ?string $projects
-     *
      * @return Builder
      */
     protected function addProjectFilter(Builder $query, ?string $projects): Builder
@@ -1025,9 +1016,6 @@ class BaseExport
 
     /**
      * Add Category Filter
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  ?string $expense_categories
      *
      * @return Builder
      */
@@ -1052,9 +1040,6 @@ class BaseExport
 
     /**
      * Add Payment Status Filters
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  string $status
      *
      * @return Builder
      */
@@ -1110,9 +1095,6 @@ class BaseExport
     /**
      * Add RecurringInvoice Status Filter
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  string $status
-     *
      * @return \Illuminate\Database\Eloquent\Builder
      */
     protected function addRecurringInvoiceStatusFilter(Builder $query, string $status): Builder
@@ -1152,9 +1134,6 @@ class BaseExport
     /**
      * Add QuoteStatus Filter
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  string $status
-     *
      * @return Builder
      */
     protected function addQuoteStatusFilter(Builder $query, string $status): Builder
@@ -1170,9 +1149,6 @@ class BaseExport
 
     /**
      * Add PurchaseOrder Status Filter
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  string $status
      *
      * @return Builder
      */
@@ -1216,8 +1192,6 @@ class BaseExport
     /**
      * Add Invoice Status Filter
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param  string $status
      * @return Builder
      */
     protected function addInvoiceStatusFilter(Builder $query, string $status): Builder
@@ -1281,8 +1255,6 @@ class BaseExport
     /**
      * Add Date Range
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @param ?string $table_name
      * @return Builder
      */
     protected function addDateRange(Builder $query, ?string $table_name = null): Builder
@@ -1384,7 +1356,6 @@ class BaseExport
      * the entity with the matching
      * item report keys
      *
-     * @param  string $entity_report_keys
      * @return array
      */
     public function mergeItemsKeys(string $entity_report_keys): array

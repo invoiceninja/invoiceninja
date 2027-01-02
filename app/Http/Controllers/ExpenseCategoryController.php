@@ -94,7 +94,6 @@ class ExpenseCategoryController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateExpenseCategoryRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -143,7 +142,6 @@ class ExpenseCategoryController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreExpenseCategoryRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -192,8 +190,6 @@ class ExpenseCategoryController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowExpenseCategoryRequest $request
-     * @param ExpenseCategory $expense_category
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -245,8 +241,6 @@ class ExpenseCategoryController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditExpenseCategoryRequest $request
-     * @param ExpenseCategory $expense_category
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -298,8 +292,6 @@ class ExpenseCategoryController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateExpenseCategoryRequest $request
-     * @param ExpenseCategory $expense_category
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -355,8 +347,6 @@ class ExpenseCategoryController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyExpenseCategoryRequest $request
-     * @param ExpenseCategory $expense_category
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

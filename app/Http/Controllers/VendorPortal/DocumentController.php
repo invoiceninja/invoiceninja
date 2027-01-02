@@ -38,8 +38,6 @@ class DocumentController extends Controller
     }
 
     /**
-     * @param ShowDocumentRequest $request
-     * @param Document $document
      * @return Factory|View
      */
     public function show(ShowDocumentRequest $request, Document $document)

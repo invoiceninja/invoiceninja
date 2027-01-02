@@ -981,7 +981,6 @@ class Email implements ShouldQueue
     /**
      * Attempts to refresh the Microsoft refreshToken
      *
-     * @param \App\Models\User $user
      * @return mixed
      */
     private function refreshOfficeToken(User $user): mixed
@@ -1025,7 +1024,6 @@ class Email implements ShouldQueue
     /**
      * Entity notification when an email fails to send
      *
-     * @param  string $message
      * @return void
      */
     private function entityEmailFailed(string $message = ''): void

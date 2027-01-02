@@ -63,7 +63,6 @@ class BE extends BaseCountry
      * 10-digit enterprise number without the country code (per
      * PEPPOL-COMMON-R043).
      *
-     * @param Company $company
      * @return array{scheme: string, id: string}
      */
     public function resolveEndpointScheme(Company $company): array
@@ -90,7 +89,6 @@ class BE extends BaseCountry
      * clients (same `0208` Enterprise Number), keeping consistency with the
      * supplier-side BE behaviour.
      *
-     * @param  Client $client
      * @return array{scheme: string, id: string}|null
      */
     public function resolveClientPartyIdentificationScheme(Client $client): ?array

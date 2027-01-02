@@ -43,7 +43,6 @@ class CreditCard implements LivewireMethodInterface
     /**
      * Show the page for credit card payments.
      *
-     * @param array $data
      * @return Factory|View
      */
     public function paymentView(array $data)
@@ -56,7 +55,6 @@ class CreditCard implements LivewireMethodInterface
     /**
      * Create a payment object.
      *
-     * @param PaymentResponseRequest $request
      * @return mixed
      */
     public function paymentResponse(PaymentResponseRequest $request)
@@ -275,7 +273,6 @@ class CreditCard implements LivewireMethodInterface
     /**
      * Show authorization page.
      *
-     * @param array $data
      * @return Factory|View
      */
     public function authorizeView(array $data)

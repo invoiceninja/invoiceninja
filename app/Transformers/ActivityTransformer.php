@@ -56,8 +56,6 @@ class ActivityTransformer extends EntityTransformer
     ];
 
     /**
-     * @param Activity $activity
-     *
      * @return array
      */
     public function transform(Activity $activity)

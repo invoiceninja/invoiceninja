@@ -56,7 +56,6 @@ class GroupSettingController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param GroupSettingFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse
      *
     */
@@ -70,7 +69,6 @@ class GroupSettingController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateGroupSettingRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
     */
@@ -87,7 +85,6 @@ class GroupSettingController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreGroupSettingRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -108,8 +105,6 @@ class GroupSettingController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowGroupSettingRequest $request
-     * @param GroupSetting $group_setting
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -121,8 +116,6 @@ class GroupSettingController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditGroupSettingRequest $request
-     * @param GroupSetting $group_setting
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -134,8 +127,6 @@ class GroupSettingController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateGroupSettingRequest $request
-     * @param GroupSetting $group_setting
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */
@@ -158,8 +149,6 @@ class GroupSettingController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyGroupSettingRequest $request
-     * @param GroupSetting $group_setting
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -207,8 +196,6 @@ class GroupSettingController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadGroupSettingRequest $request
-     * @param GroupSetting $group_setting
      * @return Response| \Illuminate\Http\JsonResponse
      *
      */

@@ -22,7 +22,6 @@ class ProjectFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */
@@ -62,7 +61,6 @@ class ProjectFilters extends QueryFilters
      * assigned_user_ids() already filters projects; this only adds the
      * singular param name for cross-client parity.
      *
-     * @param string $assigned_user
      * @return Builder
      */
     public function assigned_user(string $assigned_user = ''): Builder

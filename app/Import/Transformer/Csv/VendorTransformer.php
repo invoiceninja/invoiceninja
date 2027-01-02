@@ -21,8 +21,6 @@ use App\Import\Transformer\BaseTransformer;
 class VendorTransformer extends BaseTransformer
 {
     /**
-     * @param $vendor_data
-     *
      * @return array|bool
      */
     public function transform($vendor_data)

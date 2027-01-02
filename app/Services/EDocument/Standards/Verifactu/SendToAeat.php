@@ -53,8 +53,6 @@ class SendToAeat implements ShouldQueue
     /**
      * __construct
      *
-     * @param  int $invoice_id
-     * @param  Company $company
      * @param  string $action create, modify, cancel
      * @return void
      */
@@ -90,7 +88,6 @@ class SendToAeat implements ShouldQueue
      * Two code paths here:
      * 1. F3 - we are replacing the invoice with a new one: ie. invoice->amount >=0
      * 2. R2 - we are modifying the invoice with a negative amount: ie. invoice->amount < 0
-     * @param  Invoice $invoice
      * @return void
      */
 
@@ -243,7 +240,6 @@ class SendToAeat implements ShouldQueue
      * cancellationHash
      *
      * @param  mixed $document
-     * @param  string $huella
      * @return string
      */
     private function cancellationHash($document, string $huella): string

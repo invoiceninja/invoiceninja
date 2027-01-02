@@ -37,10 +37,6 @@ class UpdateOrCreateProduct implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param $products
-     * @param $invoice
-     * @param $company
      */
     public function __construct($products, $invoice, $company)
     {

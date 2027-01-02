@@ -29,8 +29,6 @@ class TaskTransformer extends BaseTransformer
     /** @var array<int, int> */
     private array $end_dates = [];
     /**
-     * @param $task_items_data
-     *
      * @return bool|array
      */
     public function transform($task_items_data)

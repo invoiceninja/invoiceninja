@@ -158,7 +158,6 @@ class ClientSalesReport extends BaseExport
      * Fetch invoice aggregates for every client in a single GROUP BY query.
      * Filters: status_id IN (sent, partial, paid) + the report's date range.
      *
-     * @param  array $clientIds
      * @return array<int, array{count: int, amount: float, balance: float, total_taxes: float}>
      */
     private function getInvoiceData(array $clientIds): array
@@ -202,7 +201,6 @@ class ClientSalesReport extends BaseExport
      * Invoice allocations are scoped by the paymentable application date.
      * Refunded amounts are subtracted from their allocation.
      *
-     * @param  array $clientIds
      * @return array<int, array{amount_paid: float}>
      */
     private function getPaymentData(array $clientIds): array

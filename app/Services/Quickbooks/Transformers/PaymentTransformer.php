@@ -35,8 +35,6 @@ class PaymentTransformer extends BaseTransformer
     /**
      * Transform an Invoice Ninja Payment into a QuickBooks Payment payload.
      *
-     * @param Payment $payment
-     * @param QuickbooksService $qbService
      * @return array
      */
     public function ninjaToQb(Payment $payment, QuickbooksService $qbService): array
@@ -119,7 +117,6 @@ class PaymentTransformer extends BaseTransformer
      *
      * Uses the cached payment_method_map from QB settings.
      *
-     * @param int|null $type_id
      * @return string|null QB PaymentMethod ID
      */
     private function resolvePaymentMethodRef(?int $type_id): ?string

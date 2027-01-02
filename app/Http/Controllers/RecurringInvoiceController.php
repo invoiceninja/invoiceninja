@@ -397,9 +397,6 @@ class RecurringInvoiceController extends BaseController
 
     /**
      * Remove the specified resource from storage.
-     *
-     * @param DestroyRecurringInvoiceRequest $request
-     * @param RecurringInvoice $recurring_invoice
      */
     public function destroy(DestroyRecurringInvoiceRequest $request, RecurringInvoice $recurring_invoice)
     {
@@ -501,9 +498,6 @@ class RecurringInvoiceController extends BaseController
 
     /**
      * Recurring Invoice Actions.
-     * @param ActionRecurringInvoiceRequest $request
-     * @param RecurringInvoice $recurring_invoice
-     * @param $action
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function action(ActionRecurringInvoiceRequest $request, RecurringInvoice $recurring_invoice, $action)
@@ -571,8 +565,6 @@ class RecurringInvoiceController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadRecurringInvoiceRequest $request
-     * @param RecurringInvoice $recurring_invoice
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

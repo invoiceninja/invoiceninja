@@ -65,8 +65,6 @@ class AssistantSentryScrubber
     private const SECRET_HEADERS = ['x-api-token', 'x-api-password', 'x-api-password-base64', 'x-api-secret'];
 
     /**
-     * @param  Event $event
-     * @param  EventHint|null $hint
      * @return Event|null
      */
     public static function beforeSend(Event $event, ?EventHint $hint = null): ?Event
@@ -97,8 +95,6 @@ class AssistantSentryScrubber
     }
 
     /**
-     * @param  Event $transaction
-     * @param  EventHint|null $hint
      * @return Event|null
      */
     public static function beforeSendTransaction(Event $transaction, ?EventHint $hint = null): ?Event

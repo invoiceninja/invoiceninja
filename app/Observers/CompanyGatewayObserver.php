@@ -20,7 +20,6 @@ class CompanyGatewayObserver
     /**
      * Handle the company gateway "created" event.
      *
-     * @param CompanyGateway $company_gateway
      * @return void
      */
     public function created(CompanyGateway $company_gateway)
@@ -35,7 +34,6 @@ class CompanyGatewayObserver
     /**
      * Handle the company gateway "updated" event.
      *
-     * @param CompanyGateway $company_gateway
      * @return void
      */
     public function updated(CompanyGateway $company_gateway)
@@ -46,7 +44,6 @@ class CompanyGatewayObserver
     /**
      * Handle the company gateway "deleted" event.
      *
-     * @param CompanyGateway $company_gateway
      * @return void
      */
     public function deleted(CompanyGateway $company_gateway)
@@ -58,7 +55,6 @@ class CompanyGatewayObserver
     /**
      * Handle the company gateway "restored" event.
      *
-     * @param CompanyGateway $company_gateway
      * @return void
      */
     public function restored(CompanyGateway $company_gateway)
@@ -82,7 +78,6 @@ class CompanyGatewayObserver
     /**
      * Handle the company gateway "force deleted" event.
      *
-     * @param CompanyGateway $company_gateway
      * @return void
      */
     public function forceDeleted(CompanyGateway $company_gateway)

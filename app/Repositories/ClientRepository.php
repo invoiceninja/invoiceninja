@@ -41,7 +41,6 @@ class ClientRepository extends BaseRepository
 
     /**
      * ClientController constructor.
-     * @param ClientContactRepository $contact_repo
      */
     public function __construct(ClientContactRepository $contact_repo)
     {
@@ -271,7 +270,6 @@ class ClientRepository extends BaseRepository
     /**
      * clone/duplicate a client
      *
-     * @param  Client $client
      * @return Client
      */
     public function clone(Client $client)

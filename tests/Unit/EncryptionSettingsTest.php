@@ -47,8 +47,6 @@ class EncryptionSettingsTest extends TestCase
     }
 
     /**
-     * @param $field
-     *
      * @return mixed
      */
     public function getConfigField($field)

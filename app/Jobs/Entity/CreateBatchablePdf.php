@@ -27,9 +27,6 @@ class CreateBatchablePdf implements ShouldQueue
     use InteractsWithQueue;
     use SerializesModels;
 
-    /**
-     * @param $invitation
-     */
     public function __construct(private mixed $invitation, private string $batch_key) {}
 
     public function handle(BatchPdfService $batch_pdf_service)

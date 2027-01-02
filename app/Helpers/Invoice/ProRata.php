@@ -23,10 +23,8 @@ class ProRata
      * Returns the amount to refund based on
      * the time interval and the frequency duration
      *
-     * @param float $amount
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon $from_date
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon $to_date
-     * @param int $frequency
      * @return float
      */
     public function refund(float $amount, $from_date, $to_date, int $frequency): float
@@ -41,10 +39,8 @@ class ProRata
      * Returns the amount to charge based on
      * the time interval and the frequency duration
      *
-     * @param float $amount
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon  $from_date
      * @param \Illuminate\Support\Carbon | \Carbon\Carbon  $to_date
-     * @param int $frequency
      * @return float
      */
     public function charge(float $amount, $from_date, $to_date, int $frequency): float
@@ -59,7 +55,6 @@ class ProRata
      * Prepares the line items of an invoice
      * to be pro rata refunded.
      *
-     * @param ?Invoice $invoice
      * @param bool $is_credit
      * @return array
      * @throws Exception

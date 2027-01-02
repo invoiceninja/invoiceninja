@@ -104,9 +104,6 @@ class FatturaPA extends AbstractService
      * TP03 anticipo //advance
      */
 
-    /**
-     * @param Invoice $invoice
-     */
     public function __construct(public Invoice $invoice) {}
 
     public function run()

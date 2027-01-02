@@ -102,7 +102,6 @@ class InvoiceFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */
@@ -220,7 +219,6 @@ class InvoiceFilters extends QueryFilters
     }
 
     /**
-     * @param string $client_id
      * @return Builder
      * @throws InvalidArgumentException
      */
@@ -247,7 +245,6 @@ class InvoiceFilters extends QueryFilters
     }
 
     /**
-     * @param string $date
      * @return Builder
      * @throws InvalidArgumentException
      */
@@ -261,7 +258,6 @@ class InvoiceFilters extends QueryFilters
     }
 
     /**
-     * @param string $date
      * @return Builder
      * @throws InvalidArgumentException
      */
@@ -423,7 +419,6 @@ class InvoiceFilters extends QueryFilters
     /**
      * Ensure we pad out additional includes to prevent N+1 queries.
      *
-     * @param  string $includes
      * @return Builder
      */
     public function include(string $includes = ''): Builder

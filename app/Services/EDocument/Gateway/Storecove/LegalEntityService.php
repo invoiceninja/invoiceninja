@@ -244,7 +244,6 @@ class LegalEntityService
 
     /**
      * Add an additional tax identifier for cross-border VAT registration.
-     * @param int $legal_entity_id
      * @param array $data [identifier => string, scheme => string, country => string]
      */
     public function addAdditionalTaxIdentifier(int $legal_entity_id, array $data): array|\Illuminate\Http\Client\Response

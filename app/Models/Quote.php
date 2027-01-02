@@ -410,7 +410,6 @@ class Quote extends BaseModel
     }
 
     /**
-     * @param int $status
      * @return string
      */
     public static function badgeForStatus(int $status): string
@@ -509,7 +508,6 @@ class Quote extends BaseModel
     /**
      * calculateTemplate
      *
-     * @param  string $entity_string
      * @return string
      */
     public function calculateTemplate(string $entity_string): string

@@ -43,7 +43,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Show the authorization page for bank transfer.
      *
-     * @param array $data
      * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
@@ -54,7 +53,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the authorization for bank transfer.
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
@@ -65,7 +63,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Show the payment page for bank transfer.
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponseor|RedirectResponse
      */
     public function paymentView(array $data)
@@ -109,7 +106,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Handle unsuccessful payment.
      *
-     * @param Exception $e
      * @throws PaymentFailed
      * @return void
      */
@@ -132,7 +128,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the payments for the bank transfer.
      *
-     * @param PaymentResponseRequest $request
      * @return mixed
      */
     public function paymentResponse(PaymentResponseRequest $request)
@@ -167,7 +162,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the successful payment for bank transfer.
      *
-     * @param ResourcesPayment $payment
      * @param string $status
      * @return \Illuminate\Http\RedirectResponse
      */
@@ -200,7 +194,6 @@ class BankTransfer implements MethodInterface, LivewireMethodInterface
     /**
      * Handle 'open' payment status for bank transfer.
      *
-     * @param ResourcesPayment $payment
      * @return \Illuminate\Http\RedirectResponse
      */
     public function processOpenPayment(ResourcesPayment $payment): RedirectResponse

@@ -35,8 +35,6 @@ class CompanyTokenTransformer extends EntityTransformer
     ];
 
     /**
-     * @param CompanyToken $company_token
-     *
      * @return array
      */
     public function transform(CompanyToken $company_token)

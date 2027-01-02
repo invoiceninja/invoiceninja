@@ -1271,8 +1271,6 @@ Código seguro de verificación (CSV): {$verifactu_log->status}";
     /**
      * buildViewButton
      *
-     * @param  string $link
-     * @param  string $text
      * @return string
      */
     private function buildViewButton(string $link, string $text): string

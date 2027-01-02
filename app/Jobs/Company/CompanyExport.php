@@ -61,10 +61,6 @@ class CompanyExport implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param \App\Models\Company $company
-     * @param \App\Models\User $user
-     * @param string $hash
      */
     public function __construct(public Company $company, private User $user, public string $hash, private int $total_activities = 0) {}
 

@@ -31,7 +31,6 @@ class BcMath
     /**
      * normalizeNumber
      *
-     * @param  mixed $number
      * @return string
      */
     // private static function normalizeNumberX(mixed $number): string
@@ -70,7 +69,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return string
      */
     public static function add($left, $right, ?int $scale = null): string
@@ -84,7 +82,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return string
      */
     public static function sub($left, $right, ?int $scale = null): string
@@ -98,7 +95,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return string
      */
     public static function mul($left, $right, ?int $scale = null): string
@@ -112,7 +108,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return string
      */
     public static function div($left, $right, ?int $scale = null): string
@@ -126,7 +121,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return string
      */
     public static function mod($left, $right, ?int $scale = null): string
@@ -140,7 +134,6 @@ class BcMath
      *
      * @param string|float|int $base
      * @param string|float|int $exponent
-     * @param int|null $scale
      * @return string
      */
     public static function pow($base, $exponent, ?int $scale = null): string
@@ -153,7 +146,6 @@ class BcMath
      * Calculate square root using bcmath
      *
      * @param string|float|int $number
-     * @param int|null $scale
      * @return string
      */
     public static function sqrt($number, ?int $scale = null): string
@@ -166,7 +158,6 @@ class BcMath
      * Round a number to specified decimal places using bcmath
      *
      * @param string|float|int $number
-     * @param int $precision
      * @return string
      */
     public static function round($number, int $precision = self::DEFAULT_SCALE): string
@@ -195,7 +186,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return int Returns -1, 0, or 1 if left is less than, equal to, or greater than right
      */
     public static function comp($left, $right, ?int $scale = null): int
@@ -209,7 +199,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return bool
      */
     public static function equal($left, $right, ?int $scale = null): bool
@@ -222,7 +211,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return bool
      */
     public static function greaterThan($left, $right, ?int $scale = null): bool
@@ -235,7 +223,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return bool
      */
     public static function greaterThanOrEqual($left, $right, ?int $scale = null): bool
@@ -248,7 +235,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return bool
      */
     public static function lessThan($left, $right, ?int $scale = null): bool
@@ -261,7 +247,6 @@ class BcMath
      *
      * @param string|float|int $left
      * @param string|float|int $right
-     * @param int|null $scale
      * @return bool
      */
     public static function lessThanOrEqual($left, $right, ?int $scale = null): bool
@@ -273,7 +258,6 @@ class BcMath
      * Check if a number is zero using bcmath
      *
      * @param string|float|int $number
-     * @param int|null $scale
      * @return bool
      */
     public static function isZero($number, ?int $scale = null): bool
@@ -285,7 +269,6 @@ class BcMath
      * Check if a number is positive using bcmath
      *
      * @param string|float|int $number
-     * @param int|null $scale
      * @return bool
      */
     public static function isPositive($number, ?int $scale = null): bool
@@ -297,7 +280,6 @@ class BcMath
      * Check if a number is negative using bcmath
      *
      * @param string|float|int $number
-     * @param int|null $scale
      * @return bool
      */
     public static function isNegative($number, ?int $scale = null): bool
@@ -309,7 +291,6 @@ class BcMath
      * Get the absolute value using bcmath
      *
      * @param string|float|int $number
-     * @param int|null $scale
      * @return string
      */
     public static function abs($number, ?int $scale = null): string
@@ -329,7 +310,6 @@ class BcMath
      *
      * @param string|float|int $part
      * @param string|float|int $total
-     * @param int|null $scale
      * @return string
      */
     public static function percentage($part, $total, ?int $scale = null): string
@@ -346,8 +326,6 @@ class BcMath
     /**
      * Calculate sum of an array of numbers using bcmath
      *
-     * @param array $numbers
-     * @param int|null $scale
      * @return string
      */
     public static function sum(array $numbers, ?int $scale = null): string
@@ -365,8 +343,6 @@ class BcMath
     /**
      * Calculate average of an array of numbers using bcmath
      *
-     * @param array $numbers
-     * @param int|null $scale
      * @return string
      */
     public static function avg(array $numbers, ?int $scale = null): string
@@ -401,7 +377,6 @@ class BcMath
      * Format a number as currency string with proper precision
      *
      * @param string|float|int $number
-     * @param int $precision
      * @return string
      */
     public static function formatCurrency($number, int $precision = self::DEFAULT_SCALE): string

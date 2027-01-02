@@ -33,7 +33,6 @@ class OneTimeTokenController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param OneTimeTokenRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @OA\Post(
@@ -111,7 +110,6 @@ class OneTimeTokenController extends BaseController
     /**
      * temporaryUrl
      *
-     * @param  OneTimeUrlRequest $request
      * @return string
      */
     public function temporaryUrl(OneTimeUrlRequest $request)

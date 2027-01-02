@@ -227,7 +227,6 @@ class TwilioController extends BaseController
     /**
      * confirm2faResetCode
      *
-     * @param  Confirm2faRequest $request
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response;
      */
     public function confirm2faResetCode(Confirm2faRequest $request)

@@ -48,10 +48,6 @@ class ProcessBulk implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param array $data
-     * @param $repo
-     * @param string $method
      */
     public function __construct(array $data, $repo, string $method)
     {

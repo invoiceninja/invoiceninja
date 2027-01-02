@@ -33,7 +33,6 @@ class StatementController extends Controller
     /**
      * Show the raw stream of the PDF.
      *
-     * @param ShowStatementRequest $request
      * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\Routing\ResponseFactory|JsonResponse|\Illuminate\Http\Response|StreamedResponse
      */
     public function raw(ShowStatementRequest $request)

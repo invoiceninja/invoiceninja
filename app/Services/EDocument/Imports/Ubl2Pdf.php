@@ -116,7 +116,6 @@ class Ubl2Pdf extends AbstractService
     /**
      * Strips null/empty values and formats DateTime objects using the company date format.
      *
-     * @param  array $array
      * @return array
      */
     private function processValues(array $array): array

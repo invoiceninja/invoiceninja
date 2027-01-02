@@ -25,7 +25,6 @@ class ClientTransformer extends BaseTransformer
     /**
      * qbToNinja
      *
-     * @param  mixed $qb_data
      * @return array
      */
     public function qbToNinja(mixed $qb_data, QuickbooksService $qb_service)
@@ -39,8 +38,6 @@ class ClientTransformer extends BaseTransformer
      *
      * Transforms a Invoice Ninja Client to a QuickBooks Client
      *
-     * @param  \App\Models\Client $client
-     * @param  \App\Services\Quickbooks\QuickbooksService $qb_service
      * @return array
      */
     public function ninjaToQb(Client $client, QuickbooksService $qb_service): array
@@ -96,7 +93,6 @@ class ClientTransformer extends BaseTransformer
      *
      * Transforms a QuickBooks Client to a Invoice Ninja Client
      *
-     * @param  mixed $data
      * @return array
      */
     public function transform(mixed $data): array

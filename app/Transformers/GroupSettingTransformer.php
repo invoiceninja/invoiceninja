@@ -35,7 +35,6 @@ class GroupSettingTransformer extends EntityTransformer
     ];
 
     /**
-     * @param GroupSetting $group_setting
      * @return array
      */
     public function transform(GroupSetting $group_setting)

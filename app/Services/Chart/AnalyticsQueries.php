@@ -165,7 +165,6 @@ trait AnalyticsQueries
      *
      * Same as getCompanyPaymentSummary() but filtered to a specific currency.
      *
-     * @param int $currency_id
      * @return array<int, \stdClass> Single row: avg_payment_days, stddev_payment_days, total_invoices, late_invoices, late_payment_ratio
      */
     public function getCompanyPaymentSummaryByCurrency(int $currency_id): array
@@ -346,8 +345,6 @@ trait AnalyticsQueries
      *
      * Returns scheduled one-off expenses within a date range for cash flow forecasting.
      *
-     * @param string $start_date
-     * @param string $end_date
      * @return array<int, \stdClass> Each row: id, amount, date, currency_id
      */
     public function getUpcomingExpenses(string $start_date, string $end_date): array
@@ -518,8 +515,6 @@ trait AnalyticsQueries
      * Returns a time-series of invoice-to-payment delays for trend analysis.
      * Groups by month to show how payment behavior changes over time.
      *
-     * @param string $start_date
-     * @param string $end_date
      * @return array<int, \stdClass> Each row: month, avg_payment_days, invoice_count, late_count, on_time_count
      */
     public function getPaymentDelayTrend(string $start_date, string $end_date): array
@@ -653,9 +648,6 @@ trait AnalyticsQueries
      * expected monthly recurring revenue across the date range.
      * Returns {total, date} pairs for line chart rendering.
      *
-     * @param string $start_date
-     * @param string $end_date
-     * @param int $currency_id
      * @return array<int, \stdClass>
      */
     public function getMrrChartQuery(string $start_date, string $end_date, int $currency_id): array
@@ -685,8 +677,6 @@ trait AnalyticsQueries
      * Projects active recurring invoices forward, converting all currencies
      * to company currency via exchange_rate.
      *
-     * @param string $start_date
-     * @param string $end_date
      * @return array<int, \stdClass>
      */
     public function getAggregateMrrChartQuery(string $start_date, string $end_date): array
@@ -889,9 +879,6 @@ trait AnalyticsQueries
      * Average payment delay per month for a specific currency.
      * Returns {total, date} pairs where total = avg days to payment.
      *
-     * @param string $start_date
-     * @param string $end_date
-     * @param int $currency_id
      * @return array<int, \stdClass>
      */
     public function getPaymentDelayChartQuery(string $start_date, string $end_date, int $currency_id): array
@@ -932,8 +919,6 @@ trait AnalyticsQueries
      *
      * Average payment delay per month across all currencies.
      *
-     * @param string $start_date
-     * @param string $end_date
      * @return array<int, \stdClass>
      */
     public function getAggregatePaymentDelayChartQuery(string $start_date, string $end_date): array
@@ -974,9 +959,6 @@ trait AnalyticsQueries
      * Bounded by date range. A quote is expired when due_date < today.
      * Quotes with no due_date never expire.
      *
-     * @param string $start_date
-     * @param string $end_date
-     * @param int $currency_id
      * @return array<int, \stdClass>
      */
     public function getQuotePipelineChartQuery(string $start_date, string $end_date, int $currency_id): array
@@ -1023,8 +1005,6 @@ trait AnalyticsQueries
      * Grouped by creation month. Bounded by date range.
      * A quote is expired when due_date < today. Quotes with no due_date never expire.
      *
-     * @param string $start_date
-     * @param string $end_date
      * @return array<int, \stdClass>
      */
     public function getAggregateQuotePipelineChartQuery(string $start_date, string $end_date): array
@@ -1067,9 +1047,6 @@ trait AnalyticsQueries
      * Invoices without a due_date are excluded entirely — they cannot be late.
      * Returns {total, date} pairs where total = late ratio (0-1).
      *
-     * @param string $start_date
-     * @param string $end_date
-     * @param int $currency_id
      * @return array<int, \stdClass>
      */
     public function getLatePaymentRateChartQuery(string $start_date, string $end_date, int $currency_id): array
@@ -1125,8 +1102,6 @@ trait AnalyticsQueries
      * Percentage of invoices paid late per month across all currencies.
      * Invoices without a due_date are excluded entirely.
      *
-     * @param string $start_date
-     * @param string $end_date
      * @return array<int, \stdClass>
      */
     public function getAggregateLatePaymentRateChartQuery(string $start_date, string $end_date): array

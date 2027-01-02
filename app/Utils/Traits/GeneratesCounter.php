@@ -45,7 +45,6 @@ trait GeneratesCounter
     /**
      * Gets the next Peppol credit number using the credit counter pattern.
      *
-     * @param  Client  $client
      * @param  Invoice  $invoice  Source invoice used for user-variable replacement
      * @return string
      */
@@ -59,8 +58,6 @@ trait GeneratesCounter
     /**
      * Gets the next invoice number.
      *
-     * @param  Client  $client
-     * @param  Invoice|null  $invoice
      * @param  bool  $is_recurring
      * @return string
      */
@@ -74,8 +71,6 @@ trait GeneratesCounter
     /**
      * Gets the next credit number.
      *
-     * @param  Client  $client
-     * @param  Credit|null  $credit
      * @return string
      */
     public function getNextCreditNumber(Client $client, ?Credit $credit): string
@@ -88,8 +83,6 @@ trait GeneratesCounter
     /**
      * Gets the next quote number.
      *
-     * @param  Client  $client
-     * @param  Quote|null  $quote
      * @return string
      */
     public function getNextQuoteNumber(Client $client, ?Quote $quote)
@@ -102,7 +95,6 @@ trait GeneratesCounter
     /**
      * Gets the next recurring invoice number.
      *
-     * @param  Client  $client
      * @param  RecurringInvoice|null  $recurring_invoice
      * @return string
      */
@@ -116,7 +108,6 @@ trait GeneratesCounter
     /**
      * Gets the next recurring quote number.
      *
-     * @param  Client  $client
      * @param  RecurringQuote|null  $recurring_quote
      * @return string
      */
@@ -130,8 +121,6 @@ trait GeneratesCounter
     /**
      * Gets the next payment number.
      *
-     * @param  Client  $client
-     * @param  Payment|null  $payment
      * @return string
      */
     public function getNextPaymentNumber(Client $client, ?Payment $payment): string
@@ -144,7 +133,6 @@ trait GeneratesCounter
     /**
      * Gets the next client number.
      *
-     * @param  Client  $client
      * @return string
      */
     public function getNextClientNumber(Client $client): string
@@ -185,7 +173,6 @@ trait GeneratesCounter
     /**
      * Gets the next vendor number.
      *
-     * @param  Vendor  $vendor
      * @return string
      */
     public function getNextVendorNumber(Vendor $vendor): string
@@ -196,7 +183,6 @@ trait GeneratesCounter
     /**
      * Gets the next project number (client-scoped when a client is set, otherwise company-scoped).
      *
-     * @param  Project  $project
      * @return string
      */
     public function getNextProjectNumber(Project $project): string
@@ -213,7 +199,6 @@ trait GeneratesCounter
     /**
      * Gets the next task number.
      *
-     * @param  Task  $task
      * @return string
      */
     public function getNextTaskNumber(Task $task): string
@@ -224,7 +209,6 @@ trait GeneratesCounter
     /**
      * Gets the next expense number.
      *
-     * @param  Expense  $expense
      * @return string
      */
     public function getNextExpenseNumber(Expense $expense): string
@@ -235,7 +219,6 @@ trait GeneratesCounter
     /**
      * Gets the next purchase order number.
      *
-     * @param  PurchaseOrder  $purchase_order
      * @return string
      */
     public function getNextPurchaseOrderNumber(PurchaseOrder $purchase_order): string
@@ -246,7 +229,6 @@ trait GeneratesCounter
     /**
      * Gets the next recurring expense number.
      *
-     * @param  RecurringExpense  $expense
      * @return string
      */
     public function getNextRecurringExpenseNumber(RecurringExpense $expense): string
@@ -257,7 +239,6 @@ trait GeneratesCounter
     /**
      * Whether quotes or credits share the invoice counter.
      *
-     * @param  Client  $client
      * @param  string  $type  Either 'quote' or 'credit'
      * @return bool
      */
@@ -355,7 +336,6 @@ trait GeneratesCounter
      * Persists the updated counter value on the company, group, or client settings.
      *
      * @param  Company|Client|\App\Models\GroupSetting  $entity
-     * @param  string  $counter_name
      * @return void
      */
     private function incrementCounter($entity, string $counter_name): void
@@ -408,7 +388,6 @@ trait GeneratesCounter
     /**
      * Resets client/company counters when the configured reset date has passed.
      *
-     * @param  Client  $client
      * @return bool|void  False when no reset is due; otherwise void after resetting
      */
     private function resetCounters(Client $client)
@@ -644,7 +623,6 @@ trait GeneratesCounter
     /**
      * Whether the pattern contains a counter placeholder that applyNumberPattern() replaces.
      *
-     * @param  string|null  $pattern
      * @return bool
      */
     private function hasCounterToken(?string $pattern): bool
@@ -656,7 +634,6 @@ trait GeneratesCounter
      * Replaces pattern placeholders with counter, date, and entity values.
      *
      * @param  BaseModel  $entity
-     * @param  string  $counter
      * @param  string|null  $pattern
      * @return string
      */
@@ -804,7 +781,6 @@ trait GeneratesCounter
      * Resolves, formats, and increments the next number for a client-scoped entity.
      *
      * @param  string  $entity  Entity class name (e.g. Invoice::class)
-     * @param  Client  $client
      * @param  bool  $is_recurring  Whether to apply the recurring number prefix
      * @return string
      */
@@ -863,7 +839,6 @@ trait GeneratesCounter
      * Returns the company-level number pattern for the given entity, appending {$counter} if missing.
      *
      * @param  string  $entity  Entity class name
-     * @param  Company  $company
      * @return string
      */
     private function getCompanyNumberPattern(string $entity, Company $company): string
@@ -893,7 +868,6 @@ trait GeneratesCounter
      * Returns the client-scoped number pattern for the given entity, appending {$counter} if missing.
      *
      * @param  string  $entity  Entity class name
-     * @param  Client  $client
      * @return string
      */
     private function getNumberPattern($entity, Client $client)

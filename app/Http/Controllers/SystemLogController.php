@@ -100,7 +100,6 @@ class SystemLogController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param Request $request
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function store(Request $request)
@@ -117,7 +116,6 @@ class SystemLogController extends BaseController
      * Display the specified resource.
      *
      * @param AdminSystemLogRequest $request The request
-     * @param SystemLog $system_log
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -186,7 +184,6 @@ class SystemLogController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param Request $request
      * @param  int  $id
      * @return Response| JsonResponse
      */

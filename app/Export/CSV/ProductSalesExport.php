@@ -325,7 +325,6 @@ class ProductSalesExport extends BaseExport
     /**
      * calculateDiscount
      *
-     * @param  Invoice $invoice
      * @param  mixed $entity
      * @return float
      */

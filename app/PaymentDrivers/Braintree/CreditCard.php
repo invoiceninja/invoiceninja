@@ -55,7 +55,6 @@ class CreditCard implements LivewireMethodInterface
     /**
      * Credit card payment page.
      *
-     * @param array $data
      * @return array
      */
 
@@ -88,7 +87,6 @@ class CreditCard implements LivewireMethodInterface
     /**
      * Process the credit card payments.
      *
-     * @param PaymentResponseRequest $request
      * @return \Illuminate\Http\RedirectResponse|void
      * @throws PaymentFailed
      */

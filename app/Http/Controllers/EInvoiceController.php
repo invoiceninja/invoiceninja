@@ -39,8 +39,6 @@ class EInvoiceController extends BaseController
     /**
      * Checks a given model for validity for sending
      *
-     * @param  ValidateEInvoiceRequest $request
-     *
      */
     public function validateEntity(ValidateEInvoiceRequest $request)
     {
@@ -81,7 +79,6 @@ class EInvoiceController extends BaseController
     /**
      * Updated the E-Invoice Setting Configurations
      *
-     * @param  UpdateEInvoiceConfiguration $request
      * @return void
      */
     public function configurations(UpdateEInvoiceConfiguration $request)
@@ -172,7 +169,6 @@ class EInvoiceController extends BaseController
     /**
      * Returns the current E-Invoice Quota.
      *
-     * @param  ShowQuotaRequest $request
      * @return JsonResponse
      */
     public function quota(ShowQuotaRequest $request): JsonResponse

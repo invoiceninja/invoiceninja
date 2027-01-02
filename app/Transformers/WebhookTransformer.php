@@ -27,8 +27,6 @@ class WebhookTransformer extends EntityTransformer
     protected array $availableIncludes = [];
 
     /**
-     * @param Webhook $webhook
-     *
      * @return array
      */
     public function transform(Webhook $webhook)

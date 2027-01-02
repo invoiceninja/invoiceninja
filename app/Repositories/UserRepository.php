@@ -217,9 +217,6 @@ class UserRepository extends BaseRepository
         event(new UserWasArchived($user, auth()->user(), auth()->user()->company, Ninja::eventVars(auth()->user() ? auth()->user()->id : null)));
     }
 
-    /**
-     * @param $user
-     */
     public function restore($user)
     {
         if (! $user->trashed()) {
@@ -255,7 +252,6 @@ class UserRepository extends BaseRepository
      * we force all companies to large to ensure
      * the queries are appropriate for all users
      *
-     * @param  User   $user
      * @return void
      */
     private function verifyCorrectCompanySizeForPermissions(User $user): void
@@ -278,8 +274,6 @@ class UserRepository extends BaseRepository
      * purge a user and all of their data across
      * all companies and accounts.
      *
-     * @param  User $user
-     * @param  User $new_owner_user
      * @return void
      */
     public function purge(User $user, User $new_owner_user): void

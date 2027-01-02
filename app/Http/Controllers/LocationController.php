@@ -94,7 +94,6 @@ class LocationController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateLocationRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -143,7 +142,6 @@ class LocationController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreLocationRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -192,8 +190,6 @@ class LocationController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowLocationRequest $request
-     * @param Location $location
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -245,8 +241,6 @@ class LocationController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditLocationRequest $request
-     * @param Location $location
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -298,8 +292,6 @@ class LocationController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateLocationRequest $request
-     * @param Location $location
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -355,8 +347,6 @@ class LocationController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyLocationRequest $request
-     * @param Location $location
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

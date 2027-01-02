@@ -47,8 +47,6 @@ class Invoice
     /**
      * status
      *
-     * @param  string $legal_entity_id
-     * @param  string $integration_id
      * @return mixed
      */
     public function status(string $legal_entity_id, string $integration_id)
@@ -63,8 +61,6 @@ class Invoice
     /**
      * send
      *
-     * @param  string $legal_entity_id
-     * @param  string $document
      * @return mixed
      */
     public function send(string $legal_entity_id, string $document)
