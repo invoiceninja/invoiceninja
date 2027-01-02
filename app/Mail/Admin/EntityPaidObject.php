@@ -101,7 +101,7 @@ class EntityPaidObject
             'content' => $content,
             'url' => $this->payment->portalUrl(),
             'button' => ctrans('texts.view_payment'),
-            'signature' => $settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($settings->email_signature),
             'logo' => $this->company->present()->logo(),
             'settings' => $settings,
             'whitelabel' => $this->company->account->isPaid() ? true : false,

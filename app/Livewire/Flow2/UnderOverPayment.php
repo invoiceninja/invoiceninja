@@ -78,7 +78,7 @@ class UnderOverPayment extends Component
             ->where('is_deleted', 0)
             ->whereIn('id', $this->transformKeys($context_payable_invoices->keys()->all()))
             ->get()
-            ->filter(fn (Invoice $invoice): bool => $invoice->isPayable())
+            ->filter(fn(Invoice $invoice): bool => $invoice->isPayable())
             ->keyBy('hashed_id');
 
         if ($invoices->count() !== $context_payable_invoices->count()) {

@@ -33,7 +33,7 @@ class UserProfileTransformer extends EntityTransformer
 
     public function transform(User $user)
     {
-    
+
         return [
             'id' => $this->encodePrimaryKey($user->id),
             'first_name' => $user->first_name ?: '',

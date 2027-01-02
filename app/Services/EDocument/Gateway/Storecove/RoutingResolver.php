@@ -415,7 +415,7 @@ class RoutingResolver
             'meta' => [
                 'routing' => [
                     'eIdentifiers' => array_values(array_map(
-                        static fn (array $p): array => ['scheme' => $p['scheme'], 'id' => $p['id']],
+                        static fn(array $p): array => ['scheme' => $p['scheme'], 'id' => $p['id']],
                         $pairs,
                     )),
                 ],

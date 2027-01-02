@@ -27,7 +27,7 @@
 
   @include('portal.ninja2020.gateways.includes.payment_details')
   
-  <div class="alert alert-failure mb-4" hidden id="errors"></div>
+  @include('portal.ninja2020.gateways.paypal.payment-error', ['smooth' => true])
 
    <div id="paypal-button-container" class="paypal-button-container"></div>
 
@@ -135,9 +135,11 @@
                 },
                 body: formData,
             })
-            .then(response => {
+            .then(async response => {
                 if (!response.ok) {
-                    throw new Error('Network response was not ok ' + response.statusText);
+                    const data = await response.json().catch(() => null);
+                    document.getElementById('edit-shipping').hidden = !data?.edit_shipping;
+                    throw new Error(data?.message || response.statusText);
                 }
                 return response.json();
             })
@@ -158,6 +160,11 @@
                 document.getElementById("server_response").submit();
             })
             .catch(error => {
+                const button = document.getElementById('pay-now');
+                button.disabled = false;
+                button.querySelector('svg').classList.add('hidden');
+                button.querySelector('span').classList.remove('hidden');
+
                 console.error('Error:', error);
                 
                 document.getElementById('errors').textContent = `Sorry, your transaction could not be processed...\n\n${error.message}`;

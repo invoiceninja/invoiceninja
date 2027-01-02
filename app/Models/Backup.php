@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $disk
  * @property \App\Models\Activity $activity
  * @property-read mixed $hashed_id
- * 
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|BaseModel exclude($columns)
  * @method static \Illuminate\Database\Eloquent\Builder|Backup newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|Backup newQuery()
@@ -50,7 +50,7 @@ class Backup extends BaseModel
     {
         return self::class;
     }
-    
+
     /**
      * activity
      *
@@ -145,7 +145,7 @@ class Backup extends BaseModel
     public function relocateStoragePath(string $old_prefix, string $new_prefix): void
     {
         $from = (string) $this->filename;
-        
+
         if ($from === '' || ! str_contains($from, $old_prefix)) {
             return;
         }
@@ -159,12 +159,12 @@ class Backup extends BaseModel
         $disk = Ninja::isHosted() ? $this->disk : config('filesystems.default');
 
         $storage = Storage::disk($disk);
-        
+
         if ($storage->exists($from)) {
             $storage->move($from, $to);
             $this->filename = $to;
             $this->saveQuietly();
         }
-        
+
     }
 }

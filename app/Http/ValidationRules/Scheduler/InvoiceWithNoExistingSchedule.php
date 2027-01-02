@@ -24,7 +24,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 class InvoiceWithNoExistingSchedule implements ValidationRule
 {
     use MakesHash;
-    
+
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         /** @var \App\Models\User $user */

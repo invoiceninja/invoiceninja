@@ -158,7 +158,7 @@ final readonly class FRReportData implements Arrayable, JsonSerializable
             'declarantParty' => $this->declarantParty?->toArray(),
             'transactionReport' => $this->transactionReport?->toArray(),
             'paymentReport' => $this->paymentReport?->toArray(),
-        ], static fn (mixed $value): bool => ! is_null($value));
+        ], static fn(mixed $value): bool => ! is_null($value));
     }
 
     /**

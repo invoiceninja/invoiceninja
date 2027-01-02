@@ -81,7 +81,7 @@ class YodleeController extends BaseController
         }
 
         $company->account->bank_integrations->where("integration_type", BankIntegration::INTEGRATION_TYPE_YODLEE)->where('auto_sync', true)->each(function ($bank_integration) use ($company) { // TODO: filter to yodlee only
-            ProcessBankTransactionsYodlee::dispatch($company->account->bank_integration_account_id, $bank_integration);
+            ProcessBankTransactionsYodlee::dispatch($company->account->bank_integration_account_id, $bank_integration->id, $company->db);
         });
     }
 
@@ -106,7 +106,7 @@ class YodleeController extends BaseController
     {
         $bank_integration = BankIntegration::withTrashed()
             ->where('company_id', $company->id)
-            ->where("integration_type", BankIntegration::INTEGRATION_TYPE_YODLEE)  
+            ->where("integration_type", BankIntegration::INTEGRATION_TYPE_YODLEE)
             ->where('bank_account_id', $account['id'])
             ->orderByRaw('deleted_at IS NULL DESC') //prefer a live row when duplicates exist
             ->first();

@@ -17,6 +17,7 @@ use App\Http\Requests\ClientPortal\Payments\PaymentResponseRequest;
 use App\Jobs\Util\SystemLogger;
 use App\Models\GatewayType;
 use App\Models\Payment;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Models\SystemLog;
 use App\PaymentDrivers\BraintreePaymentDriver;
@@ -70,7 +71,7 @@ class PayPal implements LivewireMethodInterface
             'payment_hash' => $request->payment_hash,
         ];
 
-        $state = array_merge($state, $request->all());
+        $state = array_merge($state, $request->except(PaymentHash::EXCLUDED_KEYS));
         $state['store_card'] = boolval($state['store_card']);
 
         $this->braintree->payment_hash->data = array_merge((array) $this->braintree->payment_hash->data, $state);

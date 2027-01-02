@@ -39,7 +39,7 @@ class BulkSubscriptionRequest extends Request
 
         return [
             'action' => 'required|string|in:archive,restore,delete,assign_invoice',
-            'ids' => ['required','bail','array',Rule::exists('subscriptions', 'id')->where('company_id', $user->company()->id)],
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('subscriptions', 'id')->where('company_id', $user->company()->id)],
             'entity' => 'sometimes|bail|string|in:invoice,recurring_invoice',
             'entity_id' => ['sometimes','bail', Rule::exists($this->entity_table, 'id')->where('company_id', $user->company()->id)],
         ];

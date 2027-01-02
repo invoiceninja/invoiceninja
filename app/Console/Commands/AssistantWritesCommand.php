@@ -63,8 +63,8 @@ class AssistantWritesCommand extends Command
 
             AssistantWrite::query()
                 ->where('created_at', '>=', $since)
-                ->when($account_id, fn ($query) => $query->where('account_id', $account_id))
-                ->when($this->option('tool'), fn ($query) => $query->where('tool', $this->option('tool')))
+                ->when($account_id, fn($query) => $query->where('account_id', $account_id))
+                ->when($this->option('tool'), fn($query) => $query->where('tool', $this->option('tool')))
                 ->lazyById()
                 ->each(function (AssistantWrite $write) use (&$rows) {
                     $rows[] = [

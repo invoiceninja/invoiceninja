@@ -614,10 +614,10 @@ class TaskRepository extends BaseRepository
                     ->first();
 
             if ($client) {
-            // If you are updating the client - we will unset the project id!
+                // If you are updating the client - we will unset the project id!
                 $models->update(['client_id' => $client->id, 'project_id' => null]);
             }
-            
+
         } elseif ($column === 'assigned_user_id') {
 
             $user = User::withTrashed()
@@ -628,7 +628,7 @@ class TaskRepository extends BaseRepository
             if ($user) {
                 $models->update(['assigned_user_id' => $user->id]);
             }
-            
+
         } else {
             // Assigned User
             $models->update([$column => $new_value]);

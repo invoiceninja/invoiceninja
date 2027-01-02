@@ -97,13 +97,13 @@ class ReminderJob implements ShouldQueue
                          $query->where('is_deleted', 0)
                                ->where('deleted_at', null);
                      })
-                     ->whereHas('company', function ($query)  {
-                        $query->where('is_disabled', 0)
-                            ->whereHas('account', function ($q)  {
-                                $q->whereNotNull('plan')
-                                    ->where('plan_expires', '>', now()->subDays(2));
-                            });
-                    })
+                     ->whereHas('company', function ($query) {
+                         $query->where('is_disabled', 0)
+                             ->whereHas('account', function ($q) {
+                                 $q->whereNotNull('plan')
+                                     ->where('plan_expires', '>', now()->subDays(2));
+                             });
+                     })
                      ->with('invitations')
                      ->cursor()
                      ->each(function ($invoice) {
@@ -118,7 +118,7 @@ class ReminderJob implements ShouldQueue
         if (! $invoice->client->getSetting('send_reminders')) {
             return;
         }
-        
+
         App::forgetInstance('translator');
         $t = app('translator');
         $t->replace(Ninja::transformTranslations($invoice->client->getMergedSettings()));

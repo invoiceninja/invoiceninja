@@ -157,14 +157,14 @@ class AdminEmail implements ShouldQueue
             nlog("Mailer failed with a Logic Exception {$e->getMessage()}");
             $this->cleanUpMailers();
             /** @var \App\Models\Client|null $client */
-            $client=$this->company->clients()->first();
+            $client = $this->company->clients()->first();
             $this->logMailError($e->getMessage(), $client);
             return;
         } catch (\Symfony\Component\Mime\Exception\LogicException $e) {
             nlog("Mailer failed with a Logic Exception {$e->getMessage()}");
             $this->cleanUpMailers();
             /** @var \App\Models\Client|null $client */
-            $client=$this->company->clients()->first();
+            $client = $this->company->clients()->first();
             $this->logMailError($e->getMessage(), $client);
             return;
         } catch (\Exception|\RuntimeException|\Google\Service\Exception $e) {
@@ -175,7 +175,7 @@ class AdminEmail implements ShouldQueue
                 $message = "Either Attachment too large, or recipient has been suppressed.";
 
                 /** @var \App\Models\Client|null $client */
-                $client=$this->company->clients()->first();
+                $client = $this->company->clients()->first();
                 $this->logMailError($e->getMessage(), $client);
                 $this->cleanUpMailers();
 

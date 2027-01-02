@@ -55,7 +55,7 @@ class CloneCreditToQuoteFactory
 
         $quote->sync = null;
         $quote->backup = null; // @phpstan-ignore-line
-        
+
         return $quote;
     }
 }

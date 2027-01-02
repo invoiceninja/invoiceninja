@@ -80,15 +80,15 @@ class ImportElasticSearchableModels extends Command
     protected ?string $importDatabaseConnection = null;
 
     protected $signature = 'elastic:import-all
-                            {--'.self::OPTION_DATABASE.'= : Database connection name (see class PHPDoc for queued imports)}
-                            {--'.self::OPTION_MODEL.'=ALL : Model basename, FQCN, index alias, comma-separated list, or ALL}
+                            {--' . self::OPTION_DATABASE . '= : Database connection name (see class PHPDoc for queued imports)}
+                            {--' . self::OPTION_MODEL . '=ALL : Model basename, FQCN, index alias, comma-separated list, or ALL}
                             {--chunk=500 : Number of records to import per chunk}
-                            {--'.self::OPTION_MAX_PENDING_JOBS.'=1000 : Maximum active jobs allowed on the Scout queue before dispatch pauses}
-                            {--'.self::OPTION_QUEUE_SLEEP.'=5 : Seconds to sleep while the Scout queue is at capacity}
+                            {--' . self::OPTION_MAX_PENDING_JOBS . '=1000 : Maximum active jobs allowed on the Scout queue before dispatch pauses}
+                            {--' . self::OPTION_QUEUE_SLEEP . '=5 : Seconds to sleep while the Scout queue is at capacity}
                             {--wait : Wait for queued Scout jobs to complete after each model}
-                            {--'.self::OPTION_DRY_RUN.' : Show import estimates without dispatching jobs}
-                            {--'.self::OPTION_FORCE.' : Allow large queued imports that exceed the safety threshold}
-                            {--'.self::OPTION_NO_QUEUE.' : Import synchronously instead of queueing}';
+                            {--' . self::OPTION_DRY_RUN . ' : Show import estimates without dispatching jobs}
+                            {--' . self::OPTION_FORCE . ' : Allow large queued imports that exceed the safety threshold}
+                            {--' . self::OPTION_NO_QUEUE . ' : Import synchronously instead of queueing}';
 
     protected $description = 'Import all configured Scout models into the search index (run elastic:migrate separately for index setup)';
 
@@ -187,7 +187,7 @@ class ImportElasticSearchableModels extends Command
 
             if ($modelClass === null) {
                 throw new \InvalidArgumentException(
-                    "Unknown searchable model [{$requestedModel}]. Available models: ".$this->availableSearchableModels()
+                    "Unknown searchable model [{$requestedModel}]. Available models: " . $this->availableSearchableModels()
                 );
             }
 
@@ -224,7 +224,7 @@ class ImportElasticSearchableModels extends Command
     protected function availableSearchableModels(): string
     {
         return collect($this->searchableModels)
-            ->map(fn (string $indexName, string $modelClass): string => class_basename($modelClass))
+            ->map(fn(string $indexName, string $modelClass): string => class_basename($modelClass))
             ->implode(', ');
     }
 
@@ -252,7 +252,7 @@ class ImportElasticSearchableModels extends Command
                 $this->line("SQL connection: {$sqlConnection}", 'comment');
                 $recordCount = $query->count();
             } catch (\Exception $countException) {
-                $this->warn('Could not count records: '.$countException->getMessage());
+                $this->warn('Could not count records: ' . $countException->getMessage());
                 $recordCount = 0;
             }
 
@@ -267,7 +267,7 @@ class ImportElasticSearchableModels extends Command
 
                     $this->info("Import completed for {$recordCount} {$modelName} records.");
                 } catch (\Exception $importException) {
-                    $this->error('Import failed: '.$importException->getMessage());
+                    $this->error('Import failed: ' . $importException->getMessage());
 
                     return false;
                 }
@@ -278,8 +278,8 @@ class ImportElasticSearchableModels extends Command
 
             return true;
         } catch (\Exception $e) {
-            $this->error('Unexpected error: '.$e->getMessage());
-            $this->line('Stack trace: '.$e->getTraceAsString());
+            $this->error('Unexpected error: ' . $e->getMessage());
+            $this->line('Stack trace: ' . $e->getTraceAsString());
 
             return false;
         }
@@ -317,7 +317,7 @@ class ImportElasticSearchableModels extends Command
         try {
             $baselineJobCount = $this->getTotalActiveJobCount($connection, $queueName);
         } catch (\Exception $e) {
-            throw new \RuntimeException('Cannot track Scout queue depth: '.$e->getMessage(), previous: $e);
+            throw new \RuntimeException('Cannot track Scout queue depth: ' . $e->getMessage(), previous: $e);
         }
 
         $this->line("Queue: {$connection}/{$queueName}", 'comment');
@@ -333,7 +333,7 @@ class ImportElasticSearchableModels extends Command
 
         if ($expectedJobCount > self::LARGE_IMPORT_JOB_THRESHOLD && ! $this->option(self::OPTION_FORCE)) {
             throw new \RuntimeException(
-                "Import would dispatch ~{$expectedJobCount} jobs. Re-run with --".self::OPTION_FORCE.' to continue.'
+                "Import would dispatch ~{$expectedJobCount} jobs. Re-run with --" . self::OPTION_FORCE . ' to continue.'
             );
         }
 
@@ -364,7 +364,7 @@ class ImportElasticSearchableModels extends Command
                 ++$dispatchedJobs;
 
                 $this->line(
-                    "Dispatched {$dispatchedJobs}/{$expectedJobCount} chunks for ".class_basename($modelClass),
+                    "Dispatched {$dispatchedJobs}/{$expectedJobCount} chunks for " . class_basename($modelClass),
                     'comment'
                 );
             },
@@ -453,7 +453,7 @@ class ImportElasticSearchableModels extends Command
 
                 sleep(2);
             } catch (\Exception $e) {
-                throw new \RuntimeException('Could not check queue status while waiting: '.$e->getMessage(), previous: $e);
+                throw new \RuntimeException('Could not check queue status while waiting: ' . $e->getMessage(), previous: $e);
             }
         }
     }
@@ -472,9 +472,9 @@ class ImportElasticSearchableModels extends Command
                 $redisConnection = config("queue.connections.{$connection}.connection", 'default');
                 $redis = Redis::connection($redisConnection);
 
-                $pending = $redis->llen('queues:'.$queueName);
-                $processing = $redis->zcard('queues:'.$queueName.':reserved');
-                $delayed = $redis->zcard('queues:'.$queueName.':delayed');
+                $pending = $redis->llen('queues:' . $queueName);
+                $processing = $redis->zcard('queues:' . $queueName . ':reserved');
+                $delayed = $redis->zcard('queues:' . $queueName . ':delayed');
 
                 return $pending + $processing + $delayed;
 
@@ -495,7 +495,7 @@ class ImportElasticSearchableModels extends Command
      */
     protected function makeAllSearchableImportBuilder(string $modelClass): EloquentBuilder
     {
-        $model = new $modelClass;
+        $model = new $modelClass();
 
         if ($this->importDatabaseConnection !== null) {
             $model->setConnection($this->importDatabaseConnection);

@@ -88,7 +88,7 @@ class ProjectTransformer extends EntityTransformer
 
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $project->client)) {
+        if ($this->user?->cannot('view', $project->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -103,7 +103,7 @@ class ProjectTransformer extends EntityTransformer
             'tasks.project.tags',
             'tasks.project.documents',
         ]);
-        
+
         $transformer = new TaskTransformer($this->serializer, $this->user);
 
         return $this->includeAuthorizedCollection(
@@ -116,7 +116,7 @@ class ProjectTransformer extends EntityTransformer
 
     public function includeInvoices(Project $project): \League\Fractal\Resource\Collection
     {
-       
+
         $transformer = new InvoiceTransformer($this->serializer, $this->user);
 
         return $this->includeAuthorizedCollection(

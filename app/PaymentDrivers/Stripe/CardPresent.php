@@ -92,9 +92,7 @@ class CardPresent
     /* The declined charge this instance last answered with, so the same look need not ask Stripe again */
     private ?Charge $declined_charge = null;
 
-    public function __construct(public StripePaymentDriver $stripe)
-    {
-    }
+    public function __construct(public StripePaymentDriver $stripe) {}
 
     /* The driver for an existing collection: its own gateway, its invoice's client and its payment hash */
     public static function forCollection(PaymentHash $payment_hash, ?Client $client = null): self
@@ -154,11 +152,11 @@ class CardPresent
      */
     public static function settle(Invoice $invoice, string $db): bool
     {
-        $open = fn () => self::collections($invoice)
+        $open = fn() => self::collections($invoice)
             ->whereIn('data->terminal->status_id', self::OPEN_STATUSES)
             ->where('created_at', '>', now()->subDays(30));
 
-        $open()->pluck('id')->each(fn ($id) => ReconcileTerminalPayment::dispatchSync($id, $db, false));
+        $open()->pluck('id')->each(fn($id) => ReconcileTerminalPayment::dispatchSync($id, $db, false));
 
         return $open()->exists();
     }
@@ -176,8 +174,8 @@ class CardPresent
 
         $changed = PaymentHash::query()
             ->whereKey($payment_hash->id)
-            ->when($while_open, fn ($query) => $query->whereIn('data->terminal->status_id', self::OPEN_STATUSES))
-            ->update(collect($values)->mapWithKeys(fn ($value, $key) => ["data->terminal->{$key}" => $value])->all());
+            ->when($while_open, fn($query) => $query->whereIn('data->terminal->status_id', self::OPEN_STATUSES))
+            ->update(collect($values)->mapWithKeys(fn($value, $key) => ["data->terminal->{$key}" => $value])->all());
 
         /* Settled by another request meanwhile: what it wrote stands, and this copy catches up */
         if (!$changed) {
@@ -240,7 +238,7 @@ class CardPresent
             $this->stripe->init();
 
             return collect(Location::all(['limit' => 100], $this->stripe->stripe_connect_auth)->data)
-                ->map(fn ($location) => ['id' => $location->id, 'display_name' => $location->display_name])
+                ->map(fn($location) => ['id' => $location->id, 'display_name' => $location->display_name])
                 ->toArray();
         });
     }
@@ -676,9 +674,9 @@ class CardPresent
         $claimed = PaymentHash::query()
             ->whereKey($payment_hash->id)
             ->whereIn('data->terminal->status_id', self::OPEN_STATUSES)
-            ->where(fn ($query) => $query->whereNull('data->terminal->decline_notified_charge')->orWhere('data->terminal->decline_notified_charge', '!=', $charge_id))
+            ->where(fn($query) => $query->whereNull('data->terminal->decline_notified_charge')->orWhere('data->terminal->decline_notified_charge', '!=', $charge_id))
             /* The app's complete may have shown it since this copy was read */
-            ->where(fn ($query) => $query->whereNull('data->terminal->decline_seen_charge')->orWhere('data->terminal->decline_seen_charge', '!=', $charge_id))
+            ->where(fn($query) => $query->whereNull('data->terminal->decline_seen_charge')->orWhere('data->terminal->decline_seen_charge', '!=', $charge_id))
             ->toBase()
             ->update(['data->terminal->decline_notified_charge' => $charge_id, 'data->terminal->decline_notified_at' => $at]);
 
@@ -732,7 +730,7 @@ class CardPresent
 
         /** @var \Illuminate\Support\Collection<\App\Models\Currency> $currencies */
         $currencies = app('currencies');
-        $currency = $currencies->first(fn ($currency) => strtolower($currency->code) == $state->currency);
+        $currency = $currencies->first(fn($currency) => strtolower($currency->code) == $state->currency);
 
         $amount = round($this->stripe->convertFromStripeAmount((int) ($charge->amount ?? 0), $currency->precision, $currency), $currency->precision);
 

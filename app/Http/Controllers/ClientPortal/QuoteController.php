@@ -58,7 +58,9 @@ class QuoteController extends Controller
      */
     public function show(ShowQuoteRequest $request, Quote $quote)
     {
-        if ($request->boolean('revision')) return response()->json(app(QuoteOptions::class)->revision($quote, for_polling: true));
+        if ($request->boolean('revision')) {
+            return response()->json(app(QuoteOptions::class)->revision($quote, for_polling: true));
+        }
         /* If the quote is expired, convert the status here */
 
         /** @var \App\Models\QuoteInvitation|null $invitation */
@@ -150,13 +152,13 @@ class QuoteController extends Controller
                 ->where('company_id', auth()->guard('contact')->user()->company_id)
                 ->whereIn('status_id', [Quote::STATUS_DRAFT, Quote::STATUS_SENT])
                 ->get();
-            $quotes->each(fn ($quote) => app(QuoteOptions::class)->assertConfirmed($quote));
+            $quotes->each(fn($quote) => app(QuoteOptions::class)->assertConfirmed($quote));
             if ($quotes->count() === 1 && count($transformed_ids) === 1
                 && $quotes->first()->hasOptionSelection() && ! $request->filled('selection_key')) {
                 return redirect()->route('client.quote.show', $quotes->first()->hashed_id);
             }
 
-            if ($request->filled('selection_key') || $quotes->contains(fn ($quote) => $quote->hasOptionSelection())) {
+            if ($request->filled('selection_key') || $quotes->contains(fn($quote) => $quote->hasOptionSelection())) {
                 abort_unless(
                     $quotes->count() === 1 && count($transformed_ids) === 1
                     && $quotes->first()->hasPendingOptionSelection()
@@ -164,7 +166,7 @@ class QuoteController extends Controller
                     409
                 );
             }
-            $option_quote = $quotes->first(fn ($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection());
+            $option_quote = $quotes->first(fn($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection());
             if ($option_quote) {
                 return redirect()->route('client.quote.options', $option_quote->hashed_id);
             }
@@ -403,7 +405,7 @@ class QuoteController extends Controller
             ->whereNull('invoice_id')
             ->withTrashed()
             ->get()
-            ->reject(fn (Quote $quote) => $quote->hasLapsedValidUntil());
+            ->reject(fn(Quote $quote) => $quote->hasLapsedValidUntil());
 
         if ($quotes->isEmpty()) {
             return redirect()
@@ -411,8 +413,8 @@ class QuoteController extends Controller
                 ->with('message', ctrans('texts.quotes_with_status_sent_can_be_approved'));
         }
 
-        $quotes->each(fn ($quote) => app(QuoteOptions::class)->assertConfirmed($quote));
-        if (! $process && ($option_quote = $quotes->first(fn ($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection()))) {
+        $quotes->each(fn($quote) => app(QuoteOptions::class)->assertConfirmed($quote));
+        if (! $process && ($option_quote = $quotes->first(fn($quote) => $quote->hasOptions() && ! $quote->hasOptionSelection()))) {
             return redirect()->route('client.quote.options', $option_quote->hashed_id);
         }
 

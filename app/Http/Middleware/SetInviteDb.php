@@ -37,7 +37,7 @@ class SetInviteDb
         if (!$is_email_preferences) {
             $verified_invitations = array_filter(
                 $request->session()->get('portal_invitation_otp_verified', []),
-                static fn ($expires_at) => $expires_at > now()->timestamp
+                static fn($expires_at) => $expires_at > now()->timestamp
             );
             $request->session()->invalidate();
             $request->session()->regenerateToken();

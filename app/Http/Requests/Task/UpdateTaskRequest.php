@@ -133,11 +133,11 @@ class UpdateTaskRequest extends Request
     public function withValidator($validator)
     {
 
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
         $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
             //prevent locked tasks from updating
             if ($this->task->invoice_id && $this->task->company->invoice_task_lock) {

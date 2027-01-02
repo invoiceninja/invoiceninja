@@ -103,10 +103,10 @@ class ProjectRepository extends BaseRepository
             $invoice->project_id = $_project->id;
 
             /** If invoicing a project with an attached PO Number - place the PO number */
-            if($_project->quotes->count() == 1){
+            if ($_project->quotes->count() == 1) {
                 $quote = $_project->quotes->first();
-                
-                if(strlen($quote->po_number ?? '') >= 1){
+
+                if (strlen($quote->po_number ?? '') >= 1) {
                     $invoice->po_number = $quote->po_number;
                 }
             }

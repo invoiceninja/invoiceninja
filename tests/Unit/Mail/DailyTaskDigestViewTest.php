@@ -28,7 +28,20 @@ class DailyTaskDigestViewTest extends TestCase
         $this->assertStringContainsString('Due yesterday · In progress · 2h estimated', $html);
         $this->assertStringContainsString('https://example.test/tasks/task-1001', $html);
         $this->assertStringContainsString('View all tasks', $html);
+        $this->assertStringContainsString('Thanks,<br>Invoice Ninja', $html);
         $this->assertStringNotContainsString('Empty section', $html);
+    }
+
+    public function test_html_digest_strips_unsafe_signature_markup(): void
+    {
+        $data = $this->viewData();
+        $data['signature'] = '<p>Thanks</p><img src=x onerror=alert(1)><script>alert(1)</script>';
+
+        $html = view('email.admin.daily_task_digest', $data)->render();
+
+        $this->assertStringContainsString('<p>Thanks</p>', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringNotContainsString('onerror', $html);
     }
 
     public function test_text_digest_renders_readable_task_groups_and_links(): void

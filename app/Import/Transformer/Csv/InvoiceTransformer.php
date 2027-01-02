@@ -167,19 +167,19 @@ class InvoiceTransformer extends BaseTransformer
             );
         }
 
-        if(empty($transformed['number'])){
-unset($transformed['number']);
+        if (empty($transformed['number'])) {
+            unset($transformed['number']);
         }
 
         $currency = $this->company->currency();
 
-        $payment_amount =round($this->getFloat(
+        $payment_amount = round($this->getFloat(
             $invoice_data,
             'payment.amount'
         ), $currency->precision);
 
         if ($payment_amount > 0) {
-            
+
             $transformed['payments'] = [
                 [
                     'date' => isset($invoice_data['payment.date'])

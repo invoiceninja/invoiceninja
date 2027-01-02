@@ -44,7 +44,7 @@ class TaskScheduler implements ShouldQueue
     {
 
         if (! config('ninja.db.multi_db_enabled')) {
-           
+
             $this->run(null);
             return;
         }
@@ -54,7 +54,7 @@ class TaskScheduler implements ShouldQueue
         }
     }
 
-    
+
     /**
      * run
      *
@@ -64,7 +64,7 @@ class TaskScheduler implements ShouldQueue
     private function run(?string $db): void
     {
 
-        if($db) {
+        if ($db) {
             MultiDB::setDB($db);
         }
 

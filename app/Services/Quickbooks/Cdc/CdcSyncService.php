@@ -133,7 +133,7 @@ class CdcSyncService
 
         return array_values(array_filter(
             $all,
-            fn (CdcEntityCreator $creator): bool => $this->service->syncable($creator->ninjaEntity(), SyncDirection::PULL)
+            fn(CdcEntityCreator $creator): bool => $this->service->syncable($creator->ninjaEntity(), SyncDirection::PULL)
         ));
     }
 

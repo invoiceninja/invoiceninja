@@ -190,7 +190,7 @@ class RecordTerminalPayment
         $currencies = app('currencies');
 
         /* The currency it was taken in, should the client's have changed since */
-        $currency = $currencies->first(fn ($currency) => strtolower($currency->code) == $state->currency);
+        $currency = $currencies->first(fn($currency) => strtolower($currency->code) == $state->currency);
 
         $amount = $this->card_present->amount();
         $base = $this->card_present->toStripe($amount, $currency);

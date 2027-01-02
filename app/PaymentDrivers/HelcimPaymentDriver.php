@@ -373,10 +373,10 @@ class HelcimPaymentDriver extends BaseDriver
 
         // ── Status check ──────────────────────────────────────────────────────
         $status = strtoupper((string) (
-            $txnData['status'] ??
-            $txnData['statusAuth'] ??
-            $txnData['transactionStatus'] ??
-            ''
+            $txnData['status']
+            ?? $txnData['statusAuth']
+            ?? $txnData['transactionStatus']
+            ?? ''
         ));
 
         $acceptedStatuses = ['APPROVED', 'PENDING', 'QUEUED', 'SUBMITTED', 'OPENED', 'CLEARED', 'SETTLED', 'COMPLETED', 'SUCCESS'];
@@ -593,8 +593,7 @@ class HelcimPaymentDriver extends BaseDriver
         array $data,
         string $method = 'POST',
         ?string $idempotencyKey = null
-    )
-    {
+    ) {
         $url = $this->getApiUrl() . $endpoint;
 
         $http = Http::withOptions(['verify' => true, 'allow_redirects' => false])

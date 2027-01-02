@@ -12,6 +12,4 @@
 
 namespace App\Exceptions;
 
-class BatchPdfException extends InternalPDFFailure
-{
-}
+class BatchPdfException extends InternalPDFFailure {}

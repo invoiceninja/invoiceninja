@@ -131,7 +131,7 @@ class HostedPlanCatalogStub
 
             $this->log(
                 $log,
-                ($created ? 'Created' : 'Synced')." subscription {$subscription_id} ({$product_key})",
+                ($created ? 'Created' : 'Synced') . " subscription {$subscription_id} ({$product_key})",
             );
         }
     }
@@ -142,7 +142,7 @@ class HostedPlanCatalogStub
     private function hostedPlanWebhookConfiguration(): array
     {
         return [
-            'post_purchase_url' => config('ninja.app_url').'/api/admin/plan',
+            'post_purchase_url' => config('ninja.app_url') . '/api/admin/plan',
             'post_purchase_rest_method' => 'post',
             'post_purchase_headers' => [config('ninja.ninja_hosted_header') => config('ninja.ninja_hosted_secret')],
         ];

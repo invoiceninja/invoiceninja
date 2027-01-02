@@ -53,7 +53,7 @@ final class FranceReportEntryInverter
             transactionsCount: null,
             vatPaymentOption: $transaction->vatPaymentOption,
             taxSubtotals: array_map(
-                fn (TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
+                fn(TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
                 $transaction->taxSubtotals,
             ),
         );
@@ -64,7 +64,7 @@ final class FranceReportEntryInverter
         return new B2CPaymentData(
             date: $payment->date,
             taxSubtotal: array_map(
-                fn (TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
+                fn(TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
                 $payment->taxSubtotal,
             ),
         );
@@ -78,7 +78,7 @@ final class FranceReportEntryInverter
             issueDate: $payment->issueDate,
             paymentMeansCode: $payment->paymentMeansCode,
             taxSubtotals: array_map(
-                fn (TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
+                fn(TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
                 $payment->taxSubtotals,
             ),
         );
@@ -95,11 +95,11 @@ final class FranceReportEntryInverter
             accountingSupplierParty: $invoice->accountingSupplierParty,
             accountingCustomerParty: $invoice->accountingCustomerParty,
             taxSubtotals: array_map(
-                fn (TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
+                fn(TaxSubtotalData $subtotal): TaxSubtotalData => $this->invertTaxSubtotal($subtotal),
                 $invoice->taxSubtotals,
             ),
             invoiceLines: array_map(
-                fn (array $line): array => [
+                fn(array $line): array => [
                     ...$line,
                     'amountExcludingVat' => $this->negative($line['amountExcludingVat']),
                 ],

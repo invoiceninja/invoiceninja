@@ -50,8 +50,7 @@ class TemplateEngine
 
     public $template;
 
-    /** @var \App\Models\Invoice | \App\Models\Quote | \App\Models\Credit | \App\Models\PurchaseOrder | \App\Models\RecurringInvoice | \App\Models\Payment $entity_obj **/
-    private \App\Models\Invoice|\App\Models\Quote|\App\Models\Credit|\App\Models\PurchaseOrder|\App\Models\RecurringInvoice|\App\Models\Payment $entity_obj;
+    private ?\App\Models\BaseModel $entity_obj = null;
 
     /** @var \App\Models\Company | \App\Models\Client | null $settings_entity **/
     private $settings_entity;
@@ -110,7 +109,15 @@ class TemplateEngine
         } elseif ($invoice = Invoice::query()->whereHas('invitations')->withTrashed()->company()->first()) {
             /** @var \App\Models\Invoice $invoice */
             $this->entity_obj = $invoice;
-        } else {
+        } 
+        
+        
+        if($this->entity_obj && $this->entity_obj->exists){
+            if(auth()->user()->cannot('view', $this->entity_obj)) {
+                throw new \Illuminate\Auth\Access\AuthorizationException();  
+            }
+        }
+        else {
             $this->mockEntity();
         }
 
@@ -238,7 +245,7 @@ class TemplateEngine
         if ($this->entity_obj->client()->exists()) {
             $data = array_merge($data, Helpers::sharedEmailVariables($this->entity_obj->client));
         } else {
-            $data['signature'] = $this->settings->email_signature;
+            $data['signature'] = \App\Services\Pdf\Purify::cleanEmailHtml($this->settings->email_signature);
             $data['settings'] = $this->settings;
             // $data['whitelabel'] = $this->entity_obj ? $this->entity_obj->company->account->isPaid() : true;
             // $data['company'] = $this->entity_obj ? $this->entity_obj->company : '';

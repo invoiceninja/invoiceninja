@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Services\EDocument\Gateway\Storecove\Identifiers;
 
 class StorecoveIdentifierValidator
@@ -15,8 +17,7 @@ class StorecoveIdentifierValidator
     public function __construct(
         private ?array $identifierRegex = null,
         private ?array $identifierFormatExamples = null,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  bool  $checkDigit  When false, only the structural regex is
@@ -87,7 +88,7 @@ class StorecoveIdentifierValidator
     {
         if (stripos($scheme, ' or ') !== false) {
             $examples = array_filter(
-                array_map(fn (string $atomicScheme): ?string => $this->formatExample($atomicScheme), array_map('trim', explode(' or ', $scheme)))
+                array_map(fn(string $atomicScheme): ?string => $this->formatExample($atomicScheme), array_map('trim', explode(' or ', $scheme)))
             );
 
             return $examples !== [] ? implode(' or ', $examples) : null;

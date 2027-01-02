@@ -31,11 +31,11 @@ class AnthropicClient
     public function send(string $body): UpstreamResponse
     {
         return AnthropicResponse::open(
-            rtrim((string) config('assistant.base_url'), '/').'/v1/messages',
+            rtrim((string) config('assistant.base_url'), '/') . '/v1/messages',
             [
-                'x-api-key: '.config('assistant.api_key'),
-                'anthropic-version: '.config('assistant.anthropic_version'),
-                'anthropic-beta: '.implode(',', config('assistant.betas')),
+                'x-api-key: ' . config('assistant.api_key'),
+                'anthropic-version: ' . config('assistant.anthropic_version'),
+                'anthropic-beta: ' . implode(',', config('assistant.betas')),
                 'content-type: application/json',
                 'accept: text/event-stream',
                 // A large body would otherwise wait a second for "100 Continue".

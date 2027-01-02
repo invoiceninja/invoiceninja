@@ -282,14 +282,14 @@ class PaymentFilters extends QueryFilters
         if (trim($includes) === '') {
             return $this->builder;
         }
-        
+
         $requested_includes = array_values(array_filter(
             array_map('trim', explode(',', $includes)),
-            static fn (string $include): bool => $include !== ''
+            static fn(string $include): bool => $include !== ''
         ));
 
         $include_roots = array_map(
-            static fn (string $include): string => explode('.', trim($include), 2)[0],
+            static fn(string $include): string => explode('.', trim($include), 2)[0],
             $requested_includes
         );
 

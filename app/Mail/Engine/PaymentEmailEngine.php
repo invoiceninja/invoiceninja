@@ -160,7 +160,7 @@ class PaymentEmailEngine extends BaseEmailEngine
                             'file' => base64_encode($signed_pdf),
                             'name' => Str::beforeLast($invoice->getDownloadFileName(), '.pdf') . '-signed.pdf',
                         ]]);
-                            
+
                         $signed_document_id = $document->id;
                     }
 
@@ -172,7 +172,7 @@ class PaymentEmailEngine extends BaseEmailEngine
                             ->where('is_public', true)
                             ->when(
                                 $signed_document_id,
-                                fn ($query, $document_id) => $query->where('id', '!=', $document_id)
+                                fn($query, $document_id) => $query->where('id', '!=', $document_id)
                             )
                             ->cursor()
                             ->each(function ($document) {
@@ -186,7 +186,7 @@ class PaymentEmailEngine extends BaseEmailEngine
                                 } else {
                                     $this->setAttachments([['path' => $document->filePath(), 'name' => $document->name, 'mime' => null, ]]);
                                 }
-                    });
+                            });
                 }
 
             });
@@ -342,7 +342,7 @@ class PaymentEmailEngine extends BaseEmailEngine
         $data['$portal_url'] = &$data['$portalButton'];
 
         $data['$view_url'] = ['value' => $this->payment->getLink(), 'label' => ctrans('texts.view_payment')];
-        $data['$signature'] = ['value' => $this->settings->email_signature ?: '&nbsp;', 'label' => ''];
+        $data['$signature'] = ['value' => \App\Services\Pdf\Purify::cleanEmailHtml($this->settings->email_signature) ?: '&nbsp;', 'label' => ''];
         $data['$emailSignature'] = &$data['$signature'];
 
         $data['$invoices'] = ['value' => $this->formatInvoices(), 'label' => ctrans('texts.invoices')];

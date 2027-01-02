@@ -17,6 +17,7 @@ use App\Jobs\Util\SystemLogger;
 use App\Models\ClientGatewayToken;
 use App\Models\GatewayType;
 use App\Models\Payment;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Models\SystemLog;
 use App\PaymentDrivers\Common\LivewireMethodInterface;
@@ -178,7 +179,7 @@ class CreditCard implements LivewireMethodInterface
         nlog($request->all());
 
         $state = [
-            'server_response' => $request->all(),
+            'server_response' => $request->except(PaymentHash::EXCLUDED_KEYS),
             'payment_hash' => $request->input('m_payment_id'),
         ];
 

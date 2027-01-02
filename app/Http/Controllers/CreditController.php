@@ -541,11 +541,10 @@ class CreditController extends BaseController
      */
     public function bulk(BulkCreditRequest $request)
     {
-
-        /** @var \App\Models\User $user **/
+        /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
+        $ids = $request->input('ids');
 
         if (Ninja::isHosted() && (stripos($action, 'email') !== false) && !$user->company()->account->account_sms_verified) {
             return response(['message' => 'Please verify your account to send emails.'], 400);
@@ -559,42 +558,25 @@ class CreditController extends BaseController
             return response(['message' => ctrans('texts.disable_emails_error')], 400);
         }
 
-        $credits = Credit::withTrashed()
-                         ->whereIn('id', $request->ids)
-                         ->company()
-                         ->get();
+        $credits = Credit::withTrashed()->company()->whereIn('id', $ids)->get();
 
         if ($credits->isEmpty()) {
             return response()->json(['message' => ctrans('texts.no_credits_found')]);
         }
 
-        /*
-         * Download Invoice/s
-         */
+        $not_view_authorized = $credits->filter(function ($credit) use ($user) {
+            return $user->cannot('view', $credit);
+        });
 
-        if ($action == 'bulk_download' && $credits->count() > 1) {
-            $authorized = $credits->filter(function ($credit) use ($user) {
-                return $user->can('view', $credit);
-            });
-
-            if ($authorized->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-            ZipEntity::dispatch($authorized->pluck('id'), $user->company(), $user, Credit::class);
+        if ($action == 'bulk_download' && $credits->count() > 1 && $not_view_authorized->isEmpty()) {
+            ZipEntity::dispatch($credits->pluck('id'), $user->company(), $user, Credit::class);
 
             return response()->json(['message' => ctrans('texts.sent_message')], 200);
+        } elseif ($action == 'bulk_download' && $not_view_authorized->isNotEmpty()) {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        if ($action == 'bulk_print') {
-            $credits = $credits->filter(function ($credit) use ($user) {
-                return $user->can('view', $credit);
-            });
-
-            if ($credits->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
+        if ($action == 'bulk_print' && $not_view_authorized->isEmpty()) {
             $start = microtime(true);
 
             $merged_pdf = app(BatchPdfService::class)->render(
@@ -610,13 +592,11 @@ class CreditController extends BaseController
                 'Cache-Control:' => 'no-cache',
                 'Server-Timing' => (string) (microtime(true) - $start),
             ]);
-
-
+        } elseif ($action == 'bulk_print') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-
-        if ($action == 'template' && $user->can('view', $credits->first())) {
-
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
@@ -631,15 +611,25 @@ class CreditController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $credits->each(function ($credit, $key) use ($action, $user) {
-            if ($user->can('edit', $credit)) {
-                $this->performAction($credit, $action, true);
-            }
+        $not_edit_authorized = $credits->filter(function ($credit) use ($user) {
+            return $user->cannot('edit', $credit);
         });
 
-        return $this->listResponse(Credit::with(['invitations','documents'])->withTrashed()->company()->whereIn('id', $request->ids));
+        if ($action == 'download' && $not_edit_authorized->isNotEmpty()) {
+            return response()->json(['message' => 'Access denied'], 403);
+        }
+
+        if ($not_edit_authorized->isEmpty()) {
+            $credits->each(function ($credit) use ($action) {
+                $this->performAction($credit, $action, true);
+            });
+        }
+
+        return $this->listResponse(Credit::with(['invitations','documents'])->withTrashed()->company()->whereIn('id', $ids));
     }
 
     public function action(ActionCreditRequest $request, Credit $credit, $action)

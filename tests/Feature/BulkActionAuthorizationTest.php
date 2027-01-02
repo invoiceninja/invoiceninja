@@ -13,132 +13,133 @@
 namespace Tests\Feature;
 
 use App\Exceptions\BatchPdfException;
-use App\Factory\CompanyUserFactory;
 use App\Factory\DesignFactory;
 use App\Helpers\Cache\Atomic;
 use App\Jobs\Entity\ZipEntity;
-use App\Models\Account;
-use App\Models\Client;
 use App\Models\Company;
-use App\Models\CompanyToken;
 use App\Models\CompanyUser;
 use App\Models\Credit;
 use App\Models\Document;
+use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\Quote;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\PdfMaker\BatchPdfService;
-use App\Utils\Traits\MakesHash;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use App\Services\Template\TemplateAction;
 use Illuminate\Support\Facades\Bus;
 use Mockery;
-use Tests\TestCase;
 
-/**
- * Tests that bulk actions (bulk_download, bulk_print, template) properly
- * filter out invoices, credits, quotes, and purchase orders the authenticated
- * user is not authorized to view.
- */
-class BulkActionAuthorizationTest extends TestCase
+class BulkActionAuthorizationTest extends BulkActionTestCase
 {
-    use MakesHash;
-    use DatabaseTransactions;
-
-    private Account $account;
-    private Company $company;
-    private User $adminUser;
-    private User $restrictedUser;
-    private Client $client;
-    private Vendor $vendor;
-    private string $adminToken;
-    private string $restrictedToken;
-
-    protected function setUp(): void
+    public function testMixedArchiveLeavesBothVendorsUnchanged(): void
     {
-        parent::setUp();
-
-        if (\App\Models\Country::count() == 0) {
-            \Illuminate\Support\Facades\Artisan::call('db:seed', ['--force' => true]);
-        }
-
-        $this->account = Account::factory()->create([
-            'hosted_client_count' => 1000,
-            'hosted_company_count' => 1000,
-        ]);
-        $this->account->num_users = 3;
-        $this->account->save();
-
-        $this->company = Company::factory()->create([
-            'account_id' => $this->account->id,
-        ]);
-
-        // Admin user - owns the entities
-        $this->adminUser = User::factory()->create([
-            'account_id' => $this->account->id,
-            'confirmation_code' => '123',
-            'email' => uniqid('testuser') . '@gmail.com',
-        ]);
-
-        $adminCu = CompanyUserFactory::create($this->adminUser->id, $this->company->id, $this->account->id);
-        $adminCu->is_owner = true;
-        $adminCu->is_admin = true;
-        $adminCu->save();
-
-        $this->adminToken = \Illuminate\Support\Str::random(64);
-        $adminCompanyToken = new CompanyToken();
-        $adminCompanyToken->user_id = $this->adminUser->id;
-        $adminCompanyToken->company_id = $this->company->id;
-        $adminCompanyToken->account_id = $this->account->id;
-        $adminCompanyToken->name = 'admin test token';
-        $adminCompanyToken->token = $this->adminToken;
-        $adminCompanyToken->is_system = true;
-        $adminCompanyToken->save();
-
-        // Restricted user - no view_invoice/view_credit/view_quote permissions
-        $this->restrictedUser = User::factory()->create([
-            'account_id' => $this->account->id,
-            'confirmation_code' => '123',
-            'email' => uniqid('testuser') . '@gmail.com',
-        ]);
-
-        $restrictedCu = CompanyUserFactory::create($this->restrictedUser->id, $this->company->id, $this->account->id);
-        $restrictedCu->is_owner = false;
-        $restrictedCu->is_admin = false;
-        $restrictedCu->is_locked = false;
-        $restrictedCu->permissions = '[]';
-        $restrictedCu->save();
-
-        $this->restrictedToken = \Illuminate\Support\Str::random(64);
-        $restrictedCompanyToken = new CompanyToken();
-        $restrictedCompanyToken->user_id = $this->restrictedUser->id;
-        $restrictedCompanyToken->company_id = $this->company->id;
-        $restrictedCompanyToken->account_id = $this->account->id;
-        $restrictedCompanyToken->name = 'restricted test token';
-        $restrictedCompanyToken->token = $this->restrictedToken;
-        $restrictedCompanyToken->is_system = true;
-        $restrictedCompanyToken->save();
-
-        // Client owned by admin
-        $this->client = Client::factory()->create([
+        $owned = Vendor::factory()->create([
             'company_id' => $this->company->id,
-            'user_id' => $this->adminUser->id,
+            'user_id' => $this->restrictedUser->id,
         ]);
 
-        $this->vendor = Vendor::factory()->create([
-            'company_id' => $this->company->id,
-            'user_id' => $this->adminUser->id,
-            'currency_id' => 1,
-        ]);
+        $this->withHeaders($this->apiHeaders($this->restrictedToken))
+            ->postJson('/api/v1/vendors/bulk', [
+                'action' => 'archive',
+                'ids' => [$owned->hashed_id, $this->vendor->hashed_id],
+            ])->assertOk();
+
+        $this->assertFalse($owned->refresh()->trashed());
+        $this->assertFalse($this->vendor->refresh()->trashed());
     }
 
-    private function apiHeaders(string $token): array
+    public function testMixedExpenseUpdateDoesNotModifyEitherExpense(): void
     {
-        return [
-            'X-API-SECRET' => config('ninja.api_secret'),
-            'X-API-TOKEN' => $token,
-        ];
+        $expenses = collect([$this->restrictedUser, $this->adminUser])->map(fn (User $owner) =>
+            Expense::factory()->create([
+                'company_id' => $this->company->id,
+                'user_id' => $owner->id,
+                'private_notes' => 'original',
+            ])
+        );
+
+        $this->withHeaders($this->apiHeaders($this->restrictedToken))
+            ->postJson('/api/v1/expenses/bulk', [
+                'action' => 'bulk_update',
+                'ids' => $expenses->pluck('hashed_id')->all(),
+                'column' => 'private_notes',
+                'new_value' => 'changed',
+            ])->assertForbidden();
+
+        foreach ($expenses as $expense) {
+            $this->assertSame('original', $expense->refresh()->private_notes);
+        }
+    }
+
+    public function testMixedQuoteTemplateDoesNotQueueAnyJob(): void
+    {
+        Bus::fake([TemplateAction::class]);
+        $quotes = collect([$this->restrictedUser, $this->adminUser])->map(fn (User $owner) =>
+            Quote::factory()->create([
+                'company_id' => $this->company->id,
+                'client_id' => $this->client->id,
+                'user_id' => $owner->id,
+            ])
+        );
+
+        $this->withHeaders($this->apiHeaders($this->restrictedToken))
+            ->postJson('/api/v1/quotes/bulk', [
+                'action' => 'template',
+                'template_id' => $this->encodePrimaryKey(1),
+                'ids' => $quotes->pluck('hashed_id')->all(),
+            ])->assertForbidden();
+
+        Bus::assertNotDispatched(TemplateAction::class);
+    }
+
+    public function testMixedInvoiceEmailLeavesDraftsUntouchedAndReleasesLock(): void
+    {
+        config(['cache.default' => 'array']);
+        $invoices = collect([$this->restrictedUser, $this->adminUser])->map(fn (User $owner) =>
+            Invoice::factory()->create([
+                'company_id' => $this->company->id,
+                'client_id' => $this->client->id,
+                'user_id' => $owner->id,
+                'status_id' => Invoice::STATUS_DRAFT,
+            ])
+        );
+
+        $this->withHeaders($this->apiHeaders($this->restrictedToken))
+            ->postJson('/api/v1/invoices/bulk', [
+                'action' => 'email',
+                'ids' => $invoices->pluck('hashed_id')->all(),
+            ])->assertForbidden();
+
+        $this->assertNull(Atomic::get('127.0.0.1|email|' . $this->company->company_key));
+        foreach ($invoices as $invoice) {
+            $this->assertEquals(Invoice::STATUS_DRAFT, $invoice->refresh()->status_id);
+        }
+    }
+
+    public function testViewOnlyUserCanQueueQuoteTemplateForEntireSelection(): void
+    {
+        Bus::fake([TemplateAction::class]);
+        CompanyUser::where('company_id', $this->company->id)
+            ->where('user_id', $this->restrictedUser->id)
+            ->update(['permissions' => '["view_quote"]']);
+
+        $quotes = Quote::factory()->count(2)->create([
+            'company_id' => $this->company->id,
+            'client_id' => $this->client->id,
+            'user_id' => $this->adminUser->id,
+        ]);
+
+        $ids = $quotes->pluck('hashed_id')->all();
+        $this->withHeaders($this->apiHeaders($this->restrictedToken))
+            ->postJson('/api/v1/quotes/bulk', [
+                'action' => 'template',
+                'template_id' => $this->encodePrimaryKey(1),
+                'ids' => $ids,
+            ])->assertOk();
+
+        Bus::assertDispatched(TemplateAction::class, fn (TemplateAction $job) => $job->ids === $ids);
     }
 
     // ──────────────────────────────────────────────
@@ -618,7 +619,7 @@ class BulkActionAuthorizationTest extends TestCase
     // Purchase order bulk_download
     // ──────────────────────────────────────────────
 
-    public function testBulkDownloadPurchaseOrdersOnlyQueuesAuthorizedSelection(): void
+    public function testBulkDownloadPurchaseOrdersRejectsMixedSelection(): void
     {
         Bus::fake([ZipEntity::class]);
 
@@ -634,14 +635,8 @@ class BulkActionAuthorizationTest extends TestCase
                 ],
             ]);
 
-        $response->assertOk();
-
-        Bus::assertDispatched(ZipEntity::class, 1);
-        Bus::assertDispatched(
-            ZipEntity::class,
-            fn (ZipEntity $job): bool => $this->entityIdsFromJob($job) === [$authorized_purchase_order->id]
-                && $job->entity_class === PurchaseOrder::class,
-        );
+        $response->assertForbidden();
+        Bus::assertNotDispatched(ZipEntity::class);
     }
 
     public function testBulkDownloadPurchaseOrdersDoesNotDispatchWhenNoneAreAuthorized(): void
@@ -831,16 +826,14 @@ class BulkActionAuthorizationTest extends TestCase
         Bus::assertNotDispatched(ZipEntity::class);
     }
 
-    public function testBulkPrintPurchaseOrdersUsesOnlyAuthorizedSelection(): void
+    public function testBulkPrintPurchaseOrdersRejectsMixedSelection(): void
     {
         $authorized_purchase_order = $this->createPurchaseOrder($this->restrictedUser);
         $unauthorized_purchase_order = $this->createPurchaseOrder($this->adminUser);
 
-        $this->mockBatchPdfService(
-            PurchaseOrder::class,
-            [$authorized_purchase_order->id],
-            'purchase-order-pdf',
-        );
+        $service = Mockery::mock(BatchPdfService::class);
+        $service->shouldNotReceive('render');
+        $this->app->instance(BatchPdfService::class, $service);
 
         $response = $this->withHeaders($this->apiHeaders($this->restrictedToken))
             ->postJson('/api/v1/purchase_orders/bulk', [
@@ -851,7 +844,7 @@ class BulkActionAuthorizationTest extends TestCase
                 ],
             ]);
 
-        $this->assertBatchPdfDownload($response, 'purchase-order-pdf');
+        $response->assertForbidden();
     }
 
     public function testBulkPrintPurchaseOrdersRejectsCompletelyUnauthorizedSelection(): void

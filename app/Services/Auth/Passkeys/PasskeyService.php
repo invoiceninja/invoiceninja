@@ -36,7 +36,7 @@ class PasskeyService
 
         $webAuthn = $this->makeWebAuthn();
         $args = (array) $webAuthn->getCreateArgs(
-            (string) $user->id."-".$user->referral_code,
+            (string) $user->id . "-" . $user->referral_code,
             $user->email,
             $name ?: $user->email,
             240,
@@ -44,7 +44,7 @@ class PasskeyService
             'required',
             null,
             // Without these, iCloud Keychain and Google Password Manager silently replace the account's passkey.
-            $user->passkey_credentials->pluck('credential_id')->map(fn (string $id) => base64_decode($id))->filter()->values()->toArray()
+            $user->passkey_credentials->pluck('credential_id')->map(fn(string $id) => base64_decode($id))->filter()->values()->toArray()
         );
 
         $token = $this->storeChallenge($webAuthn->getChallenge(), [
@@ -286,7 +286,7 @@ class PasskeyService
      */
     private function androidOrigins(): array
     {
-        return array_map(fn (string $hash) => 'android:apk-key-hash:'.$hash, self::androidKeyHashes((string) config('ninja.app_links.android_fingerprints')));
+        return array_map(fn(string $hash) => 'android:apk-key-hash:' . $hash, self::androidKeyHashes((string) config('ninja.app_links.android_fingerprints')));
     }
 
     private function storeChallenge(ByteBuffer|string $challenge, array $meta): string

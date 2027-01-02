@@ -19,7 +19,7 @@
         <input type="hidden" name="amount_with_fee" id="amount_with_fee" value="{{ $total['amount_with_fee'] }}"/>
     </form>
 
-    <div class="alert alert-failure mb-4" hidden id="errors"></div>
+    @include('portal.ninja2020.gateways.paypal.payment-error', ['smooth' => false])
 
     <div id="paypal-button-container" class="paypal-button-container">
     </div>
@@ -75,7 +75,7 @@ inset: 6px;
     
     const fundingSource = "{!! $funding_source !!}";
     const clientId = "{{ $client_id }}";
-    const orderId = "{!! $order_id !!}";
+    let orderId = "{!! $order_id !!}";
     const environment = "{{ $gateway->company_gateway->getConfigField('testMode') ? 'sandbox' : 'production' }}";
 
     paypal.Buttons({
@@ -107,6 +107,7 @@ inset: 6px;
 
                 if (!response.ok) {
                     return response.json().then(errorData => {
+                        document.getElementById('edit-shipping').hidden = !errorData.edit_shipping;
                         throw new Error(errorData.message ?? 'Unknown error.');
                     });
                 }

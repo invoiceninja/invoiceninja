@@ -111,7 +111,7 @@ class CheckoutSetupWebhook implements ShouldQueue
 
         $cg = $this->checkout->company_gateway;
 
-        if(strlen($cg->getConfigField('webhookSecret') ?? '') == 0) {
+        if (strlen($cg->getConfigField('webhookSecret') ?? '') == 0) {
 
             $hash = bin2hex(random_bytes(32));
             $cg->setConfigField('webhookSecret', $hash);

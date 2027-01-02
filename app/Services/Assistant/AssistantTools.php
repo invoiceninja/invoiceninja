@@ -107,7 +107,7 @@ class AssistantTools
     {
         return array_values(array_filter(
             self::curated($include_writes),
-            fn (array $tool) => self::supports($tool['name'], $client_version),
+            fn(array $tool) => self::supports($tool['name'], $client_version),
         ));
     }
 
@@ -617,12 +617,12 @@ class AssistantTools
 
     private static function date(string $description): array
     {
-        return ['type' => 'string', 'format' => 'date', 'description' => $description.' YYYY-MM-DD.'];
+        return ['type' => 'string', 'format' => 'date', 'description' => $description . ' YYYY-MM-DD.'];
     }
 
     private static function time(string $description): array
     {
-        return ['type' => 'string', 'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$', 'description' => $description.' HH:MM on a 24-hour clock.'];
+        return ['type' => 'string', 'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$', 'description' => $description . ' HH:MM on a 24-hour clock.'];
     }
 
     private static function enum(array $values, string $description): array

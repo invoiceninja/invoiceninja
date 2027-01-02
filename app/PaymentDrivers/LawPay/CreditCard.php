@@ -182,9 +182,6 @@ class CreditCard implements LivewireMethodInterface
      */
     public function paymentData(array $data): array
     {
-        $this->lawpay->payment_hash->data = array_merge((array) $this->lawpay->payment_hash->data, $data);
-        $this->lawpay->payment_hash->save();
-
         $data['gateway'] = $this->lawpay;
 
         return $data;

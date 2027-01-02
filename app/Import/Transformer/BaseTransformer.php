@@ -872,7 +872,7 @@ class BaseTransformer
 
         return $pt ? $pt->id : null;
     }
-    
+
     /**
      * getCustomFieldValue
      *
@@ -885,18 +885,18 @@ class BaseTransformer
         $company = $this->company;
         $custom_fields = $company->custom_fields;
 
-        if(isset($custom_fields->{$custom_field_key})) {
-        
+        if (isset($custom_fields->{$custom_field_key})) {
+
             $custom_field = $custom_fields->{$custom_field_key};
 
             $custom_field_parts = explode('|', $custom_field);
 
-            if(count($custom_field_parts) >= 2) {
-            
+            if (count($custom_field_parts) >= 2) {
+
                 $field_type = $custom_field_parts[1];
 
-                switch($field_type) {
-                
+                switch ($field_type) {
+
                     case 'date':
                         return $this->parseDate($value);
                     case 'switch':
@@ -913,7 +913,7 @@ class BaseTransformer
 
     public function toBoolean($value)
     {
- 
+
         if (is_bool($value)) {
             return $value;
         }

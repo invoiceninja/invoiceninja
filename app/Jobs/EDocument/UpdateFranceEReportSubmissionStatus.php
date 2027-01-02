@@ -49,8 +49,7 @@ class UpdateFranceEReportSubmissionStatus implements ShouldQueue
     public function handle(
         FranceReportMaterializer $materializer,
         FranceSubmissionCallbackStore $callbackStore,
-    ): void
-    {
+    ): void {
         $tenantId = trim((string) ($this->input['tenant_id'] ?? ''));
         $guid = trim((string) ($this->input['guid'] ?? ''));
 

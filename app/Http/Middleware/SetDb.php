@@ -42,7 +42,7 @@ class SetDb
         if (! is_string($token) || ! MultiDB::findAndSetDb($token)) {
             return response()->json($error, 403);
         }
-           
+
         return $next($request);
     }
 }

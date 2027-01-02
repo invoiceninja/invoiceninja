@@ -180,28 +180,26 @@ class GroupSettingController extends BaseController
      */
     public function bulk(BulkGroupSettingRequest $request)
     {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
         $action = $request->input('action');
         $ids = $request->input('ids');
 
-        $group_settings = GroupSetting::withTrashed()->whereIn('id', $ids)->company();
+        $group_settings = GroupSetting::withTrashed()->company()->whereIn('id', $ids)->get();
 
         if ($group_settings->count() == 0) {
             return response()->json(['message' => ctrans('texts.no_group_settings_found')]);
         }
 
-        /** @var \App\Models\User $user */
-        $user = auth()->user();
-
-        /*
-         * Send the other actions to the switch
-         */
-        $group_settings->cursor()->each(function ($group, $key) use ($action, $user) {
-            if ($user->can('edit', $group)) {
-                $this->group_setting_repo->{$action}($group);
-            }
+        $not_edit_authorized = $group_settings->filter(function ($group_setting) use ($user) {
+            return $user->cannot('edit', $group_setting);
         });
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
+        if ($not_edit_authorized->isEmpty()) {
+            $group_settings->each(function ($group_setting) use ($action) {
+                $this->group_setting_repo->{$action}($group_setting);
+            });
+        }
 
         return $this->listResponse(GroupSetting::withTrashed()->whereIn('id', $ids)->company());
     }

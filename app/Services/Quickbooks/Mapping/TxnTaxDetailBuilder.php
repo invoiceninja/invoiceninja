@@ -16,9 +16,7 @@ use RuntimeException;
 
 final class TxnTaxDetailBuilder
 {
-    public function __construct(private InvoiceTaxCodeResolver $resolver)
-    {
-    }
+    public function __construct(private InvoiceTaxCodeResolver $resolver) {}
 
     /**
      * @param  iterable<int, array<string, mixed>>  $tax_map

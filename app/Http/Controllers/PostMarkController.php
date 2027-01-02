@@ -14,11 +14,13 @@ namespace App\Http\Controllers;
 
 use App\Jobs\PostMark\ProcessPostmarkWebhook;
 use App\Libraries\MultiDB;
+use App\Utils\Ninja;
 use App\Services\InboundMail\InboundMail;
 use App\Services\InboundMail\InboundMailEngine;
 use App\Utils\TempFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
+use App\Services\Email\MailWebhook;
 
 /**
  * Class PostMarkController.
@@ -61,19 +63,48 @@ class PostMarkController extends BaseController
      *       ),
      *     )
      */
-    public function webhook(Request $request)
+    public function webhook(Request $request, ?string $company_key = null)
     {
-        if ($request->header('X-API-SECURITY') && $request->header('X-API-SECURITY') == config('services.postmark.token')) {
-            ProcessPostmarkWebhook::dispatch($request->all(), $request->header('X-API-SECURITY'))->delay(15);
+        $provided = $request->header('X-API-SECURITY');
+        $unauthorized = response()->json(['message' => 'Unauthorized'], 403);
 
-            return response()->json(['message' => 'Success'], 200);
-        } elseif ($request->header('X-API-SECURITY') && in_array($request->header('X-API-SECURITY'), \Illuminate\Support\Facades\Cache::get('client_postmark_keys'))) {
-            ProcessPostmarkWebhook::dispatch($request->all(), $request->header('X-API-SECURITY'))->delay(15);
-
-            return response()->json(['message' => 'Success'], 200);
+        if (!is_string($provided) || blank($provided)) {
+            return $unauthorized;
         }
 
-        return response()->json(['message' => 'Unauthorized'], 403);
+        $input = $request->post();
+        $tag = $input['Tag'] ?? null;
+
+        if ($company_key !== null) {
+            $key = MailWebhook::company($company_key, 'client_postmark')?->getSetting('postmark_webhook_signing_key');
+            if (!is_string($key) || blank($key) || !hash_equals($key, $provided)) {
+                return $unauthorized;
+            }
+        } elseif (!hash_equals((string) config('services.postmark.token'), $provided)) {
+            $company = is_string($tag) && Ninja::isHosted() ? MailWebhook::company($tag, 'client_postmark') : null;
+            if (!$company || !hash_equals((string) $company->getSetting('postmark_secret'), $provided)) {
+                return $unauthorized;
+            }
+            $company_key = $company->company_key;
+        }
+
+        $success = response()->json(['message' => 'Success']);
+        if (!is_string($tag) || blank($tag) || ($company_key !== null && $tag !== $company_key)
+            || !is_string($input['MessageID'] ?? null) || blank($input['MessageID'])
+            || !in_array($input['RecordType'] ?? null, ['Delivery', 'Bounce', 'SpamComplaint', 'Open'], true)) {
+            return $success;
+        }
+
+        $event_id = $request->header('X-PM-Webhook-Trace-Id') ?: json_encode([
+            $input['MessageID'], $input['RecordType'], $input['ID'] ?? null,
+            $input['Recipient'] ?? $input['Email'] ?? null,
+            $input['DeliveredAt'] ?? $input['ReceivedAt'] ?? $input['BouncedAt'] ?? null,
+        ], JSON_THROW_ON_ERROR);
+
+        $job = new ProcessPostmarkWebhook($input, customer_company_key: $company_key);
+        MailWebhook::dispatchOnce($job->delay(15), $tag, $event_id);
+
+        return $success;
     }
 
     /**

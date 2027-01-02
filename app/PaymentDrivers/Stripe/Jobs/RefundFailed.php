@@ -43,7 +43,7 @@ class RefundFailed implements ShouldQueue
 
         $company_gateway = CompanyGateway::query()
             ->where('id', $this->company_gateway_id)
-            ->whereHas('company', fn ($query) => $query
+            ->whereHas('company', fn($query) => $query
                 ->where('company_key', $this->company_key))
             ->first();
 
@@ -52,7 +52,7 @@ class RefundFailed implements ShouldQueue
         $references = array_filter([
             $this->stripe_request['charge'] ?? null,
             $this->stripe_request['payment_intent'] ?? null,
-        ], fn ($reference) => is_string($reference) && $reference !== '');
+        ], fn($reference) => is_string($reference) && $reference !== '');
 
         if (!$company_gateway || !$refund_id || !$references) {
             return;

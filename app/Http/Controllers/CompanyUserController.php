@@ -126,7 +126,7 @@ class CompanyUserController extends BaseController
             unset($company_user_input['is_owner']);
             $company_user->fill($company_user_input);
         } else {
-            
+
             foreach (['settings', 'notifications', 'react_settings'] as $key) {
                 if (array_key_exists($key, $company_user_input)) {
                     $company_user->{$key} = $company_user_input[$key];

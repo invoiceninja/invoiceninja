@@ -510,16 +510,17 @@ class PaymentController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
-
         $ids = $request->input('ids');
 
-        $payments = Payment::withTrashed()->whereIn('id', $this->transformKeys($ids))->company()->get();
+        $payments = Payment::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        if ($action == 'template' && $user->can('view', $payments->first())) {
+        $not_view_authorized = $payments->filter(function ($payment) use ($user) {
+            return $user->cannot('view', $payment);
+        });
 
-            $hash_or_response = request()->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
+            $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
                 $payments->pluck('hashed_id')->toArray(),
@@ -533,15 +534,21 @@ class PaymentController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $payments->each(function ($payment, $key) use ($action, $user) {
-            if ($user->can('edit', $payment)) {
-                $this->performAction($payment, $action, true);
-            }
+        $not_edit_authorized = $payments->filter(function ($payment) use ($user) {
+            return $user->cannot('edit', $payment);
         });
 
-        return $this->listResponse(Payment::withTrashed()->company()->whereIn('id', $this->transformKeys($ids)));
+        if ($not_edit_authorized->isEmpty()) {
+            $payments->each(function ($payment) use ($action) {
+                $this->performAction($payment, $action, true);
+            });
+        }
+
+        return $this->listResponse(Payment::withTrashed()->company()->whereIn('id', $ids));
     }
 
     /**

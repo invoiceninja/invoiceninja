@@ -56,10 +56,10 @@ class CheckVat implements ShouldQueue
 
         $tax_service = new TaxService($this->client);
 
-        try{
+        try {
             $tax_service->validateVat();
-        } catch(\Throwable $e){
-            Cache::put('vat_status_'.$this->client->client_hash, 'unavailable', 3600);
+        } catch (\Throwable $e) {
+            Cache::put('vat_status_' . $this->client->client_hash, 'unavailable', 3600);
             throw $e;
         }
 

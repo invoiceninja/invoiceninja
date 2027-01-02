@@ -41,9 +41,7 @@ class ReverseGatewayFee extends AbstractService
      */
     private const MAX_ATTEMPTS = 12;
 
-    public function __construct(private PaymentHash $payment_hash)
-    {
-    }
+    public function __construct(private PaymentHash $payment_hash) {}
 
     public function run(): ?Invoice
     {
@@ -61,7 +59,7 @@ class ReverseGatewayFee extends AbstractService
             }
 
             $existing = collect($invoice->line_items)
-                            ->first(fn ($item) => ($item->unit_code ?? '') === $this->payment_hash->hash);
+                            ->first(fn($item) => ($item->unit_code ?? '') === $this->payment_hash->hash);
 
             /**
              * Idempotency. Nothing to reverse: the failure webhook was redelivered, or the
@@ -87,7 +85,7 @@ class ReverseGatewayFee extends AbstractService
             $starting_amount = (float) $invoice->amount;
 
             $invoice->line_items = collect($invoice->line_items)
-                                        ->reject(fn ($item) => ($item->unit_code ?? '') === $this->payment_hash->hash)
+                                        ->reject(fn($item) => ($item->unit_code ?? '') === $this->payment_hash->hash)
                                         ->values()
                                         ->all();
 
@@ -202,7 +200,7 @@ class ReverseGatewayFee extends AbstractService
         if ($invoice->company->quickbooks && $invoice->company->shouldPushToQuickbooks('invoice')) {
             \App\Services\Quickbooks\QuickbooksBatchCollector::collect('invoice', $invoice->id, $invoice->company->db, $invoice->company_id);
         }
-        
+
         return $invoice->fresh();
     }
 }

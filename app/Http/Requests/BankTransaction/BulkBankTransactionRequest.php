@@ -13,6 +13,7 @@
 namespace App\Http\Requests\BankTransaction;
 
 use App\Http\Requests\Request;
+use Illuminate\Validation\Rule;
 
 class BulkBankTransactionRequest extends Request
 {
@@ -29,8 +30,15 @@ class BulkBankTransactionRequest extends Request
     public function rules(): array
     {
         return [
-            'ids' => 'required|bail|array',
+            'ids' => ['required', 'bail', 'array', 'min:1', Rule::exists('bank_transactions', 'id')->where('company_id', auth()->user()->company()->id)],
             'action' => 'required|in:archive,restore,delete,convert_matched,unlink',
         ];
+    }
+
+    public function prepareForValidation(): void
+    {
+        if (is_array($this->input('ids'))) {
+            $this->merge(['ids' => $this->transformKeys($this->input('ids'))]);
+        }
     }
 }

@@ -61,7 +61,7 @@ class ExpenseTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $expense->project)) {
+        if ($this->user?->cannot('view', $expense->project)) {
             $transformer = new ProjectProfileTransformer($this->serializer, $this->user);
         }
 
@@ -76,7 +76,7 @@ class ExpenseTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $expense->client)) {
+        if ($this->user?->cannot('view', $expense->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 

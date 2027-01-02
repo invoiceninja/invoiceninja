@@ -444,10 +444,10 @@ class ClientSalesReport extends BaseExport
     ): LazyCollection {
         $timezone = $this->company->timezone()?->name ?: config('app.timezone');
         $query = Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false)
@@ -494,7 +494,7 @@ class ClientSalesReport extends BaseExport
         $paymentable = Paymentable::query()
             ->where('paymentable_type', 'invoices')
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $this->company->id)
                 ->where('is_deleted', false))

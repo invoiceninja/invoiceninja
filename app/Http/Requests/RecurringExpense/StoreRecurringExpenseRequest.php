@@ -53,6 +53,13 @@ class StoreRecurringExpenseRequest extends Request
             $rules['client_id'] = 'bail|sometimes|integer|exists:clients,id,company_id,' . $user->company()->id;
         }
 
+        $rules['project_id'] = [
+            'nullable', 'sometimes', 'bail', 'integer',
+            Rule::exists('projects', 'id')
+                ->where('company_id', $user->company()->id)
+                ->when(is_scalar($this->client_id), fn ($rule) => $rule->where('client_id', $this->client_id)),
+        ];
+
         $rules['category_id'] = 'bail|nullable|sometimes|exists:expense_categories,id,company_id,' . $user->company()->id . ',is_deleted,0';
         $rules['frequency_id'] = 'required|integer|between:1,12';
         $rules['tax_amount1'] = 'numeric';

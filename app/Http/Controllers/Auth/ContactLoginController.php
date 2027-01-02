@@ -85,7 +85,7 @@ class ContactLoginController extends Controller
         }
         $verified_invitations = array_filter(
             $request->session()->get('portal_invitation_otp_verified', []),
-            static fn ($expires_at) => $expires_at > now()->timestamp
+            static fn($expires_at) => $expires_at > now()->timestamp
         );
 
         $request->session()->invalidate();

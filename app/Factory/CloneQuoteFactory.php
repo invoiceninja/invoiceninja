@@ -31,7 +31,7 @@ class CloneQuoteFactory
 
         $clone_quote->sync = null;
         $clone_quote->backup = $quote->backup?->forClone();
-        
+
         return $clone_quote;
     }
 }

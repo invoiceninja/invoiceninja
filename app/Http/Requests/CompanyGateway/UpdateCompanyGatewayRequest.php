@@ -46,6 +46,12 @@ class UpdateCompanyGatewayRequest extends Request
     public function prepareForValidation()
     {
         $input = $this->all();
+        
+        if (array_key_exists('config', $input) &&
+            in_array($input['config'], [null, '', '{}'], true)) {
+            unset($input['config']);
+        }
+
         /*Force gateway properties */
         if (isset($input['config']) && is_object(json_decode($input['config'])) && array_key_exists('gateway_key', $input)) {
             $gateway = Gateway::query()->where('key', $input['gateway_key'])->first();
@@ -58,7 +64,7 @@ class UpdateCompanyGatewayRequest extends Request
             $input['config'] = json_encode($default_gateway_fields);
         }
 
-        if(array_key_exists('config', $input) && is_string($input['config'])) {
+        if (array_key_exists('config', $input) && is_string($input['config'])) {
             $input['config'] = encrypt($input['config']);
         }
 

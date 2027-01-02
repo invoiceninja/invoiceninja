@@ -391,7 +391,7 @@ class QuoteService
         abort_unless($quote->hasPendingOptionSelection() && ! $quote->sync?->dn_completed, 409);
         app(QuoteOptions::class)->assertConfirmed($quote);
         $documents = collect($quote->sync->invitations ?? [])
-            ->filter(fn ($document) => filled($document['dn_id'] ?? null))->unique('dn_id');
+            ->filter(fn($document) => filled($document['dn_id'] ?? null))->unique('dn_id');
         if ($documents->isEmpty()) {
             return;
         }

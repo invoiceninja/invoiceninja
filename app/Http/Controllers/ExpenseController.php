@@ -496,11 +496,16 @@ class ExpenseController extends BaseController
     {
         /** @var \App\Models\User $user */
         $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
-        $expenses = Expense::withTrashed()->company()->find($request->ids);
+        $expenses = Expense::withTrashed()->company()->whereIn('id', $ids)->get();
 
-        if ($request->action == 'template' && $user->can('view', $expenses->first())) {
+        $not_view_authorized = $expenses->filter(function ($expense) use ($user) {
+            return $user->cannot('view', $expense);
+        });
 
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
@@ -515,33 +520,39 @@ class ExpenseController extends BaseController
             );
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
+        $not_edit_authorized = $expenses->filter(function ($expense) use ($user) {
+            return $user->cannot('edit', $expense);
+        });
 
-        if ($request->action == 'bulk_update' && $user->can('edit', $expenses->first())) {
-
-            $expenses = Expense::withTrashed()
-                    ->company()
-                    ->whereIn('id', $request->ids);
+        if ($action == 'bulk_update' && $not_edit_authorized->isEmpty()) {
+            $expenses = Expense::withTrashed()->company()->whereIn('id', $ids);
 
             $this->expense_repo->bulkUpdate($expenses, $request->column, $request->new_value);
 
-            return $this->listResponse(Expense::query()->withTrashed()->company()->whereIn('id', $request->ids));
-
+            return $this->listResponse(Expense::query()->withTrashed()->company()->whereIn('id', $ids));
+        } elseif ($action == 'bulk_update') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        if ($request->action == 'bulk_categorize' && $user->can('edit', $expenses->first())) {
+        if ($action == 'bulk_categorize' && $not_edit_authorized->isEmpty()) {
             $this->expense_repo->categorize($expenses, $request->category_id); //@phpstan-ignore-line
-            $expenses = collect([]);
+
+            return $this->listResponse(Expense::withTrashed()->company()->whereIn('id', $ids));
+        } elseif ($action == 'bulk_categorize') {
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        $expenses->each(function ($expense) use ($request, $user) {
-            if ($user->can('edit', $expense)) {
-                $this->expense_repo->{$request->action}($expense);
-            }
-        });
+        if ($not_edit_authorized->isEmpty()) {
+            $expenses->each(function ($expense) use ($action) {
+                $this->expense_repo->{$action}($expense);
+            });
+        }
 
-        return $this->listResponse(Expense::withTrashed()->company()->whereIn('id', $request->ids));
+        return $this->listResponse(Expense::withTrashed()->company()->whereIn('id', $ids));
     }
 
     /**

@@ -113,14 +113,12 @@ class PaymentFailedMailer implements ShouldQueue
             }
         });
 
-        if ($this->payment_hash && 
-        $invitation && 
-        $invitation->contact->send_email &&
-        filter_var($invitation->contact->email, FILTER_VALIDATE_EMAIL) !== false) 
-        {
+        if ($this->payment_hash
+        && $invitation
+        && $invitation->contact->send_email
+        && filter_var($invitation->contact->email, FILTER_VALIDATE_EMAIL) !== false) {
             $contact = $invitation->contact;
-        }
-        elseif($this->client->contacts()->whereNotNull('email')->exists() && $this->payment_hash){
+        } elseif ($this->client->contacts()->whereNotNull('email')->exists() && $this->payment_hash) {
             $contact = $this->client->contacts()->whereNotNull('email')->orderBy('is_primary', 'desc')->orderBy('send_email', 'desc')->first();
         }
 

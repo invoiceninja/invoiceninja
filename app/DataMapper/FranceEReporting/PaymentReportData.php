@@ -53,14 +53,14 @@ final readonly class PaymentReportData implements Arrayable, JsonSerializable
         return array_filter([
             'period' => $this->period,
             'b2biPayments' => array_values(array_map(
-                static fn (B2BIPaymentData $payment): array => $payment->toArray(),
+                static fn(B2BIPaymentData $payment): array => $payment->toArray(),
                 $this->b2biPayments,
             )),
             'b2cPayments' => array_values(array_map(
-                static fn (B2CPaymentData $payment): array => $payment->toArray(),
+                static fn(B2CPaymentData $payment): array => $payment->toArray(),
                 $this->b2cPayments,
             )),
-        ], static fn (mixed $value): bool => $value !== []);
+        ], static fn(mixed $value): bool => $value !== []);
     }
 
     /**
@@ -86,7 +86,7 @@ final readonly class PaymentReportData implements Arrayable, JsonSerializable
     private static function b2biPaymentsFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $payment): B2BIPaymentData => B2BIPaymentData::fromArray(
+            static fn(mixed $payment): B2BIPaymentData => B2BIPaymentData::fromArray(
                 ReportDataValidator::assertArray($payment, 'paymentReport.b2biPayments.*'),
             ),
             ReportDataValidator::assertList($data, 'paymentReport.b2biPayments'),
@@ -99,7 +99,7 @@ final readonly class PaymentReportData implements Arrayable, JsonSerializable
     private static function b2cPaymentsFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $payment): B2CPaymentData => B2CPaymentData::fromArray(
+            static fn(mixed $payment): B2CPaymentData => B2CPaymentData::fromArray(
                 ReportDataValidator::assertArray($payment, 'paymentReport.b2cPayments.*'),
             ),
             ReportDataValidator::assertList($data, 'paymentReport.b2cPayments'),

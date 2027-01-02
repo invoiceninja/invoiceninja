@@ -19,7 +19,6 @@ use App\Utils\Traits\MakesHash;
 use App\PaymentDrivers\Common\MethodInterface;
 use App\Http\Requests\ClientPortal\Payments\PaymentResponseRequest;
 use App\Exceptions\PaymentFailed;
-
 use Illuminate\Mail\Mailables\Address;
 use App\Services\Email\EmailObject;
 use App\Services\Email\Email;

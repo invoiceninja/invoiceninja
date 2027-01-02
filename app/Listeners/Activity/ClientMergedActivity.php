@@ -59,8 +59,7 @@ class ClientMergedActivity implements ShouldQueue
 
         $this->activity_repo->save($fields, $client, $event->event_vars);
 
-        if($old_client_hash = $event->event_vars['client_hash'] ?? false)
-        {
+        if ($old_client_hash = $event->event_vars['client_hash'] ?? false) {
             $from = "{$event->company->company_key}/{$old_client_hash}";
             $to = "{$event->company->company_key}/{$client->client_hash}";
 
@@ -69,9 +68,9 @@ class ClientMergedActivity implements ShouldQueue
                     $q->where('company_id', $event->company->id);
                 })->where('filename', 'like', $from . '%')
                     ->each(function (Backup $backup) use ($from, $to) {
-                $backup->relocateStoragePath($from, $to);
-            });
-    
+                        $backup->relocateStoragePath($from, $to);
+                    });
+
         }
     }
 }

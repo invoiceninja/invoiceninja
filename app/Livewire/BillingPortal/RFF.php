@@ -41,22 +41,21 @@ class RFF extends Component
 
     public function handleSubmit()
     {
+        $contact = auth()->guard('contact')->user();
+
         $data = $this->validate([
             'contact_first_name' => 'required',
             'contact_last_name' => 'required',
-            'contact_email' => 'required|email:rfc',
+            'contact_email' => ['required', 'email:rfc', $contact->uniqueEmailRule()],
         ]);
 
-        $contact = auth()->guard('contact');
-
-        /** @var \App\Models\ClientContact $contact */
-        $contact->user()->update([
+        $contact->update([
             'first_name' => $data['contact_first_name'],
             'last_name' => $data['contact_last_name'],
             'email' => $data['contact_email'],
         ]);
 
-        $this->dispatch('purchase.context', property: 'contact', value: auth()->guard('contact')->user());
+        $this->dispatch('purchase.context', property: 'contact', value: $contact);
 
         $this->dispatch('purchase.next');
     }
@@ -82,7 +81,7 @@ class RFF extends Component
             auth()->guard('contact')->user()->client
         );
 
-        if(isset($this->context['form']['payment_method_id'])){
+        if (isset($this->context['form']['payment_method_id'])) {
             $driver->setPaymentMethod($this->context['form']['payment_method_id']);
         }
 

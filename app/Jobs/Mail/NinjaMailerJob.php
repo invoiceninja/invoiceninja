@@ -853,9 +853,9 @@ class NinjaMailerJob implements ShouldQueue
         }
 
         /* To handle spam users we drop all emails from flagged accounts */
-        if (Ninja::isHosted()){
-                
-            if($this->company->account->is_flagged) {
+        if (Ninja::isHosted()) {
+
+            if ($this->company->account->is_flagged) {
                 return true;
             }
 

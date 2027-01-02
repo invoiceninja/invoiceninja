@@ -126,7 +126,7 @@ class TransactionTransformer implements BankRevenueInterface
 
             $parts = array_filter(
                 is_array($value) ? $value : [$value],
-                static fn ($part) => is_string($part) && trim($part) !== ''
+                static fn($part) => is_string($part) && trim($part) !== ''
             );
 
             $text = implode("\n", $parts);

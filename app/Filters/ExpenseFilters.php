@@ -364,7 +364,7 @@ class ExpenseFilters extends QueryFilters
         }
 
         if ($sort_col[0] == 'number') {
-                return $this->builder->orderByRaw("
+            return $this->builder->orderByRaw("
             (CASE
                 WHEN expenses.number REGEXP '^[0-9]+[[:space:]]+[(]'
                     THEN REGEXP_SUBSTR(expenses.number, '^[0-9]+')

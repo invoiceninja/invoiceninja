@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Invoice Ninja (https://invoiceninja.com).
  *
@@ -8,6 +9,7 @@
  *
  * @license https://www.elastic.co/licensing/elastic-license
  */
+
 namespace App\Http\Controllers;
 
 use App\Filters\DocumentFilters;
@@ -184,34 +186,30 @@ class DocumentController extends BaseController
         $action = $request->input('action');
         $ids = $request->input('ids');
 
-        $documents = Document::withTrashed()->with('documentable')->whereIn('id', $ids)->company()->get();
+        $documents = Document::withTrashed()->with('documentable')->company()->whereIn('id', $ids)->get();
 
-        if ($action == 'download') {
-
-            $downloadable_documents = $documents->filter(function($document) use ($user) {
-                                                return $user->can('view', $document);
-                                            })
-                                            ->pluck('id');
-
-            if ($downloadable_documents->isEmpty()) {
-                return response()->json(['message' => ctrans('texts.no_documents_found')], 422);
-            }
-
-            ZipEntity::dispatch($downloadable_documents, $user->company(), auth()->user(), Document::class); //@phpstan-ignore-line
-            
-            return response()->json(['message' => ctrans('texts.sent_message')], 200);
-        }
-
-        /*
-         * Send the other actions to the switch
-         */
-        $documents->each(function ($document, $key) use ($action, $user) {
-            if ($user->can('edit', $document->documentable)) {
-                $this->document_repo->{$action}($document);
-            }
+        $not_view_authorized = $documents->filter(function ($document) use ($user) {
+            return $user->cannot('view', $document);
         });
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
+        if ($action == 'download' && $not_view_authorized->isEmpty()) {
+            ZipEntity::dispatch($documents->pluck('id'), $user->company(), $user, Document::class);
+
+            return response()->json(['message' => ctrans('texts.sent_message')], 200);
+        } elseif ($action == 'download') {
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
+        }
+
+        $not_edit_authorized = $documents->filter(function ($document) use ($user) {
+            return !$document->documentable || $user->cannot('edit', $document->documentable);
+        });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $documents->each(function ($document) use ($action) {
+                $this->document_repo->{$action}($document);
+            });
+        }
+
         return $this->listResponse(Document::withTrashed()->whereIn('id', $ids)->company());
     }
 }

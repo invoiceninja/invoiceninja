@@ -76,7 +76,7 @@ class RefundPaymentRequest extends Request
             'invoices.*.invoice_id' => ['required','bail','distinct', Rule::exists('invoices', 'id')->where('company_id', auth()->user()->company()->id)],
             'invoices.*.amount' => 'required|bail|numeric|gt:0',
             'invoices' => ['sometimes','array', new ValidRefundableInvoices($input)],
-            
+
         ];
 
         return $rules;

@@ -244,6 +244,7 @@ class CompanyImport implements ShouldQueue
         'portal_custom_footer',
         'portal_custom_css',
         'portal_custom_head',
+        'email_signature',
     ];
 
     private array $counter_setting_keys = [
@@ -709,6 +710,13 @@ class CompanyImport implements ShouldQueue
         }
 
         foreach ($this->protected_input as $protected_var) {
+            if ($protected_var === 'email_signature') {
+                $settings->email_signature = Purify::cleanEmailHtml(
+                    is_string($settings->email_signature ?? null) ? $settings->email_signature : ''
+                );
+                continue;
+            }
+
             $settings->{$protected_var} = Purify::clean($settings->{$protected_var}, true);
         }
 
@@ -863,7 +871,7 @@ class CompanyImport implements ShouldQueue
 
             $company_token = CompanyTokenFactory::create($this->company->id, $user_id, $this->account->id);
             $company_token->name = $token->name ?? '';
-            $company_token->is_system = (bool) ($token->is_system ?? false);
+            $company_token->is_system = false;
             $company_token->is_deleted = (bool) ($token->is_deleted ?? false);
             $company_token->deleted_at = !empty($token->deleted_at) ? now() : null; // @phpstan-ignore-line
             $company_token->save();
@@ -1665,7 +1673,7 @@ class CompanyImport implements ShouldQueue
             return null;
         }
 
-        $candidate = $root.'/'.ltrim(str_replace('\\', '/', $relative_path), '/');
+        $candidate = $root . '/' . ltrim(str_replace('\\', '/', $relative_path), '/');
 
         if (is_link($candidate)) {
             nlog("Skipping import extract symlink: {$relative_path}");
@@ -1679,7 +1687,7 @@ class CompanyImport implements ShouldQueue
             return null;
         }
 
-        $root_prefix = $root.DIRECTORY_SEPARATOR;
+        $root_prefix = $root . DIRECTORY_SEPARATOR;
 
         if (! str_starts_with($resolved, $root_prefix)) {
             return null;
@@ -1723,7 +1731,7 @@ class CompanyImport implements ShouldQueue
             return false;
         }
 
-        return str_starts_with($url, $this->old_company_key.'/');
+        return str_starts_with($url, $this->old_company_key . '/');
     }
 
     private function storeImportedDocumentBytes(string $document_url, string $new_document_url, mixed $storage_url): bool
@@ -1737,7 +1745,7 @@ class CompanyImport implements ShouldQueue
             && ! Storage::exists($document_url)
             && is_string($storage_url)
         ) {
-            $remote_url = $storage_url.$document_url;
+            $remote_url = $storage_url . $document_url;
 
             if ($this->isAllowedRemoteUrl($remote_url)) {
                 $response = Http::withOptions(['allow_redirects' => false])
@@ -1758,7 +1766,7 @@ class CompanyImport implements ShouldQueue
         }
 
         if (! $stored) {
-            $extract_path = $this->resolvedImportExtractFilePath('documents/'.$document_url);
+            $extract_path = $this->resolvedImportExtractFilePath('documents/' . $document_url);
 
             if ($extract_path !== null) {
                 $stored = Storage::disk($disk)->put(
@@ -1813,6 +1821,10 @@ class CompanyImport implements ShouldQueue
             unset($user_array['laravel_through_key']); //@phpstan-ignore-line
             unset($user_array['hashed_id']); //@phpstan-ignore-line
             unset($user_array['id']); //@phpstan-ignore-line
+
+            if (array_key_exists('signature', $user_array) && is_string($user_array['signature'])) {
+                $user_array['signature'] = Purify::cleanEmailHtml($user_array['signature']);
+            }
 
             /*Make sure we are searching for archived users also and restore if we find them.*/
 
@@ -2153,7 +2165,7 @@ class CompanyImport implements ShouldQueue
 
                 if (!$this->isValidFilePath($obj->filename)) {
                     nlog("Skipping backup with invalid path: {$obj->filename}");
-                } elseif ($extract_path = $this->resolvedImportExtractFilePath('backups/'.$obj->filename)) {
+                } elseif ($extract_path = $this->resolvedImportExtractFilePath('backups/' . $obj->filename)) {
                     $file = file_get_contents($extract_path);
                     $new_obj->filename = str_replace($this->old_company_key, $this->company->company_key, $obj->filename);
                     $new_obj->save();
@@ -2213,6 +2225,10 @@ class CompanyImport implements ShouldQueue
             }
 
             $obj_array = $this->filterVersionProps($class, $obj_array);
+
+            if (in_array($class, [Client::class, GroupSetting::class], true) && array_key_exists('settings', $obj_array)) {
+                $obj_array['settings'] = $this->sanitizeImportedSettingsSignature($obj_array['settings']);
+            }
 
             /* Expenses that don't have a number will not be inserted - so need to override here*/
             if ($class == 'App\Models\Expense' && is_null($obj->{$match_key})) {
@@ -2457,6 +2473,17 @@ class CompanyImport implements ShouldQueue
         return $this->ids[$resource]["{$old}"];
     }
 
+
+    private function sanitizeImportedSettingsSignature(mixed $settings): mixed
+    {
+        if (is_object($settings) && isset($settings->email_signature) && is_string($settings->email_signature)) {
+            $settings->email_signature = Purify::cleanEmailHtml($settings->email_signature);
+        } elseif (is_array($settings) && isset($settings['email_signature']) && is_string($settings['email_signature'])) {
+            $settings['email_signature'] = Purify::cleanEmailHtml($settings['email_signature']);
+        }
+
+        return $settings;
+    }
 
     private function sendImportMail($message)
     {

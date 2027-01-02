@@ -165,7 +165,7 @@ class Invoice extends BaseModel
     use ActionsInvoice;
     use Searchable;
     use HasTags;
-    Use IndexableItems;
+    use IndexableItems;
 
     protected $presenter = EntityPresenter::class;
 
@@ -269,7 +269,7 @@ class Invoice extends BaseModel
 
     public function toSearchableArray(): array
     {
-        
+
         $locale = $this->company->locale();
         App::setLocale($locale);
 
@@ -659,7 +659,7 @@ class Invoice extends BaseModel
      */
     public function isTaxImmutable(): bool
     {
-        if ($this->isSelfBilled() || ($this->client && $this->isLocked())) {
+        if ($this->isSelfBilled() || ($this->client && $this->isLocked())) { // @phpstan-ignore-line
             return true;
         }
 

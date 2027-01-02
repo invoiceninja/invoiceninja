@@ -438,7 +438,7 @@ class BaseDriver extends AbstractPaymentDriver
                             ->whereKey($this->client->id)
                             ->lockForUpdate()
                             ->firstOrFail();
-                            
+
             $existing_token = ClientGatewayToken::query()
                                             ->where('company_id', $this->client->company_id)
                                             ->where('client_id', $this->client->id)

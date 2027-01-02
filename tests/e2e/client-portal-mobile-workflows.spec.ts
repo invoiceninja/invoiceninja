@@ -57,6 +57,13 @@ $company->matomo_id = '1';
 $views['same-tenant-clean'] = view($prefix.'components.analytics-consent', ['company' => $company, 'cleanLayout' => true])->render();
 auth()->guard('contact')->setUser(new App\\Models\\ClientContact(['first_name' => 'Test', 'last_name' => 'Contact']));
 $views['attributed-contact'] = Illuminate\\Support\\Facades\\Blade::render(file_get_contents(resource_path('views/portal/ninja2020/components/analytics-consent.blade.php')), ['company' => $company]);
+$app->instance('countries', collect());
+$app->instance('currencies', collect());
+$merchant = new App\\Models\\Company();
+$merchant->settings = new App\\DataMapper\\CompanySettings();
+auth()->guard('contact')->user()->setRelation('company', $merchant)
+    ->setRelation('client', (new App\\Models\\Client())->setRelation('company', $merchant));
+$views['ach'] = view($prefix.'gateways.authorize.includes.ach_form')->render();
 auth()->guard('vendor')->setUser(new App\\Models\\VendorContact(['first_name' => 'Test', 'last_name' => 'Vendor']));
 $views['attributed-vendor'] = Illuminate\\Support\\Facades\\Blade::render(file_get_contents(resource_path('views/portal/ninja2020/components/analytics-consent.blade.php')), ['company' => $company, 'analyticsGuard' => 'vendor']);
 echo json_encode($views);
@@ -321,17 +328,29 @@ test('legacy dismissal and a different tenant do not grant consent', async ({ pa
     await expect(page.locator('[data-consent-notice]')).toBeVisible();
 });
 
+test('Authorize.net ACH highlights unchecked authorization after focus leaves the checkbox', async ({ page }) => {
+    const entry = manifest['resources/js/clients/payment_methods/authorize-authorize-ach.js'];
+    await mount(page, `<meta name="authorize-public-key" content="test"><meta name="authorize-login-id" content="test">
+        <form id="server_response"><div id="errors"></div>${views.ach}<button id="card_button">Next</button></form>
+        <script type="module" src="/${entry.file}"></script>`);
+
+    const checkbox = page.locator('#accept-terms');
+    await checkbox.check();
+    await checkbox.uncheck();
+    await checkbox.blur();
+    await expect(checkbox).toHaveCSS('border-color', 'rgb(239, 68, 68)');
+    await checkbox.check();
+    await expect(checkbox).not.toHaveClass(/border-red-500/);
+});
+
 test('payment cancellation rebuilds the steps and submits the newly selected gateway once', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    const fields = ['company_gateway_id', 'payment_method_id', 'signature', 'contact_first_name', 'contact_last_name', 'contact_email', 'client_city', 'client_postal_code'];
+    const fields = ['company_gateway_id', 'payment_method_id', 'signature'];
     await mount(page, `<meta name="require-invoice-signature" content="1"><meta name="show-invoice-terms" content="1">
         <form id="payment-form">${fields.map(name => `<input type="hidden" name="${name}" value="">`).join('')}</form>
-        <button class="dropdown-gateway-button" data-company-gateway-id="one" data-gateway-type-id="1" data-is-paypal="0">First gateway</button>
-        <button class="dropdown-gateway-button" data-company-gateway-id="two" data-gateway-type-id="2" data-is-paypal="1">PayPal</button>
-        <dialog id="displayRequiredFieldsModal"><button data-dialog-close>Close</button>
-            <input name="rff_first_name" value="First"><input name="rff_last_name" value="Last"><input name="rff_email" value="client@example.test">
-            <input name="rff_city" value="Sydney"><input name="rff_postal_code" value="2000"><button id="rff-next-step">Next</button>
-        </dialog>${views.signature}${views.terms}`, 'resources/js/clients/invoices/payment.js');
+        <button class="dropdown-gateway-button" data-company-gateway-id="one" data-gateway-type-id="1">First gateway</button>
+        <button class="dropdown-gateway-button" data-company-gateway-id="two" data-gateway-type-id="2">PayPal</button>
+        ${views.signature}${views.terms}`, 'resources/js/clients/invoices/payment.js');
     await page.evaluate(() => {
         (window as any).submissions = 0;
         (document.getElementById('payment-form') as HTMLFormElement).submit = () => { (window as any).submissions++; };
@@ -341,12 +360,11 @@ test('payment cancellation rebuilds the steps and submits the newly selected gat
     await page.locator('#signature-next-step').click();
     await page.locator('#close-terms-button').click();
     await page.getByRole('button', { name: 'PayPal', exact: true }).click();
-    await expect(page.locator('#displayRequiredFieldsModal')).toBeVisible();
-    await page.locator('#rff-next-step').click();
+    await expect(page.locator('#displaySignatureModal')).toBeVisible();
     await page.locator('#signature-next-step').click();
     await page.locator('#accept-terms-button').click();
     await expect(page.locator('[name="company_gateway_id"]')).toHaveValue('two');
-    await expect(page.locator('[name="client_city"]')).toHaveValue('Sydney');
+    await expect(page.locator('[name="payment_method_id"]')).toHaveValue('2');
     expect(await page.evaluate(() => (window as any).submissions)).toBe(1);
 });
 

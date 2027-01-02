@@ -50,7 +50,7 @@ class TerminalController extends BaseController
             ->get();
 
         $gateways = $company_gateways
-            ->filter(fn (CompanyGateway $company_gateway) => $company_gateway->supportsCardPresent())
+            ->filter(fn(CompanyGateway $company_gateway) => $company_gateway->supportsCardPresent())
             ->map(function (CompanyGateway $company_gateway) use ($company) {
                 $card_present = $company_gateway->setRelation('company', $company)->driver()->cardPresent();
 
@@ -81,7 +81,7 @@ class TerminalController extends BaseController
          * nothing may collect on them. The app decides which countries it can take payments in.
          */
         $setup_gateways = $company_gateways
-            ->filter(fn (CompanyGateway $company_gateway) => $company_gateway->canTakeCardPresent() && !$company_gateway->supportsCardPresent())
+            ->filter(fn(CompanyGateway $company_gateway) => $company_gateway->canTakeCardPresent() && !$company_gateway->supportsCardPresent())
             ->map(function (CompanyGateway $company_gateway) use ($company) {
                 try {
                     $account = $company_gateway->setRelation('company', $company)->driver()->cardPresent()->account();

@@ -133,7 +133,7 @@ class FranceEReportCompiler
         ?string $documentId,
     ): FRReportData {
         if (! $variant->isRectificative() && collect($b2biInvoices)->contains(
-            static fn (B2BIInvoiceData $invoice): bool => BcMath::isNegative($invoice->amountIncludingVat, 2),
+            static fn(B2BIInvoiceData $invoice): bool => BcMath::isNegative($invoice->amountIncludingVat, 2),
         )) {
             throw new InvalidArgumentException('Credit and rectificative B2Bi invoice mapping is not enabled for Storecove France reports.');
         }
@@ -141,8 +141,8 @@ class FranceEReportCompiler
         $b2cTransactions = $this->aggregateB2CTransactions($b2cTransactions);
         $b2cPayments = $this->aggregateB2CPayments($b2cPayments);
 
-        usort($b2biInvoices, static fn (B2BIInvoiceData $left, B2BIInvoiceData $right): int => $left->invoiceNumber <=> $right->invoiceNumber);
-        usort($b2biPayments, static fn (B2BIPaymentData $left, B2BIPaymentData $right): int => $left->invoiceNumber <=> $right->invoiceNumber);
+        usort($b2biInvoices, static fn(B2BIInvoiceData $left, B2BIInvoiceData $right): int => $left->invoiceNumber <=> $right->invoiceNumber);
+        usort($b2biPayments, static fn(B2BIPaymentData $left, B2BIPaymentData $right): int => $left->invoiceNumber <=> $right->invoiceNumber);
         $declarantParty = $this->declarantParty($company);
         $this->validateB2BISuppliers($b2biInvoices, $declarantParty->publicIdentifiers[0]->id);
         $this->validateRowDates($context, $b2biInvoices, $b2cTransactions, $b2biPayments, $b2cPayments);
@@ -264,7 +264,7 @@ class FranceEReportCompiler
             ksort($group['subtotals']);
             $transaction = $group['transaction'];
             $subtotals = array_map(
-                static fn (array $item): TaxSubtotalData => new TaxSubtotalData(
+                static fn(array $item): TaxSubtotalData => new TaxSubtotalData(
                     percentage: $item['percentage'],
                     category: FranceEReportTaxCategory::normalize($item['subtotal']->category),
                     taxableAmount: $item['taxableAmount'],
@@ -321,7 +321,7 @@ class FranceEReportCompiler
             return new B2CPaymentData(
                 date: $date,
                 taxSubtotal: array_map(
-                    static fn (array $item): TaxSubtotalData => new TaxSubtotalData(
+                    static fn(array $item): TaxSubtotalData => new TaxSubtotalData(
                         percentage: $item['percentage'],
                         category: FranceEReportTaxCategory::normalize($item['subtotal']->category),
                         currency: $item['subtotal']->currency,
@@ -348,14 +348,14 @@ class FranceEReportCompiler
         array $b2cPayments,
     ): void {
         $dates = [
-            ...array_map(static fn (B2BIInvoiceData $invoice): string => $invoice->issueDate, $b2biInvoices),
-            ...array_map(static fn (B2CTransactionData $transaction): string => $transaction->date, $b2cTransactions),
-            ...array_map(static fn (B2BIPaymentData $payment): string => $payment->paymentDate, $b2biPayments),
-            ...array_map(static fn (B2CPaymentData $payment): string => $payment->date, $b2cPayments),
+            ...array_map(static fn(B2BIInvoiceData $invoice): string => $invoice->issueDate, $b2biInvoices),
+            ...array_map(static fn(B2CTransactionData $transaction): string => $transaction->date, $b2cTransactions),
+            ...array_map(static fn(B2BIPaymentData $payment): string => $payment->paymentDate, $b2biPayments),
+            ...array_map(static fn(B2CPaymentData $payment): string => $payment->date, $b2cPayments),
         ];
 
         if (collect($dates)->contains(
-            static fn (string $date): bool => $date < $context->periodStart || $date > $context->periodEnd,
+            static fn(string $date): bool => $date < $context->periodStart || $date > $context->periodEnd,
         )) {
             throw new InvalidArgumentException('France e-report row dates must fall within the report period.');
         }
@@ -366,8 +366,8 @@ class FranceEReportCompiler
     {
         foreach ($invoices as $invoice) {
             $supplierSirens = collect($invoice->accountingSupplierParty->publicIdentifiers)
-                ->filter(static fn (PublicIdentifierData $identifier): bool => $identifier->scheme === 'FR:SIRENE')
-                ->map(static fn (PublicIdentifierData $identifier): string => $identifier->id)
+                ->filter(static fn(PublicIdentifierData $identifier): bool => $identifier->scheme === 'FR:SIRENE')
+                ->map(static fn(PublicIdentifierData $identifier): string => $identifier->id)
                 ->values();
 
             if ($supplierSirens->count() !== 1 || $supplierSirens->first() !== $declarantSiren) {
@@ -395,8 +395,7 @@ class FranceEReportCompiler
         array $b2cTransactions,
         array $b2biPayments,
         array $b2cPayments,
-    ): string
-    {
+    ): string {
         $variantCode = match ($variant) {
             FranceEReportVariant::TransactionInitial => 'TI',
             FranceEReportVariant::TransactionRectificative => 'TR',
@@ -406,12 +405,12 @@ class FranceEReportCompiler
 
         $content = $variant->isTransaction()
             ? [
-                'b2biInvoices' => array_map(static fn (B2BIInvoiceData $invoice): array => $invoice->toArray(), $b2biInvoices),
-                'b2cTransactions' => array_map(static fn (B2CTransactionData $transaction): array => $transaction->toArray(), $b2cTransactions),
+                'b2biInvoices' => array_map(static fn(B2BIInvoiceData $invoice): array => $invoice->toArray(), $b2biInvoices),
+                'b2cTransactions' => array_map(static fn(B2CTransactionData $transaction): array => $transaction->toArray(), $b2cTransactions),
             ]
             : [
-                'b2biPayments' => array_map(static fn (B2BIPaymentData $payment): array => $payment->toArray(), $b2biPayments),
-                'b2cPayments' => array_map(static fn (B2CPaymentData $payment): array => $payment->toArray(), $b2cPayments),
+                'b2biPayments' => array_map(static fn(B2BIPaymentData $payment): array => $payment->toArray(), $b2biPayments),
+                'b2cPayments' => array_map(static fn(B2CPaymentData $payment): array => $payment->toArray(), $b2cPayments),
             ];
         $contentHash = substr(hash('sha256', json_encode([
             'legalEntityId' => $context->legalEntityId,
@@ -419,7 +418,7 @@ class FranceEReportCompiler
             'content' => $content,
         ], JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR)), 0, 16);
 
-        return 'FRF10-'.$variantCode.'-'.str_replace('-', '', $context->periodEnd).'-'.$contentHash;
+        return 'FRF10-' . $variantCode . '-' . str_replace('-', '', $context->periodEnd) . '-' . $contentHash;
     }
 
     private function declarantParty(Company $company): DeclarantPartyData

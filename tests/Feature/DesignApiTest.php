@@ -60,14 +60,10 @@ class DesignApiTest extends TestCase
         $response = $this->withHeaders([
             'X-API-SECRET' => config('ninja.api_secret'),
             'X-API-TOKEN' => $this->token,
-        ])->post('/api/v1/designs/bulk', $data);
-   
-        
-        $response->assertStatus(204);
+        ])->postJson('/api/v1/designs/bulk', $data);
 
-
-        $d = Design::query()->latest()->first();
-
+        $response->assertOk();
+        $d = Design::findOrFail($this->decodePrimaryKey($response->json('data.id')));
 
         $this->assertEquals($this->user->id, $d->user_id);
         $this->assertEquals($this->company->id, $d->company_id);

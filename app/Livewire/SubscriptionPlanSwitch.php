@@ -47,11 +47,6 @@ class SubscriptionPlanSwitch extends Component
      */
     public $methods = [];
 
-    /**
-     * @var string
-     */
-    public $total;
-
     public $hide_button = false;
     /**
      * @var array
@@ -62,7 +57,6 @@ class SubscriptionPlanSwitch extends Component
         'invoice' => null,
         'company_gateway_id' => null,
         'payment_method_id' => null,
-        'show_rff' => false,
     ];
 
     /**
@@ -71,29 +65,13 @@ class SubscriptionPlanSwitch extends Component
     #[Locked]
     public $hash;
 
-    public ?string $first_name;
-
-    public ?string $last_name;
-
-    public ?string $email;
-
     public function mount()
     {
         MultiDB::setDb($this->db);
 
-        $this->total = $this->amount;
-
         $this->methods = $this->contact()->client->service()->getPaymentMethods($this->amount);
 
         $this->hash = Str::uuid()->toString();
-
-        $this->state['show_rff'] = auth()->guard('contact')->user()->showRff();
-
-        $this->first_name = $this->contact()->first_name;
-
-        $this->last_name = $this->contact()->last_name;
-
-        $this->email = $this->contact()->email;
     }
 
     #[Computed]
@@ -118,23 +96,6 @@ class SubscriptionPlanSwitch extends Component
     public function contact()
     {
         return ClientContact::withTrashed()->find($this->contact_id);
-    }
-
-    public function handleRff()
-    {
-        $this->validate([
-            'first_name' => ['required'],
-            'last_name' => ['required'],
-            'email' => ['required', 'email'],
-        ]);
-
-        $this->contact()->update([
-            'first_name' => $this->first_name,
-            'last_name' => $this->last_name,
-            'email' => $this->email,
-        ]);
-
-        $this->state['show_rff'] = false;
     }
 
     public function handleBeforePaymentEvents(): void
@@ -201,8 +162,6 @@ class SubscriptionPlanSwitch extends Component
             'target' => $this->target(),
             'hash' => $this->hash,
         ]);
-
-        $this->hide_button = true;
 
         $this->dispatch('redirectRoute', ['route' => $response]);
 

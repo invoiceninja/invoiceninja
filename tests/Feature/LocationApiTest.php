@@ -286,6 +286,25 @@ class LocationApiTest extends TestCase
 
     }
 
+    public function testBusinessLocationWithoutCountryUsesCompanyCountry(): void
+    {
+        $location = Location::factory()->create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'client_id' => $this->client->id,
+            'country_id' => null,
+            'is_shipping_location' => false,
+        ]);
+
+        $this->invoice->client->country()->associate(4); // Afghanistan
+        $this->invoice->location()->associate($location);
+
+        $data = $this->invoice->service()->location();
+
+        $this->assertSame('United States', $data['country_name']);
+        $this->assertSame('US', $data['country_code']);
+    }
+
     public function testLocationPost()
     {
         $data = [

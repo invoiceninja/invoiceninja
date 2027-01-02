@@ -59,7 +59,7 @@ class Paymentable extends Pivot
         'deleted_at' => 'timestamp',
         'settings' => 'object',
     ];
-    
+
     /**
      * paymentable
      *

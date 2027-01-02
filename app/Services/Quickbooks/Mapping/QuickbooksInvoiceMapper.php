@@ -20,8 +20,7 @@ final class QuickbooksInvoiceMapper
     public function __construct(
         private InvoiceTaxCodeResolver $tax_code_resolver,
         private TxnTaxDetailBuilder $txn_tax_detail_builder,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<int, string>  $product_qb_ids

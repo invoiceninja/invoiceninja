@@ -65,9 +65,9 @@ class SetupController extends Controller
         try {
             $check = SystemHealth::check(false, false);
 
-             if($check['simple_db_check'] && Schema::hasTable('accounts') && $account = Account::first()){
+            if ($check['simple_db_check'] && Schema::hasTable('accounts') && $account = Account::first()) {
                 return redirect('/');
-             }
+            }
 
         } catch (Exception $e) {
             nlog(['message' => $e->getMessage(), 'action' => 'SetupController::doSetup()']);

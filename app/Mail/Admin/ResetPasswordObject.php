@@ -38,7 +38,7 @@ class ResetPasswordObject
             'content' => ctrans('texts.reset_password'),
             'url' => $host_url . route('password.reset', ['token' => $this->token, 'email' => $this->user->email, 'react' => $this->is_react ? 'true' : 'false'], false),
             'button' => ctrans('texts.reset'),
-            'signature' => $this->company->settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->company->settings->email_signature),
             'settings' => $this->company->settings,
             'logo' => $this->company->present()->logo(),
             'text_body' => ctrans('texts.reset_password'),

@@ -15,7 +15,6 @@ namespace App\Jobs\Bank;
 use App\Helpers\Bank\Yodlee\Transformer\AccountTransformer;
 use App\Helpers\Bank\Yodlee\Yodlee;
 use App\Libraries\MultiDB;
-use App\Models\Account;
 use App\Models\BankIntegration;
 use App\Models\BankTransaction;
 use App\Models\Company;
@@ -51,10 +50,8 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(private string $bank_integration_account_id, private BankIntegration $bank_integration)
+    public function __construct(private string $bank_integration_account_id, private int $bank_integration_id, private string $db)
     {
-        $this->from_date = $bank_integration->from_date;
-        $this->company = $this->bank_integration->company;
     }
 
     public function retryUntil(): \DateTimeInterface
@@ -72,40 +69,51 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
     {
         set_time_limit(600);
 
-        sleep(rand(1,5));
+        MultiDB::setDb($this->db);
+
+        $bank_integration = BankIntegration::query()->find($this->bank_integration_id);
+        
+        if (! $bank_integration) {
+            nlog("Yodlee: bank integration {$this->bank_integration_id} missing, skipping");
+            return;
+        }
+
+        $this->from_date = $bank_integration->from_date;
+        $this->company = $bank_integration->company;
+
 
         //Loop through everything until we are up to date - improve handling of delayed accounts
-        $this->from_date = $this->from_date ? Carbon::parse($this->from_date)->subWeeks(2)->format('Y-m-d') : '2021-01-01';
+        $this->from_date = $bank_integration->from_date ? Carbon::parse($this->from_date)->subWeeks(2)->format('Y-m-d') : '2021-01-01';
 
-        nlog("Yodlee: Processing transactions for account: {$this->bank_integration->account->key}");
+        nlog("Yodlee: Processing transactions for account: {$bank_integration->account->key}");
 
         $yodlee = new Yodlee($this->bank_integration_account_id);
 
         try {
-            $account_summary = $yodlee->getAccountSummary($this->bank_integration->bank_account_id);
+            $account_summary = $yodlee->getAccountSummary($bank_integration->bank_account_id);
 
             if ($account_summary) {
                 $at = new AccountTransformer();
                 $account = $at->transform($account_summary);
 
                 if ($account[0]) {
-                    $this->bank_integration->balance = $account[0]['current_balance'];
-                    $this->bank_integration->currency = $account[0]['account_currency'];
-                    $this->bank_integration->bank_account_status = $account[0]['account_status'];
-                    $this->bank_integration->disabled_upstream = $account[0]['disabled_upstream'];
-                    $this->bank_integration->save();
+                    $bank_integration->balance = $account[0]['current_balance'];
+                    $bank_integration->currency = $account[0]['account_currency'];
+                    $bank_integration->bank_account_status = $account[0]['account_status'];
+                    $bank_integration->disabled_upstream = $account[0]['disabled_upstream'];
+                    $bank_integration->save();
                 }
             }
         } catch (\Exception $e) {
-            nlog("YODLEE: unable to update account summary for {$this->bank_integration->bank_account_id} => " . $e->getMessage());
-            $this->bank_integration->disabled_upstream = true;
-            $this->bank_integration->save();
+            nlog("YODLEE: unable to update account summary for {$bank_integration->bank_account_id} => " . $e->getMessage());
+            $bank_integration->disabled_upstream = true;
+            $bank_integration->save();
             $this->stop_loop = false;
             return;
         }
 
-        if ($this->bank_integration->disabled_upstream) {
-            nlog("Yodlee: account disabled upstream: {$this->bank_integration->bank_account_id} status: {$this->bank_integration->bank_account_status}");
+        if ($bank_integration->disabled_upstream) {
+            nlog("Yodlee: account disabled upstream: {$bank_integration->bank_account_id} status: {$bank_integration->bank_account_status}");
             $this->stop_loop = false;
             return;
         }
@@ -113,31 +121,31 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
         do {
             try {
-                $this->processTransactions($yodlee);
+                $this->processTransactions($yodlee, $bank_integration);
             } catch (\Exception $e) {
-                nlog("Yodlee: {$this->bank_integration->bank_account_id} - exited abnormally => " . $e->getMessage());
+                nlog("Yodlee: {$bank_integration->bank_account_id} - exited abnormally => " . $e->getMessage());
 
                 if ($e instanceof \App\Exceptions\YodleeApiException) {
                     $error = json_decode($e->getMessage(), true);
-            
+
                     if (
                         ($error['errorCode'] ?? '') === 'Y800'
                         && ($error['errorMessage'] ?? '') === 'Invalid value for accountId'
                     ) {
-                        $this->bank_integration->disabled_upstream = true;
-                        $this->bank_integration->bank_account_status = 'Bank Account Requires Re-Linking';
-                        $this->bank_integration->save();
+                        $bank_integration->disabled_upstream = true;
+                        $bank_integration->bank_account_status = 'Bank Account Requires Re-Linking';
+                        $bank_integration->save();
                     }
                 }
 
                 $content = [
-                    "Processing transactions for account: {$this->bank_integration->bank_account_id} failed",
+                    "Processing transactions for account: {$bank_integration->bank_account_id} failed",
                     "Exception Details => ",
                     $e->getMessage(),
                 ];
 
-                
-                $this->bank_integration->company->notification(new GenericNinjaAdminNotification($content))->ninja();
+
+                $bank_integration->company->notification(new GenericNinjaAdminNotification($content))->ninja();
                 BankMatchingService::dispatch($this->company->id, $this->company->db);
                 return;
             }
@@ -147,13 +155,13 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
     }
 
 
-    private function processTransactions(Yodlee $yodlee)
+    private function processTransactions(Yodlee $yodlee, BankIntegration $bank_integration)
     {
 
         $data = [
             'top' => 500,
             'fromDate' => $this->from_date,
-            'accountId' => $this->bank_integration->bank_account_id,
+            'accountId' => $bank_integration->bank_account_id,
             'skip' => $this->skip,
         ];
 
@@ -170,16 +178,16 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
         //if no transactions, update the from_date and move on
         if (count($transactions) == 0) {
-            $this->bank_integration->from_date = now()->subDays(2);
-            $this->bank_integration->disabled_upstream = false;
-            $this->bank_integration->save();
+            $bank_integration->from_date = now()->subDays(2);
+            $bank_integration->disabled_upstream = false;
+            $bank_integration->save();
             $this->stop_loop = false;
             return;
         }
 
         //Harvest the company
 
-        MultiDB::setDb($this->company->db);
+        MultiDB::setDb($this->db);
 
         /*Get the user */
         $user_id = $this->company->owner()->id;
@@ -199,7 +207,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
                 array_merge($transaction, [
                     'company_id' => $this->company->id,
                     'user_id' => $user_id,
-                    'bank_integration_id' => $this->bank_integration->id,
+                    'bank_integration_id' => $bank_integration->id,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ])
@@ -213,8 +221,8 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
         if ($count < 500) {
             $this->stop_loop = false;
-            $this->bank_integration->from_date = now()->subDays(2);
-            $this->bank_integration->save();
+            $bank_integration->from_date = now()->subDays(2);
+            $bank_integration->save();
         }
     }
 
@@ -241,7 +249,7 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
     {
         $exists_by_id = BankTransaction::query()
             ->where('company_id', $this->company->id)
-            ->where('bank_integration_id', $this->bank_integration->id)
+            ->where('bank_integration_id', $this->bank_integration_id)
             ->where('transaction_id', $transaction['transaction_id'])
             ->withTrashed()
             ->exists();
@@ -280,11 +288,18 @@ class ProcessBankTransactionsYodlee implements ShouldQueue
 
     public function middleware()
     {
-        return [(new WithoutOverlapping($this->bank_integration_account_id.$this->bank_integration->bank_account_id))->releaseAfter(60)];
+        return [(new WithoutOverlapping($this->bank_integration_account_id . $this->bank_integration_id))->releaseAfter(60)];
     }
 
     public function backoff()
     {
         return [rand(10, 15), rand(30, 40), rand(60, 79), rand(160, 200), rand(3000, 5000)];
     }
+    
+    public function failed(?\Throwable $e): void
+    {
+        nlog('Yodlee job failed permanently: ' . ($e?->getMessage() ?? 'unknown error'));
+        $this->dispatchNextJobInChain();
+    }
+
 }

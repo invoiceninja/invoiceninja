@@ -89,7 +89,7 @@ class InvoiceOverdueSummaryObject
             'content' => ctrans('texts.notification_invoice_overdue_summary'),
             'url' => $invoice->invitations->first()->getAdminLink(),
             'button' => ctrans('texts.view_invoice'),
-            'signature' => $this->company->settings->email_signature,
+            'signature' => \App\Services\Pdf\Purify::cleanEmailHtml($this->company->settings->email_signature),
             'logo' => $this->company->present()->logo(),
             'settings' => $this->company->settings,
             'whitelabel' => $this->company->account->isPaid() ? true : false,

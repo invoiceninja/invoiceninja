@@ -110,7 +110,7 @@ class LivewireInstantPayment
         if ($invoices->isEmpty()) {
             return ['success' => false, 'error' => ctrans('texts.no_payable_invoices_selected')];
         }
-        
+
         $client = $invoices->first()->client;
         $settings = $client->getMergedSettings();
 
@@ -173,7 +173,7 @@ class LivewireInstantPayment
         $credit_totals = in_array($first_invoice->client->getSetting('use_credits_payment'), ['always', 'option']) ? $first_invoice->client->service()->getCreditBalance() : 0;
 
         $payment_hash_string = Str::random(32);
-        
+
         $fee_totals = 0;
         $fee_net = 0;
 

@@ -43,9 +43,9 @@ class InvoiceTaxSummary implements ShouldQueue
 
     public function handle()
     {
-        
+
         config(['database.default' => config('ninja.db.default')]);
-        
+
         nlog("InvoiceTaxSummary:: Starting job @ " . now()->toDateTimeString());
         $start = now();
 
@@ -55,8 +55,8 @@ class InvoiceTaxSummary implements ShouldQueue
         if (! config('ninja.db.multi_db_enabled')) {
             $this->runAction($transitioningTimezones);
             return;
-        
-        } 
+
+        }
 
         foreach (MultiDB::$dbs as $db) {
             MultiDB::setDB($db);
@@ -204,12 +204,12 @@ class InvoiceTaxSummary implements ShouldQueue
             ->candidateBounds($startDate, $endDate, $timezone);
 
         Paymentable::query()
-            ->with(['payment' => fn ($query) => $query->withTrashed()])
+            ->with(['payment' => fn($query) => $query->withTrashed()])
             ->where('paymentable_type', 'invoices')
             ->where('created_at', '>=', $cash_start)
             ->where('created_at', '<', $cash_end)
             ->whereNull('deleted_at')
-            ->whereHas('payment', fn ($query) => $query
+            ->whereHas('payment', fn($query) => $query
                 ->withTrashed()
                 ->where('company_id', $company->id)
                 ->where('is_deleted', false))
@@ -223,7 +223,7 @@ class InvoiceTaxSummary implements ShouldQueue
             ->each(function (Paymentable $paymentable) use ($company): void {
                 $invoice = Invoice::withTrashed()
                     ->where('company_id', $company->id)
-                    ->whereHas('client', fn ($query) => $query->where('is_deleted', false))
+                    ->whereHas('client', fn($query) => $query->where('is_deleted', false))
                     ->find($paymentable->paymentable_id);
 
                 if ($invoice) {

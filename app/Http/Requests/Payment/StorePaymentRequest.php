@@ -76,11 +76,14 @@ class StorePaymentRequest extends Request
 
     public function withValidator($validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
+
         $validator->after(function ($validator) {
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             $invoices = $this->input('invoices') ?? [];
             $clientId = $this->input('client_id');
             $invCollection = Invoice::withTrashed()
@@ -106,7 +109,7 @@ class StorePaymentRequest extends Request
                     $validator->errors()->add("invoices.{$index}.invoice_id", ctrans('texts.invoice_not_found'));
                     continue;
                 }
-                
+
                 // Check client match
                 if ($inv->client_id != $clientId) {
                     $validator->errors()->add("invoices.{$index}", ctrans('texts.invoices_dont_match_client'));
@@ -145,7 +148,7 @@ class StorePaymentRequest extends Request
         $input = $this->all();
         unset($input['lock_key']);
 
-        if(!$this->import_mode) {
+        if (!$this->import_mode) {
             $lock_key = "|PAYMENT|" . hash('sha256', json_encode($input)) . "|" . $user->company()->company_key;
 
             if (!Atomic::set($lock_key, true, 1)) {
@@ -153,7 +156,7 @@ class StorePaymentRequest extends Request
             }
 
             $input['lock_key'] = $lock_key;
-        
+
         }
 
         if ($this->file('documents') instanceof \Illuminate\Http\UploadedFile) {

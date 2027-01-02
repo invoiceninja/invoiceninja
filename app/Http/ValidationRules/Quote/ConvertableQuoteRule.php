@@ -12,22 +12,19 @@
 
 namespace App\Http\ValidationRules\Quote;
 
-use App\Utils\Traits\MakesHash;
+use App\Models\Quote;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use App\Models\Quote;
 
 class ConvertableQuoteRule implements ValidationRule
 {
-    use MakesHash;
+    public function __construct(private readonly array $ids) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
 
-        $ids = request()->input('ids');
-
         $quotes = Quote::withTrashed()
-                        ->whereIn('id', $this->transformKeys($ids))
+                        ->whereIn('id', $this->ids)
                         ->company()
                         ->get();
 

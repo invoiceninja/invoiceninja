@@ -15,6 +15,4 @@ namespace App\Services\EDocument;
 /**
  * Thrown when a supplied UblDocumentKind does not match the Peppol model or decoded UBL type.
  */
-class UblDocumentKindMismatchException extends \InvalidArgumentException
-{
-}
+class UblDocumentKindMismatchException extends \InvalidArgumentException {}

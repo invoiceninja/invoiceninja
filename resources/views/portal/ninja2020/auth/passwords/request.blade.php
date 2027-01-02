@@ -23,37 +23,43 @@
                 @endif
                 <div class="flex flex-col">
                     <h1 class="text-center text-3xl">{{ ctrans('texts.password_recovery') }}</h1>
-                    <p class="text-center mt-1 text-gray-600">{{ ctrans('texts.reset_password_text') }}</p>
                     @if(session('status'))
                         <div class="alert alert-success mt-4">
                             {{ session('status') }}
                         </div>
-                    @endif
-                    <form action="{{ route($passwordEmailRoute) }}" method="post" class="mt-6">
-                        @csrf
-                        <div class="flex flex-col">
-                            <label for="email" class="input-label">{{ ctrans('texts.email_address') }}</label>
-                            @if($company && !is_null($company))
-                            <input type="hidden" name="company_key" value="{{$company->company_key}}">
-                            @endif
-                            @if($is_react)
-                            <input type="hidden" name="react" value="true">
-                            @endif
-                            <input type="email" name="email" id="email"
-                                   class="input"
-                                   value="{{ request()->query('email') ?? old('email') }}"
-                                   autofocus
-                                   required>
-                            @error('email')
-                            <div class="validation validation-fail">
-                                {{ $message }}
+                        <a class="button-link text-sm text-center mt-5" href="{{ route('client.login') }}">
+                            {{ ctrans('texts.back_to_login') }}
+                        </a>
+                    @else
+                        <p class="text-center mt-1 text-gray-600">
+                            {{ ctrans('texts.reset_password_text') }}
+                        </p>
+                        <form action="{{ route($passwordEmailRoute) }}" method="post" class="mt-6">
+                            @csrf
+                            <div class="flex flex-col">
+                                <label for="email" class="input-label">{{ ctrans('texts.email_address') }}</label>
+                                @if($company && !is_null($company))
+                                    <input type="hidden" name="company_key" value="{{$company->company_key}}">
+                                @endif
+                                @if($is_react)
+                                    <input type="hidden" name="react" value="true">
+                                @endif
+                                <input type="email" name="email" id="email"
+                                       class="input"
+                                       value="{{ request()->query('email') ?? old('email') }}"
+                                       autofocus
+                                       required>
+                                @error('email')
+                                    <div class="validation validation-fail">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
                             </div>
-                            @enderror
-                        </div>
-                        <div class="mt-5">
-                            <button class="button button-primary button-block bg-primary">{{ ctrans('texts.next_step') }}</button>
-                        </div>
-                    </form>
+                            <div class="mt-5">
+                                <button class="button button-primary button-block bg-primary">{{ ctrans('texts.next_step') }}</button>
+                            </div>
+                        </form>
+                    @endif
                 </div>
             </div>
         </div>

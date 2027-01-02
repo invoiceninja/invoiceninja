@@ -37,7 +37,7 @@ class ApplyNumber extends AbstractService
     /* Recurring numbers are set when saved */
     public function run()
     {
-        if (trim((string)$this->recurring_entity->number) !== '') {
+        if (trim((string) $this->recurring_entity->number) !== '') {
             return $this->recurring_entity;
         }
 

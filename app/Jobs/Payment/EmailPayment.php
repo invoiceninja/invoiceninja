@@ -45,7 +45,7 @@ class EmailPayment implements ShouldQueue
      * @param Payment $payment
      * @param Company $company
      * @param ?ClientContact $contact
-     * 
+     *
      */
     public function __construct(public Payment $payment, private Company $company, private ?ClientContact $contact)
     {
@@ -78,18 +78,19 @@ class EmailPayment implements ShouldQueue
 
         if ($this->payment->invoices->isNotEmpty()) {
 
-           // $invitation = $this->payment->invoices->first()->invitations()->where('client_contact_id', $this->contact->id)->first();
-           $invoice = $this->payment->invoices()->latest('invoices.id')->first();
-           
-           $invitation = $invoice?->invitations()
-               ->orderBy('id')
-               ->with('contact')
-               ->get()
-               ->first(fn ($invite) =>
-                   $invite->contact
-                   && $invite->contact->send_email
-                   && filter_var($invite->contact->email, FILTER_VALIDATE_EMAIL)
-               );
+            // $invitation = $this->payment->invoices->first()->invitations()->where('client_contact_id', $this->contact->id)->first();
+            $invoice = $this->payment->invoices()->latest('invoices.id')->first();
+
+            $invitation = $invoice?->invitations()
+                ->orderBy('id')
+                ->with('contact')
+                ->get()
+                ->first(
+                    fn($invite)
+                    => $invite->contact
+                    && $invite->contact->send_email
+                    && filter_var($invite->contact->email, FILTER_VALIDATE_EMAIL)
+                );
 
             if (!$invitation) {
                 $invitation = $this->payment->invoices->first()->invitations()->first();
@@ -98,8 +99,8 @@ class EmailPayment implements ShouldQueue
             $this->contact = $this->contact ?: $invitation?->contact;
 
         }
-            
-        if (!$this->contact ) {
+
+        if (!$this->contact) {
             $this->contact = $this->payment->client->contacts()->orderBy('is_primary', 'desc')->orderBy('send_email', 'desc')->first(); // @phpstan-ignore-line
 
             if (!$this->contact) {

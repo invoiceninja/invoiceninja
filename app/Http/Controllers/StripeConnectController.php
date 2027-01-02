@@ -180,7 +180,7 @@ class StripeConnectController extends BaseController
                     $company_gateway->save();
                 }
             }
-            
+
         } catch (\Throwable $e) {
             nlog("Exception:: StripeConnectController::" . $e->getMessage());
             nlog("could not harvest stripe company name");

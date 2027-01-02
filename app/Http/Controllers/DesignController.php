@@ -524,38 +524,37 @@ class DesignController extends BaseController
      */
     public function bulk(BulkDesignRequest $request)
     {
-        $action = $request->input('action');
-
-        $ids = $request->input('ids');
-
         /** @var \App\Models\User $user */
         $user = auth()->user();
+        $action = $request->input('action');
+        $ids = $request->input('ids');
 
+        $designs = Design::withTrashed()->whereIn('id', $ids)
+            ->where(function ($query) use ($user, $action) {
+                $query->where('company_id', $user->company()->id);
+                if ($action == 'clone') {
+                    $query->orWhereNull('company_id');
+                }
+            })->get();
+
+        // System designs are shared and can only be selected when cloning.
+        $not_edit_authorized = $designs->filter(function ($design) use ($user) {
+            return $design->company_id !== null && $user->cannot('edit', $design);
+        });
 
         if ($action == 'clone') {
-            $design = Design::withTrashed()
-                            ->whereIn('id', $ids)
-                            ->where(function ($q) use ($user) {
-                                $q->where('company_id', $user->company()->id)
-                                  ->orWhereNull('company_id');
-                            })->first();
-
-            if ($design) {
-                $this->design_repo->clone($design, $user);
+            if ($not_edit_authorized->isNotEmpty() || $user->cannot('create', Design::class) || $designs->isEmpty()) {
+                return response()->json(['message' => ctrans('texts.access_denied')], 403);
             }
 
-            return response()->noContent();
+            return $this->itemResponse($this->design_repo->clone($designs->first(), $user));
         }
 
-        Design::withTrashed()
-                ->company()
-                ->whereIn('id', $ids)
-                ->cursor()
-                ->each(function ($design, $key) use ($action, $user) {
-                    if ($user->can('edit', $design)) {
-                        $this->design_repo->{$action}($design);
-                    }
-                });
+        if ($not_edit_authorized->isEmpty()) {
+            $designs->each(function ($design) use ($action) {
+                $this->design_repo->{$action}($design);
+            });
+        }
 
         return $this->listResponse(Design::withTrashed()->company()->whereIn('id', $ids));
     }

@@ -123,18 +123,18 @@ class BrowserPay implements MethodInterface, LivewireMethodInterface
             ->withData('gateway_response', $gateway_response)
             ->withData('payment_intent', PaymentIntent::retrieve($gateway_response->id, $this->stripe->stripe_connect_auth));
 
-            $payment_intent = $this->stripe->payment_hash->data->payment_intent;
+        $payment_intent = $this->stripe->payment_hash->data->payment_intent;
 
-            if ($gateway_response->status === 'succeeded'
-                && ($payment_intent->status !== 'succeeded'
-                    || ($payment_intent->metadata->payment_hash ?? null)
-                        !== $this->stripe->payment_hash->hash
-                    || ! \App\Utils\BcMath::equal(
-                        $gateway_response->amount,
-                        $payment_intent->amount
-                    ))) {
-                throw new PaymentFailed('Payment could not be verified.', 400);
-            }
+        if ($gateway_response->status === 'succeeded'
+            && ($payment_intent->status !== 'succeeded'
+                || ($payment_intent->metadata->payment_hash ?? null)
+                    !== $this->stripe->payment_hash->hash
+                || ! \App\Utils\BcMath::equal(
+                    $gateway_response->amount,
+                    $payment_intent->amount
+                ))) {
+            throw new PaymentFailed('Payment could not be verified.', 400);
+        }
 
 
         if ($gateway_response->status === 'succeeded') {

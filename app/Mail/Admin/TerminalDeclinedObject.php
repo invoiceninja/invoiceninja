@@ -24,9 +24,7 @@ use stdClass;
  */
 class TerminalDeclinedObject
 {
-    public function __construct(public Company $company, public string $invoice_number, public string $client, public string $amount, public string $url)
-    {
-    }
+    public function __construct(public Company $company, public string $invoice_number, public string $client, public string $amount, public string $url) {}
 
     public function build(): stdClass
     {

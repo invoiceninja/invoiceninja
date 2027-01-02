@@ -135,7 +135,7 @@ class NordigenController extends BaseController
 
         /** @var array|null $context */
         $context = $request->getTokenContent();
-        
+
         if (!array_key_exists('lang', $data) && $context['lang'] != 'en') {
             return redirect()->route('nordigen.confirm', array_merge(['lang' => $context['lang']], $request->query()));
         }

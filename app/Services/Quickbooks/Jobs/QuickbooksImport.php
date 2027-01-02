@@ -88,7 +88,7 @@ class QuickbooksImport implements ShouldQueue
         try {
 
             if (count($this->syncable ?? []) > 0) {
-                            
+
                 return $this->performInitialSync();
             }
 

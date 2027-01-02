@@ -28,7 +28,7 @@ class TagFilters extends QueryFilters
         }
 
         return $this->builder->where(function ($query) use ($filter) {
-            $query->where('name', 'like', '%'.$filter.'%');
+            $query->where('name', 'like', '%' . $filter . '%');
         });
     }
 
@@ -55,9 +55,9 @@ class TagFilters extends QueryFilters
     {
         $entity_types = explode(',', $entity_types);
 
-        $entity_types = collect($entity_types)->map(function ($type){
-                            return Tag::normalizeEntityType($type);
-                        })
+        $entity_types = collect($entity_types)->map(function ($type) {
+            return Tag::normalizeEntityType($type);
+        })
                         ->filter()
                         ->values()
                         ->toArray();

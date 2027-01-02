@@ -170,7 +170,7 @@ class ZipEntity implements ShouldQueue
             $entities = $query
                 ->whereHas('invitations')
                 ->with([
-                    'invitations' => fn ($query) => $query
+                    'invitations' => fn($query) => $query
                         ->orderByDesc('signature_date')
                         ->orderByDesc('id'),
                     ...FileNamePattern::relations($this->entity_class),
@@ -257,7 +257,7 @@ class ZipEntity implements ShouldQueue
         if ($invoice->backup->guid || $invoice->isSelfBilled()) {
             /** @var \App\Models\Document $document */
             $document = $invoice->documents()
-                ->where(fn ($query) => $query->where('type', 'xml')->orWhere('name', 'like', '%.xml'))
+                ->where(fn($query) => $query->where('type', 'xml')->orWhere('name', 'like', '%.xml'))
                 ->latest('id')
                 ->first();
 

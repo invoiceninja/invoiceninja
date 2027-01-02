@@ -116,7 +116,7 @@
         @endif
 
         @isset($signature)
-            <div style="font-size: 14px; line-height: 21px; color: #475569;">{!! nl2br($signature) !!}</div>
+            <div style="font-size: 14px; line-height: 21px; color: #475569;">{!! nl2br(\App\Services\Pdf\Purify::cleanEmailHtml($signature)) !!}</div>
         @endisset
     </div>
 @endcomponent

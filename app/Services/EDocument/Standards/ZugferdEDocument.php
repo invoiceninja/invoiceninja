@@ -186,7 +186,7 @@ class ZugferdEDocument extends AbstractService
             ->cursor()
             ->each(function ($document) {
 
-            /** @var \App\Models\Document $document */
+                /** @var \App\Models\Document $document */
                 if ($document->size > $this->max_attachment_size) {
                     return;
                 }
@@ -365,7 +365,7 @@ class ZugferdEDocument extends AbstractService
         $service_types = [(string) Product::PRODUCT_TYPE_SERVICE, (string) Product::PRODUCT_TYPE_DIGITAL];
         $service_items = array_filter(
             $this->document->line_items,
-            static fn ($item): bool => in_array((string) ($item->tax_id ?? ''), $service_types, true)
+            static fn($item): bool => in_array((string) ($item->tax_id ?? ''), $service_types, true)
         );
 
         if (empty($service_items)) {

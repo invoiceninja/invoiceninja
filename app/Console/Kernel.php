@@ -98,7 +98,7 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->name('invoice-tax-summary')
             ->onOneServer();
-            
+
         /* Runs France e-reporting payment notifications and due report submissions */
         // $schedule->job(new FranceEReportingCron())
         //     ->dailyAt('22:00')

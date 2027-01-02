@@ -29,8 +29,7 @@ final readonly class PartyData implements Arrayable, JsonSerializable
         public ?string $companyName = null,
         public array $address = [],
         public array $publicIdentifiers = [],
-    ) {
-    }
+    ) {}
 
     /**
      * @param array<string, mixed> $data
@@ -55,10 +54,10 @@ final readonly class PartyData implements Arrayable, JsonSerializable
             'companyName' => $this->companyName,
             'address' => $this->address,
             'publicIdentifiers' => array_map(
-                static fn (PublicIdentifierData $publicIdentifier): array => $publicIdentifier->toArray(),
+                static fn(PublicIdentifierData $publicIdentifier): array => $publicIdentifier->toArray(),
                 $this->publicIdentifiers,
             ),
-        ], static fn (mixed $value): bool => ! is_null($value) && $value !== []);
+        ], static fn(mixed $value): bool => ! is_null($value) && $value !== []);
     }
 
     /** @return array<string, mixed> */
@@ -72,7 +71,7 @@ final readonly class PartyData implements Arrayable, JsonSerializable
         $unknownAddressKeys = array_diff(array_keys($this->address), $allowedAddressKeys);
 
         if ($unknownAddressKeys !== []) {
-            throw new InvalidArgumentException('B2Bi party address contains unsupported fields: '.implode(', ', $unknownAddressKeys).'.');
+            throw new InvalidArgumentException('B2Bi party address contains unsupported fields: ' . implode(', ', $unknownAddressKeys) . '.');
         }
 
         $companyName = ReportDataValidator::assertNonEmptyString($this->companyName, 'b2biParty.companyName');
@@ -86,7 +85,7 @@ final readonly class PartyData implements Arrayable, JsonSerializable
                 'zip' => ReportDataValidator::assertOptionalString($this->address['zip'] ?? null, 'b2biParty.address.zip'),
                 'city' => ReportDataValidator::assertOptionalString($this->address['city'] ?? null, 'b2biParty.address.city'),
                 'country' => $country,
-            ], static fn (mixed $value): bool => ! is_null($value)),
+            ], static fn(mixed $value): bool => ! is_null($value)),
         ];
     }
 
@@ -104,7 +103,7 @@ final readonly class PartyData implements Arrayable, JsonSerializable
     private static function publicIdentifiersFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $publicIdentifier): PublicIdentifierData => PublicIdentifierData::fromArray(
+            static fn(mixed $publicIdentifier): PublicIdentifierData => PublicIdentifierData::fromArray(
                 ReportDataValidator::assertArray($publicIdentifier, 'party.publicIdentifiers.*'),
             ),
             ReportDataValidator::assertList($data, 'party.publicIdentifiers'),

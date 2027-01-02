@@ -60,10 +60,10 @@ class AutoBill implements ShouldQueue
             nlog("autobill {$this->invoice_id}");
 
 
-                App::setLocale($invoice->client->locale());
-                $t = app('translator');
-                $t->replace(Ninja::transformTranslations($invoice->client->getMergedSettings()));
-                $invoice->service()->autoBill();
+            App::setLocale($invoice->client->locale());
+            $t = app('translator');
+            $t->replace(Ninja::transformTranslations($invoice->client->getMergedSettings()));
+            $invoice->service()->autoBill();
 
         } catch (\Exception $e) {
             nlog("Failed to capture payment for {$this->invoice_id} ->" . $e->getMessage());

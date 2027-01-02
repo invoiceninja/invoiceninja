@@ -65,7 +65,7 @@ class UpdateClientRequest extends Request
         $rules['id_number'] = ['sometimes', 'bail', 'nullable', Rule::unique('clients')->where('company_id', $user->company()->id)->ignore($this->client->id)];
         $rules['number'] = ['sometimes', 'bail', Rule::unique('clients')->where('company_id', $user->company()->id)->ignore($this->client->id)];
         $rules['group_settings_id'] = ['bail','nullable','sometimes', Rule::exists('group_settings', 'id')->where('company_id', $user->company()->id)];
-        
+
         $rules['e_invoice'] = ['sometimes','nullable', new ValidClientScheme()];
 
         $rules['settings'] = new ValidClientGroupSettingsRule();
@@ -110,17 +110,19 @@ class UpdateClientRequest extends Request
         }];
 
         $rules['settings.currency_id'] = 'required|exists:currencies,id';
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        
 
         return $this->globalRules($rules);
     }
 
     public function withValidator($validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
         $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
             $user = auth()->user();
             $company = $user->company();
@@ -245,11 +247,17 @@ class UpdateClientRequest extends Request
         // Do not allow a user to force pdf variables on the client settings.
         unset($settings['pdf_variables']);
 
+
+        if (isset($settings['email_signature']) && is_string($settings['email_signature'])) {
+            $settings['email_signature'] = \App\Services\Pdf\Purify::clean($settings['email_signature'], true);
+        }
+
         if (! $account->isFreeHostedClient()) {
             return $settings;
         }
 
         $settings = is_array($settings) ? (object) $settings : $settings;
+
         $saveable_casts = CompanySettings::$free_plan_casts;
 
         foreach ($settings as $key => $value) {

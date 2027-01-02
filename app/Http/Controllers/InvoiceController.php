@@ -522,10 +522,8 @@ class InvoiceController extends BaseController
 
     public function bulk(BulkInvoiceRequest $request)
     {
-
         /** @var \App\Models\User $user */
         $user = auth()->user();
-
         $action = $request->input('action');
         $ids = $request->input('ids');
 
@@ -549,45 +547,29 @@ class InvoiceController extends BaseController
             return response(['message' => ctrans('texts.not_authorized'), 'errors' => ['ids' => [ctrans('texts.not_authorized')]]], 422);
         }
 
-        $invoices = Invoice::withTrashed()->whereIn('id', $this->transformKeys($ids))->company()->get();
+        $invoices = Invoice::withTrashed()->company()->whereIn('id', $ids)->get();
 
         if ($invoices->count() == 0) {
             Atomic::del($request->lock_key);
             return response()->json(['message' => 'No Invoices Found']);
         }
 
-        if ($action == 'convert_to_purchase_order') {
-            Atomic::del($request->lock_key);
+        $not_view_authorized = $invoices->filter(function ($invoice) use ($user) {
+            return $user->cannot('view', $invoice);
+        });
 
-            if ($user->cannot('edit', $invoices->first())) {
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-            return $this->performAction($invoices->first(), $action);
-        }
-
-        /*
-         * Download Invoice/s
-         */
-
-        if ($action == 'bulk_download' && $invoices->count() > 1) {
-            $authorized = $invoices->filter(function ($invoice) use ($user) {
-                return $user->can('view', $invoice);
-            });
-
-            if ($authorized->isEmpty()) {
-                Atomic::del($request->lock_key);
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-            ZipEntity::dispatch($authorized->pluck('id'), $authorized->first()->company, auth()->user(), Invoice::class);
+        if ($action == 'bulk_download' && $invoices->count() > 1 && $not_view_authorized->isEmpty()) {
+            ZipEntity::dispatch($invoices->pluck('id'), $invoices->first()->company, auth()->user(), Invoice::class);
             Atomic::del($request->lock_key);
 
             return response()->json(['message' => ctrans('texts.sent_message')], 200);
+        } elseif ($action == 'bulk_download' && $not_view_authorized->isNotEmpty()) {
+            Atomic::del($request->lock_key);
+
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        if ($action == 'download' && $invoices->isNotEmpty() && $user->can('view', $invoices->first())) {
-
+        if ($action == 'download' && $not_view_authorized->isEmpty()) {
             $filename = $invoices->first()->getDownloadFileName();
 
             Atomic::del($request->lock_key);
@@ -595,26 +577,21 @@ class InvoiceController extends BaseController
             return response()->streamDownload(function () use ($invoices) {
                 echo $invoices->first()->service()->getInvoicePdf();
             }, $filename, ['Content-Type' => 'application/pdf']);
+        } elseif ($action == 'download') {
+            Atomic::del($request->lock_key);
+
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        if ($action == 'bulk_print') {
-            $invoices = $invoices->filter(function ($invoice) use ($user) {
-                return $user->can('view', $invoice);
-            });
-
-            if ($invoices->isEmpty()) {
-                Atomic::del($request->lock_key);
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
+        if ($action == 'bulk_print' && $not_view_authorized->isEmpty()) {
             $start = microtime(true);
 
             try {
                 $merged_pdf = app(BatchPdfService::class)->render(
                     Invoice::class,
-                        $invoices->pluck('id')->all(),
-                        $user->company()->db,
-                    );
+                    $invoices->pluck('id')->all(),
+                    $user->company()->db,
+                );
             } finally {
                 Atomic::del($request->lock_key);
             }
@@ -626,23 +603,17 @@ class InvoiceController extends BaseController
                 'Cache-Control:' => 'no-cache',
                 'Server-Timing' => (string) (microtime(true) - $start),
             ]);
+        } elseif ($action == 'bulk_print') {
+            Atomic::del($request->lock_key);
+
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
         }
 
-        if ($action == 'template') {
-            $invoices = $invoices->filter(function ($invoice) use ($user) {
-                return $user->can('view', $invoice);
-            });
-
-            if ($invoices->isEmpty()) {
-                Atomic::del($request->lock_key);
-                return response()->json(['message' => ctrans('texts.access_denied')], 403);
-            }
-
-            $ids = $invoices->pluck('hashed_id')->toArray();
+        if ($action == 'template' && $not_view_authorized->isEmpty()) {
             $hash_or_response = $request->boolean('send_email') ? 'email sent' : \Illuminate\Support\Str::uuid();
 
             TemplateAction::dispatch(
-                $ids,
+                $invoices->pluck('hashed_id')->toArray(),
                 $request->template_id,
                 Invoice::class,
                 $user->id,
@@ -655,47 +626,63 @@ class InvoiceController extends BaseController
             Atomic::del($request->lock_key);
 
             return response()->json(['message' => $hash_or_response], 200);
+        } elseif ($action == 'template') {
+            Atomic::del($request->lock_key);
+
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        if ($action == 'set_payment_link' && $request->has('subscription_id')) {
+        $not_edit_authorized = $invoices->filter(function ($invoice) use ($user) {
+            return $user->cannot('edit', $invoice);
+        });
 
-            $invoices->each(function ($invoice) use ($user, $request) {
-                if ($user->can('edit', $invoice)) {
-                    $invoice->service()->setPaymentLink($request->subscription_id)->save();
-                }
+        if ($action == 'convert_to_purchase_order' && $not_edit_authorized->isEmpty()) {
+            Atomic::del($request->lock_key);
+
+            return $this->performAction($invoices->first(), $action);
+        } elseif ($action == 'convert_to_purchase_order') {
+            Atomic::del($request->lock_key);
+
+            return response()->json(['message' => ctrans('texts.access_denied')], 403);
+        }
+
+        if ($action == 'set_payment_link' && $request->has('subscription_id') && $not_edit_authorized->isEmpty()) {
+            $invoices->each(function ($invoice) use ($request) {
+                $invoice->service()->setPaymentLink($request->subscription_id)->save();
             });
 
             Atomic::del($request->lock_key);
 
-            return $this->listResponse(Invoice::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+            return $this->listResponse(Invoice::withTrashed()->whereIn('id', $ids)->company());
+        } elseif ($action == 'set_payment_link' && $not_edit_authorized->isNotEmpty()) {
+            Atomic::del($request->lock_key);
+
+            return response()->json(['message' => 'Access denied'], 403);
         }
 
-        if (in_array($action, ['email','send_email'])) {
-
-            $invoices->filter(function ($invoice) use ($user) {
-                return $user->can('edit', $invoice);
-            })->each(function ($invoice) use ($user, $request) {
+        if (in_array($action, ['email', 'send_email'], true) && $not_edit_authorized->isEmpty()) {
+            $invoices->each(function ($invoice) use ($request) {
                 $invoice->service()->markSent()->sendEmail(email_type: $request->input('email_type', $invoice->calculateTemplate('invoice')));
             });
 
             Atomic::del($request->lock_key);
 
-            return $this->listResponse(Invoice::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+            return $this->listResponse(Invoice::withTrashed()->whereIn('id', $ids)->company());
+        } elseif (in_array($action, ['email', 'send_email'], true)) {
+            Atomic::del($request->lock_key);
 
+            return response()->json(['message' => 'Access denied'], 403);
         }
-        /*
-         * Send the other actions to the switch
-         */
-        $invoices->each(function ($invoice, $key) use ($action, $user) {
-            if ($user->can('edit', $invoice)) {
-                $this->performAction($invoice, $action, true);
-            }
-        });
 
-        /* Need to understand which permission are required for the given bulk action ie. view / edit */
+        if ($not_edit_authorized->isEmpty()) {
+            $invoices->each(function ($invoice) use ($action) {
+                $this->performAction($invoice, $action, true);
+            });
+        }
+
         Atomic::del($request->lock_key);
 
-        return $this->listResponse(Invoice::withTrashed()->whereIn('id', $this->transformKeys($ids))->company());
+        return $this->listResponse(Invoice::withTrashed()->whereIn('id', $ids)->company());
     }
 
     /**
@@ -1127,7 +1114,7 @@ class InvoiceController extends BaseController
 
         return $this->itemResponse($invoice->fresh());
     }
-    
+
     /**
      * update_reminders
      *
@@ -1142,7 +1129,7 @@ class InvoiceController extends BaseController
 
         return response()->json(['message' => 'Updating reminders'], 200);
     }
-    
+
     /**
      * paymentSchedule
      *
@@ -1158,14 +1145,14 @@ class InvoiceController extends BaseController
         return $this->itemResponse($invoice->fresh());
 
     }
-    
+
     /**
      * deletePaymentSchedule
      *
      * @param  DeletePaymentScheduleRequest $request
      * @param  Invoice $invoice
      */
-    public function deletePaymentSchedule(DeletePaymentScheduleRequest $request,Invoice $invoice)
+    public function deletePaymentSchedule(DeletePaymentScheduleRequest $request, Invoice $invoice)
     {
         $repo = new SchedulerRepository();
 

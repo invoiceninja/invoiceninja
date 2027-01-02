@@ -409,12 +409,12 @@ class BaseModel extends Model
         $signed_document_id = $this->sync?->dn_document_hashed_id
             ? $this->decodePrimaryKey($this->sync->dn_document_hashed_id)
             : null;
-            
+
         $entity_docs = $this->documents()
         ->where('is_public', true)
         ->when(
             $signed_document_id,
-            fn ($query, $document_id) => $query->where('id', '!=', $document_id)
+            fn($query, $document_id) => $query->where('id', '!=', $document_id)
         )
         ->get()
         ->filter(function ($document) {

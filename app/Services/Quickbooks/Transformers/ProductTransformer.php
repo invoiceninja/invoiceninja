@@ -41,7 +41,7 @@ class ProductTransformer extends BaseTransformer
             'IncomeAccountRef' => [
                 'value' => strlen($line_item->income_account_id ?? '') > 0 ? $line_item->income_account_id : $income_account_id,
             ],
-            'Taxable' => in_array($line_item->tax_id, ['5','8']) ? false : true
+            'Taxable' => in_array($line_item->tax_id, ['5','8']) ? false : true,
         ];
     }
 

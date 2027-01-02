@@ -58,10 +58,10 @@ class ShowDocumentRequest extends FormRequest
 
         // Public documents on entities (Invoice, Quote, etc.) belonging to a client
         // this contact has access to.
-            return VendorContact::where('vendor_id', $entity->vendor_id)
-                                ->where('email', $contact->email)
-                                ->where('company_id', $contact->company_id)
-                                ->exists();
+        return VendorContact::where('vendor_id', $entity->vendor_id)
+                            ->where('email', $contact->email)
+                            ->where('company_id', $contact->company_id)
+                            ->exists();
 
         // return (bool) (auth()->guard('vendor')->user()->vendor_id == $this->document->documentable_id
         //     || $this->document->company_id == auth()->guard('vendor')->user()->company_id);

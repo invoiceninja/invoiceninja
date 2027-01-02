@@ -10,7 +10,7 @@
         <input type="hidden" name="amount_with_fee" id="amount_with_fee" value="{{ $total['amount_with_fee'] }}" />
     </form>
 
-    <div class="alert alert-failure mb-4" hidden id="errors"></div>
+    @include('portal.ninja2020.gateways.paypal.payment-error', ['smooth' => true])
 
     <div id="paypal-button-container" class="paypal-button-container"></div>
 
@@ -53,9 +53,11 @@
                 },
                 body: formData,
             })
-            .then(response => {
+            .then(async response => {
                 if (!response.ok) {
-                    throw new Error('Network response was not ok ' + response.statusText);
+                    const data = await response.json().catch(() => null);
+                    document.getElementById('edit-shipping').hidden = !data?.edit_shipping;
+                    throw new Error(data?.message || response.statusText);
                 }
                 return response.json();
             })

@@ -2,6 +2,7 @@ const defaultTheme = require('tailwindcss/defaultTheme');
 
 module.exports = {
     content: [
+        './resources/js/clients/payment_methods/authorize-authorize-ach.js',
         './resources/views/portal/ninja2020/**/*.blade.php',
         './resources/views/email/template/**/*.blade.php',
         './resources/views/email/components/**/*.blade.php',

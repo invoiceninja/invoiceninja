@@ -52,7 +52,7 @@ class InvoiceSummary extends Component
         $t = app('translator');
         \Illuminate\Support\Facades\App::setLocale($contact->preferredLocale());
         $t->replace(\App\Utils\Ninja::transformTranslations($contact->client->getMergedSettings()));
-        
+
         if (!empty($_context)) {
             $this->isReady = true;
             $this->loadContextData();

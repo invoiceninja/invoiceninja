@@ -53,10 +53,10 @@ final readonly class DeclarantPartyData implements Arrayable, JsonSerializable
         return array_filter([
             'party' => $this->party?->toArray(),
             'publicIdentifiers' => array_map(
-                static fn (PublicIdentifierData $publicIdentifier): array => $publicIdentifier->toArray(),
+                static fn(PublicIdentifierData $publicIdentifier): array => $publicIdentifier->toArray(),
                 $this->publicIdentifiers,
             ),
-        ], static fn (mixed $value): bool => ! is_null($value) && $value !== []);
+        ], static fn(mixed $value): bool => ! is_null($value) && $value !== []);
     }
 
     /** @return array<string, mixed> */
@@ -69,7 +69,7 @@ final readonly class DeclarantPartyData implements Arrayable, JsonSerializable
         return [
             'party' => $this->party->toB2BIPartyArray(),
             'publicIdentifiers' => array_values(array_map(
-                static fn (PublicIdentifierData $identifier): array => $identifier->toArray(),
+                static fn(PublicIdentifierData $identifier): array => $identifier->toArray(),
                 $this->publicIdentifiers,
             )),
         ];
@@ -89,7 +89,7 @@ final readonly class DeclarantPartyData implements Arrayable, JsonSerializable
     private static function publicIdentifiersFromArray(mixed $data): array
     {
         return array_map(
-            static fn (mixed $publicIdentifier): PublicIdentifierData => PublicIdentifierData::fromArray(
+            static fn(mixed $publicIdentifier): PublicIdentifierData => PublicIdentifierData::fromArray(
                 ReportDataValidator::assertArray($publicIdentifier, 'declarantParty.publicIdentifiers.*'),
             ),
             ReportDataValidator::assertList($data, 'declarantParty.publicIdentifiers'),

@@ -56,6 +56,14 @@ class UpdatePurchaseOrderRequest extends Request
         $rules['number'] = ['bail', 'sometimes', 'nullable', Rule::unique('purchase_orders')->where('company_id', $user->company()->id)->ignore($this->purchase_order->id)];
         $rules['client_id'] = ['nullable', 'bail', 'integer', Rule::exists('clients', 'id')->where('company_id', $user->company()->id)->where('is_deleted', 0)];
 
+        $client_id = $this->input('client_id', $this->purchase_order->client_id);
+        $rules['project_id'] = [
+            'nullable', 'sometimes', 'bail', 'integer',
+            Rule::exists('projects', 'id')
+                ->where('company_id', $user->company()->id)
+                ->when(is_scalar($client_id), fn ($rule) => $rule->where('client_id', $client_id)),
+        ];
+
         $rules['line_items'] = 'array';
 
         $rules['invitations'] = 'sometimes|bail|array';
@@ -88,7 +96,19 @@ class UpdatePurchaseOrderRequest extends Request
         $rules['quote_id'] = ['nullable', 'sometimes', 'bail', Rule::exists('quotes', 'id')->where('company_id', $user->company()->id)->where('client_id', $this->client_id)];
 
         return $rules;
-    
+
+    }
+
+    public function validationData(): array
+    {
+        $data = parent::validationData();
+
+        // A client-only update must still match the retained project.
+        if (isset($data['client_id']) && !array_key_exists('project_id', $data)) {
+            $data['project_id'] = $this->purchase_order->project_id;
+        }
+
+        return $data;
     }
 
     public function prepareForValidation()

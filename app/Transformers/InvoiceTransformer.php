@@ -40,7 +40,7 @@ class InvoiceTransformer extends EntityTransformer
         'location',
         'project',
         'credits',
-        'paymentables'
+        'paymentables',
     ];
 
     public function includeLocation(Invoice $invoice)
@@ -72,7 +72,7 @@ class InvoiceTransformer extends EntityTransformer
     {
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $invoice->client)) {
+        if ($this->user?->cannot('view', $invoice->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 
@@ -87,7 +87,7 @@ class InvoiceTransformer extends EntityTransformer
             return null;
         }
 
-        if($this->user?->cannot('view', $invoice->project)) {
+        if ($this->user?->cannot('view', $invoice->project)) {
             $transformer = new ProjectProfileTransformer($this->serializer, $this->user);
         }
 

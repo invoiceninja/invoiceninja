@@ -169,7 +169,7 @@ class InvoiceEmailEngine extends BaseEmailEngine
             $this->invoice->documents()->where('is_public', true)
             ->when(
                 $signed_document_id,
-                fn ($query, $document_id) => $query->where('id', '!=', $document_id)
+                fn($query, $document_id) => $query->where('id', '!=', $document_id)
             )->cursor()->each(function ($document) {
                 if ($document->size > $this->max_attachment_size) {
 

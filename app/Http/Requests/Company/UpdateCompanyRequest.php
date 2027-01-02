@@ -18,6 +18,7 @@ use App\Http\ValidationRules\Company\ValidExpenseMailbox;
 use App\Http\ValidationRules\Company\ValidSubdomain;
 use App\Http\ValidationRules\EInvoice\ValidCompanyScheme;
 use App\Http\ValidationRules\ValidSettingsRule;
+use App\Models\Company;
 use App\Services\Pdf\Purify;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
@@ -31,6 +32,7 @@ class UpdateCompanyRequest extends Request
         'client_portal_privacy_policy',
         'client_portal_terms',
         'portal_custom_css',
+        'email_signature',
     ];
 
     /**
@@ -106,6 +108,13 @@ class UpdateCompanyRequest extends Request
         $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        $rules['settings.mailgun_webhook_signing_key'] = 'sometimes|nullable|string';
+        $rules['settings.postmark_webhook_signing_key'] = 'sometimes|nullable|string';
+
+        $rules['settings.default_expense_markup'] = 'sometimes|nullable|numeric|gte:0';
+        $rules['settings.minimum_expense_markup'] = 'sometimes|nullable|numeric|gte:0';
+
         // $rules['settings.france_reporting_enabled'] = [
         //     'bail',
         //     'sometimes',
@@ -147,14 +156,14 @@ class UpdateCompanyRequest extends Request
             // FRREPORTING:: - force false.
             $input['settings']['france_reporting_enabled'] = false;
 
-        //     if (array_key_exists('france_reporting_enabled', $input['settings'])) {
-        //         $input['settings']['france_reporting_enabled'] = FranceReportingEnabled::normalize(
-        //             $input['settings']['france_reporting_enabled'],
-        //         );
-        //     } elseif (Ninja::isHosted()
-        //         && (bool) $this->company->getSetting('france_reporting_enabled')) {
-        //         $input['settings']['france_reporting_enabled'] = true;
-        //     }
+            //     if (array_key_exists('france_reporting_enabled', $input['settings'])) {
+            //         $input['settings']['france_reporting_enabled'] = FranceReportingEnabled::normalize(
+            //             $input['settings']['france_reporting_enabled'],
+            //         );
+            //     } elseif (Ninja::isHosted()
+            //         && (bool) $this->company->getSetting('france_reporting_enabled')) {
+            //         $input['settings']['france_reporting_enabled'] = true;
+            //     }
         }
 
         /**
@@ -256,6 +265,14 @@ class UpdateCompanyRequest extends Request
             //     $settings['e_invoice_type'] = 'VERIFACTU';
             // }
 
+        }
+
+        $existing_settings = $this->company->settings;
+
+        foreach (Company::SENSITIVE_SETTINGS as $prop) {
+            if (($settings[$prop] ?? null) === Company::SETTINGS_MASK) {
+                $settings[$prop] = $existing_settings->{$prop} ?? '';
+            }
         }
 
         if (isset($settings['e_invoice_type']) && $settings['e_invoice_type'] == 'VERIFACTU' && $this->company->verifactuEnabled()) {

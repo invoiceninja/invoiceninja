@@ -91,13 +91,17 @@ class StoreUserRequest extends Request
         }
 
         $input['company_user']['account_id'] = auth()->user()->account_id;
-        
+
         if (array_key_exists('first_name', $input)) {
             $input['first_name'] = strip_tags($input['first_name']);
         }
 
         if (array_key_exists('last_name', $input)) {
             $input['last_name'] = strip_tags($input['last_name']);
+        }
+        
+        if (array_key_exists('signature', $input) && is_string($input['signature'])) {
+            $input['signature'] = \App\Services\Pdf\Purify::clean($input['signature'], true);
         }
 
         $input['id'] = null;

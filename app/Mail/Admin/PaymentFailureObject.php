@@ -86,7 +86,7 @@ class PaymentFailureObject
 
     private function getData()
     {
-        $signature = $this->client->getSetting('email_signature');
+        $signature = \App\Services\Pdf\Purify::cleanEmailHtml((string) $this->client->getSetting('email_signature'));
         $content = ctrans(
             'texts.notification_invoice_payment_failed',
             [

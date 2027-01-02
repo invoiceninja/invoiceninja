@@ -16,6 +16,7 @@ use App\Http\Requests\Request;
 use App\Http\ValidationRules\Account\BlackListRule;
 use App\Http\ValidationRules\Account\EmailBlackListRule;
 use App\Http\ValidationRules\NewUniqueUserRule;
+use App\Http\ValidationRules\Turnstile\Turnstile;
 use App\Utils\Ninja;
 use Illuminate\Validation\Validator;
 
@@ -256,18 +257,23 @@ class CreateAccountRequest extends Request
             'utm_campaign'      => 'sometimes|nullable|string',
             'utm_term'          => 'sometimes|nullable|string',
             'utm_content'       => 'sometimes|nullable|string',
-            'cf-turnstile'      => new \InvoiceNinja\AdminApi\Http\ValidationRules\TurnstileUserAgent(),
+            'cf-turnstile'      => 'required|string',
         ];
+    }
+
+    public function after(): array
+    {
+        return [Turnstile::verifyApi(...)];
     }
 
     public function withValidator(Validator $validator)
     {
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
         $validator->after(function ($validator) {
 
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
             try {
                 $domain = explode("@", $this->input('email'))[1] ?? "";
@@ -332,7 +338,7 @@ class CreateAccountRequest extends Request
         }
 
         if (blank($attribution['ga_client_id'] ?? null)) {
-            $attribution['ga_client_id'] = random_int(100000000, 999999999).'.'.time();
+            $attribution['ga_client_id'] = random_int(100000000, 999999999) . '.' . time();
             $attribution['ga_client_id_generated'] = '1';
         }
 
@@ -385,7 +391,10 @@ class CreateAccountRequest extends Request
     public function prepareForValidation()
     {
 
-        nlog(array_merge(['signup' => 'true', 'ipaddy' => request()->ip(), 'headers' => request()->headers->all()], $this->all()));
+        nlog(array_merge(
+            ['signup' => 'true', 'ipaddy' => $this->ip()],
+            $this->except('password', 'password_confirmation', 'cf-turnstile', 'hash')
+        ));
 
         $input = $this->all();
 

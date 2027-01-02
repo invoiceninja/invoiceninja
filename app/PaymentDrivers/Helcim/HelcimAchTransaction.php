@@ -30,8 +30,7 @@ final class HelcimAchTransaction
         public readonly ?string $customerCode,
         public readonly ?string $bankAccountType,
         public readonly ?string $bankAccountNumber,
-    ) {
-    }
+    ) {}
 
     public static function from(array $response): self
     {

@@ -37,7 +37,7 @@ class TaxEntity
 
     /** @var array<string> */
     public array $e_invoice_statuses = [];
-    
+
     /**
      * __construct
      *

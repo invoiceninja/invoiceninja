@@ -82,7 +82,7 @@ class AssistantController extends BaseController
 
         // Every refusal writes the turn's log line too, so a refused message
         // is counted like a served one.
-        $refused = fn (JsonResponse $response) => $this->refuseTurn($company_user, $request, $response);
+        $refused = fn(JsonResponse $response) => $this->refuseTurn($company_user, $request, $response);
 
         // Sent again (its answer was lost): the same answer, whatever the
         // limits say now.
@@ -238,7 +238,7 @@ class AssistantController extends BaseController
         $user = auth()->user();
         $company_user = $user->co_user();
         $requested_at = microtime(true);
-        $refused = fn (JsonResponse $response) => $this->refuseTurn($company_user, $request, $response);
+        $refused = fn(JsonResponse $response) => $this->refuseTurn($company_user, $request, $response);
 
         if ($refusal = $this->gate($company_user)) {
             return $refused($refusal);
@@ -337,7 +337,7 @@ class AssistantController extends BaseController
         $user = auth()->user();
 
         // Tried again if its job is saving a reply.
-        DB::transaction(fn () => $this->findConversation($conversation_id, $user->co_user())?->delete(), 3);
+        DB::transaction(fn() => $this->findConversation($conversation_id, $user->co_user())?->delete(), 3);
 
         return response()->noContent();
     }
@@ -672,12 +672,12 @@ class AssistantController extends BaseController
 
     private function requestsKey(CompanyUser $company_user): string
     {
-        return 'assistant:'.$company_user->account->key;
+        return 'assistant:' . $company_user->account->key;
     }
 
     private function tokensKey(CompanyUser $company_user): string
     {
-        return 'assistant:tokens:'.$company_user->account->key;
+        return 'assistant:tokens:' . $company_user->account->key;
     }
 
     /**
@@ -731,7 +731,7 @@ class AssistantController extends BaseController
             'conversation_id' => $this->encodePrimaryKey($message->assistant_conversation_id),
             'message_id' => $message->hashed_id,
             'attempt' => (int) $message->attempt,
-            'channel' => 'private-'.AssistantBroadcaster::channel($user),
+            'channel' => 'private-' . AssistantBroadcaster::channel($user),
             'event' => 'assistant.turn',
         ], 202);
     }
@@ -769,7 +769,7 @@ class AssistantController extends BaseController
     {
         $message = AssistantMessage::query()
             ->ownedBy($company_user)
-            ->whereHas('conversation', fn ($query) => $query->where('updated_at', '>', AssistantConversation::cutoff()))
+            ->whereHas('conversation', fn($query) => $query->where('updated_at', '>', AssistantConversation::cutoff()))
             ->find($this->decodeId($id));
 
         try {

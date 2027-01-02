@@ -37,8 +37,7 @@ class TokenAuth
 
         if (! is_string($api_token) || $api_token === '' || strlen($api_token) > 191) {
             return response()->json(['message' => 'Invalid token'], 403);
-        }
-        elseif (config('ninja.db.multi_db_enabled') && ($company_token = MultiDB::getCompanyToken($api_token))) {
+        } elseif (config('ninja.db.multi_db_enabled') && ($company_token = MultiDB::getCompanyToken($api_token))) {
         } elseif ($company_token = CompanyToken::with([
             'user.account',
             'company',

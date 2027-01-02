@@ -17,6 +17,10 @@ import {
     type EntityType,
 } from './api-helpers';
 import { accountForParallelIndex, type TestAccount } from './accounts';
+import {
+    docuNinjaModulesEnabled,
+    setDocuNinjaModules,
+} from './artisan-helpers';
 
 loadPlaywrightEnvironment();
 
@@ -44,6 +48,11 @@ export interface CompanyGuardFixture {
     update: (fields: Partial<CompanyEntity>) => Promise<CompanyEntity>;
 }
 
+export interface NativeSignaturePad {
+    /** The company API update ignores `enable_modules`, so reapply after one. */
+    disable: () => void;
+}
+
 export interface NotificationGuardFixture {
     suppressPaymentEmails: () => Promise<void>;
 }
@@ -53,6 +62,7 @@ export const test = base.extend<
         api: ApiFixture;
         companyGuard: CompanyGuardFixture;
         gatewayGuard: void;
+        nativeSignaturePad: NativeSignaturePad;
         notificationGuard: NotificationGuardFixture;
     },
     { account: TestAccount; workerApi: ApiContext }
@@ -153,6 +163,18 @@ export const test = base.extend<
         },
         { auto: true },
     ],
+
+    nativeSignaturePad: async ({ api }, use) => {
+        const company = await getCompany(api.context);
+        const was_enabled = docuNinjaModulesEnabled(company.id);
+        const disable = () => setDocuNinjaModules(company.id, false);
+        disable();
+        try {
+            await use({ disable });
+        } finally {
+            setDocuNinjaModules(company.id, was_enabled);
+        }
+    },
 
     companyGuard: async ({ api }, use) => {
         let original: CompanyEntity | undefined;

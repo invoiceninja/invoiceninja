@@ -47,6 +47,8 @@ class StoreGroupSettingRequest extends Request
         $rules['settings.quote_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.credit_filename_pattern'] = 'sometimes|nullable|string|max:150';
         $rules['settings.purchase_order_filename_pattern'] = 'sometimes|nullable|string|max:150';
+        $rules['settings.reset_counter_date'] = 'sometimes|nullable|date_format:Y-m-d';
+        
 
         return $rules;
     }
@@ -54,11 +56,12 @@ class StoreGroupSettingRequest extends Request
     public function withValidator($validator)
     {
 
-        if ($validator->errors()->isNotEmpty()) {
-            return;
-        }
-        
+
+
         $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
             $user = auth()->user();
             $company = $user->company();
@@ -109,6 +112,10 @@ class StoreGroupSettingRequest extends Request
 
         $settings_data = new SettingsData();
         $settings = $settings_data->cast($settings)->toObject();
+
+        if (isset($settings->email_signature) && is_string($settings->email_signature)) {
+            $settings->email_signature = \App\Services\Pdf\Purify::clean($settings->email_signature, true);
+        }
 
         if (! $user->account->isFreeHostedClient()) {
             return (array) $settings;

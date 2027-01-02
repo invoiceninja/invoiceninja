@@ -106,6 +106,11 @@ class Number
             return (float) $value;
         }
 
+        //single comma with 1-2 trailing digits and no dot is a decimal comma (e.g. "7,9", "0,5")
+        if ($decimal === false && preg_match('/^-?\d+,\d{1,2}$/', $value)) {
+            return (float) str_replace(',', '.', $value);
+        }
+
         if (!$decimal && substr($value, -3, 1) != ",") {
             $value = $value . ".00";
         }

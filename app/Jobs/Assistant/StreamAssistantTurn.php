@@ -154,7 +154,7 @@ class StreamAssistantTurn implements ShouldQueue
             $fields = $this->reply($message, $company_user, $broadcaster, $started);
         } catch (\Throwable $e) {
             // The class only: nothing of the conversation.
-            Log::warning('assistant reply failed: '.get_class($e));
+            Log::warning('assistant reply failed: ' . get_class($e));
             $fields = $this->fail('upstream_unavailable', 30, ['ended_by' => 'error']);
         }
 
@@ -181,7 +181,7 @@ class StreamAssistantTurn implements ShouldQueue
      */
     public function failed(?\Throwable $exception = null): void
     {
-        Log::warning('assistant job failed: '.($exception === null ? 'unknown' : get_class($exception)));
+        Log::warning('assistant job failed: ' . ($exception === null ? 'unknown' : get_class($exception)));
 
         // Delivered again while it runs: the reply is the first one's. (A
         // timeout is a kind of it.)
@@ -230,7 +230,7 @@ class StreamAssistantTurn implements ShouldQueue
             ->get();
         $input_tokens = (int) $rows->sum('tokens');
         // The server's own part of the input is paid for too.
-        $prefix_tokens = AssistantTranscript::estimateTokens(json_encode($tools).AssistantPrompt::text());
+        $prefix_tokens = AssistantTranscript::estimateTokens(json_encode($tools) . AssistantPrompt::text());
 
         // Before Anthropic is asked, whose first byte can take seconds: an
         // app on the socket waits for it there.
@@ -291,7 +291,7 @@ class StreamAssistantTurn implements ShouldQueue
         $relay = new AssistantRelay(
             $upstream,
             $this->requested_at + (int) config('assistant.stream_seconds'),
-            fn () => $this->stopped ? 'client' : null,
+            fn() => $this->stopped ? 'client' : null,
             function () use ($reply, $broadcaster, &$flushed_at) {
                 if ((microtime(true) - $flushed_at) * 1000 < (int) config('assistant.flush_ms')) {
                     return;
@@ -302,7 +302,7 @@ class StreamAssistantTurn implements ShouldQueue
             },
         );
 
-        return $relay->run(fn (string $event, string $data) => $reply->add($data));
+        return $relay->run(fn(string $event, string $data) => $reply->add($data));
     }
 
     /**
@@ -452,7 +452,7 @@ class StreamAssistantTurn implements ShouldQueue
             'output_config' => ['effort' => config('assistant.effort')],
         ] + ($fallback === '' ? [] : ['fallbacks' => [['model' => $fallback]]]), AssistantReply::FLAGS);
 
-        return substr($body, 0, -1).',"messages":'.$messages.'}';
+        return substr($body, 0, -1) . ',"messages":' . $messages . '}';
     }
 
     /**

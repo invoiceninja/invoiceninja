@@ -72,7 +72,7 @@ abstract class AbstractCdcCreator implements CdcEntityCreator
     {
         return array_values(array_filter(
             $records,
-            fn (mixed $record): bool => data_get($record, 'status') !== 'Deleted'
+            fn(mixed $record): bool => data_get($record, 'status') !== 'Deleted'
         ));
     }
 

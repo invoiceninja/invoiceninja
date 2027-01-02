@@ -9,6 +9,7 @@
 
 namespace Tests\Feature;
 
+use App\DataMapper\CompanySettings;
 use App\Factory\CompanyGatewayFactory;
 use App\Factory\CompanyUserFactory;
 use App\Http\Controllers\AccountController;
@@ -83,8 +84,11 @@ class CompanyResponseScopeTest extends TestCase
         $this->owner = User::factory()->create(['account_id' => $this->account->id, 'email' => Str::uuid().'@example.test']);
 
         foreach ([0, 1] as $index) {
+            $settings = CompanySettings::defaults();
+            $settings->postmark_secret = 'company-mail-secret-'.$index;
             $company = Company::factory()->create([
                 'account_id' => $this->account->id, 'is_large' => $is_large,
+                'settings' => $settings,
             ]);
             $this->companies[$index] = $company;
             foreach ([$this->user, $this->owner] as $user) {
@@ -172,6 +176,7 @@ class CompanyResponseScopeTest extends TestCase
         ])->assertOk()->assertJsonCount(2, 'data');
         $memberships = collect($response->json('data'))->keyBy('company.id');
         foreach ($this->companies as $index => $company) {
+            $this->assertSame(Company::SETTINGS_MASK, $memberships[$company->hashed_id]['company']['settings']['postmark_secret']);
             $this->assertSame($this->tokens[$index], $memberships[$company->hashed_id]['token']['token']);
             $this->assertArrayHasKey('company_user', $memberships[$company->hashed_id]['user']);
             $this->assertArrayNotHasKey('company_users', $memberships[$company->hashed_id]['user']);
@@ -186,6 +191,9 @@ class CompanyResponseScopeTest extends TestCase
         $this->assertTrue($active_company['is_large']);
         $this->assertTrue($memberships[$this->companies[1]->hashed_id]['company']['is_large']);
         $this->assertSame($admin_a ? [$this->records[0]['gateway']->hashed_id] : [], array_column($active_company['company_gateways'], 'id'));
+        if ($admin_a) {
+            $this->assertSame('{}', $active_company['company_gateways'][0]['config']);
+        }
         foreach (['client', 'invoice'] as $entity) {
             $record = $this->records[0][$entity];
             $this->assertNotContains($record->getTable().'.'.$record->id, $retrieved);
@@ -194,7 +202,78 @@ class CompanyResponseScopeTest extends TestCase
         foreach ($this->records[1] as $record) {
             $this->assertNotContains($record->getTable().'.'.$record->id, $retrieved);
         }
-        $this->assertStringNotContainsString('company-scope-secret-1', $response->getContent());
+        $this->assertStringNotContainsString('company-scope-secret-', $response->getContent());
+        $this->assertStringNotContainsString('company-mail-secret-', $response->getContent());
+    }
+
+    public function testRevealOnlyUnmasksSettingsForTheConfirmedCompany(): void
+    {
+        $this->createFixture();
+        $company = $this->companies[0];
+        $settings = $company->settings;
+        foreach (Company::SENSITIVE_SETTINGS as $field) {
+            $settings->{$field} = 'saved-'.$field;
+        }
+        $company->settings = $settings;
+        $company->smtp_username = 'smtp-user';
+        $company->smtp_password = 'smtp-pass';
+        $company->save();
+
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->tokens[0]]);
+        $url = '/api/v1/companies/'.$company->hashed_id;
+        $this->postJson($url.'/reveal_settings')->assertStatus(412);
+        $this->postJson($url.'/reveal_settings', [], ['X-API-PASSWORD' => 'incorrect'])->assertStatus(412);
+
+        $revealed = $this->postJson($url.'/reveal_settings?include=company_gateways', [], [
+            'X-API-PASSWORD' => 'company-scope-test',
+        ])->assertOk()
+            ->assertJsonPath('data.id', $company->hashed_id)
+            ->assertJsonPath('data.smtp_username', '********')
+            ->assertJsonPath('data.smtp_password', '********')
+            ->assertJsonPath('data.company_gateways.0.config', '{}');
+        $this->assertTrue($revealed->headers->hasCacheControlDirective('no-store'));
+        $this->assertStringNotContainsString('company-scope-secret-', $revealed->getContent());
+        foreach (Company::SENSITIVE_SETTINGS as $field) {
+            $revealed->assertJsonPath("data.settings.$field", $settings->{$field});
+        }
+
+        // A confirmed password must not unmask ordinary responses.
+        foreach ([$this->getJson($url), $this->getJson($url.'/edit'), $this->postJson('/api/v1/companies/current')] as $response) {
+            $response->assertOk();
+            foreach (Company::SENSITIVE_SETTINGS as $field) {
+                $response->assertJsonPath("data.settings.$field", Company::SETTINGS_MASK);
+            }
+        }
+    }
+
+    public function testRevealRequiresAdminAccessToTheActiveCompany(): void
+    {
+        $this->createFixture();
+        $url = '/api/v1/companies/'.$this->companies[1]->hashed_id.'/reveal_settings';
+
+        // Token 0 is an administrator of a different company. Token 1 is a non-admin here.
+        foreach ($this->tokens as $token) {
+            $response = $this->postJson($url, [], [
+                'X-API-SECRET' => config('ninja.api_secret'),
+                'X-API-TOKEN' => $token,
+                'X-API-PASSWORD' => 'company-scope-test',
+            ])->assertStatus(401);
+            $this->assertStringNotContainsString('company-mail-secret-', $response->getContent());
+        }
+    }
+
+    public function testRestrictedMemberCannotReadOrChangeGatewayCredentials(): void
+    {
+        $this->createFixture(false);
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->tokens[0]]);
+        $gateway = $this->records[0]['gateway'];
+        $url = '/api/v1/company_gateways/'.$gateway->hashed_id;
+
+        $this->getJson($url)->assertUnauthorized();
+        $this->getJson($url.'/edit')->assertUnauthorized();
+        $this->putJson($url, ['config' => '{"apiKey":"replacement"}'])->assertUnauthorized();
+        $this->postJson($url.'/clone')->assertUnauthorized();
+        $this->assertSame('company-scope-secret-0', $gateway->fresh()->getConfig()->apiKey);
     }
 
     public static function frontends(): array
@@ -311,7 +390,9 @@ class CompanyResponseScopeTest extends TestCase
         $this->assertCount(isset($parameters['per_page']) ? 1 : 2, $companies);
         foreach ($companies as $company) {
             $this->assertArrayHasKey('id', $company);
-            $this->assertCompanyHasNoChildren($serializer === 'json' ? $company['attributes'] : $company);
+            $attributes = $serializer === 'json' ? $company['attributes'] : $company;
+            $this->assertCompanyHasNoChildren($attributes);
+            $this->assertSame(Company::SETTINGS_MASK, $attributes['settings']['postmark_secret']);
             $this->assertArrayNotHasKey('relationships', $company);
         }
         if ($serializer === 'json') {

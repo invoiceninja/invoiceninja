@@ -28,6 +28,7 @@ use App\Utils\Traits\CompanyGatewayFeesAndLimitsSaver;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
@@ -93,44 +94,41 @@ class CompanyGatewayApiTest extends TestCase
 
     }
 
-    public function testBulkActions()
+    public function testGatewayListsAndCompanyIncludesConcealConfiguration(): void
     {
-        $cg = CompanyGatewayFactory::create($this->company->id, $this->user->id);
-        $cg->gateway_key = 'd14dd26a37cecc30fdd65700bfb55b23';
-        $cg->save();
+        $gateway = $this->createCompanyGateway();
+        $gateway->setConfig(['apiKey' => 'private-list-key', 'testMode' => true]);
+        $gateway->save();
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
 
-        $data = [
-            'action' => 'archive',
-            'ids' => [$cg->hashed_id]
-        ];
+        $this->getJson('/api/v1/company_gateways/create')->assertOk()->assertJsonPath('data.config', '{}');
+        $companyUrl = '/api/v1/companies/'.$this->company->hashed_id;
+        foreach ([
+            '/api/v1/company_gateways' => 'data',
+            '/api/v1/company_gateways?include=gateway' => 'data',
+            $companyUrl.'?include=company_gateways.gateway' => 'data.company_gateways',
+        ] as $url => $path) {
+            $response = $this->getJson($url)->assertOk();
+            $row = collect($response->json($path))->firstWhere('id', $gateway->hashed_id);
+            $this->assertNotNull($row, $url);
+            $this->assertSame('{}', $row['config']);
+            $this->assertTrue($row['test_mode']);
+            $this->assertStringNotContainsString('private-list-key', $response->getContent());
+        }
+    }
 
-        $response = $this->withHeaders([
-            'X-API-TOKEN' => $this->token,
-        ])->post('/api/v1/company_gateways/bulk', $data)
-          ->assertStatus(200);
+    public function testBulkActions(): void
+    {
+        $gateway = $this->createCompanyGateway();
+        $gateway->setConfig(['apiKey' => 'private-bulk-key']);
+        $gateway->save();
 
-
-        $data = [
-            'ids' => [$cg->hashed_id],
-            'action' => 'restore'
-        ];
-
-        $response = $this->withHeaders([
-            'X-API-SECRET' => config('ninja.api_secret'),
-            'X-API-TOKEN' => $this->token,
-        ])->post('/api/v1/company_gateways/bulk', $data)
-          ->assertStatus(200);
-
-        $data = [
-            'ids' => [$cg->hashed_id],
-            'action' => 'delete'
-        ];
-
-        $response = $this->withHeaders([
-            'X-API-SECRET' => config('ninja.api_secret'),
-            'X-API-TOKEN' => $this->token,
-        ])->post('/api/v1/company_gateways/bulk', $data)
-          ->assertStatus(200);
+        foreach (['archive', 'restore', 'delete'] as $action) {
+            $response = $this->bulkCompanyGateways([$gateway], $action)->assertOk()
+                ->assertJsonPath('data.0.id', $gateway->hashed_id)
+                ->assertJsonPath('data.0.config', '{}');
+            $this->assertStringNotContainsString('private-bulk-key', $response->getContent());
+        }
     }
 
     public function testBulkRestoreRestoresGatewayTokensWithoutRestoringDeletedOrUnrelatedTokens(): void
@@ -257,6 +255,64 @@ class CompanyGatewayApiTest extends TestCase
         ])->post('/api/v1/company_gateways', $data);
 
         $response->assertStatus(302);
+    }
+
+    public function testGatewayDetailEndpointsReturnFullConfigurationAndDeleteConcealsIt(): void
+    {
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
+        $response = $this->postJson('/api/v1/company_gateways', [
+            'gateway_key' => '3b6621f970ab18887c4f6dca78d3f8bb',
+            'config' => '{"apiKey":"original-key","testMode":true}',
+        ])->assertOk();
+
+        $url = '/api/v1/company_gateways/'.$response->json('data.id');
+        $config = $response->json('data.config');
+        $this->assertSame('original-key', json_decode($config, true, flags: JSON_THROW_ON_ERROR)['apiKey']);
+        $this->getJson($url.'?include=gateway')->assertOk()->assertJsonPath('data.config', $config);
+        $this->getJson($url.'/edit')->assertOk()->assertJsonPath('data.config', $config);
+
+        $clone = $this->postJson($url.'/clone')->assertOk()->assertJsonPath('data.config', $config);
+        $this->assertNotSame($response->json('data.id'), $clone->json('data.id'));
+
+        $replacement = '{"apiKey":"replacement-key","testMode":false}';
+        $this->putJson($url, ['config' => $replacement])->assertOk()->assertJsonPath('data.config', $replacement);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.config', $replacement);
+        $this->deleteJson($url)->assertOk()->assertJsonPath('data.config', '{}');
+    }
+
+    public function testUpdatingAGatewayWithAnEmptyOrOmittedConfigPreservesCredentials(): void
+    {
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
+        $gateway = $this->createCompanyGateway();
+        $gateway->setConfig(['apiKey' => 'keep-this-key']);
+        $gateway->save();
+        $config = $gateway->getConfigTransformed();
+        $url = '/api/v1/company_gateways/'.$gateway->hashed_id;
+
+        foreach (['summary' => ['config' => '{}'], 'empty' => ['config' => ''], 'null' => ['config' => null], 'omitted' => []] as $label => $input) {
+            $this->putJson($url, $input + ['gateway_key' => $gateway->gateway_key, 'label' => $label])
+                ->assertOk()->assertJsonPath('data.config', $config);
+            $saved = $gateway->fresh();
+            $this->assertSame($label, $saved->label);
+            $this->assertSame($config, $saved->getConfigTransformed());
+        }
+    }
+
+    public function testGatewayActionsReturnMessagesWithoutCredentials(): void
+    {
+        // The custom driver can check its configuration without contacting a payment provider.
+        $gateway = CompanyGatewayFactory::create($this->company->id, $this->user->id);
+        $gateway->gateway_key = '54faab2ab6e3223dbe848b1686490baa';
+        $gateway->setConfig(['name' => 'Custom', 'text' => 'private-action-value']);
+        $gateway->save();
+        $this->withHeaders(['X-API-SECRET' => config('ninja.api_secret'), 'X-API-TOKEN' => $this->token]);
+        Bus::fake();
+
+        foreach (['test', 'import_customers'] as $action) {
+            $response = $this->postJson("/api/v1/company_gateways/{$gateway->hashed_id}/{$action}")
+                ->assertOk()->assertJsonStructure(['message']);
+            $this->assertStringNotContainsString('private-action-value', $response->getContent());
+        }
     }
 
     public function testCompanyGatewayEndPoints()

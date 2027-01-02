@@ -406,6 +406,18 @@ class Company extends BaseModel
         'smtp_port' => 'int',
     ];
 
+    public const SETTINGS_MASK = '**********';
+
+    public const SENSITIVE_SETTINGS = [
+        'postmark_secret',
+        'mailgun_secret',
+        'brevo_secret',
+        'ses_access_key',
+        'ses_secret_key',
+        'mailgun_webhook_signing_key',
+        'postmark_webhook_signing_key',
+    ];
+
     protected $with = [];
 
     public function shouldCalculateTax()
@@ -748,8 +760,8 @@ class Company extends BaseModel
 
     public function getSetting($setting)
     {
-        $setting = $setting ?? '';
-        
+        $setting ??= '';
+
         if (property_exists($this->settings, $setting) != false) {
             return $this->settings->{$setting};
         }
@@ -800,7 +812,7 @@ class Company extends BaseModel
     {
         return $this->hasMany(Payment::class)->withTrashed();
     }
-    
+
     /**
      * tokens
      *
@@ -1077,7 +1089,7 @@ class Company extends BaseModel
      */
     public function shouldPushToQuickbooks(string $entity): bool
     {
-        
+
         if (is_null($this->getRawOriginal('quickbooks')) || $this->account->isFreeHostedClient()) {
             return false;
         }

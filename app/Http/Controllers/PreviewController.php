@@ -161,6 +161,10 @@ class PreviewController extends BaseController
                 return $this->blankEntity();
             }
 
+            if (! auth()->user()->can('view', $entity_obj)) {
+                return response()->json(['message' => ctrans('texts.not_authorized')], 403);
+            }
+
             if ($entity_obj->client) {
                 $entity_obj->load('client', 'client.tags');
                 $locale = $entity_obj->client->preferredLocale();

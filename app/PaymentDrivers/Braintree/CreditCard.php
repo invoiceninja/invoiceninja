@@ -15,6 +15,7 @@ namespace App\PaymentDrivers\Braintree;
 use App\Models\Payment;
 use App\Models\SystemLog;
 use App\Models\GatewayType;
+use App\Models\PaymentHash;
 use App\Models\PaymentType;
 use App\Jobs\Util\SystemLogger;
 use App\Utils\Traits\MakesHash;
@@ -100,7 +101,7 @@ class CreditCard implements LivewireMethodInterface
             'payment_hash' => $request->payment_hash,
         ];
 
-        $state = array_merge($state, $request->all());
+        $state = array_merge($state, $request->except(PaymentHash::EXCLUDED_KEYS));
         $state['store_card'] = boolval($state['store_card']);
 
         $this->braintree->payment_hash->data = array_merge((array) $this->braintree->payment_hash->data, $state);

@@ -250,13 +250,6 @@ class InvoiceController extends Controller
             return $invoice;
         });
 
-        //format totals
-        $formatted_total = Number::formatMoney($total, auth()->guard('contact')->user()->client);
-
-        $payment_methods = auth()->guard('contact')->user()->client->service()->getPaymentMethods($total);
-
-        //if there is only one payment method -> lets return straight to the payment page
-
         $settings = auth()->guard('contact')->user()->client->getMergedSettings();
         $variables = false;
 
@@ -270,9 +263,6 @@ class InvoiceController extends Controller
         $data = [
             'settings' => $settings,
             'invoices' => $invoices,
-            'formatted_total' => $formatted_total,
-            'payment_methods' => $payment_methods,
-            'hashed_ids' => $invoices->pluck('hashed_id'),
             'total' =>  $total,
             'variables' => $variables,
             'invitation' => $invitation,
@@ -288,7 +278,7 @@ class InvoiceController extends Controller
         if ($default_flow) {
             $docuninja_active = $invoices->first()->company->docuninjaActive();
             $signature_required = $invoices->first()->client->getSetting('require_invoice_signature');
-            
+
             $signature_accepted = $invoices->every(fn($i) => $i->sync?->dn_completed === true);
 
             $set_docuninja = $docuninja_active && !$signature_accepted && $signature_required;

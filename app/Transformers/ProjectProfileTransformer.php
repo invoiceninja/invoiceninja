@@ -73,7 +73,7 @@ class ProjectProfileTransformer extends ProjectTransformer
 
         $transformer = new ClientTransformer($this->serializer, $this->user);
 
-        if($this->user?->cannot('view', $project->client)) {
+        if ($this->user?->cannot('view', $project->client)) {
             $transformer = new ClientProfileTransformer($this->serializer, $this->user);
         }
 

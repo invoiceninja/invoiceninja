@@ -32,7 +32,7 @@ class MarkSent extends AbstractService
             ->where('is_deleted', false)
             ->update(['status_id' => Invoice::STATUS_SENT]);
 
-            /** If we did not succeed in updating it, then we simply return NOW, this kills the race condition. */
+        /** If we did not succeed in updating it, then we simply return NOW, this kills the race condition. */
         if ($claimed === 0) {
             return $this->invoice;
         }

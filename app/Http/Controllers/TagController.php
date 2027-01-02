@@ -101,17 +101,23 @@ class TagController extends BaseController
 
     public function bulk(ActionTagRequest $request)
     {
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
         $action = $request->input('action');
         $ids = $request->input('ids');
 
-        Tag::withTrashed()
-            ->company()
-            ->whereIn('id', $this->transformKeys($ids))
-            ->cursor()
-            ->each(function ($tag) use ($action) {
+        $tags = Tag::withTrashed()->company()->whereIn('id', $ids)->get();
+
+        $not_edit_authorized = $tags->filter(function ($tag) use ($user) {
+            return $user->cannot('edit', $tag);
+        });
+
+        if ($not_edit_authorized->isEmpty()) {
+            $tags->each(function ($tag) use ($action) {
                 $this->tag_repo->{$action}($tag);
             });
+        }
 
-        return $this->listResponse(Tag::withTrashed()->company()->whereIn('id', $this->transformKeys($ids)));
+        return $this->listResponse(Tag::withTrashed()->company()->whereIn('id', $ids));
     }
 }

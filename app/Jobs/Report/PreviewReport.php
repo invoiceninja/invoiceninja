@@ -99,12 +99,12 @@ class PreviewReport implements ShouldQueue
             ]];
 
             $dateformat = str_replace("/", "-", $this->company->date_format());
-            $datetime = now()->setTimezone($this->company->timezone()->name)->format($dateformat.'-H:i:s');
-            $archive_name = str_replace(".csv", "", $this->file_name).'_'.$datetime.'.zip';
+            $datetime = now()->setTimezone($this->company->timezone()->name)->format($dateformat . '-H:i:s');
+            $archive_name = str_replace(".csv", "", $this->file_name) . '_' . $datetime . '.zip';
 
             app(ProtectedZipDownloadStore::class)->store($files, $archive_name, $this->company, $this->user);
         } catch (\Throwable $th) {
-            nlog('EXCEPTION:: PreviewReport:: could not upload report for '.$th->getMessage());
+            nlog('EXCEPTION:: PreviewReport:: could not upload report for ' . $th->getMessage());
         }
     }
 
@@ -145,7 +145,7 @@ class PreviewReport implements ShouldQueue
     public function failed(?\Throwable $exception): void
     {
         if ($exception) {
-            nlog('EXCEPTION:: PreviewReport:: could not preview report for '.$exception->getMessage());
+            nlog('EXCEPTION:: PreviewReport:: could not preview report for ' . $exception->getMessage());
         }
     }
 }

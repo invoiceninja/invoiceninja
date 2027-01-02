@@ -356,7 +356,7 @@ class ImportController extends Controller
             $highestScore = max($scores);
             $bestCandidates = array_keys(array_filter(
                 $scores,
-                fn (int $score): bool => $score === $highestScore
+                fn(int $score): bool => $score === $highestScore
             ));
 
             if (count($bestCandidates) !== 1) {
@@ -372,7 +372,7 @@ class ImportController extends Controller
         foreach (collect($proposals)->groupBy('candidate', true) as $candidateProposals) {
             $highestScore = $candidateProposals->max('score');
             $winners = $candidateProposals->filter(
-                fn (array $proposal): bool => $proposal['score'] === $highestScore
+                fn(array $proposal): bool => $proposal['score'] === $highestScore
             );
 
             if ($winners->count() !== 1) {
@@ -404,7 +404,7 @@ class ImportController extends Controller
             $candidates[] = [
                 'key' => $key,
                 'canonical' => $this->normalizeImportHint($value),
-                'full_label' => $this->normalizeImportHint($translatedIndex.' '.$translatedLabel),
+                'full_label' => $this->normalizeImportHint($translatedIndex . ' ' . $translatedLabel),
                 'label' => $this->normalizeImportHint($translatedLabel),
                 'field' => $this->normalizeImportHint($field),
                 'is_primary' => $index === $primaryIndex,

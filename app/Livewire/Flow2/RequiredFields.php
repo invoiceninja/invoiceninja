@@ -13,6 +13,7 @@
 namespace App\Livewire\Flow2;
 
 use Livewire\Component;
+use Livewire\Attributes\Locked;
 use App\Libraries\MultiDB;
 use App\Models\CompanyGateway;
 use App\Services\Client\RFFService;
@@ -44,15 +45,14 @@ class RequiredFields extends Component
     public ?string $client_custom_value3;
     public ?string $client_custom_value4;
 
-    // public $contact;
-
     /** @var array<int, string> */
+    #[Locked]
     public array $fields = [];
 
     public bool $is_loading = true;
 
     public array $errors = [];
-    
+
     public $_key;
 
     public function mount(): void
@@ -70,36 +70,9 @@ class RequiredFields extends Component
         $this->company_gateway = CompanyGateway::withTrashed()
             ->find($_context['company_gateway_id']);
 
-        $this->client_name = $contact->client->name;
-        $this->contact_first_name = $contact->first_name;
-        $this->contact_last_name = $contact->last_name;
-        $this->contact_email = $contact->email;
-        $this->client_phone = $contact->client->phone;
-        $this->client_address_line_1 = $contact->client->address1;
-        $this->client_city = $contact->client->city;
-        $this->client_state = $contact->client->state;
-        $this->client_country_id = $contact->client->country_id;
-        $this->client_postal_code = $contact->client->postal_code;
-        $this->client_shipping_address_line_1 = $contact->client->shipping_address1;
-        $this->client_shipping_city = $contact->client->shipping_city;
-        $this->client_shipping_state = $contact->client->shipping_state;
-        $this->client_shipping_postal_code = $contact->client->shipping_postal_code;
-        $this->client_shipping_country_id = $contact->client->shipping_country_id;
-        $this->client_custom_value1 = $contact->client->custom_value1;
-        $this->client_custom_value2 = $contact->client->custom_value2;
-        $this->client_custom_value3 = $contact->client->custom_value3;
-        $this->client_custom_value4 = $contact->client->custom_value4;
+        $this->fill(RFFService::formValuesFor($contact, $this->fields));
 
-        $rff = new RFFService(
-            fields: $_context['fields'],
-            database: $_context['db'],
-            company_gateway_id: (string) $this->company_gateway->id,
-        );
-
-        /** @var \App\Models\ClientContact $contact */
-        $rff->check($contact);
-
-        if ($rff->unfilled_fields === 0 && !$this->company_gateway->always_show_required_fields) {
+        if (empty($_context['review_shipping']) && !$this->company_gateway->always_show_required_fields && RFFService::passesExistingValues($contact, $this->fields)) {
             $this->dispatch('required-fields');
         } else {
             $this->is_loading = false;
@@ -126,6 +99,7 @@ class RequiredFields extends Component
 
             $this->bulkSetContext($this->_key, [
                 'contact' => $fresh_contact,
+                'review_shipping' => false,
             ]);
 
             $this->dispatch('required-fields');
