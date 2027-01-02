@@ -972,4 +972,74 @@ class RefundTest extends TestCase
 
     }
 
+    public function testRefundIsRecheckedWhenRequestValidationIsStale()
+    {
+        $client = ClientFactory::create($this->company->id, $this->user->id);
+        $client->save();
+
+        $this->invoice = InvoiceFactory::create($this->company->id, $this->user->id);
+        $this->invoice->client_id = $client->id;
+        $this->invoice->status_id = Invoice::STATUS_SENT;
+        $this->invoice->line_items = $this->buildLineItems();
+        $this->invoice->uses_inclusive_taxes = false;
+        $this->invoice->save();
+
+        $this->invoice = (new InvoiceSum($this->invoice))->build()->getInvoice();
+        $this->invoice->save();
+
+        $amount = $this->invoice->amount;
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->post('/api/v1/payments', [
+            'amount' => $amount,
+            'client_id' => $client->hashed_id,
+            'invoices' => [
+                ['invoice_id' => $this->invoice->hashed_id, 'amount' => $amount],
+            ],
+            'date' => '2020/12/12',
+        ]);
+
+        $response->assertStatus(200);
+
+        $payment = Payment::find($this->decodePrimaryKey($response->json('data.id')));
+
+        $first = round($amount * 0.7, 2);
+        $second = round($amount * 0.71, 2);
+
+        $payment->refund([
+            'id' => $payment->id,
+            'gateway_refund' => false,
+            'date' => '2020/12/12',
+            'invoices' => [
+                ['invoice_id' => $this->invoice->id, 'amount' => $first],
+            ],
+        ]);
+
+        $invoice_after_first = $this->invoice->fresh();
+
+        try {
+            Payment::find($payment->id)->refund([
+                'id' => $payment->id,
+                'gateway_refund' => false,
+                'date' => '2020/12/12',
+                'invoices' => [
+                    ['invoice_id' => $this->invoice->id, 'amount' => $second],
+                ],
+            ]);
+
+            $this->fail('A refund larger than the remaining amount was accepted.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('id', $e->errors());
+        }
+
+        $invoice = $this->invoice->fresh();
+        $payment = $payment->fresh();
+
+        $this->assertEquals(round($first, 2), round($payment->refunded, 2));
+        $this->assertEquals(round($invoice_after_first->balance, 2), round($invoice->balance, 2));
+        $this->assertEquals(round($invoice_after_first->paid_to_date, 2), round($invoice->paid_to_date, 2));
+        $this->assertLessThanOrEqual(round($invoice->amount, 2), round($invoice->balance, 2));
+    }
 }
