@@ -17,6 +17,7 @@ use App\Jobs\Import\CSVIngest;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Services\Report\ProfitLoss;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -90,7 +91,7 @@ class XeroTest extends TestCase
             'invoice' => $this->fixture('invoices'),
         ]);
 
-        $this->assertEquals(6, $importer->entity_count['invoices']);
+        $this->assertEquals(5, $importer->entity_count['invoices']);
 
         /** Paid, with one taxed line */
         $invoice = $this->importedInvoice('INV-0001');
@@ -123,13 +124,6 @@ class XeroTest extends TestCase
         $this->assertEquals(Invoice::STATUS_SENT, $invoice->status_id);
         $this->assertFalse($invoice->payments()->exists());
 
-        /** Part paid by a credit note, which InvoiceAmountPaid leaves out */
-        $invoice = $this->importedInvoice('INV-0003');
-
-        $this->assertEquals(200, $invoice->balance);
-        $this->assertEquals(Invoice::STATUS_PARTIAL, $invoice->status_id);
-        $this->assertEquals(100, $invoice->payments()->first()->amount);
-
         /** The amounts include tax, and the contact is not in the contacts file */
         $invoice = $this->importedInvoice('INV-0004');
 
@@ -143,16 +137,55 @@ class XeroTest extends TestCase
         $this->assertEquals(Invoice::STATUS_DRAFT, $this->importedInvoice('INV-0006')->status_id);
 
         /** Listed in the import's email, not imported */
+        $this->assertNull($this->importedInvoice('INV-0003'));
         $this->assertNull($this->importedInvoice('INV-0007'));
         $this->assertNull($this->importedInvoice('CN-0001'));
         $this->assertEquals(
-            ['Voided invoice not imported', 'Sales credit note not imported'],
+            ['Invoice with a credit of 100.00 not imported', 'Voided invoice not imported', 'Sales credit note not imported'],
             array_column($importer->getErrors()['invoice'], 'error')
         );
 
-        $this->assertEquals(1820, $this->client('Bayside Club')->balance);
+        $this->assertEquals(1620, $this->client('Bayside Club')->balance);
         $this->assertEquals(270, $this->client('Ridgeway University')->paid_to_date);
         $this->assertEquals(0, $this->client('Ridgeway University')->balance);
+    }
+
+    /** A credit note is not a payment, it would be income in the cash reports */
+    public function testInvoicesWithCreditsAreReported()
+    {
+        $importer = $this->importRows([
+            'A,P-1,14/08/2026,,300,0,200,Credit,1,300,300,,0,GBP,Sales invoice,Awaiting Payment',
+            'A,P-2,14/08/2026,,300,50,150,Payment and credit,1,300,300,,0,GBP,Sales invoice,Awaiting Payment',
+            'A,P-3,14/08/2026,,300,0,0,Paid by a credit,1,300,300,,0,GBP,Sales invoice,Paid',
+            'A,P-4,14/08/2026,,300,100,200,Payment,1,300,300,,0,GBP,Sales invoice,Awaiting Payment',
+            'A,P-5,14/08/2026,,300,300,0,Paid,1,300,300,,0,GBP,Sales invoice,Paid',
+        ]);
+
+        $this->assertEquals(2, $importer->entity_count['invoices']);
+        $this->assertEquals([
+            'Invoice with a credit of 100.00 not imported',
+            'Invoice with a credit of 100.00 not imported',
+            'Invoice with a credit of 300.00 not imported',
+        ], array_column($importer->getErrors()['invoice'], 'error'));
+
+        $invoice = $this->importedInvoice('P-4');
+
+        $this->assertEquals(200, $invoice->balance);
+        $this->assertEquals(Invoice::STATUS_PARTIAL, $invoice->status_id);
+        $this->assertEquals(100, $invoice->payments()->first()->amount);
+        $this->assertEquals(0, $this->importedInvoice('P-5')->balance);
+        $this->assertEquals(400, $this->client('A')->paid_to_date);
+
+        $report = new ProfitLoss($this->company, [
+            'start_date' => '2026-08-01',
+            'end_date' => '2026-08-31',
+            'date_range' => 'custom',
+            'is_income_billed' => false,
+            'include_tax' => true,
+        ]);
+        $report->build();
+
+        $this->assertEquals(400, $report->getIncome());
     }
 
     public function testProductsKeepThePricesOfTheProductsFile()

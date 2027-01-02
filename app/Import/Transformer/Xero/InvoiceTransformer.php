@@ -148,6 +148,15 @@ class InvoiceTransformer extends BaseTransformer
 
         $due = $this->getAmountDue($invoice_data, $total, $status);
 
+        /** InvoiceAmountPaid leaves out what a credit note paid, which is not a payment */
+        if (($invoice_data['InvoiceAmountPaid'] ?? '') !== '') {
+            $credit = round($total - $due - $this->getFloat($invoice_data, 'InvoiceAmountPaid'), 2);
+
+            if ($credit > 0) {
+                throw new ImportException(sprintf('Invoice with a credit of %.2f not imported', $credit));
+            }
+        }
+
         if ($due <= 0) {
             $transformed['status_id'] = Invoice::STATUS_PAID;
         }
@@ -175,10 +184,6 @@ class InvoiceTransformer extends BaseTransformer
         return parent::parseDate($date);
     }
 
-    /**
-     * InvoiceAmountPaid leaves out what a credit note paid, so what was paid
-     * is worked out from what is still due.
-     */
     private function getAmountDue(array $invoice_data, float $total, string $status): float
     {
         if ($status == 'paid') {
