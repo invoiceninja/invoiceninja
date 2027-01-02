@@ -12,6 +12,7 @@
 
 namespace Tests\Feature\Import\Harvest;
 
+use App\DataMapper\Schedule\EmailStatement;
 use App\Import\Providers\Harvest;
 use App\Jobs\Import\CSVIngest;
 use App\Models\Client;
@@ -19,7 +20,10 @@ use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\Quote;
+use App\Models\RecurringInvoice;
+use App\Models\Scheduler;
 use App\Models\Task;
+use App\Services\Scheduler\InvoiceOutstandingTasksService;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -125,12 +129,41 @@ class HarvestTest extends TestCase
         $this->assertEquals('2026-02-02 10:30', now()->setTimestamp($log[0])->setTimezone($timezone)->format('Y-m-d H:i'));
         $this->assertEquals('2026-02-02 13:00', now()->setTimestamp($log[1])->setTimezone($timezone)->format('Y-m-d H:i'));
 
-        /** Time that was invoiced in Harvest is archived */
+        /** Time that was invoiced in Harvest is archived, and not billable */
         $invoiced = $this->record(Task::class, 'custom_value1', 'Development');
 
         $this->assertNotNull($invoiced->deleted_at);
         $this->assertFalse((bool) $invoiced->is_deleted);
         $this->assertEquals(1.5 * 3600, $invoiced->calcDuration());
+        $this->assertEquals(0, $invoiced->calcDuration(true));
+    }
+
+    public function testInvoicedTimeIsNotBilledAgain()
+    {
+        $this->import($this->files(), ['client', 'task']);
+
+        $client = $this->record(Client::class, 'name', 'Hafen GmbH');
+
+        $scheduler = new Scheduler();
+        $scheduler->company_id = $this->company->id;
+        $scheduler->user_id = $this->user->id;
+        $scheduler->template = 'invoice_outstanding_tasks';
+        $scheduler->frequency_id = RecurringInvoice::FREQUENCY_MONTHLY;
+        $scheduler->next_run = now();
+        $scheduler->next_run_client = now();
+        $scheduler->parameters = [
+            'clients' => [$client->hashed_id],
+            'include_project_tasks' => true,
+            'auto_send' => false,
+            'date_range' => EmailStatement::CUSTOM_RANGE,
+            'start_date' => '2026-02-01',
+            'end_date' => '2026-02-28',
+        ];
+        $scheduler->save();
+
+        (new InvoiceOutstandingTasksService($scheduler))->run();
+
+        $this->assertEquals([238.75], $client->invoices()->pluck('amount')->map(fn($amount) => (float) $amount)->all());
     }
 
     public function testInvoicesWithoutTheOtherFiles()
@@ -158,6 +191,63 @@ class HarvestTest extends TestCase
 
         $this->assertEquals(107.1, $discounted->amount);
         $this->assertEquals(9, $this->record(Client::class, 'name', 'Maple')->settings->currency_id);
+    }
+
+    public function testPaymentsKeepTheirDates()
+    {
+        $row = '2025-12-01,2026-01-15,%s,,Blue Fern,,300.0,%s,%s,300.0,0.0,0.0,0.0,Euro - EUR,€,Standard Invoice';
+        $files = [
+            'invoice' => implode("\n", [
+                self::INVOICE_HEADER,
+                sprintf($row, 'P-1', '300.0', '0.0'),
+                sprintf($row, 'P-2', '300.0', '0.0'),
+                sprintf($row, 'P-3', '250.0', '50.0'),
+                sprintf($row, 'P-4', '300.0', '0.0'),
+                sprintf($row, 'P-5', '100.0', '200.0'),
+                sprintf($row, 'P-6', '300.0', '0.0'),
+                sprintf($row, 'P-7', '', '300.0'),
+            ])."\n",
+            'payment' => "Payment Date,Invoice ID,Client,Payment Amount\n"
+                ."2025-12-10,P-1,Blue Fern,200.0\n2026-01-15,P-1,Blue Fern,100.0\n"
+                ."2025-12-10,P-2,Blue Fern,200.0\n"
+                ."2025-12-10,P-3,Blue Fern,200.0\n"
+                ."2025-12-10,P-5,Blue Fern,200.0\n"
+                ."2026-01-15,P-6,Blue Fern,100.0\n"
+                ."2025-12-10,P-7,Blue Fern,200.0\n",
+        ];
+        $importer = $this->import($files);
+
+        $expected = [
+            'P-1' => [0, ['2025-12-10 200', '2026-01-15 100']],
+            /** The rest of the paid amount gets the date of the last payment */
+            'P-2' => [0, ['2025-12-10 200', '2026-01-15 100']],
+            'P-3' => [50, ['2025-12-10 200', '2026-01-15 50']],
+            'P-4' => [0, ['2026-01-15 300']],
+            'P-6' => [0, ['2026-01-15 100', '2026-01-15 200']],
+            /** No paid amount to compare with */
+            'P-7' => [100, ['2025-12-10 200']],
+        ];
+
+        foreach ($expected as $number => [$balance, $payments]) {
+            $invoice = $this->record(Invoice::class, 'number', $number);
+
+            $this->assertEquals($balance, $invoice->balance);
+            $this->assertEquals($balance > 0 ? Invoice::STATUS_PARTIAL : Invoice::STATUS_PAID, $invoice->status_id);
+            $this->assertEquals($payments, $invoice->payments()->get()->map(fn($payment) => $payment->date.' '.(float) $payment->amount)->sort()->values()->all());
+        }
+
+        $this->assertEquals([
+            '100.00 of the paid amount is not in the payments file, it was imported with the date 2026-01-15',
+            '50.00 of the paid amount is not in the payments file, it was imported with the date 2026-01-15',
+            '300.00 of the paid amount is not in the payments file, it was imported with the date 2026-01-15',
+            '200.00 of the paid amount is not in the payments file, it was imported with the date 2026-01-15',
+        ], array_column($importer->getErrors()['payment'], 'error'));
+        $this->assertEquals(
+            ['The payments add up to 200.00, the paid amount of the invoice is 100.00'],
+            array_column($importer->getErrors()['invoice'], 'error')
+        );
+
+        $this->assertArrayNotHasKey('payment', $this->import($files)->getErrors());
     }
 
     public function testLinesThatDoNotAddUpToTheInvoiceAreReported()
@@ -232,6 +322,11 @@ class HarvestTest extends TestCase
         $this->assertEquals('Client already exists', $importer->getErrors()['client'][0]['error']);
         $this->assertEquals('Task already exists', $importer->getErrors()['task'][0]['error']);
         $this->assertEquals('Expense already exists', $importer->getErrors()['expense'][0]['error']);
+
+        /** Time that was invoiced in Harvest since the last import */
+        $importer = $this->import(['task' => str_replace('13:00,Yes,No', '13:00,Yes,Yes', $this->files()['task'])], ['task']);
+
+        $this->assertEquals(0, $importer->entity_count['tasks']);
     }
 
     public function testCreditLineWithTax()
