@@ -972,4 +972,80 @@ class RefundTest extends TestCase
 
     }
 
+    public function testRefundOnCancelledInvoiceKeepsItCancelled()
+    {
+        $client = ClientFactory::create($this->company->id, $this->user->id);
+        $client->country_id = $this->client->country_id;
+        $client->save();
+
+        $item = new InvoiceItem();
+        $item->cost = 250;
+        $item->quantity = 1;
+
+        $invoice = Invoice::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+            'client_id' => $client->id,
+            'line_items' => [$item],
+            'discount' => 0,
+            'tax_name1' => '',
+            'tax_name2' => '',
+            'tax_name3' => '',
+            'tax_rate1' => 0,
+            'tax_rate2' => 0,
+            'tax_rate3' => 0,
+        ]);
+
+        $invoice = $invoice->calc()->getInvoice();
+        $invoice->service()->markSent()->save();
+
+        $response = $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/payments', [
+            'amount' => 100,
+            'client_id' => $client->hashed_id,
+            'invoices' => [
+                ['invoice_id' => $invoice->hashed_id, 'amount' => 100],
+            ],
+            'date' => '2020/12/12',
+        ]);
+
+        $response->assertStatus(200);
+        $payment_id = $response->json()['data']['id'];
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/invoices/bulk', [
+            'action' => 'cancel',
+            'ids' => [$invoice->hashed_id],
+        ])->assertStatus(200);
+
+        $invoice = $invoice->fresh();
+        $this->assertEquals(Invoice::STATUS_CANCELLED, $invoice->status_id);
+        $this->assertEquals(0, $invoice->balance);
+        $this->assertEquals(0, $client->fresh()->balance);
+
+        $this->withHeaders([
+            'X-API-SECRET' => config('ninja.api_secret'),
+            'X-API-TOKEN' => $this->token,
+        ])->postJson('/api/v1/payments/refund', [
+            'id' => $payment_id,
+            'amount' => 40,
+            'invoices' => [
+                ['invoice_id' => $invoice->hashed_id, 'amount' => 40],
+            ],
+            'date' => '2020/12/12',
+        ])->assertStatus(200);
+
+        $invoice = $invoice->fresh();
+        $client = $client->fresh();
+
+        $this->assertEquals(Invoice::STATUS_CANCELLED, $invoice->status_id);
+        $this->assertEquals(0, $invoice->balance);
+        $this->assertEquals(60, $invoice->paid_to_date);
+        $this->assertEquals(0, $client->balance);
+        $this->assertEquals(60, $client->paid_to_date);
+    }
 }
