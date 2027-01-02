@@ -47,23 +47,19 @@ class ExpenseTransformer extends BaseTransformer
                 $data,
                 'expense.currency'
             ),
-            'vendor_id' => isset($data['expense.vendor'])
-                ? $this->getVendorId($data['expense.vendor'])
-                : null,
+            'vendor_id' => $this->getVendorIdOrCreate($this->getString($data, 'expense.vendor')),
             'client_id' => $clientId,
             'date' => strlen($this->getString($data, 'expense.date')) > 1 ? $this->parseDate($data['expense.date']) : now()->format('Y-m-d'),
             'public_notes' => $this->getString($data, 'expense.public_notes'),
             'private_notes' => $this->getString($data, 'expense.private_notes'),
-            'category_id' => isset($data['expense.category'])
-                ? $this->getExpenseCategoryId($data['expense.category'])
-                : null,
+            'category_id' => $this->getOrCreateExpenseCategry($this->getString($data, 'expense.category')),
             'project_id' => isset($data['expense.project']) && strlen(trim($data['expense.project'])) > 1 && $clientId
                 ? $this->getProjectId($data['expense.project'], $clientId)
                 : null,
             'payment_type_id' => isset($data['expense.payment_type'])
                 ? $this->getPaymentTypeId($data['expense.payment_type'])
                 : null,
-            'payment_date' => isset($data['expense.payment_date'])
+            'payment_date' => ! empty($data['expense.payment_date'])
                 ? $this->parseDate($data['expense.payment_date'])
                 : null,
             'custom_value1' => $this->getCustomFieldValue('expense1', $this->getString($data, 'expense.custom_value1')),

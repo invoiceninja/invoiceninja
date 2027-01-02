@@ -12,10 +12,12 @@
 
 namespace App\Import\Transformer;
 
+use App\DataMapper\ClientSettings;
 use App\Factory\ClientFactory;
 use App\Factory\ExpenseCategoryFactory;
 use App\Factory\ProjectFactory;
 use App\Factory\VendorFactory;
+use App\Import\ImportException;
 use App\Models\Client;
 use App\Models\ClientContact;
 use App\Models\Company;
@@ -36,6 +38,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Repositories\ClientRepository;
 use App\Utils\Number;
+use App\Utils\Traits\CleanLineItems;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -44,6 +47,11 @@ use Illuminate\Support\Facades\Cache;
  */
 class BaseTransformer
 {
+    use CleanLineItems;
+
+    /** The files of the other apps have a decimal point, whatever this company uses */
+    protected bool $has_decimal_point = false;
+
     protected $company;
 
     public array $error_array = [];
@@ -55,13 +63,13 @@ class BaseTransformer
 
     public function parseDate($date)
     {
-        if (stripos($date, "/") !== false && $this->company->settings->country_id != 840) {
-            try {
-                $parsed_date = Carbon::createFromFormat('d/m/Y', $date);
-                return $parsed_date->format('Y-m-d');
-            } catch (\Exception $e) {
-                // Fall through to general parsing
-            }
+        /** Outside the US the day comes first, unless the numbers only fit the other way */
+        if (
+            preg_match('#^(\d{1,2})([/.])(\d{1,2})[/.](\d{4}|\d{2})(?:\s|$)#', trim((string) $date), $matches)
+            && $matches[3] <= 12
+            && ($this->company->settings->country_id != 840 || $matches[1] > 12 || $matches[2] === '.')
+        ) {
+            return Carbon::createFromFormat(strlen($matches[4]) == 4 ? 'd/m/Y' : 'd/m/y', "{$matches[1]}/{$matches[3]}/{$matches[4]}")->format('Y-m-d');
         }
 
         /** Attempt to use the configured company date format.
@@ -165,9 +173,9 @@ class BaseTransformer
     public function getFrequency($frequency = RecurringInvoice::FREQUENCY_MONTHLY): int
     {
 
-        // if(is_string($frequency)){
-        //     $frequency = strtolower(trim($frequency));
-        // }
+        if (is_string($frequency)) {
+            $frequency = strtolower(trim($frequency));
+        }
 
         switch ($frequency) {
             case RecurringInvoice::FREQUENCY_DAILY:
@@ -219,7 +227,7 @@ class BaseTransformer
     public function getRemainingCycles($remaining_cycles = -1): int
     {
 
-        if ($remaining_cycles == 'endless') {
+        if (in_array(strtolower(trim((string) $remaining_cycles)), ['', 'endless'])) {
             return -1;
         }
 
@@ -228,7 +236,7 @@ class BaseTransformer
 
     public function getAutoBillFlag(string $option): string
     {
-        switch ($option) {
+        switch (strtolower(trim($option))) {
             case 'no':
             case 'off':
             case 'false':
@@ -238,15 +246,17 @@ class BaseTransformer
             case 'true':
                 return 'always';
             case 'optin':
-                return 'opt_in';
+            case 'opt_in':
+                return 'optin';
             case 'optout':
-                return 'opt_out';
+            case 'opt_out':
+                return 'optout';
             default:
                 return 'off';
         }
     }
 
-    public function getClient($client_name, $client_email)
+    public function getClient($client_name, $client_email, string $currency_code = '')
     {
 
         if (strlen($client_name ?? '') >= 1) {
@@ -301,9 +311,16 @@ class BaseTransformer
         $client_repository = app()->make(ClientRepository::class);
         $client_repository->import_mode = true;
 
+        $settings = ClientSettings::defaults();
+
+        if ($currency_code !== '') {
+            $settings->currency_id = (string) $this->getCurrencyByCode(['currency' => $currency_code], 'currency');
+        }
+
         $client = $client_repository->save(
             [
                 'name' => $client_name,
+                'settings' => $settings,
                 'contacts' => [
                     [
                         'first_name' => $client_name,
@@ -406,7 +423,10 @@ class BaseTransformer
 
         if (array_key_exists($field, $data)) {
 
-            if ($this->company->use_comma_as_decimal_place) {
+            /** (100.00) is negative */
+            $data[$field] = preg_replace('/^\((.*)\)$/', '-$1', trim((string) $data[$field]));
+
+            if ($this->company->use_comma_as_decimal_place && ! $this->has_decimal_point) {
                 return $this->parseCommaFloat($data, $field);
             }
 
@@ -424,6 +444,16 @@ class BaseTransformer
 
         // Remove any non-numeric characters except for the decimal and thousand separators
         $amount = preg_replace('/[^\d' . preg_quote(",") . preg_quote(".") . '-]/', '', $amount);
+
+        $amount = ltrim($amount, '.');
+
+        /** The file has decimal points, whatever the company uses. 1.234 stays a thousand */
+        if (str_contains($amount, ',')
+            ? strrpos($amount, '.') > strrpos($amount, ',') || substr_count($amount, ',') > 1
+            : ! preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+$/', $amount)
+        ) {
+            return (float) Number::parseFloat($amount);
+        }
 
         // Handle negative numbers
         $isNegative = strpos($amount, '-') !== false;
@@ -451,7 +481,13 @@ class BaseTransformer
     public function getFloatOrOne($data, $field)
     {
         if (array_key_exists($field, $data)) {
-            return Number::parseFloat($data[$field]) > 0 ? Number::parseFloat($data[$field]) : 1;
+            $value = (string) $data[$field];
+
+            if ($this->company->use_comma_as_decimal_place && ! str_contains($value, '.')) {
+                $value = str_replace(',', '.', $value);
+            }
+
+            return Number::parseFloat($value) > 0 ? Number::parseFloat($value) : 1;
         }
 
         return 1;
@@ -473,6 +509,61 @@ class BaseTransformer
             ->first();
 
         return $client ? $client->id : null;
+    }
+
+    /** An invoice has the currency of its client */
+    protected function checkCurrency(?int $client_id, string $code): void
+    {
+        if ($code === '') {
+            return;
+        }
+
+        /** @var \App\Models\Currency|null $currency */
+        $currency = app('currencies')->firstWhere('code', $code);
+
+        if (! $currency) {
+            throw new ImportException("Unknown currency {$code}");
+        }
+
+        if ($client_id && Client::find($client_id)->getSetting('currency_id') != $currency->id) {
+            throw new ImportException("The currency of the invoice ({$code}) is not the client's currency");
+        }
+    }
+
+    /** What is rounded differently here becomes a line, more than that is an error */
+    protected function matchTotal(array $invoice_data, float $total): array
+    {
+        /** Not the default of the company, the lines are from the file */
+        $invoice_data += ['uses_inclusive_taxes' => false];
+
+        $client = Client::find($invoice_data['client_id']) ?? (new Client($invoice_data['client']))->setRelation('company', $this->company);
+        $precision = $client->currency()->precision;
+        $total = round($total, $precision);
+        $amount = $this->calculateTotal($invoice_data, $client, $precision);
+        $difference = round($total - $amount, $precision);
+
+        if ($difference != 0 && abs($difference) <= max(0.02, 2 * 10 ** -$precision) * count($invoice_data['line_items']) + 0.0001) {
+            $invoice_data['line_items'][] = ['notes' => 'Rounding', 'quantity' => 1, 'cost' => $difference, 'type_id' => '1'];
+            $amount = $this->calculateTotal($invoice_data, $client, $precision);
+        }
+
+        if (abs($total - $amount) > 0.0001) {
+            throw new ImportException(
+                sprintf("The lines add up to %.{$precision}f, the total of the invoice is %.{$precision}f", $amount, $total)
+                .($this->company->calculate_taxes ? '. Taxes are calculated automatically, turn that off to import the invoice' : '')
+            );
+        }
+
+        return $invoice_data;
+    }
+
+    private function calculateTotal(array $invoice_data, Client $client, int $precision): float
+    {
+        $invoice = new Invoice(['line_items' => $this->cleanItems($invoice_data['line_items'])] + $invoice_data);
+        $invoice->setRelation('company', $this->company);
+        $invoice->setRelation('client', $client);
+
+        return round($invoice->calc()->getTotal(), $precision);
     }
 
     /**
@@ -898,7 +989,7 @@ class BaseTransformer
                 switch ($field_type) {
 
                     case 'date':
-                        return $this->parseDate($value);
+                        return $value ? $this->parseDate($value) : $value;
                     case 'switch':
                         return $this->toBoolean($value);
                     default:

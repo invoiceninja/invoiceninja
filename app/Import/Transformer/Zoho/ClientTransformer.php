@@ -37,7 +37,7 @@ class ClientTransformer extends BaseTransformer
         }
 
         $settings = new \stdClass();
-        $settings->currency_id = (string) $this->getCurrencyByCode($data, 'Currency');
+        $settings->currency_id = (string) $this->getCurrencyByCode($data, 'Currency Code');
 
         if (strval($data['Payment Terms'] ?? '') > 0) {
             $settings->payment_terms = $data['Payment Terms'];

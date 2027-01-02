@@ -60,7 +60,13 @@ class InvoiceTransformer extends BaseTransformer
         ];
 
         $status = strtolower($this->getString($invoice_data, 'invoice.status'));
+        $status = in_array($status, ['canceled', 'void', 'voided']) ? 'cancelled' : $status;
         $statusId = $invoiceStatusMap[$status] ?? Invoice::STATUS_SENT;
+
+        /** With Verifactu, cancelling an invoice creates another one */
+        if ($status === 'cancelled' && $this->company->verifactuEnabled()) {
+            throw new ImportException('Cancelled invoice not imported');
+        }
 
         if ($status === '' && array_key_exists('invoice.is_sent', $invoice_data)) {
             $statusId = $this->toBoolean($invoice_data['invoice.is_sent'])
@@ -88,7 +94,7 @@ class InvoiceTransformer extends BaseTransformer
             'date' => isset($invoice_data['invoice.date'])
                 ? $this->parseDate($invoice_data['invoice.date'])
                 : now()->format('Y-m-d'),
-            'due_date' => isset($invoice_data['invoice.due_date'])
+            'due_date' => ! empty($invoice_data['invoice.due_date'])
                 ? $this->parseDate($invoice_data['invoice.due_date'])
                 : null,
             'terms' => $this->getString($invoice_data, 'invoice.terms'),
@@ -147,6 +153,7 @@ class InvoiceTransformer extends BaseTransformer
             ),
             'status_id' => $statusId,
             'auto_bill_enabled' => $this->company->getSetting('auto_bill_standard_invoices'),
+            'cancelled' => $status === 'cancelled',
             // 'archived' => $status === 'archived',
         ];
 
@@ -210,6 +217,7 @@ class InvoiceTransformer extends BaseTransformer
             ];
         } elseif (
             isset($invoice_data['invoice.balance'])
+            && $status !== 'cancelled'
             && $amount > 0
             && $transformed['balance'] < $amount
         ) {

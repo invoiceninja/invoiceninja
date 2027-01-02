@@ -78,7 +78,7 @@ class PurchaseOrderTransformer extends BaseTransformer
             'date' => isset($purchase_order_data['purchase_order.date'])
                 ? $this->parseDate($purchase_order_data['purchase_order.date'])
                 : now()->format('Y-m-d'),
-            'due_date' => isset($purchase_order_data['purchase_order.due_date'])
+            'due_date' => ! empty($purchase_order_data['purchase_order.due_date'])
                 ? $this->parseDate($purchase_order_data['purchase_order.due_date'])
                 : null,
             'terms' => $this->getString($purchase_order_data, 'purchase_order.terms'),
@@ -114,7 +114,7 @@ class PurchaseOrderTransformer extends BaseTransformer
             )),
             'footer' => $this->getString($purchase_order_data, 'purchase_order.footer'),
             'partial' => $this->getFloat($purchase_order_data, 'purchase_order.partial'),
-            'partial_due_date' => isset($purchase_order_data['purchase_order.partial_due_date']) ? $this->parseDate($purchase_order_data['purchase_order.partial_due_date']) : null,
+            'partial_due_date' => ! empty($purchase_order_data['purchase_order.partial_due_date']) ? $this->parseDate($purchase_order_data['purchase_order.partial_due_date']) : null,
             'custom_surcharge1' => $this->getString(
                 $purchase_order_data,
                 'purchase_order.custom_surcharge1'
@@ -142,6 +142,10 @@ class PurchaseOrderTransformer extends BaseTransformer
             $transformed['uses_inclusive_taxes'] = $this->toBoolean(
                 $purchase_order_data['purchase_order.uses_inclusive_taxes']
             );
+        }
+
+        if (($purchase_order_data['purchase_order.is_amount_discount'] ?? '') !== '') {
+            $transformed['is_amount_discount'] = $this->toBoolean($purchase_order_data['purchase_order.is_amount_discount']);
         }
 
         if (isset($purchase_order_data['purchase_order.currency_id'])) {

@@ -12,11 +12,15 @@
 
 namespace App\Import\Harvest;
 
+use App\Models\Country;
+use Illuminate\Support\Collection;
+
 class AddressParser
 {
     private const CANADIAN_POSTAL_PATTERN = '/\b([A-Z]\d[A-Z])\s?(\d[A-Z]\d)\b/i';
 
-    private const US_POSTAL_PATTERN = '/\b\d{5}(?:-\d{4})?\b/';
+    /** 20457 Hamburg is not a US address */
+    private const US_POSTAL_PATTERN = '/(?<=\s)\d{5}(?:-\d{4})?\b|^\d{5}(?:-\d{4})?$/';
 
     /** @var array<string, string> */
     private const CANADIAN_PROVINCES = [
@@ -161,6 +165,22 @@ class AddressParser
     {
         $lines = $this->lines($address);
         $phone = $this->extractPhone($lines);
+        /** @var Collection<int, Country> $countries */
+        $countries = app('countries');
+        $country = $countries->first(fn(Country $country): bool => strcasecmp($country->name, end($lines) ?: '') === 0);
+
+        /** The rest only knows the addresses of the US and Canada */
+        if ($country && ! in_array($country->iso_3166_2, ['US', 'CA'])) {
+            array_pop($lines);
+
+            return array_filter([
+                'address1' => array_shift($lines) ?? '',
+                'address2' => implode(', ', $lines),
+                'country_code' => $country->iso_3166_2,
+                'phone' => $phone,
+            ], fn(string $value): bool => $value !== '');
+        }
+
         $country_code = $this->extractCountry($lines);
         [$postal_code, $postal_country_code] = $this->extractPostalCode($lines);
         $country_code ??= $postal_country_code;

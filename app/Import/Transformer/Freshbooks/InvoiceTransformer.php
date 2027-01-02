@@ -21,6 +21,8 @@ use App\Models\Invoice;
  */
 class InvoiceTransformer extends BaseTransformer
 {
+    protected bool $has_decimal_point = true;
+
     /**
      * @param $line_items_data
      *
@@ -39,6 +41,10 @@ class InvoiceTransformer extends BaseTransformer
             throw new ImportException('Invoice number already exists');
         }
 
+        if (strtolower($this->getString($invoice_data, 'Invoice Status')) === 'void') {
+            throw new ImportException('Void invoice not imported');
+        }
+
         $invoiceStatusMap = [
             'sent'  => Invoice::STATUS_SENT,
             'draft' => Invoice::STATUS_DRAFT,
@@ -46,9 +52,10 @@ class InvoiceTransformer extends BaseTransformer
 
         $transformed = [
             'company_id'  => $this->company->id,
-            'client_id'   => $this->getClient($this->getString($invoice_data, 'Client Name'), null),
+            'client_id'   => $this->getClient($this->getString($invoice_data, 'Client Name'), null, $this->getString($invoice_data, 'Currency')),
             'number'      => $this->getString($invoice_data, 'Invoice #', null),
             'date'        => isset($invoice_data['Date Issued']) ? $this->parseDate($invoice_data['Date Issued']) : null,
+            'due_date'    => ! empty($invoice_data['Date Due']) ? $this->parseDate($invoice_data['Date Due']) : null,
             'amount'      => 0,
             'is_amount_discount' => false,
             'status_id'   => $invoiceStatusMap[$status
@@ -74,6 +81,9 @@ class InvoiceTransformer extends BaseTransformer
         }
         $transformed['line_items'] = $line_items;
 
+        $this->checkCurrency($transformed['client_id'], $this->getString($invoice_data, 'Currency'));
+        $transformed = $this->matchTotal($transformed, $transformed['amount']);
+
         if (! empty($invoice_data['Date Paid'])) {
             $transformed['payments'] = [[
                 'date'   => $this->parseDate($invoice_data['Date Paid']),
@@ -87,8 +97,8 @@ class InvoiceTransformer extends BaseTransformer
     //Line Subtotal
     public function calcTaxRate($record, $field)
     {
-        if (isset($record['Line Subtotal']) && $record['Line Subtotal'] > 0) {
-            return ($record[$field] / $record['Line Subtotal']) * 100;
+        if ($this->getFloat($record, 'Line Subtotal') != 0) {
+            return $this->getFloat($record, $field) / $this->getFloat($record, 'Line Subtotal') * 100;
         }
 
         $tax_amount1 = isset($record['Tax 1 Amount']) ? floatval($record['Tax 1 Amount']) : 0;
@@ -100,7 +110,7 @@ class InvoiceTransformer extends BaseTransformer
         $subtotal = $line_total - $tax_amount2 - $tax_amount1;
 
         if ($subtotal > 0) {
-            return $record[$field] / $subtotal * 100;
+            return $this->getFloat($record, $field) / $subtotal * 100;
         }
 
         return 0;
@@ -109,6 +119,6 @@ class InvoiceTransformer extends BaseTransformer
     /** @return float  */
     public function getFreshbookQuantityFloat($data, $field)
     {
-        return $data[$field] ?? 0;
+        return $this->getFloat($data, $field);
     }
 }

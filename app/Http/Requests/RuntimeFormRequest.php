@@ -25,6 +25,10 @@ trait RuntimeFormRequest
 
         $validator->setContainer(app());
 
+        if (property_exists($validator, 'import_mode')) {
+            $validator->import_mode = true;
+        }
+
         $validator->prepareForValidation();
 
         $validator->setValidator(Validator::make($validator->all(), $validator->rules()));

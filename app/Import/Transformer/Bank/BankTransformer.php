@@ -59,7 +59,7 @@ class BankTransformer extends BaseTransformer
             return abs($this->getFloat($transaction, 'transaction.amount'));
         }
 
-        if (isset($transaction['transaction.payment_type_Credit'])) {
+        if ($this->getFloat($transaction, 'transaction.payment_type_Credit') != 0) {
             return abs($this->getFloat($transaction, 'transaction.payment_type_Credit'));
         }
 
@@ -73,15 +73,15 @@ class BankTransformer extends BaseTransformer
     private function calculateType($transaction)
     {
 
-        if (array_key_exists('transaction.payment_type_Credit', $transaction) && is_numeric($transaction['transaction.payment_type_Credit'])) {
+        if ($this->getFloat($transaction, 'transaction.payment_type_Credit') != 0) {
             return 'CREDIT';
         }
 
-        if (array_key_exists('transaction.payment_type_Debit', $transaction) && is_numeric($transaction['transaction.payment_type_Debit'])) {
+        if ($this->getFloat($transaction, 'transaction.payment_type_Debit') != 0) {
             return 'DEBIT';
         }
 
-        if (array_key_exists('transaction.base_type', $transaction) && (($transaction['transaction.base_type'] == 'DEBIT') || strtolower($transaction['transaction.base_type']) == 'withdrawal')) {
+        if (array_key_exists('transaction.base_type', $transaction) && in_array(strtolower($transaction['transaction.base_type']), ['debit', 'withdrawal'])) {
             return 'DEBIT';
         }
 

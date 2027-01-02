@@ -19,6 +19,8 @@ use App\Import\Transformer\BaseTransformer;
  */
 class ExpenseTransformer extends BaseTransformer
 {
+    protected bool $has_decimal_point = true;
+
     /**
      * @param $line_items_data
      *
@@ -33,8 +35,8 @@ class ExpenseTransformer extends BaseTransformer
         $tax_rate = 0;
 
         foreach ($line_items_data as $record) {
-            $amount += floatval($record['Amount (One column)']);
-            $total_tax += floatval($record['Sales Tax Amount']);
+            $amount += $this->getFloat($record, 'Amount (One column)');
+            $total_tax += $this->getFloat($record, 'Sales Tax Amount');
         }
 
         $tax_rate = $total_tax > 0 ? round(($total_tax / $amount) * 100, 3) : 0;
@@ -53,7 +55,7 @@ class ExpenseTransformer extends BaseTransformer
             'vendor_id'   => $this->getVendorIdOrCreate($this->getString($data, 'Vendor')),
             'number' 	  => $this->getString($data, 'Bill Number', null),
             'public_notes' => $public_notes,
-            'date'        => $this->parseDate($data['Transaction Date Added']) ?: now()->format('Y-m-d'), //27-01-2022
+            'date'        => $this->parseDate($data['Transaction Date']) ?: now()->format('Y-m-d'), //27-01-2022
             'currency_id' => $this->company->settings->currency_id,
             'category_id' => $this->getOrCreateExpenseCategry($data['Account Name']),
             'amount'	  => $amount,

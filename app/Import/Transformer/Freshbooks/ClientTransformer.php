@@ -31,18 +31,21 @@ class ClientTransformer extends BaseTransformer
     {
         $data = reset($client_data);
 
-        if (isset($data['Organization']) && $this->hasClient($data['Organization'])) {
+        /** A person has no organization */
+        $name = $this->getString($data, 'Organization') ?: trim($this->getString($data, 'First Name').' '.$this->getString($data, 'Last Name'));
+
+        if ($name && $this->hasClient($name)) {
             throw new ImportException('Client already exists');
         }
 
         $settings = ClientSettings::defaults();
-        $settings->currency_id = $this->company->settings->currency_id;
+        $settings->currency_id = $this->getCurrencyByCode($data, 'Currency');
         $address1 = data_get($data, 'Street', data_get($data, 'Address Line 1', ''));
         $address2 = data_get($data, 'Address Line 2', '');
 
         $client = [
             'company_id'     => $this->company->id,
-            'name'           => $this->getString($data, 'Organization'),
+            'name'           => $name,
             'phone'     => $this->getString($data, 'Phone'),
             'address1'       => $address1,
             'address2'       => $address2,

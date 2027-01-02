@@ -21,6 +21,8 @@ use App\Models\Invoice;
  */
 class InvoiceTransformer extends BaseTransformer
 {
+    protected bool $has_decimal_point = true;
+
     /**
      * @param $line_items_data
      *
@@ -61,13 +63,16 @@ class InvoiceTransformer extends BaseTransformer
             'date'        => $this->parseDate($invoice_data[$date_key]) ?: now()->format('Y-m-d'), //27-01-2022
             // 'currency_id' => $this->getCurrencyByCode($invoice_data, 'Currency'),
             'status_id'   => Invoice::STATUS_SENT,
-            'due_date'	  => array_key_exists('Due Date', $invoice_data) ? $this->parseDate($invoice_data['Due Date']) : null,
+            'uses_inclusive_taxes' => false,
+            'due_date'	  => ! empty($invoice_data['Due Date']) ? $this->parseDate($invoice_data['Due Date']) : null,
         ];
 
         $line_items = [];
         $payments = [];
+        $total = 0;
+
         foreach ($line_items_data as $record) {
-            if (array_key_exists('Account Type', $record) && $record['Account Type'] === 'Income') {
+            if (array_key_exists('Account Type', $record) && in_array('Income', [$record['Account Type'], $record['Account Group'] ?? ''])) {
                 $description = $this->getString($record, 'Transaction Line Description');
 
                 // Remove duplicate data from description
@@ -79,21 +84,29 @@ class InvoiceTransformer extends BaseTransformer
                     $description = substr($description, strlen($invoice_number) + 3);
                 }
 
+                $cost = $this->getFloat($record, 'Amount Before Sales Tax');
+
                 $line_items[] = [
                     'notes'     => $description,
-                    'cost'      => $this->getFloat($record, 'Amount Before Sales Tax'),
+                    'cost'      => $cost,
                     'tax_name1' => $this->getString($record, 'Sales Tax Name'),
-                    'tax_rate1' => $this->getFloat($record, 'Sales Tax Amount'),
+                    'tax_rate1' => $cost != 0 ? round($this->getFloat($record, 'Sales Tax Amount') / $cost * 100, 3) : 0,
 
                     'quantity' => 1,
                 ];
             } elseif (array_key_exists('Account Type', $record) && $record['Account Type'] === 'System Receivable Invoice') {
-                // This is a payment
-                $payments[] = [
-                    'date'   => $this->parseDate($invoice_data[$date_key]),
-                    'amount' => $this->getFloat($record, 'Amount (One column)'),
-                ];
-            } else {
+                // The invoice adds to the receivable, a payment takes from it
+                $amount = $this->getFloat($record, 'Amount (One column)');
+
+                if ($amount < 0) {
+                    $payments[] = [
+                        'date'   => $this->parseDate($record[$date_key]),
+                        'amount' => abs($amount),
+                    ];
+                } else {
+                    $total += $amount;
+                }
+            } elseif (! array_key_exists('Account Type', $record)) {
                 //could be a generate invoices.csv file
 
                 $calculated_tax_rate = 0;
@@ -122,6 +135,6 @@ class InvoiceTransformer extends BaseTransformer
         $transformed['line_items'] = $line_items;
         $transformed['payments'] = $payments;
 
-        return $transformed;
+        return $total ? $this->matchTotal($transformed, $total) : $transformed;
     }
 }

@@ -43,12 +43,6 @@ class Invoice2Go extends BaseImport
 
     public function invoice()
     {
-        //make sure we update and create products with wave
-        $initial_update_products_value = $this->company->update_products;
-        $this->company->update_products = true;
-
-        $this->company->save();
-
         $entity_type = 'invoice';
 
         $data = $this->getCsvData($entity_type);
@@ -60,6 +54,12 @@ class Invoice2Go extends BaseImport
 
             return;
         }
+
+        //make sure we update and create products with wave
+        $initial_update_products_value = $this->company->update_products;
+        $this->company->update_products = true;
+
+        $this->company->save();
 
         $this->request_name = StoreInvoiceRequest::class;
         $this->repository_name = InvoiceRepository::class;

@@ -5327,6 +5327,9 @@ paths:
           - **skip_header** — Set to `true` to skip the first row of the CSV (the header row).
           - **column_map** — An object keyed by entity type (e.g. `invoice`, `client`). Each entity contains:
             - **mapping** — An object where each key is the CSV column index (as a string) and each value is the target system field from the `available` array, or an empty string `""` to skip that column.
+          - **files** — Xero and Harvest exports are uploaded here, without `/api/v1/preimport`:
+            - `xero`: `client`, `product`, `invoice`
+            - `harvest`: `client`, `contact`, `project`, `invoice`, `invoice_line`, `payment`, `quote`, `quote_line`, `expense`, `task`
 
           ---
 

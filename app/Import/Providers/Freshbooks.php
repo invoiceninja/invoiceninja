@@ -67,6 +67,16 @@ class Freshbooks extends BaseImport
 
         $this->transformer = new ClientTransformer($this->company);
 
+        /** The clients export has no currency, take it from the client's invoices */
+        $invoices = $this->getCsvData('invoice') ?: [[]];
+        $columns = array_flip($invoices[0]);
+        $currencies = $this->getClientCurrencies($invoices, $columns['Client Name'] ?? '', $columns['Currency'] ?? '');
+
+        foreach ($data as $key => $client) {
+            $name = ($client['Organization'] ?? '') ?: trim(($client['First Name'] ?? '').' '.($client['Last Name'] ?? ''));
+            $data[$key]['Currency'] = $currencies[$name] ?? '';
+        }
+
         $data = $this->groupClients($data, 'Organization');
 
         $client_count = $this->ingest($data, $entity_type);
@@ -76,12 +86,6 @@ class Freshbooks extends BaseImport
 
     public function invoice()
     {
-        //make sure we update and create products with wave
-        $initial_update_products_value = $this->company->update_products;
-        $this->company->update_products = true;
-
-        $this->company->save();
-
         $entity_type = 'invoice';
 
         $data = $this->getCsvData($entity_type);
@@ -93,6 +97,12 @@ class Freshbooks extends BaseImport
 
             return;
         }
+
+        //make sure we update and create products with wave
+        $initial_update_products_value = $this->company->update_products;
+        $this->company->update_products = true;
+
+        $this->company->save();
 
         $this->request_name = StoreInvoiceRequest::class;
         $this->repository_name = InvoiceRepository::class;

@@ -158,7 +158,7 @@ class BaseImport
 
     public function detectDelimiter($csvfile)
     {
-        $delimiters = [',', '.', ';', '|'];
+        $delimiters = [',', ';', '|'];
         $bestDelimiter = ',';
         $count = 0;
 
@@ -215,6 +215,20 @@ class BaseImport
 
     }
 
+    /** For a clients export without currencies: the one most invoices of the client have */
+    protected function getClientCurrencies(array $invoices, string|int $client_key, string|int $currency_key): array
+    {
+        $counts = [];
+
+        foreach ($invoices as $invoice) {
+            $client = $invoice[$client_key] ?? '';
+            $currency = $invoice[$currency_key] ?? '';
+            $counts[$client][$currency] = ($counts[$client][$currency] ?? 0) + 1;
+        }
+
+        return array_map(fn ($currencies) => array_search(max($currencies), $currencies), $counts);
+    }
+
     public function groupClients($csvData, $key)
     {
         $first_item = is_array($csvData) ? reset($csvData) : false;
@@ -268,7 +282,7 @@ class BaseImport
             //         'error' => 'No invoice number',
             //     ];
             // } else {
-            $grouped[$line_item[$key]][$source_row] = $line_item;
+            $grouped[$line_item[$key] ?: "row_{$source_row}"][$source_row] = $line_item;
             // }
         }
 
@@ -553,6 +567,12 @@ class BaseImport
                 } else {
                     if ($this->transformer->hasProduct($entity['product_key'])) {
                         $product = $this->transformer->getProduct($entity['product_key']);
+
+                        /** Only change what is in the file */
+                        if ($this->import_type === 'csv') {
+                            $columns = str_replace(['product.', 'image_url', 'tax_category'], ['', 'product_image', 'tax_id'], array_keys($record));
+                            $entity = array_intersect_key($entity, array_flip($columns));
+                        }
                     } else {
                         $product = $this->factory_name::create($this->company->id, $this->getUserIDForRecord($entity));
                     }
@@ -664,6 +684,8 @@ class BaseImport
         $task_transformer = $this->transformer;
 
         $task_repository = new TaskRepository();
+        $task_repository->import_mode = true;
+        $projects = [];
 
         $tasks = $this->groupTasks($tasks, $task_number_key);
 
@@ -696,12 +718,24 @@ class BaseImport
 
                     $task_repository->save($task_data, $task);
 
+                    if ($task->project_id) {
+                        $projects[$task->project_id] = $task;
+                    }
+
+                    if (! empty($task_data['archived'])) {
+                        $task->deleteQuietly();
+                    }
+
                     $count++;
 
                 }
             } catch (Throwable $ex) {
                 $this->handleImportFailure($ex, 'task', $record_for_context, $record_key);
             }
+        }
+
+        foreach ($projects as $task) {
+            $task_repository->calculateProjectDuration($task);
         }
 
         return $count;
@@ -890,6 +924,10 @@ class BaseImport
                 $invoice->status_id = Invoice::STATUS_PARTIAL;
                 $invoice->save();
             }
+        }
+
+        if (! empty($invoice_data['cancelled'])) {
+            $invoice = $invoice->service()->handleCancellation()->save();
         }
 
         return $invoice;
@@ -1181,14 +1219,35 @@ class BaseImport
         }
     }
 
-    public function preTransform(array $data, $entity_type)
+    public function preTransform(?array $data, $entity_type)
     {
+        if (empty($data)) {
+            return [];
+        }
+
         $keys = array_shift($data);
         ksort($keys);
 
-        return array_map(function ($values) use ($keys) {
-            return array_combine($keys, $values);
-        }, $data);
+        $rows = [];
+
+        foreach ($data as $values) {
+            if (trim(implode('', $values)) === '') {
+                continue;
+            }
+
+            if (trim(implode('', array_slice($values, count($keys)))) !== '') {
+                $this->error_array[$entity_type][] = [
+                    $entity_type => $values,
+                    'error' => sprintf('The row has %d columns; expected %d.', count($values), count($keys)),
+                ];
+
+                continue;
+            }
+
+            $rows[] = array_combine($keys, array_pad(array_slice($values, 0, count($keys)), count($keys), ''));
+        }
+
+        return $rows;
     }
 
     public function preTransformCsv(array $data, string $entity_type): array|false
@@ -1236,6 +1295,10 @@ class BaseImport
 
         foreach ($data as $source_row => $row) {
             if (!is_array($row)) {
+                continue;
+            }
+
+            if (trim(implode('', $row)) === '') {
                 continue;
             }
 

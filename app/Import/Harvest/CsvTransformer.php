@@ -14,6 +14,7 @@ namespace App\Import\Harvest;
 
 use App\Models\Country;
 use App\Models\Currency;
+use App\Utils\Number;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -21,19 +22,34 @@ use RuntimeException;
 
 class CsvTransformer
 {
+    private ?string $timezone = null;
+
+    /** @var array<string, array<int, array<string, string>>> */
+    private array $skipped = [];
+
     public function __construct(private readonly AddressParser $address_parser) {}
+
+    /** The times in the files are in the timezone of the company */
+    public function setTimezone(string $timezone): self
+    {
+        $this->timezone = $timezone;
+
+        return $this;
+    }
 
     /**
      * @param array<string, array<int, array<string, string>>> $rows
      * @param array<int, Entity> $entities
      * @return array{
      *     records: array<string, array<int, array<string, mixed>>>,
-     *     unmatched_contacts: array<int, array<string, string>>
+     *     unmatched_contacts: array<int, array<string, string>>,
+     *     skipped: array<string, array<int, array<string, string>>>
      * }
      */
     public function transform(array $rows, array $entities, bool $resolve_currency): array
     {
         $records = [];
+        $this->skipped = [];
 
         foreach ($entities as $entity) {
             $records[$entity->value] = match ($entity) {
@@ -59,6 +75,7 @@ class CsvTransformer
         return [
             'records' => $records,
             'unmatched_contacts' => $unmatched_contacts,
+            'skipped' => $this->skipped,
         ];
     }
 
@@ -70,6 +87,7 @@ class CsvTransformer
     {
         $client_rows = $rows['clients'] ?? [];
         $known_clients = [];
+        $currencies = [];
 
         foreach ($client_rows as $row) {
             $name = $this->value($row, ['client name', 'client']);
@@ -83,6 +101,7 @@ class CsvTransformer
             foreach ($rows[$kind] ?? [] as $row) {
                 $name = $this->value($row, ['client', 'client name']);
                 $key = $this->key($name);
+                $currencies[$key] ??= $this->currencyIdForCode($this->value($row, ['currency', 'currency code']));
 
                 if ($key === '' || isset($known_clients[$key])) {
                     continue;
@@ -106,7 +125,7 @@ class CsvTransformer
             $address = $this->address_parser->parse($this->value($row, ['address']));
             $currency_id = $resolve_currency
                 ? $this->currencyIdForCountry($address['country_code'] ?? null)
-                : null;
+                : ($currencies[$key] ?? null);
             $payload = array_merge(
                 ['name' => $name],
                 $address,
@@ -206,6 +225,8 @@ class CsvTransformer
             $key = $this->projectKey($client, $name);
 
             if (isset($records[$key])) {
+                $this->skipped['projects'][] = $row;
+
                 continue;
             }
 
@@ -359,6 +380,8 @@ class CsvTransformer
             $hours = $this->number($this->value($row, ['hours', 'hours rounded', 'rounded hours']));
 
             if ($date === '' || $client === '' || $project === '') {
+                $this->skipped['time_entries'][] = $row;
+
                 continue;
             }
 
@@ -385,7 +408,7 @@ class CsvTransformer
                 'rate' => $this->number($this->value($row, ['billable rate', 'rate'])),
                 'custom_value1' => $task,
                 'custom_value2' => trim($this->value($row, ['first name']) . ' ' . $this->value($row, ['last name'])),
-            ]), $references);
+            ]), $references) + ['invoiced' => $this->boolean($this->value($row, ['invoiced?', 'invoiced']))];
         }
 
         return $records;
@@ -435,6 +458,8 @@ class CsvTransformer
             $amount = $this->number($this->value($row, ['cost', 'total cost', 'amount']));
 
             if ($date === '' || $amount === null) {
+                $this->skipped['expenses'][] = $row;
+
                 continue;
             }
 
@@ -451,7 +476,7 @@ class CsvTransformer
             }
 
             if ($category !== '') {
-                $references['category_id'] = $this->reference(Entity::ExpenseCategories, $this->key($category));
+                $references['category_id'] = $this->reference(Entity::ExpenseCategories, $this->key($category), $category);
             }
 
             $email = $this->value($row, ['email', 'email address']);
@@ -464,7 +489,8 @@ class CsvTransformer
                 'date' => $date,
                 'amount' => $amount,
                 'private_notes' => $this->value($row, ['notes', 'description']),
-                'should_be_invoiced' => $this->boolean($this->value($row, ['billable?', 'billable'])),
+                'should_be_invoiced' => $this->boolean($this->value($row, ['billable?', 'billable']))
+                    && ! $this->boolean($this->value($row, ['invoiced?', 'invoiced'])),
                 'currency_id' => $this->currencyIdForCode($this->value($row, ['currency', 'currency code'])),
                 'custom_value1' => trim($this->value($row, ['first name']) . ' ' . $this->value($row, ['last name'])),
                 'custom_value2' => $this->value($row, ['approval status']),
@@ -500,6 +526,10 @@ class CsvTransformer
             }
         }
 
+        $this->skipped[$entity->value] = array_filter(
+            $document_rows,
+            fn(array $row): bool => $this->documentNumber($row, $entity) === '' || $this->value($row, ['client', 'client name']) === '',
+        );
         $documents = $this->documentMetadata($document_rows, $entity);
         $number_counts = array_count_values(array_column($documents, 'source_number'));
         $records = [];
@@ -520,8 +550,12 @@ class CsvTransformer
                 $matched_lines = $lines_by_number[$source_number] ?? [];
             }
 
+            $subtotal = $this->number($this->value($row, ['subtotal']));
+            $taxable = $subtotal === null ? null : $subtotal - ($this->number($this->value($row, ['discount'])) ?? 0);
+            $tax_rate1 = $this->exclusiveTaxRate($this->number($this->value($row, ['tax', 'tax amount', 'tax 1'])), $taxable);
+            $tax_rate2 = $this->exclusiveTaxRate($this->number($this->value($row, ['tax2', 'tax 2', 'tax 2 amount'])), $taxable);
             $line_items = array_map(
-                fn(array $line): array => $this->lineItem($line),
+                fn(array $line): array => $this->lineItem($line, $tax_rate1, $tax_rate2),
                 $matched_lines,
             );
             $has_line_item_taxes = $this->hasLineItemTaxes($line_items);
@@ -546,19 +580,11 @@ class CsvTransformer
                 }
             }
 
-            $subtotal = $this->number($this->value($row, ['subtotal']));
-            $tax_rate1 = $has_line_item_taxes
-                ? null
-                : $this->exclusiveTaxRate(
-                    $this->number($this->value($row, ['tax', 'tax amount', 'tax 1'])),
-                    $subtotal,
-                );
-            $tax_rate2 = $has_line_item_taxes
-                ? null
-                : $this->exclusiveTaxRate(
-                    $this->number($this->value($row, ['tax2', 'tax 2', 'tax 2 amount'])),
-                    $subtotal,
-                );
+            if ($has_line_item_taxes) {
+                $tax_rate1 = null;
+                $tax_rate2 = null;
+            }
+
             $discount = $this->number($this->value($row, ['discount', 'discount percentage']));
 
             if ($has_line_item_discounts) {
@@ -587,7 +613,7 @@ class CsvTransformer
                 $payload,
                 ['client_id' => $this->reference(Entity::Clients, $this->key($client), $client)],
                 $entity === Entity::Estimates && $this->date($this->value($row, ['accepted date'])) !== '' ? ['approve'] : [],
-            );
+            ) + ['row' => $row];
         }
 
         return $records;
@@ -623,6 +649,8 @@ class CsvTransformer
             $amount = $this->number($this->value($row, ['amount paid', 'payment amount', 'amount']));
 
             if ($invoice_number === '' || $client === '' || $amount === null) {
+                $this->skipped['invoice_payments'][] = $row;
+
                 continue;
             }
 
@@ -725,18 +753,21 @@ class CsvTransformer
     }
 
     /** @param array<string, string> $row */
-    private function lineItem(array $row): array
+    private function lineItem(array $row, ?float $invoice_rate1, ?float $invoice_rate2): array
     {
         $quantity = $this->number($this->value($row, ['item quantity', 'quantity', 'hours'])) ?? 1;
         $cost = $this->number($this->value($row, ['item unit price', 'unit price', 'rate', 'cost'])) ?? 0;
         $item_amount = $this->number($this->value($row, ['item amount', 'amount'])) ?? ($quantity * $cost);
+        $item_amount -= $this->number($this->value($row, ['item discount'])) ?? 0;
         $tax_rate1 = $this->exclusiveTaxRate(
             $this->number($this->value($row, ['item tax', 'tax amount', 'tax'])),
             $item_amount,
+            $invoice_rate1,
         );
         $tax_rate2 = $this->exclusiveTaxRate(
             $this->number($this->value($row, ['item tax2', 'item tax 2', 'tax 2 amount', 'tax2'])),
             $item_amount,
+            $invoice_rate2,
         );
 
         return $this->compact([
@@ -802,10 +833,23 @@ class CsvTransformer
         return trim(implode("\n\n", array_filter([$notes, $harvest_status])));
     }
 
-    private function exclusiveTaxRate(?float $tax_amount, ?float $subtotal): ?float
+    private function exclusiveTaxRate(?float $tax_amount, ?float $subtotal, ?float $invoice_rate = null): ?float
     {
-        if ($tax_amount === null || $tax_amount == 0.0 || $subtotal === null || $subtotal <= 0.0) {
+        if ($tax_amount === null || $tax_amount == 0.0 || $subtotal === null || $subtotal == 0.0) {
             return null;
+        }
+
+        if ($invoice_rate !== null && round(abs($subtotal * $invoice_rate / 100 - $tax_amount), 2) <= 0.01) {
+            return $invoice_rate;
+        }
+
+        /** 74.03 on 740.25 is 10%, not 10.000675% */
+        for ($precision = 0; $precision < 6; $precision++) {
+            $rate = round($tax_amount / $subtotal * 100, $precision);
+
+            if (round($subtotal * $rate / 100, 2) == $tax_amount) {
+                return $rate;
+            }
         }
 
         return round(($tax_amount / $subtotal) * 100, 6);
@@ -852,11 +896,11 @@ class CsvTransformer
     /** @param array<string, string> $row */
     private function timeLog(string $date, array $row, ?float $hours): array
     {
-        $timezone = (string) config('app.timezone', 'UTC');
-        $started_time = $this->value($row, ['started time', 'start time']);
+        $timezone = $this->timezone ?? (string) config('app.timezone', 'UTC');
+        $started_time = $this->value($row, ['started at', 'started time', 'start time']);
         $ended_time = $this->value($row, ['ended time', 'end time']);
-        $start = CarbonImmutable::parse($date . ' ' . ($started_time ?: '00:00:00'), $timezone);
-        $end = $ended_time !== ''
+        $start = CarbonImmutable::parse($date . ' ' . (strtotime($started_time) ? $started_time : '00:00:00'), $timezone);
+        $end = $hours === null && strtotime($ended_time)
             ? CarbonImmutable::parse($date . ' ' . $ended_time, $timezone)
             : $start->addSeconds(max(1, (int) round(($hours ?? 0) * 3600)));
 
@@ -891,7 +935,8 @@ class CsvTransformer
 
         /** @var Collection<int, Currency> $currencies */
         $currencies = app('currencies');
-        $currency = $currencies->firstWhere('code', strtoupper($currency_code));
+        /** Euro - EUR */
+        $currency = $currencies->firstWhere('code', strtoupper(substr($currency_code, -3)));
 
         return $currency ? (string) $currency->id : null;
     }
@@ -916,18 +961,13 @@ class CsvTransformer
 
     private function number(string $value): ?float
     {
-        if (trim($value) === '') {
+        if (! preg_match('/\d/', $value)) {
             return null;
         }
 
         $negative = str_contains($value, '(') && str_contains($value, ')');
-        $number = preg_replace('/[^0-9.\-]/', '', str_replace(',', '', $value)) ?? '';
 
-        if ($number === '' || ! is_numeric($number)) {
-            return null;
-        }
-
-        return (float) $number * ($negative ? -1 : 1);
+        return (float) Number::parseFloat($value) * ($negative ? -1 : 1);
     }
 
     private function boolean(string $value, bool $default = false): bool

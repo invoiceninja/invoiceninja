@@ -24,7 +24,7 @@ trait ValidatesClientImportLimit
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if ($validator->errors()->isNotEmpty() || !in_array($this->input('import_type'), ['csv', 'freshbooks', 'waveaccounting', 'zoho', 'invoicely'], true)) {
+            if ($validator->errors()->isNotEmpty() || !in_array($this->input('import_type'), ['csv', 'freshbooks', 'waveaccounting', 'zoho', 'invoicely', 'harvest', 'xero'], true)) {
                 return;
             }
 
@@ -83,7 +83,7 @@ trait ValidatesClientImportLimit
         }
 
         $csv = Reader::fromString($contents);
-        $delimiter_stats = Info::getDelimiterStats($csv, [',', '.', ';', '|']);
+        $delimiter_stats = Info::getDelimiterStats($csv, [',', ';', '|']);
         arsort($delimiter_stats);
         $csv->setDelimiter(array_key_first($delimiter_stats));
 
@@ -137,6 +137,14 @@ trait ValidatesClientImportLimit
     {
         if ($this->input('import_type') === 'freshbooks') {
             return array_search('Organization', $headers, true);
+        }
+
+        if ($this->input('import_type') === 'harvest') {
+            return array_search('Client Name', $headers, true);
+        }
+
+        if ($this->input('import_type') === 'xero') {
+            return array_search('ContactName', array_map(fn ($header) => ltrim(trim($header ?? ''), '*'), $headers), true);
         }
 
         if ($this->input('import_type') !== 'csv') {

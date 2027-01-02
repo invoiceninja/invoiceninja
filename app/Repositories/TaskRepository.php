@@ -273,7 +273,7 @@ class TaskRepository extends BaseRepository
 
         foreach ($time_log as $key => $value) {
 
-            if (is_array($time_log[$key]) && count($time_log[$key]) >= 2) {
+            if (! $this->import_mode && is_array($time_log[$key]) && count($time_log[$key]) >= 2) {
                 $time_log[$key][1] = $this->roundTimeLog($time_log[$key][0], $time_log[$key][1]);
             }
 
@@ -307,7 +307,7 @@ class TaskRepository extends BaseRepository
         $task->saveQuietly();
 
         // Compare with the assignee from before fill(), and dispatch after the final save so a new task has its number.
-        if (isset($data['assigned_user_id']) && $data['assigned_user_id'] != $original_assigned_user_id) {
+        if (! $this->import_mode && isset($data['assigned_user_id']) && $data['assigned_user_id'] != $original_assigned_user_id) {
             TaskAssigned::dispatch($task, $task->company->db)->delay(2);
         }
 
@@ -317,7 +317,10 @@ class TaskRepository extends BaseRepository
 
         $this->syncResolvedTags($task, $tag_ids);
 
-        $this->calculateProjectDuration($task);
+        /** An import does this once per project */
+        if (! $this->import_mode) {
+            $this->calculateProjectDuration($task);
+        }
 
         return $task;
     }
@@ -327,7 +330,7 @@ class TaskRepository extends BaseRepository
     {
 
         if (isset($time_log[0][0])) {
-            return \Carbon\Carbon::createFromTimestamp((int) $time_log[0][0])->addSeconds($task->company->utc_offset());
+            return \Carbon\Carbon::createFromTimestamp((int) $time_log[0][0], $task->company->timezone()->name);
         }
 
         return null;
@@ -519,7 +522,7 @@ class TaskRepository extends BaseRepository
         return $task->number;
     }
 
-    private function calculateProjectDuration(Task $task)
+    public function calculateProjectDuration(Task $task)
     {
 
         if ($task->project) {
