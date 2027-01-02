@@ -195,8 +195,6 @@ class Statement
     }
     /**
      * Setup correct entity instance.
-     *
-     * @return Statement
      */
     protected function setupEntity(): self
     {
@@ -277,8 +275,6 @@ class Statement
 
     /**
      * Setup & prepare options.
-     *
-     * @return Statement
      */
     protected function setupOptions(): self
     {
@@ -311,8 +307,6 @@ class Statement
 
     /**
      * The collection of invoices for the statement.
-     *
-     * @return Builder
      */
     public function getInvoices(): Builder
     {
@@ -353,8 +347,6 @@ class Statement
 
     /**
      * The collection of payments for the statement.
-     *
-     * @return Builder
      */
     protected function getPayments(): Builder
     {
@@ -382,8 +374,6 @@ class Statement
 
     /**
      * The collection of credits for the statement.
-     *
-     * @return Builder
      */
     protected function getCredits(): Builder
     {
@@ -427,8 +417,6 @@ class Statement
 
     /**
      * Get the array of aging data.
-     *
-     * @return array
      */
     protected function getAging(): array
     {
@@ -446,7 +434,6 @@ class Statement
      * Generate aging amount.
      *
      * @param mixed $range
-     * @return string
      */
     private function getAgingAmount($range): string
     {
@@ -531,8 +518,6 @@ class Statement
 
     /**
      * Get correct design for statement.
-     *
-     * @return \App\Models\Design
      */
     protected function getDesign(): Design
     {

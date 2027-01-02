@@ -139,7 +139,6 @@ class ClientRepository extends BaseRepository
      * Store clients in bulk.
      *
      * @param array $client
-     * @return Client|null
      */
     public function create($client): ?Client
     {
@@ -157,7 +156,6 @@ class ClientRepository extends BaseRepository
      *
      * @param  mixed $clients
      * @param  mixed $group_settings_id
-     * @return void
      */
     public function assignGroup($clients, $group_settings_id): void
     {

@@ -78,7 +78,6 @@ class PaywareApi
     /**
      * Login to vPOS and return a cookie jar with the session.
      *
-     * @return CookieJar
      *
      * @throws \Exception
      */

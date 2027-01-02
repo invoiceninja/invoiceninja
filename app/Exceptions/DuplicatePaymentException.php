@@ -20,8 +20,6 @@ class DuplicatePaymentException extends Exception
 {
     /**
      * Report the exception.
-     *
-     * @return void
      */
     public function report(): void
     {
@@ -32,7 +30,6 @@ class DuplicatePaymentException extends Exception
      * Render the exception into an HTTP response.
      *
      * @param  Request  $request
-     * @return JsonResponse
      */
     public function render($request): JsonResponse
     {

@@ -100,7 +100,6 @@ class SmtpController extends BaseController
      * provide a constant delay to avoid timing oracles.
      *
      * @param  float $startedAt
-     * @return void
      */
     private function padResponse(float $startedAt): void
     {

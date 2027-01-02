@@ -22,8 +22,6 @@ class ArraySerializer extends FractalArraySerializer
     /**
      * @param string $resourceKey
      * @param array  $data
-     *
-     * @return array
      */
     public function collection(?string $resourceKey, array $data): array
     {
@@ -33,8 +31,6 @@ class ArraySerializer extends FractalArraySerializer
     /**
      * @param string $resourceKey
      * @param array  $data
-     *
-     * @return array
      */
     public function item(?string $resourceKey, array $data): array
     {

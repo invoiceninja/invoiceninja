@@ -45,8 +45,6 @@ class SubscriptionStatus extends AbstractService
 
     /**
      * GetProRataRefund
-     *
-     * @return float
      */
     public function getProRataRefund(): float
     {
@@ -75,7 +73,6 @@ class SubscriptionStatus extends AbstractService
      * GetProRataRatio
      *
      * The ratio of days used / days in interval
-     * @return float
      */
     public function getProRataRatio(): float
     {
@@ -110,8 +107,6 @@ class SubscriptionStatus extends AbstractService
      * CheckInGoodStanding
      *
      * Are there any outstanding invoices?
-     *
-     * @return self
      */
     private function checkInGoodStanding(): self
     {
@@ -136,8 +131,6 @@ class SubscriptionStatus extends AbstractService
      * Check if this subscription is in its trial window.
      *
      * Trials do not have an invoice yet - only a pending recurring invoice.
-     *
-     * @return self
      */
     private function checkTrial(): self
     {
@@ -168,8 +161,6 @@ class SubscriptionStatus extends AbstractService
     /**
      * Determines if this subscription
      * is eligible for a refund.
-     *
-     * @return self
      */
     private function checkRefundable(): self
     {
@@ -199,7 +190,6 @@ class SubscriptionStatus extends AbstractService
      * setRefundable
      *
      * @param  bool $refundable
-     * @return self
      */
     private function setRefundable(bool $refundable): self
     {
@@ -212,7 +202,6 @@ class SubscriptionStatus extends AbstractService
      * Sets the is_trial flag
      *
      * @param  bool $is_trial
-     * @return self
      */
     private function setIsTrial(bool $is_trial): self
     {

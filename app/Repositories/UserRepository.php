@@ -256,7 +256,6 @@ class UserRepository extends BaseRepository
      * the queries are appropriate for all users
      *
      * @param  User   $user
-     * @return void
      */
     private function verifyCorrectCompanySizeForPermissions(User $user): void
     {
@@ -280,7 +279,6 @@ class UserRepository extends BaseRepository
      *
      * @param  User $user
      * @param  User $new_owner_user
-     * @return void
      */
     public function purge(User $user, User $new_owner_user): void
     {

@@ -37,8 +37,6 @@ class TaskScheduler implements ShouldQueue
 
     /**
      * Execute the job.
-     *
-     * @return void
      */
     public function handle(): void
     {
@@ -59,7 +57,6 @@ class TaskScheduler implements ShouldQueue
      * run
      *
      * @param  mixed $db
-     * @return void
      */
     private function run(?string $db): void
     {

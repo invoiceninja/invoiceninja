@@ -159,7 +159,6 @@ class PdfService
     /**
      * Renders the dom document to HTML
      *
-     * @return void
      *
      */
     public function setJsonDesignHtml(string $html): void
@@ -214,8 +213,6 @@ class PdfService
 
     /**
      * Initialize all the services to build the PDF
-     *
-     * @return self
      */
     public function init(): self
     {
@@ -286,8 +283,6 @@ class PdfService
 
     /**
      * Check if the current design is a JSON-based design
-     *
-     * @return bool
      */
     private function isJsonDesign(): bool
     {
@@ -302,8 +297,6 @@ class PdfService
 
     /**
      * Build PDF using JSON Design Service
-     *
-     * @return void
      */
     private function buildWithJsonDesign(): void
     {
@@ -365,8 +358,6 @@ class PdfService
 
     /**
      * resolvePdfEngine
-     *
-     * @return mixed
      */
     public function resolvePdfEngine(string $html): mixed
     {

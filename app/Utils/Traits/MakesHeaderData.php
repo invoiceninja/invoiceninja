@@ -19,9 +19,6 @@ trait MakesHeaderData
 {
     use UserSessionAttributes;
 
-    /**
-     * @return array
-     */
     public function headerData(): array
     {
         //companies

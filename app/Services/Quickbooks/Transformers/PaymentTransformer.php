@@ -37,7 +37,6 @@ class PaymentTransformer extends BaseTransformer
      *
      * @param Payment $payment
      * @param QuickbooksService $qbService
-     * @return array
      */
     public function ninjaToQb(Payment $payment, QuickbooksService $qbService): array
     {

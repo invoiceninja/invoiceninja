@@ -81,9 +81,6 @@ trait HarvestsSurchargeTaxCategories
         return $this->collectTaxCategoriesFromFirstLineItem();
     }
 
-    /**
-     * @return Collection
-     */
     private function collectTaxCategoriesFromInvoice(): Collection
     {
         return collect([1, 2, 3])

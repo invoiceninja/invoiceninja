@@ -45,9 +45,6 @@ class UniqueExpenseNumberRule implements Rule
         return ctrans('texts.expense_number_taken');
     }
 
-    /**
-     * @return bool
-     */
     private function checkIfExpenseNumberUnique(): bool
     {
         if (empty($this->input['number'])) {

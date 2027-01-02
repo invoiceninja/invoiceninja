@@ -125,8 +125,6 @@ class RegistroAlta
     }
     /**
      * Entry point for building document
-     *
-     * @return self
      */
     public function run(): self
     {

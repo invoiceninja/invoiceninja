@@ -37,7 +37,6 @@ class InvoiceFilters extends QueryFilters
      * - reversed
      *
      * @param string $value The invoice status as seen by the client
-     * @return Builder
      */
     public function client_status(string $value = ''): Builder
     {
@@ -103,7 +102,6 @@ class InvoiceFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -149,7 +147,6 @@ class InvoiceFilters extends QueryFilters
     }
 
     /**
-     * @return Builder
      * @throws RuntimeException
      */
     public function status_id(string $status = ''): Builder
@@ -164,8 +161,6 @@ class InvoiceFilters extends QueryFilters
     }
 
     /**
-     * @return Builder
-     * @return Builder
      * @throws InvalidArgumentException
      */
     public function upcoming(): Builder
@@ -198,7 +193,6 @@ class InvoiceFilters extends QueryFilters
 
     /**
      *
-     * @return Builder
      * @throws InvalidArgumentException
      */
     public function overdue(): Builder
@@ -221,7 +215,6 @@ class InvoiceFilters extends QueryFilters
 
     /**
      * @param string $client_id
-     * @return Builder
      * @throws InvalidArgumentException
      */
     public function payable(string $client_id = ''): Builder
@@ -248,7 +241,6 @@ class InvoiceFilters extends QueryFilters
 
     /**
      * @param string $date
-     * @return Builder
      * @throws InvalidArgumentException
      */
     public function date(string $date = ''): Builder
@@ -262,7 +254,6 @@ class InvoiceFilters extends QueryFilters
 
     /**
      * @param string $date
-     * @return Builder
      * @throws InvalidArgumentException
      */
     public function due_date(string $date = ''): Builder
@@ -278,7 +269,6 @@ class InvoiceFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -424,7 +414,6 @@ class InvoiceFilters extends QueryFilters
      * Ensure we pad out additional includes to prevent N+1 queries.
      *
      * @param  string $includes
-     * @return Builder
      */
     public function include(string $includes = ''): Builder
     {
@@ -456,8 +445,6 @@ class InvoiceFilters extends QueryFilters
      *
      * We need to ensure we are using the correct company ID
      * as we could be hitting this from either the client or company auth guard
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {
@@ -470,7 +457,6 @@ class InvoiceFilters extends QueryFilters
 
     /**
      * @param string $filter
-     * @return Builder
      * @throws InvalidArgumentException
      */
     public function private_notes($filter = ''): Builder
@@ -485,8 +471,6 @@ class InvoiceFilters extends QueryFilters
     /**
      * We need additional filters when showing invoices for the
      * client portal. Need to automatically exclude drafts and cancelled invoices.
-     *
-     * @return Builder
      */
     private function contactViewFilter(): Builder
     {

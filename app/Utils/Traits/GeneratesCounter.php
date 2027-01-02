@@ -62,7 +62,6 @@ trait GeneratesCounter
      * @param  Client  $client
      * @param  Invoice|null  $invoice
      * @param  bool  $is_recurring
-     * @return string
      */
     public function getNextInvoiceNumber(Client $client, ?Invoice $invoice, $is_recurring = false): string
     {
@@ -76,7 +75,6 @@ trait GeneratesCounter
      *
      * @param  Client  $client
      * @param  Credit|null  $credit
-     * @return string
      */
     public function getNextCreditNumber(Client $client, ?Credit $credit): string
     {
@@ -132,7 +130,6 @@ trait GeneratesCounter
      *
      * @param  Client  $client
      * @param  Payment|null  $payment
-     * @return string
      */
     public function getNextPaymentNumber(Client $client, ?Payment $payment): string
     {
@@ -145,7 +142,6 @@ trait GeneratesCounter
      * Gets the next client number.
      *
      * @param  Client  $client
-     * @return string
      */
     public function getNextClientNumber(Client $client): string
     {
@@ -159,7 +155,6 @@ trait GeneratesCounter
      *
      * @param  string  $entity  Entity class name (e.g. Vendor::class)
      * @param  BaseModel  $model  The entity being numbered
-     * @return string
      */
     private function getNextCompanyEntityNumber(string $entity, $model): string
     {
@@ -186,7 +181,6 @@ trait GeneratesCounter
      * Gets the next vendor number.
      *
      * @param  Vendor  $vendor
-     * @return string
      */
     public function getNextVendorNumber(Vendor $vendor): string
     {
@@ -197,7 +191,6 @@ trait GeneratesCounter
      * Gets the next project number (client-scoped when a client is set, otherwise company-scoped).
      *
      * @param  Project  $project
-     * @return string
      */
     public function getNextProjectNumber(Project $project): string
     {
@@ -214,7 +207,6 @@ trait GeneratesCounter
      * Gets the next task number.
      *
      * @param  Task  $task
-     * @return string
      */
     public function getNextTaskNumber(Task $task): string
     {
@@ -225,7 +217,6 @@ trait GeneratesCounter
      * Gets the next expense number.
      *
      * @param  Expense  $expense
-     * @return string
      */
     public function getNextExpenseNumber(Expense $expense): string
     {
@@ -236,7 +227,6 @@ trait GeneratesCounter
      * Gets the next purchase order number.
      *
      * @param  PurchaseOrder  $purchase_order
-     * @return string
      */
     public function getNextPurchaseOrderNumber(PurchaseOrder $purchase_order): string
     {
@@ -247,7 +237,6 @@ trait GeneratesCounter
      * Gets the next recurring expense number.
      *
      * @param  RecurringExpense  $expense
-     * @return string
      */
     public function getNextRecurringExpenseNumber(RecurringExpense $expense): string
     {
@@ -259,7 +248,6 @@ trait GeneratesCounter
      *
      * @param  Client  $client
      * @param  string  $type  Either 'quote' or 'credit'
-     * @return bool
      */
     public function hasSharedCounter(Client $client, string $type = 'quote'): bool
     {
@@ -280,7 +268,6 @@ trait GeneratesCounter
      * @param  int  $padding
      * @param  string  $pattern
      * @param  string  $prefix
-     * @return string
      */
     private function checkEntityNumber($class, $entity, $counter, $padding, $pattern, $prefix = ''): string
     {
@@ -315,7 +302,6 @@ trait GeneratesCounter
      * @param  int  $padding
      * @param  string  $pattern
      * @param  string  $prefix
-     * @return string
      */
     public function getFormattedEntityNumber($entity, $counter, $padding, $pattern, $prefix = ''): string
     {
@@ -340,7 +326,6 @@ trait GeneratesCounter
      * @param  string  $class  Entity class name
      * @param  BaseModel  $entity
      * @param  string  $number
-     * @return bool
      */
     public function checkNumberAvailable($class, $entity, $number): bool
     {
@@ -356,7 +341,6 @@ trait GeneratesCounter
      *
      * @param  Company|Client|\App\Models\GroupSetting  $entity
      * @param  string  $counter_name
-     * @return void
      */
     private function incrementCounter($entity, string $counter_name): void
     {
@@ -382,7 +366,6 @@ trait GeneratesCounter
      *
      * @param  string  $counter
      * @param  string  $prefix
-     * @return string
      */
     private function prefixCounter($counter, $prefix): string
     {
@@ -398,7 +381,6 @@ trait GeneratesCounter
      *
      * @param  int  $counter
      * @param  int  $padding
-     * @return string
      */
     private function padCounter($counter, $padding): string
     {
@@ -645,7 +627,6 @@ trait GeneratesCounter
      * Whether the pattern contains a counter placeholder that applyNumberPattern() replaces.
      *
      * @param  string|null  $pattern
-     * @return bool
      */
     private function hasCounterToken(?string $pattern): bool
     {
@@ -658,7 +639,6 @@ trait GeneratesCounter
      * @param  BaseModel  $entity
      * @param  string  $counter
      * @param  string|null  $pattern
-     * @return string
      */
     private function applyNumberPattern($entity, string $counter, $pattern): string
     {
@@ -864,7 +844,6 @@ trait GeneratesCounter
      *
      * @param  string  $entity  Entity class name
      * @param  Company  $company
-     * @return string
      */
     private function getCompanyNumberPattern(string $entity, Company $company): string
     {

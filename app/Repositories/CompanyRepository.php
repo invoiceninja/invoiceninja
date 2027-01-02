@@ -72,7 +72,6 @@ class CompanyRepository extends BaseRepository
      * parseCustomFields
      *
      * @param  array $fields
-     * @return array
      */
     private function parseCustomFields($fields): array
     {

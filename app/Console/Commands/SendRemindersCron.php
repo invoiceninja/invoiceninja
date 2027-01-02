@@ -141,8 +141,6 @@ class SendRemindersCron extends Command
      * @param Invoice $invoice
      * @param float $amount  The fee amount
      * @param float $percent The fee percentage amount
-     *
-     * @return Invoice
      */
     private function setLateFee($invoice, $amount, $percent): Invoice
     {

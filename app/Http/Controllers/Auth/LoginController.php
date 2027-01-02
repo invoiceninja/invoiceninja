@@ -129,7 +129,6 @@ class LoginController extends BaseController
      * do not widen the enumeration surface here.
      *
      * @param  PrecheckLoginRequest  $request
-     * @return JsonResponse
      */
     public function precheck(PrecheckLoginRequest $request): JsonResponse
     {
@@ -162,7 +161,6 @@ class LoginController extends BaseController
      * cryptographic verification to PasskeyService::authenticate().
      *
      * @param  LoginRequest  $request
-     * @return bool
      */
     private function attemptPasskeyLogin(LoginRequest $request): bool
     {
@@ -305,7 +303,6 @@ class LoginController extends BaseController
      *
      * @param  string  $email    The email address used for the login attempt.
      * @param  string  $outcome  A label describing the result (e.g. "success").
-     * @return void
      */
     private function logLoginAttempt(string $email, string $outcome): void
     {
@@ -1158,7 +1155,6 @@ class LoginController extends BaseController
      * Pad the precheck response to a constant time floor.
      *
      * @param  float  $started_at  The microtime(true) captured at handler entry.
-     * @return void
      */
     private function equalizePrecheckResponseTime(float $started_at): void
     {

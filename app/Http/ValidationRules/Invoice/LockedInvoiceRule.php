@@ -46,9 +46,6 @@ class LockedInvoiceRule implements Rule
         return ctrans('texts.locked_invoice');
     }
 
-    /**
-     * @return bool
-     */
     private function checkIfInvoiceLocked(): bool
     {
         $lock_invoices = $this->invoice->client->getSetting('lock_invoices');

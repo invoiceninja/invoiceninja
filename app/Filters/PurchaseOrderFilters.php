@@ -26,8 +26,6 @@ class PurchaseOrderFilters extends QueryFilters
      * - sent
      * - accepted
      * - cancelled
-     *
-     * @return Builder
      */
     public function client_status(string $value = ''): Builder
     {
@@ -73,7 +71,6 @@ class PurchaseOrderFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -118,7 +115,6 @@ class PurchaseOrderFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -167,8 +163,6 @@ class PurchaseOrderFilters extends QueryFilters
     /**
      * We need additional filters when showing purchase orders for the
      * client portal. Need to automatically exclude drafts and cancelled purchase orders.
-     *
-     * @return Builder
      */
     private function contactViewFilter(): Builder
     {

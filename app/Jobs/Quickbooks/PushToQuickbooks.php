@@ -128,7 +128,6 @@ class PushToQuickbooks implements ShouldQueue
      *
      * @param Company $company
      * @param string $entity_type
-     * @return bool
      */
     private function shouldPush(Company $company, string $entity_type): bool
     {
@@ -140,7 +139,6 @@ class PushToQuickbooks implements ShouldQueue
      *
      * @param QuickbooksService $qbService
      * @param Client $client
-     * @return void
      */
     private function pushClient(QuickbooksService $qbService, Client $client): void
     {
@@ -153,7 +151,6 @@ class PushToQuickbooks implements ShouldQueue
      *
      * @param QuickbooksService $qbService
      * @param Product $product
-     * @return void
      */
     private function pushProduct(QuickbooksService $qbService, Product $product): void
     {
@@ -167,7 +164,6 @@ class PushToQuickbooks implements ShouldQueue
      *
      * @param QuickbooksService $qbService
      * @param Invoice $invoice
-     * @return void
      */
     private function pushInvoice(QuickbooksService $qbService, Invoice $invoice): void
     {
@@ -187,7 +183,6 @@ class PushToQuickbooks implements ShouldQueue
      *
      * @param QuickbooksService $qbService
      * @param Payment $payment
-     * @return void
      */
     private function pushPayment(QuickbooksService $qbService, Payment $payment): void
     {

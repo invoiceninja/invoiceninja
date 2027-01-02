@@ -24,9 +24,6 @@ use Illuminate\Support\Str;
  */
 class CompanyPresenter extends EntityPresenter
 {
-    /**
-     * @return string
-     */
     public function name(): string
     {
         return $this->settings->name ?: ctrans('texts.untitled_account');
@@ -241,8 +238,6 @@ class CompanyPresenter extends EntityPresenter
 
     /**
      * Return company website URL.
-     *
-     * @return string
      */
     public function website(): string
     {

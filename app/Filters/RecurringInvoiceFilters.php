@@ -25,7 +25,6 @@ class RecurringInvoiceFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -71,7 +70,6 @@ class RecurringInvoiceFilters extends QueryFilters
      * - completed
      *
      * @param string $value The invoice status as seen by the client
-     * @return Builder
      */
     public function client_status(string $value = ''): Builder
     {
@@ -123,7 +121,6 @@ class RecurringInvoiceFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {
@@ -235,8 +232,6 @@ class RecurringInvoiceFilters extends QueryFilters
 
     /**
      * Filters the query by the users company ID.
-     *
-     * @return Builder
      */
     public function entityFilter(): Builder
     {
@@ -247,7 +242,6 @@ class RecurringInvoiceFilters extends QueryFilters
      * Filter based on line_items product_key
      *
      * @param string $value Product keys
-     * @return Builder
      */
     public function product_key(string $value = ''): Builder
     {
@@ -273,7 +267,6 @@ class RecurringInvoiceFilters extends QueryFilters
      * next send date between.
      *
      * @param string $range
-     * @return Builder
      */
     public function next_send_between(string $range = ''): Builder
     {
@@ -316,7 +309,6 @@ class RecurringInvoiceFilters extends QueryFilters
      * Filter by frequency id.
      *
      * @param string $value
-     * @return Builder
      */
     public function frequency_id(string $value = ''): Builder
     {

@@ -112,7 +112,6 @@ class SNSController extends BaseController
      *
      * @param Request $request
      * @param string $payload
-     * @return bool
      */
     private function verifySNSSignature(Request $request, string $payload): bool
     {
@@ -175,7 +174,6 @@ class SNSController extends BaseController
      *
      * @param Request $request
      * @param string $payload
-     * @return bool
      */
     private function fallbackBasicValidation(Request $request, string $payload): bool
     {
@@ -212,7 +210,6 @@ class SNSController extends BaseController
      * Fetch and cache the SNS signing certificate
      *
      * @param string $certUrl
-     * @return string|false
      */
     private function fetchSigningCertificate(string $certUrl): string|false
     {
@@ -266,7 +263,6 @@ class SNSController extends BaseController
      * @param array $snsData
      * @param string $certificate
      * @param string $payload
-     * @return bool
      */
     private function verifyMessageSignature(array $snsData, string $certificate, string $payload): bool
     {
@@ -323,7 +319,6 @@ class SNSController extends BaseController
      * Create the string to sign according to AWS SNS specification
      *
      * @param array $snsData
-     * @return string
      */
     private function createStringToSign(array $snsData): string
     {
@@ -350,7 +345,6 @@ class SNSController extends BaseController
      * Validate that the certificate URL is from AWS
      *
      * @param string $url
-     * @return bool
      */
     private function isValidAWSCertificateUrl(string $url): bool
     {
@@ -381,7 +375,6 @@ class SNSController extends BaseController
      * Validate certificate format
      *
      * @param string $certificate
-     * @return bool
      */
     private function isValidCertificate(string $certificate): bool
     {
@@ -519,7 +512,6 @@ class SNSController extends BaseController
      * Validate MessageId format (should be a UUID-like string)
      *
      * @param string $messageId
-     * @return bool
      */
     private function isValidMessageId(string $messageId): bool
     {
@@ -531,7 +523,6 @@ class SNSController extends BaseController
      * Validate TopicArn format
      *
      * @param string $topicArn
-     * @return bool
      */
     private function isValidTopicArn(string $topicArn): bool
     {
@@ -543,7 +534,6 @@ class SNSController extends BaseController
      * Validate SubscribeURL format and domain
      *
      * @param string $url
-     * @return bool
      */
     private function isValidSubscribeUrl(string $url): bool
     {
@@ -561,7 +551,6 @@ class SNSController extends BaseController
      * Validate subscription token format
      *
      * @param string $token
-     * @return bool
      */
     private function isValidSubscriptionToken(string $token): bool
     {
@@ -771,7 +760,6 @@ class SNSController extends BaseController
      * Check if timestamp is in valid ISO 8601 format
      *
      * @param string $timestamp
-     * @return bool
      */
     private function isValidISOTimestamp(string $timestamp): bool
     {
@@ -787,7 +775,6 @@ class SNSController extends BaseController
      * Check for suspicious content patterns in the payload
      *
      * @param array $sesData
-     * @return bool
      */
     private function containsSuspiciousContent(array $sesData): bool
     {
@@ -820,7 +807,6 @@ class SNSController extends BaseController
      * Extract company key from SES data
      *
      * @param array $sesData
-     * @return string|null
      */
     private function extractCompanyKeyFromSES(array $sesData): ?string
     {
@@ -898,7 +884,6 @@ class SNSController extends BaseController
      * Validate company key format
      *
      * @param string $companyKey
-     * @return bool
      */
     private function isValidCompanyKey(string $companyKey): bool
     {

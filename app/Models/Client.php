@@ -144,8 +144,6 @@ class Client extends BaseModel implements HasLocalePreference
 
     /**
      * Get the index name for the model.
-     *
-     * @return string
      */
     public function searchableAs(): string
     {
@@ -992,7 +990,6 @@ class Client extends BaseModel implements HasLocalePreference
     /**
      * document_filepath
      * @deprecated. not used.
-     * @return string
      */
     public function document_filepath(): string
     {
@@ -1061,7 +1058,6 @@ class Client extends BaseModel implements HasLocalePreference
      * Returns the UTC date and time for the scheduled entity. Allows for DST awareness.
      *
      * @param  string|null $date
-     * @return Carbon
      */
     public function scheduledDateTimeUtc(?string $date): Carbon
     {
@@ -1121,8 +1117,6 @@ class Client extends BaseModel implements HasLocalePreference
      * peppolSendingEnabled
      *
      * Determines the sending status of the company
-     *
-     * @return bool
      */
     public function peppolSendingEnabled(): bool
     {
@@ -1133,8 +1127,6 @@ class Client extends BaseModel implements HasLocalePreference
      * reportableFrTransaction
      *
      * Coarse gate for routing entities into the France reporting domain.
-     *
-     * @return bool
      */
     public function reportableFrTransaction(): bool
     {
@@ -1146,8 +1138,6 @@ class Client extends BaseModel implements HasLocalePreference
      *
      * Checks whether the client country is supported
      * for sending over the PEPPOL network.
-     *
-     * @return string|null
      */
     public function checkDeliveryNetwork(): ?string
     {

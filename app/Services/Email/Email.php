@@ -146,8 +146,6 @@ class Email implements ShouldQueue
 
     /**
      * Sets the override flag
-     *
-     * @return self
      */
     public function setOverride(): self
     {
@@ -158,8 +156,6 @@ class Email implements ShouldQueue
 
     /**
      * Initilializes the models
-     *
-     * @return self
      */
     public function initModels(): self
     {
@@ -202,8 +198,6 @@ class Email implements ShouldQueue
 
     /**
      * Generates the correct set of variables
-     *
-     * @return self
      */
     private function resolveVariables(): self
     {
@@ -228,8 +222,6 @@ class Email implements ShouldQueue
 
     /**
      * Tear Down
-     *
-     * @return self
      */
     private function tearDown(): self
     {
@@ -247,8 +239,6 @@ class Email implements ShouldQueue
     /**
      * Builds the email defaults,
      * sets any missing props.
-     *
-     * @return self
      */
     public function setDefaults(): self
     {
@@ -259,8 +249,6 @@ class Email implements ShouldQueue
 
     /**
      * Populates the mailable
-     *
-     * @return self
      */
     public function buildMailable(): self
     {
@@ -483,8 +471,6 @@ class Email implements ShouldQueue
      * On the hosted platform we scan all outbound email for
      * spam. This sequence processes the filters we use on all
      * emails.
-     *
-     * @return bool
      */
     public function preFlightChecksFail(): bool
     {
@@ -552,8 +538,6 @@ class Email implements ShouldQueue
 
     /**
      * hasInValidEmails
-     *
-     * @return bool
      */
     private function hasInValidEmails(): bool
     {
@@ -711,8 +695,6 @@ class Email implements ShouldQueue
 
     /**
      * Ensure we discard any data that is not required
-     *
-     * @return void
      */
     private function cleanUpMailers(): void
     {
@@ -944,7 +926,6 @@ class Email implements ShouldQueue
      *
      * @param  string $errors
      * @param  null | \App\Models\Client $recipient_object
-     * @return void
      */
     private function logMailError($errors, $recipient_object = null): void
     {
@@ -982,7 +963,6 @@ class Email implements ShouldQueue
      * Attempts to refresh the Microsoft refreshToken
      *
      * @param \App\Models\User $user
-     * @return mixed
      */
     private function refreshOfficeToken(User $user): mixed
     {
@@ -1026,7 +1006,6 @@ class Email implements ShouldQueue
      * Entity notification when an email fails to send
      *
      * @param  string $message
-     * @return void
      */
     private function entityEmailFailed(string $message = ''): void
     {

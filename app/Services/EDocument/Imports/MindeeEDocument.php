@@ -47,7 +47,6 @@ class MindeeEDocument extends AbstractService
      * and creates an expense with vendor from the extracted invoice data.
      *
      * @throws Exception
-     * @return Expense
      */
     public function run(): Expense
     {

@@ -58,7 +58,6 @@ class PortalComposer
      * Bind data to the view.
      *
      * @param  View  $view
-     * @return void
      */
     public function compose(View $view): void
     {
@@ -71,9 +70,6 @@ class PortalComposer
         }
     }
 
-    /**
-     * @return array
-     */
     private function portalData(): array
     {
         if (! auth()->guard('contact')->user()) {

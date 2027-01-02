@@ -24,7 +24,6 @@ class BankTransactionFilters extends QueryFilters
      * Filter by name.
      *
      * @param string $name
-     * @return Builder
      */
     public function name(string $name = ''): Builder
     {
@@ -39,7 +38,6 @@ class BankTransactionFilters extends QueryFilters
      * Filter based on search text.
      *
      * @param string $filter
-     * @return Builder
      * @deprecated
      */
     public function filter(string $filter = ''): Builder
@@ -64,8 +62,6 @@ class BankTransactionFilters extends QueryFilters
          * - converted
          * - deposits
          * - withdrawals
-         *
-         * @return Builder
          */
     public function client_status(string $value = ''): Builder
     {
@@ -132,7 +128,6 @@ class BankTransactionFilters extends QueryFilters
      * Filters the list based on Bank Accounts.
      *
      * @param string $ids Comma Separated List of bank account ids
-     * @return Builder
      */
     public function bank_integration_ids(string $ids = ''): Builder
     {
@@ -154,7 +149,6 @@ class BankTransactionFilters extends QueryFilters
      * Sorts the list based on $sort.
      *
      * @param string $sort formatted as column|asc
-     * @return Builder
      */
     public function sort(string $sort = ''): Builder
     {

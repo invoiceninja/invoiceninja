@@ -244,7 +244,6 @@ class SendToAeat implements ShouldQueue
      *
      * @param  mixed $document
      * @param  string $huella
-     * @return string
      */
     private function cancellationHash($document, string $huella): string
     {
