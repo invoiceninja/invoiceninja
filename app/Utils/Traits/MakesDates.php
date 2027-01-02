@@ -14,6 +14,7 @@ namespace App\Utils\Traits;
 
 use App\DataMapper\Schedule\EmailStatement;
 use App\Models\Company;
+use App\Utils\JalaliDate;
 use Carbon\Carbon;
 use DateTime;
 use DateTimeZone;
@@ -119,7 +120,13 @@ trait MakesDates
         Carbon::setLocale($locale);
 
         try {
-            return Carbon::parse($date)->translatedFormat($format);
+            $carbon = Carbon::parse($date);
+
+            if (JalaliDate::appliesTo($locale)) {
+                return JalaliDate::format($carbon, (string) $format);
+            }
+
+            return $carbon->translatedFormat($format);
         } catch (\Exception $e) {
             return 'Invalid date!';
         }
