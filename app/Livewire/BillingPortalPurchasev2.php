@@ -117,8 +117,6 @@ class BillingPortalPurchasev2 extends Component
 
     /**
      * Instance of company.
-     *
-     * @var string
      */
     #[Locked]
     public string $db;

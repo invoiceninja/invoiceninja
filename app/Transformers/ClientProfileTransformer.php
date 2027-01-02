@@ -36,9 +36,6 @@ class ClientProfileTransformer extends ClientTransformer
         'locations',
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'group_settings',
     ];

@@ -23,7 +23,6 @@ use App\Models\Product;
  */
 class Rule extends BaseRule implements RuleInterface
 {
-    /** @var string $seller_region */
     public string $seller_region = 'US';
 
     /**

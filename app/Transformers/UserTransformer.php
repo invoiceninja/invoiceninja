@@ -25,16 +25,10 @@ class UserTransformer extends EntityTransformer
 {
     use MakesHash;
 
-    /**
-     * @var array
-     */
     protected array $defaultIncludes = [
         //'company_user'
     ];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         // 'companies',
         // 'company_users',

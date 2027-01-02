@@ -135,7 +135,6 @@ class BaseController extends Controller
 
     /**
      * Fractal manager.
-     * @var Manager $manager
      */
     protected Manager $manager;
 

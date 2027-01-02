@@ -32,9 +32,6 @@ class ProjectProfileTransformer extends ProjectTransformer
 
     protected array $defaultIncludes = [];
 
-    /**
-     * @var array
-     */
     protected array $availableIncludes = [
         'client',
         'user',

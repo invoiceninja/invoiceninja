@@ -20,17 +20,12 @@ use App\Models\User;
 
 class CompanyUserTransformer extends EntityTransformer
 {
-    /**
-     * @var array
-     */
     protected array $defaultIncludes = [
         // 'user',
     ];
 
     /**
      * Ordinary membership responses expose fields without expanding relations.
-     *
-     * @var array
      */
     protected array $availableIncludes = [];
 

@@ -29,10 +29,8 @@ enum HttpVerb: string
 
 class Storecove
 {
-    /** @var string $base_url */
     private string $base_url = 'https://api.storecove.com/api/v2/';
 
-    /** @var array $peppol_discovery */
     private array $peppol_discovery = [
         "documentTypes" =>  ["invoice"],
         "network" =>  "peppol",
@@ -41,7 +39,6 @@ class Storecove
         // "identifier" => "DE:VAT",
     ];
 
-    /** @var array $dbn_discovery */
     private array $dbn_discovery = [
         "documentTypes" =>  ["invoice"],
         "network" =>  "dbnalliance",
