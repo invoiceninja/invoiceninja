@@ -48,6 +48,8 @@ class ZugferdEDocument extends AbstractService
 
     private ?string $temp_file_path = null;
 
+    private ?string $direct_debit_mandate_id = null;
+
     /**
      * Upper size limit (bytes) per embedded document.
      * Mirrors Peppol::$max_attachment_size so both standards behave alike.
@@ -323,7 +325,8 @@ class ZugferdEDocument extends AbstractService
                     ->format("%a"),
                 'paydate' => $this->document->due_date,
             ]),
-            $this->document->due_date ? date_create($this->document->due_date) : null
+            $this->document->due_date ? date_create($this->document->due_date) : null,
+            $this->direct_debit_mandate_id
         );
 
         return $this;
@@ -637,32 +640,74 @@ class ZugferdEDocument extends AbstractService
 
     private function setPaymentMeans(): self
     {
+        $this->direct_debit_mandate_id = null;
 
-        /**Check if the e_invoice object is populated */
-        if (isset($this->company->e_invoice->Invoice->PaymentMeans) && ($pm = $this->company->e_invoice->Invoice->PaymentMeans[0] ?? false)) {
-
-            switch ($pm->PaymentMeansCode->value ?? false) {
-                case '30':
-                case '58':
-                    $iban = $pm->PayeeFinancialAccount->ID->value;
-                    $name = $pm->PayeeFinancialAccount->Name ?? '';
-                    $bic = $pm->PayeeFinancialAccount->FinancialInstitutionBranch->FinancialInstitution->ID->value ?? '';
-                    $typecode = $pm->PaymentMeansCode->value;
-
-                    $this->xdocument->addDocumentPaymentMean(typeCode: $typecode, payeeIban: $iban, payeeAccountName: $name, payeeBic: $bic);
-
-                    return $this;
-
-                default:
-                    # code...
-                    break;
+        /** Check if native e_invoice payment means are populated (document -> client -> company) */
+        $payment_means_candidates = $this->getEInvoicePaymentMeansCandidates();
+        $typecode = '';
+        foreach ($payment_means_candidates as $candidate) {
+            $code = $this->extractEInvoiceScalar($candidate->PaymentMeansCode ?? null);
+            if ($code !== '') {
+                $typecode = $code;
+                break;
             }
+        }
 
+        switch ($typecode) {
+            case '30':
+            case '58':
+                $pm = $payment_means_candidates[0];
+                foreach ($payment_means_candidates as $candidate) {
+                    if ($this->extractEInvoiceScalar($candidate->PayeeFinancialAccount->ID ?? null) !== '') {
+                        $pm = $candidate;
+                        break;
+                    }
+                }
+                $iban = $this->extractEInvoiceScalar($pm->PayeeFinancialAccount->ID ?? null);
+                $name = $this->extractEInvoiceScalar($pm->PayeeFinancialAccount->Name ?? null);
+                $bic = $this->extractEInvoiceScalar($pm->PayeeFinancialAccount->FinancialInstitutionBranch->FinancialInstitution->ID ?? null);
+
+                $this->xdocument->addDocumentPaymentMean(typeCode: $typecode, payeeIban: $iban, payeeAccountName: $name, payeeBic: $bic);
+
+                return $this;
+
+            case '59':
+                $payer_iban = '';
+                $mandate_id = '';
+                $creditor_reference_id = $this->extractSepaCreditorIdentifier();
+
+                foreach ($payment_means_candidates as $candidate) {
+                    if ($payer_iban === '') {
+                        $payer_iban = $this->extractEInvoiceScalar($candidate->PaymentMandate->PayerFinancialAccount->ID ?? null);
+                    }
+                    if ($mandate_id === '') {
+                        $mandate_id = $this->extractEInvoiceScalar($candidate->PaymentMandate->ID ?? null);
+                    }
+                    if ($creditor_reference_id === '') {
+                        $creditor_reference_id = $this->extractEInvoiceScalar(
+                            $candidate->PaymentMandate->CreditorReferenceID
+                                ?? $candidate->CreditorReferenceID
+                                ?? null
+                        );
+                    }
+                }
+
+                $this->direct_debit_mandate_id = $mandate_id !== '' ? $mandate_id : null;
+
+                $this->xdocument->addDocumentPaymentMeanToDirectDebit(
+                    $payer_iban,
+                    $creditor_reference_id !== '' ? $creditor_reference_id : null
+                );
+
+                return $this;
+
+            default:
+                break;
         }
 
         //Otherwise default to the "old style"
 
-        $custom_value1 = $this->company->settings->custom_value1;
+        $custom_value1 = $this->company->settings->custom_value1 ?? null;
         //BR-DE-23 - If „Payment means type code“ (BT-81) contains a code for credit transfer (30, 58), „CREDIT TRANSFER“ (BG-17) shall be provided.
         //Payment Means - Switcher
         if (isset($custom_value1) && !empty($custom_value1) && ($custom_value1 == '30' || $custom_value1 == '58')) {
@@ -673,6 +718,116 @@ class ZugferdEDocument extends AbstractService
 
         return $this;
 
+    }
+
+    /**
+     * Collect primary PaymentMeans entries in precedence order: document -> client -> company.
+     *
+     * @return array<int, object>
+     */
+    private function getEInvoicePaymentMeansCandidates(): array
+    {
+        $sources = [];
+
+        if (isset($this->document->e_invoice)) {
+            $sources[] = $this->document->e_invoice;
+        }
+        if (isset($this->client) && isset($this->client->e_invoice)) {
+            $sources[] = $this->client->e_invoice;
+        }
+        if (isset($this->company) && isset($this->company->e_invoice)) {
+            $sources[] = $this->company->e_invoice;
+        }
+
+        $roots = $this->document instanceof Credit ? ['CreditNote', 'Invoice'] : ['Invoice'];
+        $candidates = [];
+
+        foreach ($sources as $e_invoice) {
+            if (!is_object($e_invoice)) {
+                continue;
+            }
+            foreach ($roots as $root) {
+                $pm_list = $e_invoice->{$root}->PaymentMeans ?? null;
+                if (is_array($pm_list) && isset($pm_list[0]) && is_object($pm_list[0])) {
+                    $candidates[] = $pm_list[0];
+                    break;
+                }
+                if (is_object($pm_list)) {
+                    $candidates[] = $pm_list;
+                    break;
+                }
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Extract SEPA creditor identifier (BT-90) from AccountingSupplierParty PartyIdentification (schemeID="SEPA").
+     */
+    private function extractSepaCreditorIdentifier(): string
+    {
+        $sources = [];
+
+        if (isset($this->document->e_invoice)) {
+            $sources[] = $this->document->e_invoice;
+        }
+        if (isset($this->company) && isset($this->company->e_invoice)) {
+            $sources[] = $this->company->e_invoice;
+        }
+
+        $roots = $this->document instanceof Credit ? ['CreditNote', 'Invoice'] : ['Invoice'];
+
+        foreach ($sources as $e_invoice) {
+            if (!is_object($e_invoice)) {
+                continue;
+            }
+            foreach ($roots as $root) {
+                $identifications = $e_invoice->{$root}->AccountingSupplierParty->Party->PartyIdentification ?? null;
+                if ($identifications === null) {
+                    continue;
+                }
+                if (is_object($identifications)) {
+                    $identifications = [$identifications];
+                }
+                if (!is_array($identifications)) {
+                    continue;
+                }
+                foreach ($identifications as $identification) {
+                    $id_node = is_object($identification)
+                        ? ($identification->ID ?? null)
+                        : (is_array($identification) ? ($identification['ID'] ?? null) : null);
+
+                    $scheme_id = is_object($id_node)
+                        ? (string) ($id_node->schemeID ?? '')
+                        : (is_array($id_node) ? (string) ($id_node['schemeID'] ?? '') : '');
+
+                    if (strcasecmp(trim($scheme_id), 'SEPA') === 0) {
+                        $val = $this->extractEInvoiceScalar($id_node);
+                        if ($val !== '') {
+                            return $val;
+                        }
+                    }
+                }
+            }
+        }
+
+        return '';
+    }
+
+    private function extractEInvoiceScalar(mixed $node): string
+    {
+        if (is_object($node) && isset($node->value) && is_scalar($node->value)) {
+            return trim((string) $node->value);
+        }
+        if (is_array($node) && isset($node['value']) && is_scalar($node['value'])) {
+            return trim((string) $node['value']);
+        }
+        if (is_scalar($node)) {
+            return trim((string) $node);
+        }
+
+        return '';
     }
 
     private function setDeliveryAddress(): self
