@@ -6326,6 +6326,7 @@ $lang = array(
     'save_for_later' => 'Αποθήκευση για αργότερα',
     'deletion_violation_regulatory' => 'Αυτό το έγγραφο δεν μπορεί να διαγραφεί επειδή υπόκειται σε κανονιστικές απαιτήσεις αναφοράς.',
     'currency_syrian_pound' => 'Συριακή λίρα',
+    'currency_iranian_rial' => 'Ιρανικό ριάλ',
     'account_plan_expired' => 'Το Πρόγραμμα Λογαριασμού Έληξε',
     'add_files' => 'Προσθήκη αρχείων',
     'add_reminder_schedule' => 'Προσθήκη χρονοδιαγράμματος υπενθύμισης',

@@ -6326,6 +6326,7 @@ $lang = array(
     'save_for_later' => 'Salvesta hilisemaks',
     'deletion_violation_regulatory' => 'Seda dokumenti ei saa kustutada, kuna see kuulub regulatiivsete aruandlusnõuete alla.',
     'currency_syrian_pound' => 'Süüria nael',
+    'currency_iranian_rial' => 'Iraani riaal',
     'account_plan_expired' => 'Kontoplaan on aegunud',
     'add_files' => 'Lisa failid',
     'add_reminder_schedule' => 'Lisa meeldetuletuste ajakava',

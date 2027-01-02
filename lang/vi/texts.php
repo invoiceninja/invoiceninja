@@ -6326,6 +6326,7 @@ $lang = array(
     'save_for_later' => 'Lưu để xem sau',
     'deletion_violation_regulatory' => 'Tài liệu này không thể bị đã xóa vì nó thuộc đến phải báo cáo theo quy định.',
     'currency_syrian_pound' => 'Bảng Anh Syria',
+    'currency_iranian_rial' => 'Rial Iran',
     'account_plan_expired' => 'Kế hoạch tài khoản đã hết hạn',
     'add_files' => 'Thêm',
     'add_reminder_schedule' => 'Thêm lịch nhắc nhở',

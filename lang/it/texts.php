@@ -6317,6 +6317,7 @@ $lang = array(
     'save_for_later' => 'Salva per dopo',
     'deletion_violation_regulatory' => 'Questo documento non può essere Eliminato perché è soggetto a obblighi di rendicontazione regolamentari.',
     'currency_syrian_pound' => 'Sterlina siriana',
+    'currency_iranian_rial' => 'Rial iraniano',
     'account_plan_expired' => 'Piano tariffario scaduto',
     'add_files' => 'Aggiungi file',
     'add_reminder_schedule' => 'Aggiungi promemoria Programma',
