@@ -50,11 +50,6 @@ class PaymentFailedMailer implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param $client
-     * @param $message
-     * @param $company
-     * @param $amount
      */
     public function __construct(?PaymentHash $payment_hash, Company $company, Client $client, $error)
     {

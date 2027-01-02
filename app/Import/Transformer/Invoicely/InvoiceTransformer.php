@@ -24,8 +24,6 @@ class InvoiceTransformer extends BaseTransformer
     protected bool $has_decimal_point = true;
 
     /**
-     * @param $data
-     *
      * @return bool|array
      */
     public function transform($data)

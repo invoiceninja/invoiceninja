@@ -27,7 +27,6 @@ interface RegionalTaxCalculator
     /**
      * Calculate region-specific tax columns for an invoice
      *
-     * @param Invoice $invoice
      * @param float $amount The amount to calculate taxes for
      * @return array Column values for this region
      */

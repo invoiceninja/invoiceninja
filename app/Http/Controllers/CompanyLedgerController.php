@@ -31,7 +31,6 @@ class CompanyLedgerController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param ShowCompanyLedgerRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @OA\Get(

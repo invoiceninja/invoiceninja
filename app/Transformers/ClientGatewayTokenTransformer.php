@@ -24,8 +24,6 @@ class ClientGatewayTokenTransformer extends EntityTransformer
     use MakesHash;
 
     /**
-     * @param ClientGatewayToken $cgt
-     *
      * @return array
      */
     public function transform(ClientGatewayToken $cgt)

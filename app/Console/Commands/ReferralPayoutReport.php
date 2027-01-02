@@ -343,7 +343,6 @@ class ReferralPayoutReport extends Command
     }
 
     /**
-     * @param float|null $commission_rate
      * @param array<int, array<int, int|string|null>> $rows
      * @param array<int, array<string, float|int|string>> $totals
      * @param array<int, array<int, int|string|null>> $missing_billing_clients

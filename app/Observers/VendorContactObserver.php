@@ -20,7 +20,6 @@ class VendorContactObserver
     /**
      * Handle the vendor contact "created" event.
      *
-     * @param VendorContact $vendorContact
      * @return void
      */
     public function created(VendorContact $vendorContact)
@@ -31,7 +30,6 @@ class VendorContactObserver
     /**
      * Handle the vendor contact "updated" event.
      *
-     * @param VendorContact $vendorContact
      * @return void
      */
     public function updated(VendorContact $vendorContact)
@@ -42,7 +40,6 @@ class VendorContactObserver
     /**
      * Handle the vendor contact "deleted" event.
      *
-     * @param VendorContact $vendorContact
      * @return void
      */
     public function deleted(VendorContact $vendorContact)
@@ -61,7 +58,6 @@ class VendorContactObserver
     /**
      * Handle the vendor contact "restored" event.
      *
-     * @param VendorContact $vendorContact
      * @return void
      */
     public function restored(VendorContact $vendorContact) {}
@@ -69,7 +65,6 @@ class VendorContactObserver
     /**
      * Handle the vendor contact "force deleted" event.
      *
-     * @param VendorContact $vendorContact
      * @return void
      */
     public function forceDeleted(VendorContact $vendorContact)

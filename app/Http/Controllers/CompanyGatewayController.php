@@ -63,7 +63,6 @@ class CompanyGatewayController extends BaseController
 
     /**
      * CompanyGatewayController constructor.
-     * @param CompanyGatewayRepository $company_repo
      */
     public function __construct(protected CompanyGatewayRepository $company_repo)
     {
@@ -120,7 +119,6 @@ class CompanyGatewayController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateCompanyGatewayRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -169,7 +167,6 @@ class CompanyGatewayController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreCompanyGatewayRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -297,8 +294,6 @@ class CompanyGatewayController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowCompanyGatewayRequest $request
-     * @param CompanyGateway $company_gateway
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -354,8 +349,6 @@ class CompanyGatewayController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditCompanyGatewayRequest $request
-     * @param CompanyGateway $company_gateway
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -412,8 +405,6 @@ class CompanyGatewayController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateCompanyGatewayRequest $request
-     * @param CompanyGateway $company_gateway
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -529,8 +520,6 @@ class CompanyGatewayController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyCompanyGatewayRequest $request
-     * @param CompanyGateway $company_gateway
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

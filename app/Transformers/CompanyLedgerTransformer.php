@@ -23,8 +23,6 @@ class CompanyLedgerTransformer extends EntityTransformer
     use MakesHash;
 
     /**
-     * @param CompanyLedger $company_ledger
-     *
      * @return array
      */
     public function transform(CompanyLedger $company_ledger)

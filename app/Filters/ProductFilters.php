@@ -24,7 +24,6 @@ class ProductFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      */
     public function filter(string $filter = ''): Builder

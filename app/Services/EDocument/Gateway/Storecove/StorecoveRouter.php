@@ -34,8 +34,6 @@ class StorecoveRouter
      * For fixed-endpoint countries (e.g. SG Government) it may be a
      * composite "icd:endpointId" like "0195:SGUENT08GA0028A".
      *
-     * @param  string  $country
-     * @param  ?string $classification
      * @return string
      */
     public function resolveRouting(string $country, ?string $classification = 'business'): string
@@ -49,8 +47,6 @@ class StorecoveRouter
      * Returns empty string when no tax scheme applies (e.g. government
      * entities that route via a central gateway rather than a tax identifier).
      *
-     * @param  string  $country
-     * @param  ?string $classification
      * @return string
      */
     public function resolveTaxScheme(string $country, ?string $classification = "business"): string
@@ -65,8 +61,6 @@ class StorecoveRouter
      * to the tax-specific scheme in column 2. Used as a fallback when the tax
      * scheme is empty (e.g. SG Government).
      *
-     * @param  string  $country
-     * @param  ?string $classification
      * @return string
      */
     public function resolveIdentifierScheme(string $country, ?string $classification = "business"): string

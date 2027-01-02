@@ -415,7 +415,6 @@ class Payment extends BaseModel
             'email_receipt' => false,
         ];
      *
-     * @param array $data
      * @return self
      */
     public function refund(array $data): self

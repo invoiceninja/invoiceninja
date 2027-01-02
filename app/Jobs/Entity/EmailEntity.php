@@ -65,7 +65,6 @@ class EmailEntity implements ShouldQueue
      * EmailEntity constructor.
      *
      * @param mixed $invitation
-     * @param ?string    $reminder_template
      * @param array      $template_data
      */
     public function __construct($invitation, string $db, ?string $reminder_template = null, $template_data = null)

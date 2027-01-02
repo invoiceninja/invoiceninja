@@ -22,7 +22,6 @@ class WebhookFilters extends QueryFilters
     /**
      * Filter based on search text.
      *
-     * @param string $filter
      * @return Builder
      * @deprecated
      */

@@ -20,8 +20,6 @@ use App\Import\Transformer\BaseTransformer;
 class ProductTransformer extends BaseTransformer
 {
     /**
-     * @param $data
-     *
      * @return array
      */
     public function transform($data)

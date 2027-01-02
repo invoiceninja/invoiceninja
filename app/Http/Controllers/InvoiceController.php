@@ -464,9 +464,6 @@ class InvoiceController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyInvoiceRequest $request
-     * @param Invoice $invoice
-     *
      * @return     Response
      *
      * @throws \Exception
@@ -749,9 +746,6 @@ class InvoiceController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ActionInvoiceRequest $request
-     * @param Invoice $invoice
-     * @param $action
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response|mixed|\Symfony\Component\HttpFoundation\StreamedResponse
      */
     public function action(ActionInvoiceRequest $request, Invoice $invoice, $action)
@@ -895,7 +889,6 @@ class InvoiceController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function downloadPdf($invitation_key)
@@ -967,7 +960,6 @@ class InvoiceController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function downloadEInvoice($invitation_key)
@@ -1035,7 +1027,6 @@ class InvoiceController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invoice
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function deliveryNote(ShowInvoiceRequest $request, Invoice $invoice)
@@ -1050,8 +1041,6 @@ class InvoiceController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadInvoiceRequest $request
-     * @param Invoice $invoice
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -1117,8 +1106,6 @@ class InvoiceController extends BaseController
 
     /**
      * update_reminders
-     *
-     * @param  UpdateReminderRequest $request
      */
     public function update_reminders(UpdateReminderRequest $request)
     {
@@ -1132,9 +1119,6 @@ class InvoiceController extends BaseController
 
     /**
      * paymentSchedule
-     *
-     * @param  PaymentScheduleRequest $request
-     * @param  Invoice $invoice
      */
     public function paymentSchedule(PaymentScheduleRequest $request, Invoice $invoice)
     {
@@ -1148,9 +1132,6 @@ class InvoiceController extends BaseController
 
     /**
      * deletePaymentSchedule
-     *
-     * @param  DeletePaymentScheduleRequest $request
-     * @param  Invoice $invoice
      */
     public function deletePaymentSchedule(DeletePaymentScheduleRequest $request, Invoice $invoice)
     {

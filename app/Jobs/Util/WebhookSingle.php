@@ -57,11 +57,6 @@ class WebhookSingle implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param $subscription_id
-     * @param $entity
-     * @param $db
-     * @param $includes
      */
     public function __construct($subscription_id, $entity, $db, $includes = '')
     {

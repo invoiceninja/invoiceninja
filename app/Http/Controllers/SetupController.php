@@ -183,7 +183,6 @@ class SetupController extends Controller
     /**
      * Return status based on database check.
      *
-     * @param CheckDatabaseRequest $request
      * @return Application|ResponseFactory|JsonResponse|Response
      */
     public function checkDB(CheckDatabaseRequest $request)
@@ -209,7 +208,6 @@ class SetupController extends Controller
     /**
      * Return status based on check of SMTP connection.
      *
-     * @param CheckMailRequest $request
      * @return Application|ResponseFactory|JsonResponse|Response
      */
     public function checkMail(CheckMailRequest $request)

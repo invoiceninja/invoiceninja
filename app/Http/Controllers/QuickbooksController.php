@@ -38,7 +38,6 @@ class QuickbooksController extends BaseController
      *
      * Syncs the Quickbooks entities to Invoice Ninja
      *
-     * @param  SyncQuickbooksRequest $request
      * @return \Illuminate\Http\Response
      */
     public function sync(SyncQuickbooksRequest $request)
@@ -127,7 +126,6 @@ class QuickbooksController extends BaseController
      *
      * Syncs tax rates from Quickbooks to Invoice Ninja
      *
-     * @param  SyncTaxRatesRequest $request
      * @return \Illuminate\Http\Response
      */
     public function syncTaxRates(SyncTaxRatesRequest $request)
@@ -146,7 +144,6 @@ class QuickbooksController extends BaseController
      *
      * Disconnects the Quickbooks Account From the Invoice Ninja Company
      *
-     * @param  DisconnectQuickbooksRequest $request
      * @return \Illuminate\Http\Response
      */
     public function disconnect(DisconnectQuickbooksRequest $request)
@@ -173,7 +170,6 @@ class QuickbooksController extends BaseController
      *
      * Returns the URL for the user to reconnect their QuickBooks account.
      *
-     * @param  Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function reconnectUrl(Request $request)

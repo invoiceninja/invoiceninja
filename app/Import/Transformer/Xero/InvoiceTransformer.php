@@ -34,7 +34,6 @@ class InvoiceTransformer extends BaseTransformer
     private array $tax_rates = [];
 
     /**
-     * @param Company $company
      * @param array<int, array<string, string>> $rows every row of the export
      */
     public function __construct(Company $company, array $rows)
@@ -62,8 +61,6 @@ class InvoiceTransformer extends BaseTransformer
     }
 
     /**
-     * @param $line_items_data
-     *
      * @return bool|array
      */
     public function transform($line_items_data)

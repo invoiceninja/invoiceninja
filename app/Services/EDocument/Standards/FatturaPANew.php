@@ -47,9 +47,6 @@ class FatturaPANew extends AbstractService
     private DatiGeneraliDocumento $DatiGeneraliDocumento;
     private DatiGenerali $DatiGenerali;
     private DettaglioPagamento $DettaglioPagamento;
-    /**
-     * @param Invoice $invoice
-     */
     public function __construct(public Invoice $invoice) {}
 
     public function run()

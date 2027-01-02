@@ -199,7 +199,6 @@ class EntityLevel implements EntityLevelInterface
      * PeppolLineBuilder::isBlankItem() and never emit a price, so their sign is
      * irrelevant and flagging them would be a false positive.
      *
-     * @param  Invoice|Credit $invoice
      * @return array
      */
     private function testNegativeLinePrices(Invoice|Credit $invoice): array
@@ -227,7 +226,6 @@ class EntityLevel implements EntityLevelInterface
      * no usable tax name is dropped from the Peppol document, so it never emits
      * a price to validate against.
      *
-     * @param  object $item
      * @return bool
      */
     private function isBlankLineItem(object $item): bool

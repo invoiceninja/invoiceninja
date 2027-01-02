@@ -99,7 +99,6 @@ class AssistantTools
      * sends no version is taken for the oldest and gets only the tools with
      * no minimum.
      *
-     * @param  bool $include_writes
      * @param  string|null $client_version The request's X-CLIENT-VERSION, or null.
      * @return array<int, array<string, mixed>>
      */
@@ -147,7 +146,6 @@ class AssistantTools
     /**
      * Every curated tool, whatever a client's version.
      *
-     * @param  bool $include_writes
      * @return array<int, array<string, mixed>>
      */
     private static function curated(bool $include_writes): array
@@ -156,7 +154,6 @@ class AssistantTools
     }
 
     /**
-     * @param  bool $include_writes
      * @return array<int, array<string, mixed>>
      */
     private static function build(bool $include_writes): array
@@ -483,8 +480,6 @@ class AssistantTools
      * `/refresh` (AssistantGate::availability) and `/assistant/messages`
      * hash the same tools for the same client.
      *
-     * @param  bool $include_writes
-     * @param  string|null $client_version
      * @return string
      */
     public static function hash(bool $include_writes = true, ?string $client_version = null): string
@@ -497,8 +492,6 @@ class AssistantTools
      * one it is no longer offered: an unknown hash (the tools changed), or
      * the set with the changes while they are off.
      *
-     * @param  string $hash
-     * @param  string|null $client_version
      * @return array<int, array<string, mixed>>|null
      */
     public static function forHash(string $hash, ?string $client_version = null): ?array

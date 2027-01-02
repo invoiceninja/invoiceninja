@@ -50,7 +50,6 @@ class ProjectController extends BaseController
 
     /**
      * ProjectController constructor.
-     * @param ProjectRepository $project_repo
      */
     public function __construct(ProjectRepository $project_repo)
     {
@@ -89,7 +88,6 @@ class ProjectController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ProjectFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(ProjectFilters $filters)
@@ -119,8 +117,6 @@ class ProjectController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowProjectRequest $request
-     * @param Project $project
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -173,8 +169,6 @@ class ProjectController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditProjectRequest $request
-     * @param Project $project
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -227,8 +221,6 @@ class ProjectController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateProjectRequest $request
-     * @param Project $project
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -291,7 +283,6 @@ class ProjectController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateProjectRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -339,7 +330,6 @@ class ProjectController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreProjectRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -392,8 +382,6 @@ class ProjectController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyProjectRequest $request
-     * @param Project $project
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -555,8 +543,6 @@ class ProjectController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadProjectRequest $request
-     * @param Project $project
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @OA\Put(

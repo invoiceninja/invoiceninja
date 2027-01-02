@@ -91,7 +91,6 @@ interface MutatorInterface
     /**
      * Resolves a setting value by property path, checking invoice, client, then company settings.
      *
-     * @param  string $property_path
      * @return mixed
      */
     public function getSetting(string $property_path): mixed;
@@ -99,8 +98,6 @@ interface MutatorInterface
     /**
      * Sets an override VAT number for the supplier party.
      *
-     * @param  string $vat_number
-     * @param  string $country_code
      * @return self
      */
     public function setOverrideVatNumber(string $vat_number, string $country_code): self;

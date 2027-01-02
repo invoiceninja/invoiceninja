@@ -34,10 +34,6 @@ class RecurringInvoiceWasCreated
 
     /**
      * Create a new event instance.
-     *
-     * @param RecurringInvoice $recurring_invoice
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(RecurringInvoice $recurring_invoice, Company $company, array $event_vars)
     {

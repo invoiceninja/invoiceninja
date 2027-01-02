@@ -36,9 +36,6 @@ class CreateUser
     /**
      * Create a new job instance.
      *
-     * @param array $request
-     * @param $account
-     * @param $company
      * @param bool $company_owner
      */
     public function __construct(array $request, $account, $company, $company_owner = false)

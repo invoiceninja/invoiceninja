@@ -25,8 +25,6 @@ class ImportQuickbooksController extends BaseController
      *
      * Starts the Quickbooks authorization process.
      *
-     * @param  AuthQuickbooksRequest $request
-     * @param  string $token
      * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeQuickbooks(AuthQuickbooksRequest $request, string $token)
@@ -53,8 +51,6 @@ class ImportQuickbooksController extends BaseController
      * Starts the Quickbooks re-authorization process for an existing connection.
      * Stores the expected realmID to validate on return.
      *
-     * @param  AuthQuickbooksRequest $request
-     * @param  string $token
      * @return \Illuminate\Http\RedirectResponse
      */
     public function reconnect(AuthQuickbooksRequest $request, string $token)
@@ -88,7 +84,6 @@ class ImportQuickbooksController extends BaseController
      *
      * Handles the callback from Quickbooks after authorization.
      *
-     * @param  AuthorizedQuickbooksRequest $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function onAuthorized(AuthorizedQuickbooksRequest $request)

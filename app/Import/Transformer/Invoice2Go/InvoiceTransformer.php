@@ -25,8 +25,6 @@ class InvoiceTransformer extends BaseTransformer
     protected bool $has_decimal_point = true;
 
     /**
-     * @param $line_items_data
-     *
      * @return bool|array
      */
     public function transform($invoice_data)
@@ -260,7 +258,6 @@ class InvoiceTransformer extends BaseTransformer
      * containing a semicolon-separated string like "rate,name;10,GST".
      * This converts it into an associative array: ['rate' => '10', 'name' => 'GST'].
      *
-     * @param array $field
      * @return array|string
      */
     private function parseNestedTaxField(array $field): array|string

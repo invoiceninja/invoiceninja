@@ -52,8 +52,6 @@ class QuoteController extends Controller
     /**
      * Display the specified resource.
      *
-     * @param ShowQuoteRequest $request
-     * @param Quote $quote
      * @return Factory|View|BinaryFileResponse|JsonResponse|RedirectResponse
      */
     public function show(ShowQuoteRequest $request, Quote $quote)

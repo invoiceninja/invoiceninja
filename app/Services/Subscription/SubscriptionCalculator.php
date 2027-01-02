@@ -37,7 +37,6 @@ class SubscriptionCalculator
     /**
      * BuildPurchaseInvoice
      *
-     * @param  array $context
      * @return Invoice
      */
     public function buildPurchaseInvoice(array $context): Invoice
@@ -64,8 +63,6 @@ class SubscriptionCalculator
 
     /**
      * Build Line Items
-     *
-     * @param array $context
      *
      * @return array
      */

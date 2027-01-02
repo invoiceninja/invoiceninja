@@ -22,9 +22,6 @@ class SubscriptionPlanSwitchController extends Controller
     /**
      * Show the page for switching between plans.
      *
-     * @param ShowPlanSwitchRequest $request
-     * @param RecurringInvoice $recurring_invoice
-     * @param Subscription $target
      * @return \Illuminate\Contracts\View\Factory|\Illuminate\View\View
      */
     public function index(ShowPlanSwitchRequest $request, RecurringInvoice $recurring_invoice, Subscription $target)

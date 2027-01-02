@@ -1060,7 +1060,6 @@ class Client extends BaseModel implements HasLocalePreference
      *
      * Returns the UTC date and time for the scheduled entity. Allows for DST awareness.
      *
-     * @param  string|null $date
      * @return Carbon
      */
     public function scheduledDateTimeUtc(?string $date): Carbon

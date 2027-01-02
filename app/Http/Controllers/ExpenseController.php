@@ -59,7 +59,6 @@ class ExpenseController extends BaseController
 
     /**
      * ExpenseController constructor.
-     * @param ExpenseRepository $expense_repo
      */
     public function __construct(ExpenseRepository $expense_repo)
     {
@@ -100,7 +99,6 @@ class ExpenseController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param ExpenseFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(ExpenseFilters $filters)
@@ -113,8 +111,6 @@ class ExpenseController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowExpenseRequest $request
-     * @param Expense $expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -167,8 +163,6 @@ class ExpenseController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditExpenseRequest $request
-     * @param Expense $expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -221,8 +215,6 @@ class ExpenseController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateExpenseRequest $request
-     * @param Expense $expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -288,7 +280,6 @@ class ExpenseController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateExpenseRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -337,7 +328,6 @@ class ExpenseController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreExpenseRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -389,8 +379,6 @@ class ExpenseController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyExpenseRequest $request
-     * @param Expense $expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -568,8 +556,6 @@ class ExpenseController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadExpenseRequest $request
-     * @param Expense $expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

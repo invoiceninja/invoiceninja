@@ -34,8 +34,6 @@ class ReferralEarning
     public string $notes = '';
     /**
      * __construct
-     *
-     * @param mixed $entity
      */
     public function __construct(mixed $entity = null)
     {

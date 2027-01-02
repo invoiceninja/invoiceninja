@@ -198,7 +198,6 @@ class SubscriptionStatus extends AbstractService
     /**
      * setRefundable
      *
-     * @param  bool $refundable
      * @return self
      */
     private function setRefundable(bool $refundable): self
@@ -211,7 +210,6 @@ class SubscriptionStatus extends AbstractService
     /**
      * Sets the is_trial flag
      *
-     * @param  bool $is_trial
      * @return self
      */
     private function setIsTrial(bool $is_trial): self

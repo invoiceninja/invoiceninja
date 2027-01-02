@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\Log;
 class AssistantTurnLog
 {
     /**
-     * @param  CompanyUser $company_user
      * @param  Request|array{client_version: string, client_platform: string} $client The request, or its client() figures (a queued job has no request).
      * @param  array<string, mixed> $fields
      */

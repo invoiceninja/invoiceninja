@@ -20,8 +20,6 @@ class NinjaMailer extends Mailable
 
     /**
      * Create a new message instance.
-     *
-     * @param $mail_obj
      */
     public function __construct($mail_obj)
     {

@@ -55,7 +55,6 @@ class TaskStatusController extends BaseController
     /**
      * index
      *
-     * @param  TaskStatusFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function index(TaskStatusFilters $filters)
@@ -69,7 +68,6 @@ class TaskStatusController extends BaseController
     /**
      * create
      *
-     * @param  CreateTaskStatusRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function create(CreateTaskStatusRequest $request)
@@ -103,8 +101,6 @@ class TaskStatusController extends BaseController
     }
 
     /**
-     * @param ShowTaskStatusRequest $request
-     * @param TaskStatus $task_status
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function show(ShowTaskStatusRequest $request, TaskStatus $task_status)
@@ -113,8 +109,6 @@ class TaskStatusController extends BaseController
     }
 
     /**
-     * @param EditTaskStatusRequest $request
-     * @param TaskStatus $task_status
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function edit(EditTaskStatusRequest $request, TaskStatus $task_status)
@@ -147,8 +141,6 @@ class TaskStatusController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyTaskStatusRequest $request
-     * @param TaskStatus $task_status
      * @return Response| \Illuminate\Http\JsonResponse
      *
      * @throws \Exception
@@ -162,7 +154,6 @@ class TaskStatusController extends BaseController
 
     /**
      * Perform bulk actions on the list view.
-     * @param  ActionTaskStatusRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function bulk(ActionTaskStatusRequest $request)

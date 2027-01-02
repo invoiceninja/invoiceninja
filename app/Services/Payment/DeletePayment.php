@@ -36,7 +36,6 @@ class DeletePayment
     /** @var array<int, array<string, mixed>> */
     private array $tax_event_snapshots = [];
     /**
-     * @param Payment $payment
      * @return void
      */
     public function __construct(public Payment $payment, private bool $update_client_paid_to_date) {}

@@ -364,9 +364,6 @@ class SubscriptionController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroySubscriptionRequest $request
-     * @param Subscription $subscription
-     *
      * @return \Illuminate\Http\Response
      *
      * @throws \Exception

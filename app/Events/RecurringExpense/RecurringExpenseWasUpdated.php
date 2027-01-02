@@ -34,10 +34,6 @@ class RecurringExpenseWasUpdated
 
     /**
      * Create a new event instance.
-     *
-     * @param RecurringExpense $recurring_expense
-     * @param Company $company
-     * @param array $event_vars
      */
     public function __construct(RecurringExpense $recurring_expense, Company $company, array $event_vars)
     {

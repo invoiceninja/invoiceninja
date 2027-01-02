@@ -346,8 +346,6 @@ class TaskExport extends BaseExport
     /**
      * Add Task Status Filter
      *
-     * @param  Builder $query
-     * @param  string $status
      * @return Builder
      */
     protected function addTaskStatusFilter(Builder $query, string $status): Builder

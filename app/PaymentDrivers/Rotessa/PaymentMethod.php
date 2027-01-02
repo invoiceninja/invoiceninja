@@ -47,7 +47,6 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
     /**
      * Show the authorization page for Rotessa.
      *
-     * @param array $data
      * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
@@ -143,7 +142,6 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
      * "+1 (867) 202-1634" or "867.202.1634" and strips them down to the
      * 10 digit national number Rotessa expects.
      *
-     * @param string|null $phone
      * @return string
      */
     private function normalizePhoneNumber(?string $phone): string
@@ -162,7 +160,6 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
      *
      * Rotessa returns errors as {"errors":[{"error_code":"...","error_message":"..."}]}.
      *
-     * @param string $message
      * @return array<int, string>
      */
     private function parseApiErrors(string $message): array
@@ -187,7 +184,6 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
     /**
      * Payment view for the Rotessa.
      *
-     * @param array $data
      * @return \Illuminate\View\View
      */
     public function paymentView(array $data): View
@@ -203,8 +199,6 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
 
     /**
      * Handle payments page for Rotessa.
-     *
-     * @param PaymentResponseRequest $request
      */
     public function paymentResponse(PaymentResponseRequest $request)
     {
@@ -251,7 +245,6 @@ class PaymentMethod implements MethodInterface, LivewireMethodInterface
     /**
      * Handle unsuccessful payment for Rotessa.
      *
-     * @param \Exception $exception
      * @throws PaymentFailed
      * @return void
      */

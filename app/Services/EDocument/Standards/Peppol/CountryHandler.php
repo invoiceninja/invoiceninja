@@ -31,7 +31,6 @@ interface CountryHandler
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $p_invoice
      * @param mixed $invoice The Invoice/Credit model
-     * @param MutatorUtil $mutator_util
      * @return mixed The mutated Peppol document
      */
     public function senderMutations(
@@ -48,7 +47,6 @@ interface CountryHandler
      *
      * @param \InvoiceNinja\EInvoice\Models\Peppol\Invoice|\InvoiceNinja\EInvoice\Models\Peppol\CreditNote $p_invoice
      * @param mixed $invoice The Invoice/Credit model
-     * @param MutatorUtil $mutator_util
      * @return mixed The mutated Peppol document
      */
     public function receiverMutations(
@@ -137,8 +135,6 @@ interface CountryHandler
      * The builder does not enforce this; non-conforming schemes will surface
      * as schematron errors at validation time.
      *
-     * @param  Client            $client
-     * @param  StorecoveRouter   $router
      * @return array{scheme: string, id: string}
      */
     public function resolveClientEndpointScheme(Client $client, StorecoveRouter $router): array;
@@ -153,7 +149,6 @@ interface CountryHandler
      * ISO 6523 ICD codes (`0xxx`). Country handlers are responsible for
      * returning a compliant code.
      *
-     * @param  Client $client
      * @return array{scheme: string, id: string}|null
      */
     public function resolveClientPartyIdentificationScheme(Client $client): ?array;

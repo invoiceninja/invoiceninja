@@ -69,7 +69,6 @@ class CompanyController extends BaseController
 
     /**
      * CompanyController constructor.
-     * @param CompanyRepository $company_repo
      */
     public function __construct(CompanyRepository $company_repo)
     {
@@ -143,7 +142,6 @@ class CompanyController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateCompanyRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -193,7 +191,6 @@ class CompanyController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreCompanyRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -278,8 +275,6 @@ class CompanyController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowCompanyRequest $request
-     * @param Company $company
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -332,8 +327,6 @@ class CompanyController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditCompanyRequest $request
-     * @param Company $company
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -386,8 +379,6 @@ class CompanyController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateCompanyRequest $request
-     * @param Company $company
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -507,8 +498,6 @@ class CompanyController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyCompanyRequest $request
-     * @param Company $company
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -655,8 +644,6 @@ class CompanyController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadCompanyRequest $request
-     * @param Company $company
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -724,8 +711,6 @@ class CompanyController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param DefaultCompanyRequest $request
-     * @param Company $company
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

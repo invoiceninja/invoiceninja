@@ -42,11 +42,6 @@ class EmailRefundPayment implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @param Payment $payment
-     * @param $email_builder
-     * @param $contact
-     * @param $company
      */
     public function __construct(public Payment $payment, private Company $company, private ?ClientContact $contact)
     {

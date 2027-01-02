@@ -341,8 +341,6 @@ class BaseTransformer
 
     ///////////////////////////////////////////////////////////////////////////////////
     /**
-     * @param $name
-     *
      * @return bool
      */
     public function hasClient($name)
@@ -368,8 +366,6 @@ class BaseTransformer
 
 
     /**
-     * @param $name
-     *
      * @return bool
      */
     public function hasVendor($name)
@@ -383,8 +379,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return bool
      */
     public function hasProject($name)
@@ -398,8 +392,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $key
-     *
      * @return bool
      */
     public function hasProduct($key)
@@ -413,9 +405,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $data
-     * @param $field
-     *
      * @return float
      */
     public function getFloat($data, $field)
@@ -473,9 +462,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $data
-     * @param $field
-     *
      * @return float
      */
     public function getFloatOrOne($data, $field)
@@ -495,8 +481,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int|null
      */
     public function getClientId($name)
@@ -567,8 +551,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $key
-     *
      * @return string
      */
     public function getProduct($key)
@@ -584,8 +566,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $email
-     *
      * @return ?ClientContact
      */
     public function getContact($email): ?ClientContact
@@ -605,8 +585,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int|null
      */
     public function getCountryId($name): ?int
@@ -639,8 +617,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int|null
      */
     public function getCountryIdBy2($name): ?int
@@ -653,8 +629,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return float
      */
     public function getTaxRate($name)
@@ -672,8 +646,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return string
      */
     public function getTaxName($name)
@@ -712,8 +684,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $number
-     *
      * @return ?string
      */
     public function getInvoiceNumber($number)
@@ -722,8 +692,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $invoice_number
-     *
      * @return int|null
      */
     public function getInvoiceId($invoice_number)
@@ -739,8 +707,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $invoice_number
-     *
      * @return bool
      */
     public function hasInvoice($invoice_number)
@@ -755,8 +721,6 @@ class BaseTransformer
 
 
     /**
-     * @param $invoice_number
-     *
      * @return bool
      */
     public function hasRecurringInvoice($invoice_number)
@@ -783,8 +747,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $quote_number
-     *
      * @return bool
      */
     public function hasQuote($quote_number)
@@ -798,8 +760,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $purchase_order_number
-     *
      * @return bool
      */
     public function hasPurchaseOrder($purchase_order_number)
@@ -813,8 +773,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $invoice_number
-     *
      * @return int|null
      */
     public function getInvoiceClientId($invoice_number)
@@ -830,8 +788,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int|null
      */
     public function getVendorId($name)
@@ -866,8 +822,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int
      */
     public function getExpenseCategoryId($name)
@@ -911,8 +865,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int|null
      */
     public function getProjectId($name, $clientId = null)
@@ -951,8 +903,6 @@ class BaseTransformer
     }
 
     /**
-     * @param $name
-     *
      * @return int|null
      */
     public function getPaymentTypeId($name)
@@ -967,8 +917,6 @@ class BaseTransformer
     /**
      * getCustomFieldValue
      *
-     * @param  string $custom_field_key
-     * @param  mixed $value
      * @return mixed
      */
     public function getCustomFieldValue(string $custom_field_key, mixed $value): mixed

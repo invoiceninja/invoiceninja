@@ -25,8 +25,6 @@ class QuoteTransformer extends BaseTransformer
     use CleanLineItems;
 
     /**
-     * @param $line_items_data
-     *
      * @return bool|array
      */
     public function transform($line_items_data)

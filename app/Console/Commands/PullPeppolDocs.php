@@ -161,9 +161,6 @@ class PullPeppolDocs extends Command
     /**
      * Handle the success of the Peppol docs pull
      *
-     * @param array $received_documents
-     * @param Company $company
-     * @param string $hash
      * @return void
      */
     private function handleSuccess(array $received_documents, Company $company, string $hash): void
@@ -257,7 +254,6 @@ class PullPeppolDocs extends Command
      * them to the company's forwarding email. Skips if no forwarding email
      * is configured.
      *
-     * @param  Company $company
      * @return void
      */
     private function pullSentDocuments(Company $company): void

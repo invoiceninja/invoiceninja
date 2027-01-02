@@ -56,7 +56,6 @@ class RecurringExpenseController extends BaseController
 
     /**
      * RecurringExpenseController constructor.
-     * @param RecurringExpenseRepository $recurring_expense_repo
      */
     public function __construct(RecurringExpenseRepository $recurring_expense_repo)
     {
@@ -97,7 +96,6 @@ class RecurringExpenseController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param RecurringExpenseFilters $filters
      * @return Response| \Illuminate\Http\JsonResponse|mixed
      */
     public function index(RecurringExpenseFilters $filters)
@@ -110,8 +108,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowRecurringExpenseRequest $request
-     * @param RecurringExpense $recurring_expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -164,8 +160,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditRecurringExpenseRequest $request
-     * @param RecurringExpense $recurring_expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -218,8 +212,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateRecurringExpenseRequest $request
-     * @param RecurringExpense $recurring_expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -284,7 +276,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateRecurringExpenseRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -332,7 +323,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreRecurringExpenseRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -383,8 +373,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyRecurringExpenseRequest $request
-     * @param RecurringExpense $recurring_expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -559,8 +547,6 @@ class RecurringExpenseController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadRecurringExpenseRequest $request
-     * @param RecurringExpense $recurring_expense
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

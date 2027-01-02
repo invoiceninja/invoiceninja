@@ -52,9 +52,6 @@ class InvoiceController extends Controller
     /**
      * Show specific invoice.
      *
-     * @param ShowInvoiceRequest $request
-     * @param Invoice $invoice
-     *
      * @return Factory|View
      */
     public function show(ShowInvoiceRequest $request, Invoice $invoice, ?string $hash = null)
@@ -201,7 +198,6 @@ class InvoiceController extends Controller
     }
 
     /**
-     * @param array $ids
      * @return Factory|View|RedirectResponse
      */
     private function makePayment(array $ids)
@@ -297,8 +293,6 @@ class InvoiceController extends Controller
 
     /**
      * Helper function to download invoice PDFs.
-     *
-     * @param array $ids
      *
      */
     private function downloadInvoicePDF(array $ids)

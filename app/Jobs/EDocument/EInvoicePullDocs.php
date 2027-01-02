@@ -273,7 +273,6 @@ class EInvoicePullDocs implements ShouldQueue
      * documents from S3 after processing.
      *
      * @param  array<int, array>  $received_documents
-     * @param  Company            $company
      * @param  string             $hash  Confirmation hash for flushing
      * @return void
      */
@@ -391,7 +390,6 @@ class EInvoicePullDocs implements ShouldQueue
      * Retrieves sent documents via /api/einvoice/peppol/documents/sent,
      * forwards each XML, then flushes the documents from S3.
      *
-     * @param  Company $company
      * @return void
      */
     private function pullSentDocuments(Company $company): void

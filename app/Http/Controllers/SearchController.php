@@ -178,8 +178,6 @@ class SearchController extends Controller
      * results are restricted to records they created (user_id) OR were assigned
      * (assigned_user_id).
      *
-     * @param  User    $user
-     * @param  Company $company
      * @return array<int|string, mixed>
      */
     private function permissionFilter(User $user, Company $company): array
@@ -544,7 +542,6 @@ class SearchController extends Controller
      * (parent heading + curated synonyms) to widen client-side matching beyond
      * the literal label.
      *
-     * @param  User $user
      * @return array<int, array{name: string, heading: string, type: string, id: string, path: string, keywords: string}>
      */
     private function settingsMap(User $user): array

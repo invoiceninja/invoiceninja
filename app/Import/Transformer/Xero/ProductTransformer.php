@@ -23,8 +23,6 @@ class ProductTransformer extends BaseTransformer
     protected bool $has_decimal_point = true;
 
     /**
-     * @param $data
-     *
      * @return array
      */
     public function transform($data)

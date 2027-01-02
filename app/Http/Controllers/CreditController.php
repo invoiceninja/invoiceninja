@@ -368,7 +368,6 @@ class CreditController extends BaseController
      * Update the specified resource in storage.
      *
      * @param UpdateCreditRequest $request The request
-     * @param Credit $credit
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -436,9 +435,6 @@ class CreditController extends BaseController
 
     /**
      * Remove the specified resource from storage.
-     *
-     * @param DestroyCreditRequest $request
-     * @param Credit $credit
      *
      * @return     Response
      *
@@ -743,7 +739,6 @@ class CreditController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function downloadPdf($invitation_key)
@@ -811,7 +806,6 @@ class CreditController extends BaseController
      *           @OA\JsonContent(ref="#/components/schemas/Error"),
      *       ),
      *     )
-     * @param $invitation_key
      * @return \Symfony\Component\HttpFoundation\StreamedResponse | \Illuminate\Http\JsonResponse | \Illuminate\Http\Response
      */
     public function downloadECredit($invitation_key)
@@ -843,8 +837,6 @@ class CreditController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UploadCreditRequest $request
-     * @param Credit $credit
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

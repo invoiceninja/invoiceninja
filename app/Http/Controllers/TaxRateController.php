@@ -91,7 +91,6 @@ class TaxRateController extends BaseController
     /**
      * Show the form for creating a new resource.
      *
-     * @param CreateTaxRateRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -138,7 +137,6 @@ class TaxRateController extends BaseController
     /**
      * Store a newly created resource in storage.
      *
-     * @param StoreTaxRateRequest $request
      * @return Response| \Illuminate\Http\JsonResponse
      */
     public function store(StoreTaxRateRequest $request)
@@ -156,8 +154,6 @@ class TaxRateController extends BaseController
     /**
      * Display the specified resource.
      *
-     * @param ShowTaxRateRequest $request
-     * @param TaxRate $tax_rate
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -209,8 +205,6 @@ class TaxRateController extends BaseController
     /**
      * Show the form for editing the specified resource.
      *
-     * @param EditTaxRateRequest $request
-     * @param TaxRate $tax_rate
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -262,8 +256,6 @@ class TaxRateController extends BaseController
     /**
      * Update the specified resource in storage.
      *
-     * @param UpdateTaxRateRequest $request
-     * @param TaxRate $tax_rate
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *
@@ -319,8 +311,6 @@ class TaxRateController extends BaseController
     /**
      * Remove the specified resource from storage.
      *
-     * @param DestroyTaxRateRequest $request
-     * @param TaxRate $tax_rate
      * @return Response| \Illuminate\Http\JsonResponse
      *
      *

@@ -40,7 +40,6 @@ class Bancontact implements MethodInterface, LivewireMethodInterface
     /**
      * Show the authorization page for Bancontact.
      *
-     * @param array $data
      * @return \Illuminate\View\View
      */
     public function authorizeView(array $data): View
@@ -51,7 +50,6 @@ class Bancontact implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the authorization for Bancontact.
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function authorizeResponse(Request $request): RedirectResponse
@@ -62,7 +60,6 @@ class Bancontact implements MethodInterface, LivewireMethodInterface
     /**
      * Show the payment page for Bancontact.
      *
-     * @param array $data
      * @return \Illuminate\Http\RedirectResponseor|RedirectResponse
      */
     public function paymentView(array $data)
@@ -129,7 +126,6 @@ class Bancontact implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the payments for the KBC.
      *
-     * @param PaymentResponseRequest $request
      * @return mixed
      */
     public function paymentResponse(PaymentResponseRequest $request)
@@ -170,7 +166,6 @@ class Bancontact implements MethodInterface, LivewireMethodInterface
     /**
      * Handle the successful payment for Bancontact.
      *
-     * @param string $status
      * @param ResourcesPayment $payment
      * @return \Illuminate\Http\RedirectResponse
      */
